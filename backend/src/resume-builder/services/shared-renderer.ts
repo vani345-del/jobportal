@@ -280,7 +280,7 @@ export const renderEducations = (educations: Education[]): string => {
     }).join('\n');
 };
 
-export const renderSkills = (skills: StructuredSkill[]): string => {
+export const renderSkills = (skills: StructuredSkill[], templateHtml?: string): string => {
     if (!skills || skills.length === 0) return '';
 
     const ratingToLevel = (rating?: number): string | null => {
@@ -290,6 +290,8 @@ export const renderSkills = (skills: StructuredSkill[]): string => {
         if (rating <= 80) return 'Advanced';
         return 'Expert';
     };
+
+    const isTemplate165 = templateHtml?.includes('class="t165"') || false;
 
     // Group skills by category
     const categoryMap = new Map<string, StructuredSkill[]>();
@@ -307,24 +309,58 @@ export const renderSkills = (skills: StructuredSkill[]): string => {
 
     const entries = Array.from(categoryMap.entries());
     for (const [category, groupedSkills] of entries) {
-        const skillNames = groupedSkills
-            .map((s) => {
-                const name = s.name || '';
-                if (!name) return '';
-                const level = ratingToLevel(s.rating);
-                return level ? `${escapeHtml(name)} (${level})` : escapeHtml(name);
-            })
-            .filter(Boolean)
-            .join(', ');
+        const ratingsInCategory = groupedSkills
+            .map(s => s.rating)
+            .filter(r => r !== null && r !== undefined && r > 0) as number[];
 
-        if (skillNames) {
-            // If only the default uncategorized 'Skills' group, render without the bold prefix
-            const isDefaultCategory = category === 'Skills';
-            htmlFragments.push(`
-                <div class="skill-category-group" data-resume-item="skill-category">
-                    <span class="skill-category-inline">${isDefaultCategory ? skillNames : `<strong>${escapeHtml(category)}:</strong> ${skillNames}`}</span>
-                </div>
-            `);
+        const avgRating = ratingsInCategory.length > 0
+            ? Math.round(ratingsInCategory.reduce((sum, r) => sum + r, 0) / ratingsInCategory.length)
+            : 50;
+
+        if (isTemplate165) {
+            const skillNames = groupedSkills
+                .map((s) => {
+                    const name = s.name || '';
+                    if (!name) return '';
+                    const level = ratingToLevel(s.rating);
+                    return level ? `${escapeHtml(name)} (${level})` : escapeHtml(name);
+                })
+                .filter(Boolean)
+                .join(', ');
+
+            if (skillNames) {
+                htmlFragments.push(`
+                    <div class="skill-category-group" data-resume-item="skill-category">
+                        <div class="skill-category-inline">
+                            <strong>${escapeHtml(category)}</strong>
+                            <div class="skill-bar-container">
+                                <div class="skill-bar-fill" style="width:${avgRating}%;"></div>
+                            </div>
+                        </div>
+                        <div class="skill-list">${skillNames}</div>
+                    </div>
+                `);
+            }
+        } else {
+            const skillNames = groupedSkills
+                .map((s) => {
+                    const name = s.name || '';
+                    if (!name) return '';
+                    const level = ratingToLevel(s.rating);
+                    return level ? `${escapeHtml(name)} (${level})` : escapeHtml(name);
+                })
+                .filter(Boolean)
+                .join(', ');
+
+            if (skillNames) {
+                // If only the default uncategorized 'Skills' group, render without the bold prefix
+                const isDefaultCategory = category === 'Skills';
+                htmlFragments.push(`
+                    <div class="skill-category-group" data-resume-item="skill-category">
+                        <span class="skill-category-inline">${isDefaultCategory ? skillNames : `<strong>${escapeHtml(category)}:</strong> ${skillNames}`}</span>
+                    </div>
+                `);
+            }
         }
     }
 
@@ -398,7 +434,7 @@ export const renderPublications = (publications: Publication[]): string => {
 
 // ─── Placeholder Map Builder (matching frontend exactly) ────────────────────
 
-export const buildPlaceholderMap = (content: ResumeContent): Record<string, string> => {
+export const buildPlaceholderMap = (content: ResumeContent, noIcons = false, templateHtml?: string): Record<string, string> => {
     const { personal_info, summary, experiences, educations, skills, projects, certifications, publications } = content;
 
     const fullName = [personal_info.first_name, personal_info.last_name]
@@ -417,16 +453,16 @@ export const buildPlaceholderMap = (content: ResumeContent): Record<string, stri
         first_name: sanitizeUserInput(personal_info.first_name),
         last_name: sanitizeUserInput(personal_info.last_name),
         headline: sanitizeUserInput(personal_info.headline),
-        email: emailIcon(rawEmail) || rawEmail,
-        phone: phoneIcon(rawPhone) || rawPhone,
-        linkedin: linkedinIcon(rawLinkedin) || rawLinkedin,
-        github: githubIcon(rawGithub) || rawGithub,
-        website: websiteIcon(rawWebsite) || rawWebsite,
-        address: addressIcon(rawAddress) || rawAddress,
+        email: noIcons ? rawEmail : (emailIcon(rawEmail) || rawEmail),
+        phone: noIcons ? rawPhone : (phoneIcon(rawPhone) || rawPhone),
+        linkedin: noIcons ? rawLinkedin : (linkedinIcon(rawLinkedin) || rawLinkedin),
+        github: noIcons ? rawGithub : (githubIcon(rawGithub) || rawGithub),
+        website: noIcons ? rawWebsite : (websiteIcon(rawWebsite) || rawWebsite),
+        address: noIcons ? rawAddress : (addressIcon(rawAddress) || rawAddress),
         summary: summary ? `<span class="resume-summary-text">${sanitizeUserInput(summary)}</span>` : '',
         experiences: renderExperiences(experiences),
         educations: renderEducations(educations),
-        skills: renderSkills(skills),
+        skills: renderSkills(skills, templateHtml),
         projects: renderProjects(projects),
         project: renderProjects(projects),
         certifications: renderCertifications(certifications),
@@ -443,6 +479,11 @@ export const buildPlaceholderMap = (content: ResumeContent): Record<string, stri
  */
 export function extractTemplateSectionOrder(html: string): string[] {
     if (!html) return [];
+
+    const t167ClassRe = /class=["'][^"']*\bt167\b[^"']*["']/i;
+    if (t167ClassRe.test(html)) {
+        return ['summary', 'skills', 'experiences', 'projects', 'educations', 'certifications', 'publications'];
+    }
 
     const KNOWN = ['summary', 'educations', 'skills', 'experiences', 'projects', 'certifications', 'publications'];
     const positions: Array<{ name: string; pos: number; type: string }> = [];
@@ -1034,6 +1075,183 @@ const getPreviewStyles = (selectedFont?: string): string => {
                 font-weight: 700 !important;
             }
             /*
+             * Template 165: Classic Enterprise (Times New Roman).
+             * Override generic preview CSS so the template's original styling shows.
+             * The body tag in the stored template HTML must have class="t165" for these rules.
+             */
+            body.t165 {
+                --cp-preview-base-font-size: 13px;
+                --cp-preview-item-heading-font-size: 13px;
+                --cp-preview-section-heading-font-size: 13px;
+                --cp-preview-main-headline-font-size: 22px;
+                --cp-preview-text-color: #000;
+                line-height: 1.35 !important;
+            }
+            body.t165,
+            body.t165 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
+                font-family: "PT Serif", Georgia, "Times New Roman", serif !important;
+            }
+            body.t165 h1,
+            body.t165 .full-name,
+            body.t165 .full_name,
+            body.t165 .resume-name,
+            body.t165 .candidate-name {
+                font-size: 22px !important;
+                text-transform: uppercase !important;
+                font-weight: 700 !important;
+                letter-spacing: 1px !important;
+                margin: 0 !important;
+            }
+            body.t165 .headline {
+                font-size: 13px !important;
+                color: #555 !important;
+                margin: 2px 0 4px 0 !important;
+                font-style: italic !important;
+            }
+            body.t165 .contact {
+                font-size: 11px !important;
+                margin-top: 4px !important;
+                display: flex !important;
+                justify-content: center !important;
+                gap: 8px !important;
+                flex-wrap: wrap !important;
+            }
+            body.t165 section[data-section] {
+                margin-top: 8px !important;
+            }
+            body.t165 section[data-section] > h2 {
+                font-size: 13px !important;
+                font-weight: 700 !important;
+                text-transform: uppercase !important;
+                border-bottom: 2.6px solid #000 !important;
+                padding-bottom: 2px !important;
+                margin: 0 0 6px 0 !important;
+                line-height: 1.3 !important;
+            }
+            body.t165 .summary {
+                text-align: justify !important;
+                margin-bottom: 4px !important;
+                line-height: 1.35 !important;
+            }
+            body.t165 .experience-item,
+            body.t165 .education-item,
+            body.t165 .project-item,
+            body.t165 .certification-item {
+                margin-bottom: 7px !important;
+                page-break-inside: avoid !important;
+                position: relative !important;
+            }
+            body.t165 .experience-header,
+            body.t165 .education-header,
+            body.t165 .project-header,
+            body.t165 .certification-header {
+                display: block !important;
+            }
+            body.t165 .experience-header strong,
+            body.t165 .education-header strong,
+            body.t165 .project-header strong,
+            body.t165 .certification-header strong {
+                font-size: 13px !important;
+                color: #000 !important;
+                font-weight: 700 !important;
+            }
+            body.t165 .company,
+            body.t165 .institution,
+            body.t165 .certification-issuer {
+                font-size: 12px !important;
+                font-style: italic !important;
+                display: inline !important;
+                border-left: 1px solid #000 !important;
+                padding-left: 5px !important;
+                margin-left: 5px !important;
+                font-weight: 400 !important;
+                color: #000 !important;
+            }
+            body.t165 .experience-dates,
+            body.t165 .education-dates,
+            body.t165 .project-dates,
+            body.t165 .certification-dates {
+                position: absolute !important;
+                top: 0 !important;
+                right: 0 !important;
+                font-size: 11px !important;
+            }
+            body.t165 .experience-dates,
+            body.t165 .education-dates,
+            body.t165 .project-dates {
+                font-weight: 700 !important;
+            }
+            body.t165 .certification-dates {
+                font-weight: 400 !important;
+            }
+            body.t165 .experience-description,
+            body.t165 .education-description,
+            body.t165 .project-description {
+                font-size: 12px !important;
+                margin-top: 2px !important;
+                line-height: 1.35 !important;
+            }
+            body.t165 ul {
+                margin: 1px 0 !important;
+                padding-left: 14px !important;
+            }
+            body.t165 li {
+                margin-bottom: 1px !important;
+            }
+            body.t165 .skills-container {
+                line-height: 1.5 !important;
+            }
+            body.t165 .skill-tag {
+                display: inline-block !important;
+                padding: 1px 5px !important;
+                background: #f0f0f0 !important;
+                border-radius: 3px !important;
+                margin: 1px !important;
+                font-size: 11px !important;
+            }
+            body.t165 .skill-category-group {
+                margin-bottom: 3px !important;
+            }
+            body.t165 .skill-category-inline {
+                display: block !important;
+                font-size: 12px !important;
+                line-height: 1.5 !important;
+            }
+            body.t165 .skill-category-title {
+                font-size: 12px !important;
+                font-weight: 700 !important;
+                margin-bottom: 3px !important;
+            }
+            body.t165 .skill-list {
+                display: flex !important;
+                flex-wrap: wrap !important;
+                gap: 3px !important;
+            }
+            body.t165 .skill-list.has-bars {
+                display: block !important;
+            }
+            body.t165 .skill-item {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                margin-bottom: 4px !important;
+            }
+            body.t165 .skill-name {
+                font-size: 12px !important;
+                width: 45% !important;
+            }
+            body.t165 .skill-bar-container {
+                background: #e5e7eb !important;
+                height: 5px !important;
+                width: 50% !important;
+                border-radius: 3px !important;
+                overflow: hidden !important;
+            }
+            body.t165 .skill-bar-fill {
+                background: #555 !important;
+                height: 100% !important;
+            }
+            /*
              * Template 167 (Full Stack Portfolio): compact Morgan Stanley-style sizing.
              * Template 167: Computer Modern / LaTeX-style academic template.
              * All body.t167 rules override the generic !important preview rules that would
@@ -1252,7 +1470,7 @@ export function renderForDownload(
     console.log(`[renderForDownload] Effective section order: ${effectiveSectionOrder.join(', ')}`);
 
     // 1. Build placeholder map from resume content (identical to frontend)
-    const placeholderMap = buildPlaceholderMap(resumeData);
+    const placeholderMap = buildPlaceholderMap(resumeData, templateHtml.includes('class="t167"'), templateHtml);
 
     // 2. Replace all placeholders
     let rendered = templateHtml;
@@ -1304,7 +1522,7 @@ export function renderForDownload(
                 placeholders: ['{{skills}}'],
                 buildHtml: () => {
                     if (!resumeData.skills || resumeData.skills.length === 0) return '';
-                    const inner = renderSkills(resumeData.skills);
+                    const inner = renderSkills(resumeData.skills, templateHtml);
                     return inner ? `<section data-section="skills"><h2>Skills</h2>${inner}</section>` : '';
                 },
             },

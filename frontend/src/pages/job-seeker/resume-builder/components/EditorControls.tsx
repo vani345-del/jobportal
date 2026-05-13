@@ -44,6 +44,7 @@ const AVAILABLE_FONTS = [
  * Selecting the default resets selectedFont to '' so the template's own CSS takes over.
  */
 const TEMPLATE_ID_DEFAULT_FONT: Record<number, string> = {
+    165: 'Times New Roman',
     167: 'Computer Modern',
 };
 

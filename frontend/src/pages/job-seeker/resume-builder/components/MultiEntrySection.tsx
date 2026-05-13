@@ -761,9 +761,13 @@ const EntryForm: React.FC<EntryFormProps> = ({
 const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true }) => {
     const dispatch = useDispatch();
     const skills = useSelector(selectSkills);
+    const templateId = useSelector((state: RootState) => state.resumeEditor.templateId);
     const { getToken } = useAuth();
     const DEFAULT_CATEGORY = 'Skills';
     const LEVEL_OPTIONS = ['Beginner', 'Intermediate', 'Advanced', 'Expert'] as const;
+    
+    // Template 165 supports progress bars with numeric ratings (1-10 scale converted to 0-100%)
+    const isTemplate165 = Number(templateId) === 165;
 
     const [addCategory, setAddCategory] = useState('');
     const [skillInput, setSkillInput] = useState('');
@@ -810,6 +814,20 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
         if (rating <= 80) return 'Advanced';
         return 'Expert';
     };
+    const stopSliderDrag = (event: React.SyntheticEvent) => {
+        event.stopPropagation();
+    };
+    const getCategoryRating = (categorySkills: Array<{ skill: StructuredSkill }>): number => {
+        const ratings = categorySkills
+            .map(({ skill }) => skill.rating)
+            .filter((rating) => rating !== null && rating !== undefined && rating > 0) as number[];
+        if (ratings.length === 0) return 5;
+        const avg = Math.round(ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length);
+        const scaled = Math.round(avg / 10);
+        if (scaled < 1) return 1;
+        if (scaled > 10) return 10;
+        return scaled;
+    };
 
     const addSkillsFromInput = (input: string) => {
         const items = input
@@ -844,6 +862,16 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
         const nextSkills = [...skills];
         if (!nextSkills[index]) return;
         nextSkills[index] = { ...nextSkills[index], rating: levelToRating(level) };
+        dispatch(setSkills(nextSkills));
+    };
+    
+    const handleCategoryRatingChange = (category: string, rating: number) => {
+        const percentage = rating * 10;
+        const nextSkills = skills.map((skill) => {
+            const cat = skill.category || DEFAULT_CATEGORY;
+            if (cat !== category) return skill;
+            return { ...skill, rating: percentage };
+        });
         dispatch(setSkills(nextSkills));
     };
 
@@ -943,41 +971,86 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
                 </p>
             ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    {Object.entries(groupedSkills).map(([category, categorySkills]) => (
+                    {Object.entries(groupedSkills).map(([category, categorySkills]) => {
+                        const categoryRating = isTemplate165 ? getCategoryRating(categorySkills) : 0;
+                        const categoryPercent = categoryRating * 10;
+                        return (
                         <div key={category}>
-                            <div style={{ fontSize: '12px', fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '8px' }}>
-                                {category === DEFAULT_CATEGORY ? 'General Skills' : category}
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                                <span style={{ fontSize: '12px', fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                    {category === DEFAULT_CATEGORY ? 'General Skills' : category}
+                                </span>
+                                {isTemplate165 && (
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: '180px' }}>
+                                        <input
+                                            type="range"
+                                            min="1"
+                                            max="10"
+                                            value={categoryRating}
+                                            onChange={(e) => handleCategoryRatingChange(category, parseInt(e.target.value))}
+                                            draggable={false}
+                                            onMouseDown={stopSliderDrag}
+                                            onPointerDown={stopSliderDrag}
+                                            onTouchStart={stopSliderDrag}
+                                            onDragStart={(e) => {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                            }}
+                                            style={{
+                                                flex: 1,
+                                                height: '4px',
+                                                borderRadius: '2px',
+                                                outline: 'none',
+                                                background: `linear-gradient(to right, #000 0%, #000 ${categoryPercent}%, #e5e7eb ${categoryPercent}%, #e5e7eb 100%)`,
+                                                WebkitAppearance: 'none',
+                                                cursor: 'pointer',
+                                                accentColor: '#000',
+                                            }}
+                                            onInput={(e) => {
+                                                const target = e.target as HTMLInputElement;
+                                                const value = parseInt(target.value);
+                                                const percentage = value * 10;
+                                                target.style.background = `linear-gradient(to right, #000 0%, #000 ${percentage}%, #e5e7eb ${percentage}%, #e5e7eb 100%)`;
+                                            }}
+                                        />
+                                        <span style={{ fontSize: '12px', fontWeight: 600, color: '#000', minWidth: '36px', textAlign: 'right' }}>
+                                            {categoryRating}/10
+                                        </span>
+                                    </div>
+                                )}
                             </div>
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                                 {categorySkills.map(({ skill, index }) => (
                                     <div key={index} style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: '260px', flex: '1 1 260px' }}>
                                         <div style={chipStyle}>
-                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1 }}>
                                                 <span>{skill.name}</span>
-                                                {ratingToLevel(skill.rating) && (
+                                                {!isTemplate165 && ratingToLevel(skill.rating) && (
                                                     <span style={{ fontSize: '11px', color: '#0f766e', fontWeight: 600 }}>
                                                         {ratingToLevel(skill.rating)}
                                                     </span>
                                                 )}
                                             </div>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                <select
-                                                    value={ratingToLevel(skill.rating)}
-                                                    onChange={(e) => handleSkillLevelChange(index, e.target.value)}
-                                                    style={{
-                                                        fontSize: '11px',
-                                                        border: '1px solid #d1d5db',
-                                                        borderRadius: '6px',
-                                                        padding: '3px 6px',
-                                                        background: '#fff',
-                                                        color: '#374151',
-                                                    }}
-                                                >
-                                                    <option value="">No level</option>
-                                                    {LEVEL_OPTIONS.map((level) => (
-                                                        <option key={level} value={level}>{level}</option>
-                                                    ))}
-                                                </select>
+                                                {!isTemplate165 && (
+                                                    <select
+                                                        value={ratingToLevel(skill.rating)}
+                                                        onChange={(e) => handleSkillLevelChange(index, e.target.value)}
+                                                        style={{
+                                                            fontSize: '11px',
+                                                            border: '1px solid #d1d5db',
+                                                            borderRadius: '6px',
+                                                            padding: '3px 6px',
+                                                            background: '#fff',
+                                                            color: '#374151',
+                                                        }}
+                                                    >
+                                                        <option value="">No level</option>
+                                                        {LEVEL_OPTIONS.map((level) => (
+                                                            <option key={level} value={level}>{level}</option>
+                                                        ))}
+                                                    </select>
+                                                )}
                                                 <button type="button" onClick={() => handleRemoveSkill(index)} title="Remove" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', padding: '0', lineHeight: 1, display: 'flex', alignItems: 'center' }} onMouseOver={(e) => (e.currentTarget.style.color = '#ef4444')} onMouseOut={(e) => (e.currentTarget.style.color = '#6b7280')}>
                                                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
                                                 </button>
@@ -987,7 +1060,8 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
                                 ))}
                             </div>
                         </div>
-                    ))}
+                    );
+                    })}
                 </div>
             )}
         </CollapsibleSection>

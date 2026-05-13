@@ -166,10 +166,10 @@ const renderEducations = (educations: Education[]): string => {
 
 /**
  * Renders the skills section as HTML.
- * If skills have ratings, renders with progress bars.
- * Otherwise renders as compact: "Category: skill1, skill2, skill3"
+ * For Template 165: Shows category with progress bar, then skills listed below
+ * For other templates: Shows compact text format
  */
-const renderSkills = (skills: StructuredSkill[]): string => {
+const renderSkills = (skills: StructuredSkill[], templateHtml?: string): string => {
     if (!skills || skills.length === 0) return '';
 
     const ratingToLevel = (rating?: number): string | null => {
@@ -179,6 +179,9 @@ const renderSkills = (skills: StructuredSkill[]): string => {
         if (rating <= 80) return 'Advanced';
         return 'Expert';
     };
+
+    // Check if this is template 165 (supports progress bars)
+    const isTemplate165 = templateHtml?.includes('class="t165"') || false;
 
     // Group skills by category
     const categoryMap = new Map<string, StructuredSkill[]>();
@@ -195,26 +198,60 @@ const renderSkills = (skills: StructuredSkill[]): string => {
     const htmlFragments: string[] = [];
 
     for (const [category, groupedSkills] of categoryMap.entries()) {
-        // Beginner-friendly compact format: "Category: React (Advanced), HTML"
-        const skillNames = groupedSkills
-            .map((s) => {
-                const name = s.name || '';
-                if (!name) return '';
-                const level = ratingToLevel(s.rating);
-                return level ? `${escapeHtml(name)} (${level})` : escapeHtml(name);
-            })
-            .filter(Boolean)
-            .join(', ');
+        // Calculate average rating for the category (for progress bar)
+        const ratingsInCategory = groupedSkills
+            .map(s => s.rating)
+            .filter(r => r !== null && r !== undefined && r > 0) as number[];
+        
+        const avgRating = ratingsInCategory.length > 0
+            ? Math.round(ratingsInCategory.reduce((sum, r) => sum + r, 0) / ratingsInCategory.length)
+            : 50; // Default to 50% if no ratings
 
-        if (skillNames) {
-            // Named categories (e.g. Frontend, Backend) show their label.
-            // The generic 'Skills' bucket (uncategorized) renders without a redundant prefix.
-            const isDefaultBucket = category === 'Skills';
-            htmlFragments.push(`
-                <div class="skill-category-group" data-resume-item="skill-category">
-                    <span class="skill-category-inline">${isDefaultBucket ? skillNames : `<strong>${escapeHtml(category)}:</strong> ${skillNames}`}</span>
-                </div>
-            `);
+        if (isTemplate165) {
+            // Template 165 format: Category with progress bar, skills listed below
+            const skillNames = groupedSkills
+                .map((s) => {
+                    const name = s.name || '';
+                    if (!name) return '';
+                    const level = ratingToLevel(s.rating);
+                    return level ? `${escapeHtml(name)} (${level})` : escapeHtml(name);
+                })
+                .filter(Boolean)
+                .join(', ');
+
+            if (skillNames) {
+                htmlFragments.push(`
+                    <div class="skill-category-group" data-resume-item="skill-category">
+                        <div class="skill-category-inline">
+                            <strong>${escapeHtml(category)}</strong>
+                            <div class="skill-bar-container">
+                                <div class="skill-bar-fill" style="width:${avgRating}%;"></div>
+                            </div>
+                        </div>
+                        <div class="skill-list">${skillNames}</div>
+                    </div>
+                `);
+            }
+        } else {
+            // Compact text format for other templates
+            const skillNames = groupedSkills
+                .map((s) => {
+                    const name = s.name || '';
+                    if (!name) return '';
+                    const level = ratingToLevel(s.rating);
+                    return level ? `${escapeHtml(name)} (${level})` : escapeHtml(name);
+                })
+                .filter(Boolean)
+                .join(', ');
+
+            if (skillNames) {
+                const isDefaultBucket = category === 'Skills';
+                htmlFragments.push(`
+                    <div class="skill-category-group" data-resume-item="skill-category">
+                        <span class="skill-category-inline">${isDefaultBucket ? skillNames : `<strong>${escapeHtml(category)}:</strong> ${skillNames}`}</span>
+                    </div>
+                `);
+            }
         }
     }
 
@@ -319,12 +356,14 @@ const PREVIEW_FONT_MAP: Record<string, { family: string; importUrl?: string }> =
 };
 
 const getPreviewStyles = (selectedFont?: string, templateType?: string): string => {
-    const fontConfig = selectedFont ? PREVIEW_FONT_MAP[selectedFont] : undefined;
+    // Only apply font override if a font is explicitly selected (not empty string)
+    const hasSelectedFont = selectedFont && selectedFont.trim().length > 0;
+    const fontConfig = hasSelectedFont ? PREVIEW_FONT_MAP[selectedFont] : undefined;
     // For 'professional' templates, default to Cambria serif when no font is explicitly chosen.
     const defaultFontFamily = templateType === 'professional'
         ? 'Cambria, "Times New Roman", Georgia, serif'
         : 'Arial, sans-serif';
-    const fontFamily = selectedFont ? (fontConfig?.family || selectedFont) : null;
+    const fontFamily = hasSelectedFont ? (fontConfig?.family || selectedFont) : null;
     const fontImport = fontConfig?.importUrl ? `@import url('${fontConfig.importUrl}');` : '';
 
     return `
@@ -674,6 +713,175 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 font-weight: 700 !important;
             }
             /*
+             * Template 165: Classic Enterprise (Times New Roman).
+             * Override generic preview CSS so the template's original styling shows.
+             * The body tag in the stored template HTML must have class="t165" for these rules.
+             */
+            body.t165 {
+                --cp-preview-base-font-size: 13px;
+                --cp-preview-item-heading-font-size: 13px;
+                --cp-preview-section-heading-font-size: 13px;
+                --cp-preview-main-headline-font-size: 22px;
+                --cp-preview-text-color: #000;
+                line-height: 1.35 !important;
+            }
+            body.t165,
+            body.t165 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
+                font-family: "PT Serif", Georgia, "Times New Roman", serif !important;
+            }
+            body.t165 h1,
+            body.t165 .full-name,
+            body.t165 .full_name,
+            body.t165 .resume-name,
+            body.t165 .candidate-name {
+                font-size: 22px !important;
+                text-transform: uppercase !important;
+                font-weight: 700 !important;
+                letter-spacing: 1px !important;
+                margin: 0 !important;
+            }
+            body.t165 .headline {
+                font-size: 13px !important;
+                color: #555 !important;
+                margin: 2px 0 4px 0 !important;
+                font-style: italic !important;
+            }
+            body.t165 .contact {
+                font-size: 11px !important;
+                margin-top: 4px !important;
+                display: flex !important;
+                justify-content: center !important;
+                gap: 8px !important;
+                flex-wrap: wrap !important;
+            }
+            body.t165 section[data-section] {
+                margin-top: 8px !important;
+            }
+            body.t165 section[data-section] > h2 {
+                font-size: 13px !important;
+                font-weight: 700 !important;
+                text-transform: uppercase !important;
+                border-bottom: 2.6px solid #000 !important;
+                padding-bottom: 2px !important;
+                margin: 0 0 6px 0 !important;
+                line-height: 1.3 !important;
+            }
+            body.t165 .summary {
+                text-align: justify !important;
+                margin-bottom: 4px !important;
+                line-height: 1.35 !important;
+            }
+            body.t165 .experience-item,
+            body.t165 .education-item,
+            body.t165 .project-item,
+            body.t165 .certification-item {
+                margin-bottom: 7px !important;
+                page-break-inside: avoid !important;
+                position: relative !important;
+            }
+            body.t165 .experience-header,
+            body.t165 .education-header,
+            body.t165 .project-header,
+            body.t165 .certification-header {
+                display: block !important;
+            }
+            body.t165 .experience-header strong,
+            body.t165 .education-header strong,
+            body.t165 .project-header strong,
+            body.t165 .certification-header strong {
+                font-size: 13px !important;
+                color: #000 !important;
+                font-weight: 700 !important;
+            }
+            body.t165 .company,
+            body.t165 .institution,
+            body.t165 .certification-issuer {
+                font-size: 12px !important;
+                font-style: italic !important;
+                display: inline !important;
+                border-left: 1px solid #000 !important;
+                padding-left: 5px !important;
+                margin-left: 5px !important;
+                font-weight: 400 !important;
+                color: #000 !important;
+            }
+            body.t165 .experience-dates,
+            body.t165 .education-dates,
+            body.t165 .project-dates,
+            body.t165 .certification-dates {
+                position: absolute !important;
+                top: 0 !important;
+                right: 0 !important;
+                font-size: 11px !important;
+            }
+            body.t165 .experience-dates,
+            body.t165 .education-dates,
+            body.t165 .project-dates {
+                font-weight: 700 !important;
+            }
+            body.t165 .certification-dates {
+                font-weight: 400 !important;
+            }
+            body.t165 .experience-description,
+            body.t165 .education-description,
+            body.t165 .project-description {
+                font-size: 12px !important;
+                margin-top: 2px !important;
+                line-height: 1.35 !important;
+            }
+            body.t165 ul {
+                margin: 1px 0 !important;
+                padding-left: 14px !important;
+            }
+            body.t165 li {
+                margin-bottom: 1px !important;
+            }
+            body.t165 .skills-grid {
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important;
+                column-gap: 42px !important;
+                row-gap: 8px !important;
+                margin-top: 2px !important;
+            }
+            body.t165 .skill-category-group {
+                margin-bottom: 0 !important;
+            }
+            body.t165 .skill-category-inline {
+                display: grid !important;
+                grid-template-columns: auto 1fr !important;
+                align-items: center !important;
+                column-gap: 10px !important;
+                margin-bottom: 1px !important;
+                line-height: 1 !important;
+            }
+            body.t165 .skill-category-inline strong {
+                font-weight: 700 !important;
+                white-space: nowrap !important;
+            }
+            body.t165 .skill-bar-container {
+                width: 100% !important;
+                height: 5px !important;
+                background: #d8d8d8 !important;
+                border-radius: 20px !important;
+                overflow: hidden !important;
+                margin-top: 1px !important;
+            }
+            body.t165 .skill-bar-fill {
+                background: #000 !important;
+                height: 100% !important;
+                border-radius: 20px !important;
+            }
+            body.t165 .skill-list {
+                display: block !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                text-indent: 0 !important;
+                line-height: 1.08 !important;
+            }
+            body.t165 .skill-tag {
+                display: none !important;
+            }
+            /*
              * Template 167: Computer Modern / LaTeX-style academic template.
              * All body.t167 rules override the generic !important preview rules that would
              * otherwise clobber the template's own CSS (font sizes, line-heights, colors,
@@ -862,8 +1070,15 @@ const addressIcon = (v: string) => withIcon(
 
 /**
  * Builds a placeholder map from resume content.
+ * @param content - The resume content
+ * @param templateHtml - Template HTML used for template-specific rendering
+ * @param noIcons - When true, contact fields are plain text without SVG icon wrappers
  */
-const buildPlaceholderMap = (content: ResumeContent): Record<string, string> => {
+const buildPlaceholderMap = (
+    content: ResumeContent,
+    templateHtml?: string | null,
+    noIcons = false,
+): Record<string, string> => {
     const { personal_info, summary, experiences, educations, skills, projects, certifications, publications } = content;
 
     // Build full name from first and last name
@@ -884,16 +1099,16 @@ const buildPlaceholderMap = (content: ResumeContent): Record<string, string> => 
         last_name: sanitizeUserInput(personal_info.last_name),
         headline: sanitizeUserInput(personal_info.headline),
         // Contact fields get icon + text so they render with icons in the preview
-        email: emailIcon(rawEmail) || rawEmail,
-        phone: phoneIcon(rawPhone) || rawPhone,
-        linkedin: linkedinIcon(rawLinkedin) || rawLinkedin,
-        github: githubIcon(rawGithub) || rawGithub,
-        website: websiteIcon(rawWebsite) || rawWebsite,
-        address: addressIcon(rawAddress) || rawAddress,
+        email: noIcons ? rawEmail : (emailIcon(rawEmail) || rawEmail),
+        phone: noIcons ? rawPhone : (phoneIcon(rawPhone) || rawPhone),
+        linkedin: noIcons ? rawLinkedin : (linkedinIcon(rawLinkedin) || rawLinkedin),
+        github: noIcons ? rawGithub : (githubIcon(rawGithub) || rawGithub),
+        website: noIcons ? rawWebsite : (websiteIcon(rawWebsite) || rawWebsite),
+        address: noIcons ? rawAddress : (addressIcon(rawAddress) || rawAddress),
         summary: summary ? `<span class="resume-summary-text">${sanitizeUserInput(summary)}</span>` : '',
         experiences: renderExperiences(experiences),
         educations: renderEducations(educations),
-        skills: renderSkills(skills),
+        skills: renderSkills(skills, templateHtml ?? undefined),
         projects: renderProjects(projects),
         project: renderProjects(projects),
         certifications: renderCertifications(certifications),
@@ -1110,7 +1325,8 @@ export const useTemplateRenderer = (
             placeholderMap = { ...sampleData };
         } else {
             // Build placeholder map from user content
-            placeholderMap = buildPlaceholderMap(content);
+            const noIcons = templateHtml.includes('class="t167"');
+            placeholderMap = buildPlaceholderMap(content, templateHtml, noIcons);
         }
 
         console.log('useTemplateRenderer - Placeholder map:', {
@@ -1187,7 +1403,7 @@ export const useTemplateRenderer = (
                 placeholders: ['{{skills}}'],
                 buildHtml: () => {
                     if (!content?.skills || content.skills.length === 0) return '';
-                    const inner = renderSkills(content.skills);
+                    const inner = renderSkills(content.skills, templateHtml);
                     return inner ? `<section data-section="skills"><h2>Skills</h2>${inner}</section>` : '';
                 },
             },

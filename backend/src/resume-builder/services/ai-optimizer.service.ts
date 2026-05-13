@@ -763,6 +763,11 @@ export class AIOptimizerService {
      * @returns Array of section names in the order they appear in the template
      */
     private detectTemplateSections(templateHtml: string): string[] {
+        const t167ClassRe = /class=["'][^"']*\bt167\b[^"']*["']/i;
+        if (t167ClassRe.test(templateHtml || '')) {
+            return ['summary', 'skills', 'experiences', 'projects', 'educations', 'certifications', 'publications'];
+        }
+
         // Define all possible section patterns to look for
         const sectionPatterns = [
             { name: 'summary', patterns: [/\{\{summary\}\}/i, /data-section=["']summary["']/i] },

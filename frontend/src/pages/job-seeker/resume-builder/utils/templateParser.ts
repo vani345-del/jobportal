@@ -43,6 +43,21 @@ const DEFAULT_SECTION_ORDER = [
 ] as const;
 
 /**
+ * Canonical section order for template 167 (Full Stack Portfolio / t167).
+ */
+const TEMPLATE_167_SECTION_ORDER = [
+    'summary',
+    'skills',
+    'experiences',
+    'projects',
+    'educations',
+    'certifications',
+    'publications',
+] as const;
+
+const TEMPLATE_167_CLASS_RE = /class=["'][^"']*\bt167\b[^"']*["']/i;
+
+/**
  * Extract section order from template HTML by finding data-section attributes or placeholder positions
  * 
  * Parses the template HTML to find all section identifiers (data-section attributes or {{sectionName}} placeholders)
@@ -78,6 +93,11 @@ export function extractSectionOrderFromTemplate(htmlCode: string): string[] {
     // Handle edge case: empty or null HTML
     if (!htmlCode || htmlCode.trim().length === 0) {
         return [...DEFAULT_SECTION_ORDER];
+    }
+
+    // Template 167 override: enforce the canonical order regardless of HTML layout.
+    if (TEMPLATE_167_CLASS_RE.test(htmlCode)) {
+        return [...TEMPLATE_167_SECTION_ORDER];
     }
 
     // Find all placeholders with their positions

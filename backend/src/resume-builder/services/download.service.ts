@@ -336,6 +336,8 @@ export class DownloadService {
             const templateCss = styleBlocks.map((s: any) => s.textContent || '').join(' ');
             const hasSectionBorder = /section[^{]*\{[^}]*border-bottom/i.test(templateCss);
             const hasH2Border = /\bh2\b[^{]*\{[^}]*border-bottom/i.test(templateCss);
+            const isT165 = document.body?.classList?.contains('t165');
+            const sectionRuleBorder = isT165 ? '2.6px solid #000' : '1px solid #333';
 
             if (hasSectionBorder) {
                 // Template 166 style: bottom border on each section
@@ -344,7 +346,7 @@ export class DownloadService {
 
                     const hr = document.createElement('div');
                     hr.className = 'cp-docx-section-rule';
-                    hr.style.borderBottom = '1px solid #333';
+                    hr.style.borderBottom = sectionRuleBorder;
                     hr.style.marginTop = '4px';
                     hr.style.marginBottom = '0';
                     hr.style.height = '0';
@@ -363,7 +365,7 @@ export class DownloadService {
 
                     const hr = document.createElement('div');
                     hr.className = 'cp-docx-section-rule';
-                    hr.style.borderBottom = '1px solid #333';
+                    hr.style.borderBottom = sectionRuleBorder;
                     hr.style.marginTop = '2px';
                     hr.style.marginBottom = '4px';
                     hr.style.height = '0';

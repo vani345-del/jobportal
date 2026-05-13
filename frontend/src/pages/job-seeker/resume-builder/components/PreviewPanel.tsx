@@ -81,6 +81,29 @@ const PDF_PARITY_CSS = `
     ul, ol { margin: 1px 0 !important; }
     li { margin-bottom: 1px !important; }
 
+    /* t165: restore classic enterprise spacing and borders */
+    body.t165 section[data-section] {
+        margin-top: 8px !important;
+        padding-bottom: 0 !important;
+    }
+    body.t165 section[data-section] > h2 {
+        margin-bottom: 6px !important;
+        padding-bottom: 2px !important;
+        border-bottom: 2.6px solid #000 !important;
+    }
+    body.t165 .experience-item,
+    body.t165 .education-item,
+    body.t165 .project-item,
+    body.t165 .certification-item {
+        margin-bottom: 7px !important;
+    }
+    body.t165 .experience-header strong,
+    body.t165 .education-header strong,
+    body.t165 .project-header strong,
+    body.t165 .certification-header strong {
+        font-size: 13px !important;
+    }
+
     /* t167: override PDF_PARITY_CSS h2 margin/padding so the border-bottom line is flush */
     body.t167 section[data-section] > h2 {
         margin-bottom: 8pt !important;
@@ -211,6 +234,11 @@ const getFontFamilyCss = (font?: string): string => {
 
 /** Per-template-ID native font metadata shown in the "Template Default" option */
 const TEMPLATE_DEFAULT_FONT_META: Record<number, { name: string; previewFamily: string; description: string }> = {
+    165: {
+        name: 'PT Serif',
+        previewFamily: '"PT Serif", Georgia, "Times New Roman", serif',
+        description: 'Classic serif - native font for this template',
+    },
     167: {
         name: 'Computer Modern',
         previewFamily: '"Computer Modern Serif", "CMU Serif", Georgia, serif',
@@ -993,22 +1021,27 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
         // The useTemplateRenderer already injects styles, but we ensure font is applied
         let result = renderedHtml;
 
-        // Only import Roboto from Google Fonts if selected
-        const fontImport = getFontImportCss(selectedFont);
-        const fontFamily = getFontFamilyCss(selectedFont);
+        // Only apply font override if user explicitly selected a font (not empty string)
+        const hasSelectedFont = selectedFont && selectedFont.trim().length > 0;
+        const fontImport = hasSelectedFont ? getFontImportCss(selectedFont) : '';
+        const fontFamily = hasSelectedFont ? getFontFamilyCss(selectedFont) : null;
 
         // When user explicitly picks a font (selectedFont !== ''), we need a rule with the same
         // specificity as the body.t167 override in getPreviewStyles (0,1,9) but appearing LATER
         // in source order so it wins for templates like 167 that lock in their own font via body.tNNN.
-        const explicitFontOverride = selectedFont
-            ? `body.t167,
+        const explicitFontOverride = hasSelectedFont
+            ? `body.t165,
+                body.t165 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
+                    font-family: ${fontFamily} !important;
+                }
+                body.t167,
                 body.t167 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
                     font-family: ${fontFamily} !important;
                 }`
             : '';
 
-        // Additional font override to ensure consistency
-        const fontOverrideStyles = `
+        // Additional font override to ensure consistency - only when font is explicitly selected
+        const fontOverrideStyles = hasSelectedFont ? `
             <style>
                 ${fontImport}
                 :root {
@@ -1023,7 +1056,14 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 body *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
                     font-family: ${fontFamily} !important;
                 }
-                ${explicitFontOverride}
+                ${explicitFontOverride}` : `
+            <style>
+                :root {
+                    --cp-preview-base-font-size: 11pt;
+                    --cp-preview-main-headline-font-size: 20pt;
+                    --cp-preview-section-heading-font-size: 13pt;
+                    --cp-preview-item-heading-font-size: 11.5pt;
+                }
                 h1,
                 .full-name,
                 .full_name,

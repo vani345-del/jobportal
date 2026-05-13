@@ -67,11 +67,41 @@ export const defaultSampleResumeData = {
         </div>
     `,
     skills: `
-        <div class="skill-category-group"><span class="skill-category-inline"><strong>Virtualization:</strong> VMware vSphere, Nutanix AHV, Prism Central, Prism Element, ESXi</span></div>
-        <div class="skill-category-group"><span class="skill-category-inline"><strong>Backup & Recovery:</strong> Veeam Backup & Replication, Rubrik, Disaster Recovery</span></div>
-        <div class="skill-category-group"><span class="skill-category-inline"><strong>Server Platforms:</strong> Cisco UCS, HPE ProLiant, Dell PowerEdge</span></div>
-        <div class="skill-category-group"><span class="skill-category-inline"><strong>Cloud & DevOps:</strong> AWS, Azure, Terraform, PowerShell, Shell Scripting</span></div>
-        <div class="skill-category-group"><span class="skill-category-inline"><strong>Monitoring & Tools:</strong> Splunk, Zabbix, Active Directory, vRealize Operations</span></div>
+        <div class="skill-category-group">
+            <div class="skill-category-inline">
+                <strong>Virtualization</strong>
+                <div class="skill-bar-container"><div class="skill-bar-fill" style="width:90%;"></div></div>
+            </div>
+            <div class="skill-list">VMware vSphere, Nutanix AHV, Prism Central, Prism Element, ESXi</div>
+        </div>
+        <div class="skill-category-group">
+            <div class="skill-category-inline">
+                <strong>Backup & Recovery</strong>
+                <div class="skill-bar-container"><div class="skill-bar-fill" style="width:88%;"></div></div>
+            </div>
+            <div class="skill-list">Veeam Backup & Replication, Rubrik, Disaster Recovery</div>
+        </div>
+        <div class="skill-category-group">
+            <div class="skill-category-inline">
+                <strong>Server Platforms</strong>
+                <div class="skill-bar-container"><div class="skill-bar-fill" style="width:82%;"></div></div>
+            </div>
+            <div class="skill-list">Cisco UCS, HPE ProLiant, Dell PowerEdge</div>
+        </div>
+        <div class="skill-category-group">
+            <div class="skill-category-inline">
+                <strong>Cloud & DevOps</strong>
+                <div class="skill-bar-container"><div class="skill-bar-fill" style="width:75%;"></div></div>
+            </div>
+            <div class="skill-list">AWS, Azure, Terraform, PowerShell, Shell Scripting</div>
+        </div>
+        <div class="skill-category-group">
+            <div class="skill-category-inline">
+                <strong>Monitoring & Tools</strong>
+                <div class="skill-bar-container"><div class="skill-bar-fill" style="width:78%;"></div></div>
+            </div>
+            <div class="skill-list">Splunk, Zabbix, Active Directory, vRealize Operations</div>
+        </div>
     `,
     projects: '',
     certifications: `

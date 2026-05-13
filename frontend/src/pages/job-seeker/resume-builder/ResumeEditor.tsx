@@ -665,9 +665,9 @@ export const ResumeEditor: React.FC = () => {
                 // Parse persisted section order from DB (JSON string → string[])
                 const navSectionOrder = parseSectionOrderValue((location.state as any)?.sectionOrder);
                 const dbSectionOrder = parseSectionOrderValue((r as any).section_order);
-                const savedSectionOrder = (navSectionOrder && navSectionOrder.length > 0)
-                    ? navSectionOrder
-                    : dbSectionOrder;
+                const savedSectionOrder = (dbSectionOrder && dbSectionOrder.length > 0)
+                    ? dbSectionOrder
+                    : navSectionOrder;
 
                 // Load resume into Redux
                 dispatch(
@@ -681,7 +681,11 @@ export const ResumeEditor: React.FC = () => {
                     })
                 );
 
-                if (navSectionOrder && navSectionOrder.length > 0 && !areSectionOrdersEqual(navSectionOrder, dbSectionOrder)) {
+                if (
+                    navSectionOrder &&
+                    navSectionOrder.length > 0 &&
+                    (!dbSectionOrder || dbSectionOrder.length === 0)
+                ) {
                     dispatch(markDirty());
                 }
 
