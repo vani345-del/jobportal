@@ -32,6 +32,26 @@ const mapResumeToContent = (resume: Resume | null, fallbackName: string): Resume
     const r = resume as any;
     const safeHeadline = resume.headline || fallbackName || '';
 
+    const parseSkillsCategoryOrder = (value: unknown): string[] | undefined => {
+        if (!value) return undefined;
+        if (Array.isArray(value)) {
+            const cleaned = value.filter((item) => typeof item === 'string' && item.trim().length > 0) as string[];
+            return cleaned.length > 0 ? cleaned : undefined;
+        }
+        if (typeof value === 'string') {
+            try {
+                const parsed = JSON.parse(value);
+                if (Array.isArray(parsed)) {
+                    const cleaned = parsed.filter((item) => typeof item === 'string' && item.trim().length > 0) as string[];
+                    return cleaned.length > 0 ? cleaned : undefined;
+                }
+            } catch {
+                return undefined;
+            }
+        }
+        return undefined;
+    };
+
     return {
         personal_info: {
             first_name: r.first_name || user.first_name || '',
@@ -70,6 +90,7 @@ const mapResumeToContent = (resume: Resume | null, fallbackName: string): Resume
             category: s.resume_category || s.category || 'Skills',
             rating: s.proficiency || s.rating || undefined,
         })),
+        skills_category_order: parseSkillsCategoryOrder((resume as any).skills_category_order),
         projects: (resume.projects || []).map((proj: any) => ({
             id: proj.id,
             name: proj.title || proj.name || '',

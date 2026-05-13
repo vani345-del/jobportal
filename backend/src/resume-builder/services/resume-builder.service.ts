@@ -85,6 +85,21 @@ export class ResumeBuilderService {
         return d;
     }
 
+    private parseStringArray(value?: string | null): string[] {
+        if (!value) return [];
+        try {
+            const parsed = JSON.parse(value);
+            if (Array.isArray(parsed)) {
+                return parsed
+                    .filter((item) => typeof item === 'string' && item.trim().length > 0)
+                    .map((item) => item.trim());
+            }
+        } catch {
+            return [];
+        }
+        return [];
+    }
+
     private isSystemGeneratedResume(resume: Resume): boolean {
         const origin = String((resume as any)?.resume_origin || '').trim().toLowerCase();
         return origin === 'system_placeholder' || origin === 'system_generated';
@@ -319,6 +334,11 @@ export class ResumeBuilderService {
         if (dto.section_order !== undefined) {
             (resume as any).section_order = dto.section_order.length > 0
                 ? JSON.stringify(dto.section_order)
+                : null;
+        }
+        if (dto.skills_category_order !== undefined) {
+            (resume as any).skills_category_order = dto.skills_category_order.length > 0
+                ? JSON.stringify(dto.skills_category_order)
                 : null;
         }
 
@@ -770,7 +790,8 @@ export class ResumeBuilderService {
             is_manual: false,
             version: 1,
             completeness_percent: workingResume.completeness_percent,
-            resume_origin: workingResume.resume_origin
+            resume_origin: workingResume.resume_origin,
+            skills_category_order: (workingResume as any).skills_category_order ?? null,
         } as any);
 
         const savedVersion = await this.resumeRepo.save(versionRow);
@@ -933,6 +954,7 @@ export class ResumeBuilderService {
                 category: ps.resume_category || 'Skills',
                 rating: ps.proficiency || undefined,
             })),
+            skills_category_order: this.parseStringArray((version as any).skills_category_order),
             projects: (version.projects || []).map((proj: any) => ({
                 id: proj.id,
                 name: proj.title || '',
@@ -1151,6 +1173,7 @@ export class ResumeBuilderService {
         const github = resume.github_url || user?.github_url || '';
         const website = resume.website_url || user?.website_url || '';
         const address = resume.city || [user?.city, user?.state, user?.country].filter(Boolean).join(', ') || '';
+        const skillsCategoryOrder = this.parseStringArray((resume as any).skills_category_order);
 
         // ── Experiences ──
         const experiencesHtml = (resume.experiences || [])
@@ -1207,7 +1230,16 @@ export class ResumeBuilderService {
             // Check if the only category is the generic "Skills" (i.e. uncategorized)
             const isOnlyGenericCategory = categoryMap.size === 1 && categoryMap.has('Skills');
 
-            for (const [category, groupedSkills] of categoryMap.entries()) {
+            const inferredOrder = Array.from(categoryMap.keys());
+            const storedOrder = this.parseStringArray((resume as any).skills_category_order);
+            const normalizedStored = storedOrder.filter((cat) => categoryMap.has(cat));
+            const orderedCategories = storedOrder.length > 0
+                ? [...normalizedStored, ...inferredOrder.filter((cat) => !normalizedStored.includes(cat))]
+                : inferredOrder;
+
+            for (const category of orderedCategories) {
+                const groupedSkills = categoryMap.get(category);
+                if (!groupedSkills) continue;
                 // Treat proficiency of 0 as no rating (AI sets 0 by default)
                 const hasRatings = groupedSkills.some(s => s.proficiency != null && s.proficiency > 0);
 
@@ -1396,6 +1428,7 @@ export class ResumeBuilderService {
         const github = resume.github_url || user?.github_url || '';
         const website = resume.website_url || user?.website_url || '';
         const address = resume.city || [user?.city, user?.state, user?.country].filter(Boolean).join(', ') || '';
+        const skillsCategoryOrder = this.parseStringArray((resume as any).skills_category_order);
 
         return {
             personal_info: {
@@ -1437,6 +1470,7 @@ export class ResumeBuilderService {
                     category: ps.resume_category || undefined,
                     rating: ps.proficiency != null && ps.proficiency > 0 ? ps.proficiency : undefined,
                 })),
+            skills_category_order: skillsCategoryOrder.length > 0 ? skillsCategoryOrder : undefined,
             projects: (resume.projects || []).map(proj => ({
                 id: Number(proj.id),
                 name: proj.title || '',

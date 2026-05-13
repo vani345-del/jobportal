@@ -86,6 +86,9 @@ const contentToDto = (content: ResumeContent): UpdateResumeDto => {
         experiences: content.experiences,
         educations: content.educations,
         skills: content.skills,
+        skills_category_order: content.skills_category_order && content.skills_category_order.length > 0
+            ? content.skills_category_order
+            : undefined,
         projects: cleanedProjects,
         certifications: cleanedCertifications,
         publications: content.publications,

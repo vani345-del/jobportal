@@ -98,6 +98,7 @@ export interface ResumeContent {
     experiences: Experience[];
     educations: Education[];
     skills: StructuredSkill[];
+    skills_category_order?: string[];
     projects: Project[];
     certifications: Certification[];
     publications: Publication[];
@@ -253,10 +254,11 @@ export const renderExperiences = (experiences: Experience[]): string => {
     }).join('\n');
 };
 
-export const renderEducations = (educations: Education[]): string => {
+export const renderEducations = (educations: Education[], templateHtml?: string | null): string => {
     if (!educations || educations.length === 0) return '';
 
     return educations.map(edu => {
+        const isTemplate165 = /\bt165\b/i.test(templateHtml ?? '');
         const start = formatDate(edu.start_date);
         const end = formatDate(edu.end_date);
         const dateRange = start && end ? `${start} - ${end}` : start || end || '';
@@ -264,6 +266,23 @@ export const renderEducations = (educations: Education[]): string => {
         const gpa = rawGpa ? sanitizeUserInput(rawGpa) : '';
         const rawLocation = (edu.location ?? '').toString().trim();
         const location = rawLocation ? sanitizeUserInput(rawLocation) : '';
+        const institutionName = sanitizeUserInput(edu.institution);
+        const institutionLine = location ? `${institutionName}, ${location}` : institutionName;
+
+        if (isTemplate165) {
+            return `
+            <div class="education-item" data-resume-item="education">
+                <div class="education-header">
+                    <strong>${sanitizeUserInput(edu.degree)}</strong>
+                    <span class="field">${sanitizeUserInput(edu.field_of_study)}</span>
+                </div>
+                ${dateRange ? `<div class="education-location">${sanitizeUserInput(dateRange)}</div>` : ''}
+                <div class="institution">${institutionLine}</div>
+                ${gpa ? `<div class="education-gpa">GPA: ${gpa}</div>` : ''}
+                ${edu.description ? `<div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : ''}
+            </div>
+            `.trim();
+        }
 
         return `
             <div class="education-item" data-resume-item="education">
@@ -280,7 +299,7 @@ export const renderEducations = (educations: Education[]): string => {
     }).join('\n');
 };
 
-export const renderSkills = (skills: StructuredSkill[], templateHtml?: string): string => {
+export const renderSkills = (skills: StructuredSkill[], templateHtml?: string, categoryOrder?: string[]): string => {
     if (!skills || skills.length === 0) return '';
 
     const ratingToLevel = (rating?: number): string | null => {
@@ -291,7 +310,7 @@ export const renderSkills = (skills: StructuredSkill[], templateHtml?: string): 
         return 'Expert';
     };
 
-    const isTemplate165 = templateHtml?.includes('class="t165"') || false;
+    const isTemplate165 = /\bt165\b/i.test(templateHtml ?? '');
 
     // Group skills by category
     const categoryMap = new Map<string, StructuredSkill[]>();
@@ -307,8 +326,23 @@ export const renderSkills = (skills: StructuredSkill[], templateHtml?: string): 
 
     const htmlFragments: string[] = [];
 
-    const entries = Array.from(categoryMap.entries());
-    for (const [category, groupedSkills] of entries) {
+    const inferredOrder = Array.from(categoryMap.keys());
+    const normalizedOrder = Array.isArray(categoryOrder)
+        ? Array.from(new Set(categoryOrder
+            .filter((cat) => typeof cat === 'string')
+            .map((cat) => cat.trim())
+            .filter(Boolean)))
+        : [];
+    const orderedCategories = normalizedOrder.length > 0
+        ? [
+            ...normalizedOrder.filter((cat) => categoryMap.has(cat)),
+            ...inferredOrder.filter((cat) => !normalizedOrder.includes(cat)),
+        ]
+        : inferredOrder;
+
+    for (const category of orderedCategories) {
+        const groupedSkills = categoryMap.get(category);
+        if (!groupedSkills) continue;
         const ratingsInCategory = groupedSkills
             .map(s => s.rating)
             .filter(r => r !== null && r !== undefined && r > 0) as number[];
@@ -461,8 +495,8 @@ export const buildPlaceholderMap = (content: ResumeContent, noIcons = false, tem
         address: noIcons ? rawAddress : (addressIcon(rawAddress) || rawAddress),
         summary: summary ? `<span class="resume-summary-text">${sanitizeUserInput(summary)}</span>` : '',
         experiences: renderExperiences(experiences),
-        educations: renderEducations(educations),
-        skills: renderSkills(skills, templateHtml),
+        educations: renderEducations(educations, templateHtml),
+        skills: renderSkills(skills, templateHtml, content.skills_category_order),
         projects: renderProjects(projects),
         project: renderProjects(projects),
         certifications: renderCertifications(certifications),
@@ -724,10 +758,11 @@ const PREVIEW_FONT_MAP: Record<string, { family: string; importUrl?: string }> =
     'Latin Modern Roman': { family: '"Latin Modern Roman", "Times New Roman", serif' },
 };
 
-const getPreviewStyles = (selectedFont?: string): string => {
+const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string => {
     const fontConfig = selectedFont ? PREVIEW_FONT_MAP[selectedFont] : undefined;
     const fontFamily = selectedFont ? (fontConfig?.family || selectedFont) : null;
     const fontImport = fontConfig?.importUrl ? `@import url('${fontConfig.importUrl}');` : '';
+    const isTemplate165 = /\bt165\b/i.test(templateHtml ?? '');
 
     return `
         <style>
@@ -743,15 +778,15 @@ const getPreviewStyles = (selectedFont?: string): string => {
             * {
                 box-sizing: border-box;
             }
-            ${fontFamily ? `html,
+            ${fontFamily && !isTemplate165 ? `html,
             body,
             body *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
                 font-family: ${fontFamily} !important;
             }` : ''}
             body {
-                line-height: 1.4;
+                line-height: ${isTemplate165 ? '1.24' : '1.4'};
                 color: var(--cp-preview-text-color) !important;
-                font-size: var(--cp-preview-base-font-size) !important;
+                font-size: ${isTemplate165 ? '14.2px' : 'var(--cp-preview-base-font-size)'} !important;
                 margin: 0;
                 padding: 0;
             }
@@ -1080,64 +1115,103 @@ const getPreviewStyles = (selectedFont?: string): string => {
              * The body tag in the stored template HTML must have class="t165" for these rules.
              */
             body.t165 {
-                --cp-preview-base-font-size: 13px;
-                --cp-preview-item-heading-font-size: 13px;
-                --cp-preview-section-heading-font-size: 13px;
-                --cp-preview-main-headline-font-size: 22px;
+                --cp-preview-base-font-size: 14.2px;
+                --cp-preview-item-heading-font-size: 15px;
+                --cp-preview-section-heading-font-size: 15px;
+                --cp-preview-main-headline-font-size: 36px;
                 --cp-preview-text-color: #000;
-                line-height: 1.35 !important;
+                font-size: 14.2px !important;
+                line-height: 1.24 !important;
+                color: #000 !important;
+                background: #fff !important;
+                padding: 20px 34px 28px 34px !important;
+                max-width: 820px !important;
+                margin: 0 auto !important;
             }
             body.t165,
             body.t165 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
                 font-family: "PT Serif", Georgia, "Times New Roman", serif !important;
+            }
+            body.t165 .header {
+                text-align: center !important;
+                margin-bottom: 6px !important;
             }
             body.t165 h1,
             body.t165 .full-name,
             body.t165 .full_name,
             body.t165 .resume-name,
             body.t165 .candidate-name {
-                font-size: 22px !important;
+                font-size: 36px !important;
                 text-transform: uppercase !important;
                 font-weight: 700 !important;
-                letter-spacing: 1px !important;
-                margin: 0 !important;
+                letter-spacing: 0.8px !important;
+                line-height: 1.05 !important;
+                margin: 0 0 4px 0 !important;
             }
             body.t165 .headline {
-                font-size: 13px !important;
+                display: block !important;
+                font-size: 16px !important;
                 color: #555 !important;
-                margin: 2px 0 4px 0 !important;
+                margin-top: 4px !important;
                 font-style: italic !important;
             }
             body.t165 .contact {
-                font-size: 11px !important;
-                margin-top: 4px !important;
+                font-size: 12.6px !important;
+                margin-top: 2px !important;
                 display: flex !important;
                 justify-content: center !important;
-                gap: 8px !important;
+                align-items: center !important;
+                gap: 14px !important;
                 flex-wrap: wrap !important;
+                line-height: 1.15 !important;
+            }
+            body.t165 .contact-item {
+                white-space: nowrap !important;
+                font-size: 12.6px !important;
             }
             body.t165 section[data-section] {
-                margin-top: 8px !important;
+                margin-top: 10px !important;
             }
             body.t165 section[data-section] > h2 {
-                font-size: 13px !important;
+                font-size: 15px !important;
                 font-weight: 700 !important;
                 text-transform: uppercase !important;
-                border-bottom: 2.6px solid #000 !important;
-                padding-bottom: 2px !important;
+                letter-spacing: 0.2px !important;
+                border-bottom: 2.8px solid #000 !important;
+                padding-bottom: 1px !important;
                 margin: 0 0 6px 0 !important;
-                line-height: 1.3 !important;
+                line-height: 1 !important;
             }
             body.t165 .summary {
+                font-size: 15px !important;
+                line-height: 1.25 !important;
                 text-align: justify !important;
-                margin-bottom: 4px !important;
-                line-height: 1.35 !important;
             }
-            body.t165 .experience-item,
-            body.t165 .education-item,
-            body.t165 .project-item,
+            body.t165 .summary .resume-summary-text {
+                font-size: 15px !important;
+            }
+            body.t165 .experience-item {
+                margin-bottom: 8px !important;
+                page-break-inside: avoid !important;
+                position: relative !important;
+            }
+            body.t165 .education-item {
+                margin-bottom: 4px !important;
+                page-break-inside: avoid !important;
+                position: relative !important;
+            }
+            body.t165 .project-item {
+                margin-bottom: 8px !important;
+                page-break-inside: avoid !important;
+                position: relative !important;
+            }
             body.t165 .certification-item {
-                margin-bottom: 7px !important;
+                margin-bottom: 4px !important;
+                page-break-inside: avoid !important;
+                position: relative !important;
+            }
+            body.t165 .publication-item {
+                margin-bottom: 5px !important;
                 page-break-inside: avoid !important;
                 position: relative !important;
             }
@@ -1147,109 +1221,172 @@ const getPreviewStyles = (selectedFont?: string): string => {
             body.t165 .certification-header {
                 display: block !important;
             }
+            body.t165 .education-header {
+                font-size: 15px !important;
+                line-height: 1.2 !important;
+            }
+            body.t165 .education-header .field {
+                font-style: italic !important;
+                font-weight: 400 !important;
+            }
+            body.t165 .education-header .field::before {
+                content: ", " !important;
+            }
             body.t165 .experience-header strong,
             body.t165 .education-header strong,
             body.t165 .project-header strong,
             body.t165 .certification-header strong {
-                font-size: 13px !important;
+                font-size: 14px !important;
                 color: #000 !important;
                 font-weight: 700 !important;
+                line-height: 1.18 !important;
+            }
+            body.t165 .education-header strong,
+            body.t165 .project-header strong {
+                font-size: 15px !important;
             }
             body.t165 .company,
             body.t165 .institution,
             body.t165 .certification-issuer {
-                font-size: 12px !important;
+                font-size: 14px !important;
                 font-style: italic !important;
-                display: inline !important;
-                border-left: 1px solid #000 !important;
-                padding-left: 5px !important;
-                margin-left: 5px !important;
+                display: block !important;
+                border-left: none !important;
+                padding-left: 0 !important;
+                margin-left: 0 !important;
                 font-weight: 400 !important;
+                line-height: 1.12 !important;
                 color: #000 !important;
             }
-            body.t165 .experience-dates,
-            body.t165 .education-dates,
-            body.t165 .project-dates,
-            body.t165 .certification-dates {
-                position: absolute !important;
-                top: 0 !important;
-                right: 0 !important;
-                font-size: 11px !important;
+            body.t165 .education-location {
+                display: inline !important;
+                font-size: 15px !important;
+                font-weight: 700 !important;
+            }
+            body.t165 .education-gpa {
+                display: block !important;
+                font-size: 15px !important;
+                font-style: italic !important;
+                text-align: right !important;
+            }
+            body.t165 .institution {
+                font-size: 15px !important;
             }
             body.t165 .experience-dates,
             body.t165 .education-dates,
             body.t165 .project-dates {
+                position: static !important;
+                top: auto !important;
+                right: auto !important;
+                font-size: 14px !important;
+                text-align: right !important;
+                white-space: nowrap !important;
                 font-weight: 700 !important;
             }
             body.t165 .certification-dates {
+                position: absolute !important;
+                top: 0 !important;
+                right: 0 !important;
+                font-size: 14px !important;
                 font-weight: 400 !important;
+            }
+            body.t165 .project-dates {
+                font-size: 15px !important;
             }
             body.t165 .experience-description,
             body.t165 .education-description,
             body.t165 .project-description {
-                font-size: 12px !important;
+                font-size: 14px !important;
                 margin-top: 2px !important;
-                line-height: 1.35 !important;
+                line-height: 1.18 !important;
+            }
+            body.t165 .education-description,
+            body.t165 .project-description {
+                font-size: 15px !important;
+            }
+            body.t165 .project-description li {
+                font-size: 15px !important;
+            }
+            body.t165 .publication-header strong {
+                font-size: 14px !important;
+                font-style: italic !important;
+                font-weight: 400 !important;
             }
             body.t165 ul {
-                margin: 1px 0 !important;
-                padding-left: 14px !important;
+                margin: 2px 0 0 0 !important;
+                padding-left: 17px !important;
             }
             body.t165 li {
-                margin-bottom: 1px !important;
+                font-size: 14px !important;
+                line-height: 1.18 !important;
+                margin-bottom: 2px !important;
+                text-align: justify !important;
             }
-            body.t165 .skills-container {
-                line-height: 1.5 !important;
-            }
-            body.t165 .skill-tag {
-                display: inline-block !important;
-                padding: 1px 5px !important;
-                background: #f0f0f0 !important;
-                border-radius: 3px !important;
-                margin: 1px !important;
-                font-size: 11px !important;
+            body.t165 .skills-grid {
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important;
+                column-gap: 42px !important;
+                row-gap: 10px !important;
+                margin-top: 2px !important;
             }
             body.t165 .skill-category-group {
-                margin-bottom: 3px !important;
+                margin-bottom: 0 !important;
+                break-inside: avoid !important;
             }
             body.t165 .skill-category-inline {
-                display: block !important;
-                font-size: 12px !important;
-                line-height: 1.5 !important;
-            }
-            body.t165 .skill-category-title {
-                font-size: 12px !important;
-                font-weight: 700 !important;
-                margin-bottom: 3px !important;
-            }
-            body.t165 .skill-list {
-                display: flex !important;
-                flex-wrap: wrap !important;
-                gap: 3px !important;
-            }
-            body.t165 .skill-list.has-bars {
-                display: block !important;
-            }
-            body.t165 .skill-item {
-                display: flex !important;
+                display: grid !important;
+                grid-template-columns: auto 1fr !important;
                 align-items: center !important;
-                justify-content: space-between !important;
-                margin-bottom: 4px !important;
+                column-gap: 10px !important;
+                margin-bottom: 2px !important;
             }
-            body.t165 .skill-name {
-                font-size: 12px !important;
-                width: 45% !important;
+            body.t165 .skill-category-inline strong {
+                font-size: 15px !important;
+                font-weight: 700 !important;
+                line-height: 1 !important;
+                white-space: nowrap !important;
             }
             body.t165 .skill-bar-container {
-                background: #e5e7eb !important;
-                height: 5px !important;
-                width: 50% !important;
-                border-radius: 3px !important;
+                width: 100% !important;
+                height: 5.5px !important;
+                background: #d8d8d8 !important;
+                border-radius: 20px !important;
                 overflow: hidden !important;
+                position: relative !important;
+                margin-top: 1px !important;
             }
             body.t165 .skill-bar-fill {
-                background: #555 !important;
                 height: 100% !important;
+                background: #000 !important;
+                border-radius: 20px !important;
+            }
+            body.t165 .skill-list {
+                display: block !important;
+                width: 100% !important;
+                font-size: 15px !important;
+                line-height: 1.15 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                text-indent: 0 !important;
+                text-align: left !important;
+            }
+            body.t165 .skill-list * {
+                margin: 0 !important;
+                padding: 0 !important;
+                text-indent: 0 !important;
+            }
+            body.t165 .skill-list ul,
+            body.t165 .skill-list ol,
+            body.t165 .skill-list li {
+                margin: 0 !important;
+                padding: 0 !important;
+                list-style: none !important;
+            }
+            body.t165 .skill-tag {
+                display: none !important;
+            }
+            body.t165 .skill-item {
+                display: block !important;
             }
             /*
              * Template 167 (Full Stack Portfolio): compact Morgan Stanley-style sizing.
@@ -1470,7 +1607,8 @@ export function renderForDownload(
     console.log(`[renderForDownload] Effective section order: ${effectiveSectionOrder.join(', ')}`);
 
     // 1. Build placeholder map from resume content (identical to frontend)
-    const placeholderMap = buildPlaceholderMap(resumeData, templateHtml.includes('class="t167"'), templateHtml);
+    const showContactIcons = /\bt165\b/i.test(templateHtml ?? '');
+    const placeholderMap = buildPlaceholderMap(resumeData, !showContactIcons, templateHtml);
 
     // 2. Replace all placeholders
     let rendered = templateHtml;
@@ -1513,7 +1651,7 @@ export function renderForDownload(
                 placeholders: ['{{educations}}'],
                 buildHtml: () => {
                     if (!resumeData.educations || resumeData.educations.length === 0) return '';
-                    const inner = renderEducations(resumeData.educations);
+                    const inner = renderEducations(resumeData.educations, templateHtml);
                     return inner ? `<section data-section="educations"><h2>Education</h2>${inner}</section>` : '';
                 },
             },
@@ -1522,7 +1660,7 @@ export function renderForDownload(
                 placeholders: ['{{skills}}'],
                 buildHtml: () => {
                     if (!resumeData.skills || resumeData.skills.length === 0) return '';
-                    const inner = renderSkills(resumeData.skills, templateHtml);
+                    const inner = renderSkills(resumeData.skills, templateHtml, resumeData.skills_category_order);
                     return inner ? `<section data-section="skills"><h2>Skills</h2>${inner}</section>` : '';
                 },
             },
@@ -1671,7 +1809,7 @@ export function renderForDownload(
     rendered = reorderSectionsInHtml(rendered, effectiveSectionOrder);
 
     // 8. Inject preview styles (same styles the frontend uses)
-    const previewStyles = getPreviewStyles(font);
+    const previewStyles = getPreviewStyles(font, templateHtml);
 
     if (rendered.includes('</head>')) {
         rendered = rendered.replace('</head>', `${previewStyles}</head>`);

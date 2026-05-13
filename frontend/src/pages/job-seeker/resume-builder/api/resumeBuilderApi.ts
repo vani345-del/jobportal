@@ -102,6 +102,7 @@ export interface UpdateResumeDto {
     }>;
     template_id?: number;
     section_order?: string[];
+    skills_category_order?: string[];
 }
 
 
@@ -159,6 +160,7 @@ export interface Resume {
     updated_at: string;
         resume_origin?: 'system_placeholder' | 'user_builder' | 'user_upload' | 'ai_generated';
     section_order?: string | null;
+        skills_category_order?: string | null;
     user?: {
         first_name?: string;
         last_name?: string;

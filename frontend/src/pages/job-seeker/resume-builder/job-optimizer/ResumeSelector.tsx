@@ -48,6 +48,26 @@ const ResumeSelector: React.FC = () => {
     const [isLoadingPreview, setIsLoadingPreview] = useState(false);
     const [previewError, setPreviewError] = useState<string | null>(null);
 
+    const parseSkillsCategoryOrder = (value: unknown): string[] | undefined => {
+        if (!value) return undefined;
+        if (Array.isArray(value)) {
+            const cleaned = value.filter((item) => typeof item === 'string' && item.trim().length > 0) as string[];
+            return cleaned.length > 0 ? cleaned : undefined;
+        }
+        if (typeof value === 'string') {
+            try {
+                const parsed = JSON.parse(value);
+                if (Array.isArray(parsed)) {
+                    const cleaned = parsed.filter((item) => typeof item === 'string' && item.trim().length > 0) as string[];
+                    return cleaned.length > 0 ? cleaned : undefined;
+                }
+            } catch {
+                return undefined;
+            }
+        }
+        return undefined;
+    };
+
     // Navigation guard: Redirect if no job context
     useEffect(() => {
         if (!jobContext) {
@@ -143,6 +163,7 @@ const ResumeSelector: React.FC = () => {
             experiences: previewResume.experiences || [],
             educations: previewResume.educations || [],
             skills: previewResume.profile_skills?.map((s: any) => s.skill_name || s.name || '') || [],
+            skills_category_order: parseSkillsCategoryOrder((previewResume as any).skills_category_order),
             projects: previewResume.projects || [],
             certifications: previewResume.certifications || [],
             publications: (previewResume as any).publications?.map((pub: any) => ({

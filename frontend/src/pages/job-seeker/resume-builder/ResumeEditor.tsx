@@ -72,6 +72,7 @@ const initialContent: ResumeContent = {
     experiences: [],
     educations: [],
     skills: [],
+    skills_category_order: [],
     projects: [],
     certifications: [],
     publications: [],
@@ -598,6 +599,8 @@ export const ResumeEditor: React.FC = () => {
                     : resumeNameSource.slice(0, MAX_DOCUMENT_NAME_LENGTH);
 
                 setDefaultNameContext({ hasJobId, company: targetCompany });
+                const dbSkillsCategoryOrder = parseSectionOrderValue((r as any).skills_category_order);
+
                 const resumeContent: ResumeContent = {
                     personal_info: {
                         // Prefer resume-own columns; fall back to user profile only if resume column is empty
@@ -632,6 +635,7 @@ export const ResumeEditor: React.FC = () => {
                             rating: s.proficiency || undefined,
                         };
                     }) || [],
+                    skills_category_order: dbSkillsCategoryOrder || undefined,
                     projects: (resume.projects || []).map((proj: any) => ({
                         id: proj.id,
                         name: proj.title || '',
@@ -907,6 +911,7 @@ export const ResumeEditor: React.FC = () => {
             const resume = response.data.data;
             const user = (resume.user || {}) as any;
             const r = resume as any;
+            const dbSkillsCategoryOrder = parseSectionOrderValue((r as any).skills_category_order);
             const dbContent: ResumeContent = {
                 personal_info: {
                     // Prefer resume-own columns; fall back to user profile only if resume column is empty
@@ -941,6 +946,7 @@ export const ResumeEditor: React.FC = () => {
                         rating: s.proficiency || undefined,
                     };
                 }) || [],
+                skills_category_order: dbSkillsCategoryOrder || undefined,
                 projects: (resume.projects || []).map((proj: any) => ({
                     id: proj.id,
                     name: proj.title || '',

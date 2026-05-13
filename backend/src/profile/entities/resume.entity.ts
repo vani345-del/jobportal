@@ -124,6 +124,11 @@ export class Resume {
     @Column({ name: 'section_order', type: 'text', nullable: true })
     section_order: string | null;
 
+    // User-customized skills category order stored as a JSON array string (e.g. '["Frontend","Backend"]').
+    // NULL means no custom ordering — the renderer derives order from the skills list.
+    @Column({ name: 'skills_category_order', type: 'text', nullable: true })
+    skills_category_order: string | null;
+
     // Full ATS analysis report stored as JSON string. Optional.
     @Column({ name: 'ats_report', type: 'text', nullable: true })
     ats_report: string | null;

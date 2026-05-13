@@ -337,7 +337,7 @@ export class DownloadService {
             const hasSectionBorder = /section[^{]*\{[^}]*border-bottom/i.test(templateCss);
             const hasH2Border = /\bh2\b[^{]*\{[^}]*border-bottom/i.test(templateCss);
             const isT165 = document.body?.classList?.contains('t165');
-            const sectionRuleBorder = isT165 ? '2.6px solid #000' : '1px solid #333';
+            const sectionRuleBorder = isT165 ? '2.8px solid #000' : '1px solid #333';
 
             if (hasSectionBorder) {
                 // Template 166 style: bottom border on each section

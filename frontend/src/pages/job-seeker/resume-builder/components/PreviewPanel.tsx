@@ -82,26 +82,41 @@ const PDF_PARITY_CSS = `
     li { margin-bottom: 1px !important; }
 
     /* t165: restore classic enterprise spacing and borders */
+    body.t165 {
+        font-size: 14.2px !important;
+        line-height: 1.24 !important;
+        color: #000 !important;
+        background: #fff !important;
+        padding: 20px 34px 28px 34px !important;
+        max-width: 820px !important;
+        margin: 0 auto !important;
+    }
     body.t165 section[data-section] {
-        margin-top: 8px !important;
+        margin-top: 10px !important;
         padding-bottom: 0 !important;
     }
     body.t165 section[data-section] > h2 {
         margin-bottom: 6px !important;
-        padding-bottom: 2px !important;
-        border-bottom: 2.6px solid #000 !important;
+        padding-bottom: 1px !important;
+        border-bottom: 2.8px solid #000 !important;
+        letter-spacing: 0.2px !important;
     }
     body.t165 .experience-item,
+    body.t165 .project-item {
+        margin-bottom: 8px !important;
+    }
     body.t165 .education-item,
-    body.t165 .project-item,
     body.t165 .certification-item {
-        margin-bottom: 7px !important;
+        margin-bottom: 4px !important;
+    }
+    body.t165 .publication-item {
+        margin-bottom: 5px !important;
     }
     body.t165 .experience-header strong,
     body.t165 .education-header strong,
     body.t165 .project-header strong,
     body.t165 .certification-header strong {
-        font-size: 13px !important;
+        font-size: 14px !important;
     }
 
     /* t167: override PDF_PARITY_CSS h2 margin/padding so the border-bottom line is flush */
@@ -509,15 +524,20 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
             style.id = styleId;
             style.textContent = `
                 html, body {
+                    width: 100% !important;
+                    min-height: 100% !important;
                     margin: 0 !important;
                     padding: 0 !important;
                     background: #f3f1e4 !important;
                     overflow: hidden !important;
+                    display: flex !important;
+                    justify-content: center !important;
+                    align-items: flex-start !important;
                 }
                 .cp-resume-pages-root {
                     width: ${A4_WIDTH}px;
                     margin: 0 auto;
-                    padding: 16px 0 24px;
+                    padding: 0;
                     display: flex;
                     flex-direction: column;
                     gap: 24px;
@@ -942,6 +962,21 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
 
         const fallbackPageCount = applySinglePageOverflowSlicingFallback();
 
+        const cleanupEmptyTrailingPages = () => {
+            let lastPage = pagesRoot.lastElementChild as HTMLElement | null;
+            while (lastPage && pagesRoot.children.length > 1) {
+                const content = lastPage.querySelector('.cp-resume-page-content') as HTMLElement | null;
+                if (!content || content.childElementCount === 0 || content.textContent?.trim() === '') {
+                    pagesRoot.removeChild(lastPage);
+                    lastPage = pagesRoot.lastElementChild as HTMLElement | null;
+                    continue;
+                }
+                break;
+            }
+        };
+
+        cleanupEmptyTrailingPages();
+
         const pageCount = pagesRoot.querySelectorAll('.cp-resume-page').length;
         const firstPageContent = pagesRoot.querySelector('.cp-resume-page-content') as HTMLElement | null;
         const firstPageOverflow = firstPageContent
@@ -1030,11 +1065,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
         // specificity as the body.t167 override in getPreviewStyles (0,1,9) but appearing LATER
         // in source order so it wins for templates like 167 that lock in their own font via body.tNNN.
         const explicitFontOverride = hasSelectedFont
-            ? `body.t165,
-                body.t165 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
-                    font-family: ${fontFamily} !important;
-                }
-                body.t167,
+            ? `body.t167,
                 body.t167 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
                     font-family: ${fontFamily} !important;
                 }`
@@ -1670,7 +1701,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 display: 'flex',
                 justifyContent: 'center',
                 alignItems: 'flex-start',
-                padding: '32px',
+                padding: '12px 16px 16px',
                 backgroundColor: '#F3F1E4',
                 position: 'relative',
             }}>

@@ -330,4 +330,10 @@ export class UpdateResumeDto {
     @IsString({ each: true })
     @IsOptional()
     section_order?: string[];
+
+    @IsArray()
+    @IsString({ each: true })
+    @ArrayMaxSize(50)
+    @IsOptional()
+    skills_category_order?: string[];
 }

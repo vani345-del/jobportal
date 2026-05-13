@@ -77,6 +77,7 @@ export interface ResumeContent {
     experiences: Experience[];
     educations: Education[];
     skills: StructuredSkill[];
+    skills_category_order?: string[];
     projects: Project[];
     certifications: Certification[];
     publications: Publication[];
@@ -125,6 +126,7 @@ const initialContent: ResumeContent = {
     experiences: [],
     educations: [],
     skills: [],
+    skills_category_order: [],
     projects: [],
     certifications: [],
     publications: [],
@@ -333,6 +335,12 @@ const editorSlice = createSlice({
             } else {
                 state.content.skills = payload as StructuredSkill[];
             }
+            state.previewContent = state.content;
+            state.hasUnsavedChanges = true;
+            state.downloadBlocked = true;
+        },
+        setSkillsCategoryOrder: (state, action: PayloadAction<string[]>) => {
+            state.content.skills_category_order = action.payload;
             state.previewContent = state.content;
             state.hasUnsavedChanges = true;
             state.downloadBlocked = true;
@@ -575,6 +583,7 @@ export const {
     updateEducation,
     removeEducation,
     setSkills,
+    setSkillsCategoryOrder,
     addSkill,
     updateSkill,
     removeSkill,
@@ -622,6 +631,7 @@ export const selectSummary = (state: { resumeEditor: EditorState }) => state.res
 export const selectExperiences = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.experiences;
 export const selectEducations = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.educations;
 export const selectSkills = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.skills;
+export const selectSkillsCategoryOrder = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.skills_category_order || [];
 export const selectProjects = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.projects;
 export const selectCertifications = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.certifications;
 export const selectPublications = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.publications;

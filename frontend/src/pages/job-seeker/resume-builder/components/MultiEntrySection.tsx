@@ -7,6 +7,8 @@ import {
     selectEducations,
     setSkills,
     selectSkills,
+    setSkillsCategoryOrder,
+    selectSkillsCategoryOrder,
     setProjects,
     selectProjects,
     setCertifications,
@@ -761,6 +763,7 @@ const EntryForm: React.FC<EntryFormProps> = ({
 const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true }) => {
     const dispatch = useDispatch();
     const skills = useSelector(selectSkills);
+    const skillsCategoryOrder = useSelector(selectSkillsCategoryOrder);
     const templateId = useSelector((state: RootState) => state.resumeEditor.templateId);
     const { getToken } = useAuth();
     const DEFAULT_CATEGORY = 'Skills';
@@ -774,6 +777,13 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
     const [searchResults, setSearchResults] = useState<any[]>([]);
     const [showResults, setShowResults] = useState(false);
     const searchRef = React.useRef<HTMLDivElement>(null);
+    const [draggingCategory, setDraggingCategory] = useState<string | null>(null);
+    const [dragOverCategory, setDragOverCategory] = useState<string | null>(null);
+
+    const areArraysEqual = (a: string[], b: string[]): boolean => {
+        if (a.length !== b.length) return false;
+        return a.every((value, index) => value === b[index]);
+    };
 
     React.useEffect(() => {
         const run = async () => {
@@ -868,7 +878,7 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
     const handleCategoryRatingChange = (category: string, rating: number) => {
         const percentage = rating * 10;
         const nextSkills = skills.map((skill) => {
-            const cat = skill.category || DEFAULT_CATEGORY;
+            const cat = (skill.category || DEFAULT_CATEGORY).trim() || DEFAULT_CATEGORY;
             if (cat !== category) return skill;
             return { ...skill, rating: percentage };
         });
@@ -881,13 +891,52 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
     };
 
     const groupedSkills = skills.reduce((acc, skill, index) => {
-        const cat = skill.category || DEFAULT_CATEGORY;
+        const cat = (skill.category || DEFAULT_CATEGORY).trim() || DEFAULT_CATEGORY;
         if (!acc[cat]) acc[cat] = [];
         acc[cat].push({ skill, index });
         return acc;
     }, {} as Record<string, Array<{ skill: StructuredSkill; index: number }>>);
 
-    const existingCategories = Array.from(new Set(skills.map((s) => (s.category || DEFAULT_CATEGORY)).filter(Boolean)));
+    const derivedCategoryOrder = React.useMemo(() => {
+        const unique: string[] = [];
+        skills.forEach((skill) => {
+            const cat = (skill.category || DEFAULT_CATEGORY).trim() || DEFAULT_CATEGORY;
+            if (!unique.includes(cat)) {
+                unique.push(cat);
+            }
+        });
+        return unique;
+    }, [skills]);
+
+    const effectiveCategoryOrder = React.useMemo(() => {
+        if (!skillsCategoryOrder || skillsCategoryOrder.length === 0) {
+            return derivedCategoryOrder;
+        }
+        const normalizedStored = Array.from(new Set(skillsCategoryOrder.map((cat) => cat.trim()).filter(Boolean)));
+        const filteredStored = normalizedStored.filter((cat) => derivedCategoryOrder.includes(cat));
+        const extras = derivedCategoryOrder.filter((cat) => !filteredStored.includes(cat));
+        return [...filteredStored, ...extras];
+    }, [derivedCategoryOrder, skillsCategoryOrder]);
+
+    React.useEffect(() => {
+        if (!skillsCategoryOrder || skillsCategoryOrder.length === 0) return;
+        if (!areArraysEqual(skillsCategoryOrder, effectiveCategoryOrder)) {
+            dispatch(setSkillsCategoryOrder(effectiveCategoryOrder));
+        }
+    }, [skillsCategoryOrder, effectiveCategoryOrder, dispatch]);
+
+    const handleCategoryReorder = (source: string, target: string) => {
+        if (!source || !target || source === target) return;
+        const nextOrder = [...effectiveCategoryOrder];
+        const sourceIndex = nextOrder.indexOf(source);
+        const targetIndex = nextOrder.indexOf(target);
+        if (sourceIndex === -1 || targetIndex === -1) return;
+        nextOrder.splice(sourceIndex, 1);
+        nextOrder.splice(targetIndex, 0, source);
+        dispatch(setSkillsCategoryOrder(nextOrder));
+    };
+
+    const existingCategories = derivedCategoryOrder;
 
     const chipStyle: React.CSSProperties = {
         display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px',
@@ -971,15 +1020,82 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
                 </p>
             ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                    {Object.entries(groupedSkills).map(([category, categorySkills]) => {
+                    {effectiveCategoryOrder.map((category) => {
+                        const categorySkills = groupedSkills[category];
+                        if (!categorySkills) return null;
                         const categoryRating = isTemplate165 ? getCategoryRating(categorySkills) : 0;
                         const categoryPercent = categoryRating * 10;
+                        const isDragging = draggingCategory === category;
+                        const isDragOver = dragOverCategory === category && draggingCategory !== category;
                         return (
-                        <div key={category}>
+                        <div
+                            key={category}
+                            onDragOver={(e) => {
+                                e.preventDefault();
+                                e.dataTransfer.dropEffect = 'move';
+                                if (dragOverCategory !== category) setDragOverCategory(category);
+                            }}
+                            onDragEnter={(e) => {
+                                e.preventDefault();
+                                setDragOverCategory(category);
+                            }}
+                            onDragLeave={(e) => {
+                                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                                    setDragOverCategory(null);
+                                }
+                            }}
+                            onDrop={(e) => {
+                                e.preventDefault();
+                                if (draggingCategory && draggingCategory !== category) {
+                                    handleCategoryReorder(draggingCategory, category);
+                                }
+                                setDraggingCategory(null);
+                                setDragOverCategory(null);
+                            }}
+                            style={{
+                                border: isDragOver ? '2px dashed #10B981' : '2px dashed transparent',
+                                borderRadius: '12px',
+                                padding: '8px 10px',
+                                background: isDragOver ? 'rgba(16,185,129,0.04)' : 'transparent',
+                                transition: 'border-color 0.15s ease, background 0.15s ease',
+                                opacity: isDragging ? 0.55 : 1,
+                            }}
+                        >
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '8px' }}>
-                                <span style={{ fontSize: '12px', fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                    {category === DEFAULT_CATEGORY ? 'General Skills' : category}
-                                </span>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <span
+                                        draggable
+                                        onDragStart={(e) => {
+                                            e.dataTransfer.effectAllowed = 'move';
+                                            e.dataTransfer.setData('text/plain', category);
+                                            setDraggingCategory(category);
+                                        }}
+                                        onDragEnd={() => {
+                                            setDraggingCategory(null);
+                                            setDragOverCategory(null);
+                                        }}
+                                        title="Drag to reorder categories"
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            color: '#9ca3af',
+                                            cursor: 'grab',
+                                            userSelect: 'none',
+                                        }}
+                                    >
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                            <circle cx="9" cy="5" r="1"></circle>
+                                            <circle cx="9" cy="12" r="1"></circle>
+                                            <circle cx="9" cy="19" r="1"></circle>
+                                            <circle cx="15" cy="5" r="1"></circle>
+                                            <circle cx="15" cy="12" r="1"></circle>
+                                            <circle cx="15" cy="19" r="1"></circle>
+                                        </svg>
+                                    </span>
+                                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                        {category === DEFAULT_CATEGORY ? 'General Skills' : category}
+                                    </span>
+                                </div>
                                 {isTemplate165 && (
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: '180px' }}>
                                         <input
