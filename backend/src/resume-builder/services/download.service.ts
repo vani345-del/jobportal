@@ -337,7 +337,7 @@ export class DownloadService {
             const hasSectionBorder = /section[^{]*\{[^}]*border-bottom/i.test(templateCss);
             const hasH2Border = /\bh2\b[^{]*\{[^}]*border-bottom/i.test(templateCss);
             const isT165 = document.body?.classList?.contains('t165');
-            const sectionRuleBorder = isT165 ? '2.8px solid #000' : '1px solid #333';
+            const sectionRuleBorder = isT165 ? '1.5px solid #000' : '1px solid #333';
 
             if (hasSectionBorder) {
                 // Template 166 style: bottom border on each section
@@ -397,6 +397,8 @@ export class DownloadService {
     private wrapForDownload(html: string, format: 'pdf' | 'docx', font?: string): string {
         const hasFullDoc = /<html/i.test(html) && /<body/i.test(html);
         const isDocx = format === 'docx';
+        const isT165 = /class=["'][^"']*\bt165\b[^"']*["']/i.test(html)
+            || /body\.t165\b/i.test(html);
 
         const fontConfig = font ? this.fontMap[font] : undefined;
         const fontFamily = font ? (fontConfig?.family || `'${font}', sans-serif`) : null;
@@ -515,11 +517,46 @@ export class DownloadService {
                 orphans: 3; 
                 widows: 3; 
             }
+            /* t165: restore template spacing after parity reset */
+            body.t165 {
+                font-size: 13px !important;
+                line-height: 1.38 !important;
+                width: 794px !important;
+                max-width: 794px !important;
+                padding: 20px 36px 28px 36px !important;
+                margin: 0 auto !important;
+            }
+            body.t165 section,
+            body.t165 [data-section] {
+                margin-top: 8px !important;
+                margin-bottom: 0 !important;
+                padding-bottom: 0 !important;
+                padding-top: 0 !important;
+            }
+            body.t165 section:first-of-type,
+            body.t165 [data-section]:first-of-type {
+                margin-top: 8px !important;
+            }
+            body.t165 h2,
+            body.t165 section[data-section] > h2 {
+                margin-bottom: 4px !important;
+                padding-bottom: 0 !important;
+                border-bottom-width: 1.5px !important;
+            }
+            @media print {
+                body.t165 {
+                    width: auto !important;
+                    max-width: none !important;
+                    padding: 0 !important;
+                    margin: 0 !important;
+                }
+            }
         `;
 
+        const pageMargin = isT165 ? '10mm' : '10mm';
         const pdfOnlyCss = !isDocx ? `
             ${baseParityCss}
-            @page { size: A4; margin: 10mm; }
+            @page { size: A4; margin: ${pageMargin}; }
             /* Print media rules */
             @media print {
                 html, body { 
@@ -661,6 +698,10 @@ export class DownloadService {
         try {
             this.logger.log(`Generating PDF: ${filename}`);
 
+            const isT165 = /class=["'][^"']*\bt165\b[^"']*["']/i.test(html)
+                || /body\.t165\b/i.test(html);
+            const enablePdfDebug = process.env.RESUME_PDF_DEBUG === 'true';
+            const pageMargin = isT165 ? '10mm' : '10mm';
             const wrappedHTML = this.wrapForDownload(html, 'pdf', font);
 
             const launchOptions: puppeteer.PuppeteerLaunchOptions = {
@@ -703,6 +744,43 @@ export class DownloadService {
 
             await new Promise(resolve => setTimeout(resolve, 500));
 
+            if (enablePdfDebug) {
+                const layoutInfo = await page.evaluate(() => {
+                    const body = document.body;
+                    const docEl = document.documentElement;
+                    const cs = body ? window.getComputedStyle(body) : null;
+                    const innerHeight = window.innerHeight || 0;
+                    const scrollHeight = body?.scrollHeight || 0;
+                    const estimatedPages = innerHeight > 0
+                        ? Math.max(1, Math.ceil(scrollHeight / innerHeight))
+                        : null;
+                    return {
+                        bodyClass: body?.className || '',
+                        bodyWidth: cs?.width || null,
+                        bodyPadding: cs
+                            ? `${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft}`
+                            : null,
+                        bodyMargin: cs
+                            ? `${cs.marginTop} ${cs.marginRight} ${cs.marginBottom} ${cs.marginLeft}`
+                            : null,
+                        fontSize: cs?.fontSize || null,
+                        lineHeight: cs?.lineHeight || null,
+                        docClient: { width: docEl.clientWidth, height: docEl.clientHeight },
+                        bodyScroll: { width: body?.scrollWidth || 0, height: scrollHeight },
+                        viewport: { innerWidth: window.innerWidth, innerHeight, dpr: window.devicePixelRatio },
+                        estimatedPages,
+                        sectionCount: document.querySelectorAll('section[data-section]').length,
+                    };
+                });
+                const pdfMargins = isT165
+                    ? { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' }
+                    : { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' };
+                this.logger.log(`[PDF DEBUG] t165=${isT165} htmlLength=${html.length}`);
+                this.logger.log(`[PDF DEBUG] pdfMargins=${JSON.stringify(pdfMargins)}`);
+                this.logger.log(`[PDF DEBUG] pageMargin=${pageMargin}`);
+                this.logger.log(`[PDF DEBUG] layout=${JSON.stringify(layoutInfo)}`);
+            }
+
             // DISABLED: Aggressive JavaScript pagination that causes poor page breaks
             // Let CSS page-break rules handle pagination naturally for better results
             // The browser's native pagination with CSS rules produces better, more compact PDFs
@@ -712,7 +790,9 @@ export class DownloadService {
             const pdf = await page.pdf({
                 format: 'A4',
                 printBackground: true,
-                margin: { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' },
+                margin: isT165
+                    ? { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' }
+                    : { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' },
                 timeout: 30000,
             });
 

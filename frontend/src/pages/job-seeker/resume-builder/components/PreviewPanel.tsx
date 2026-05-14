@@ -83,40 +83,43 @@ const PDF_PARITY_CSS = `
 
     /* t165: restore classic enterprise spacing and borders */
     body.t165 {
-        font-size: 14.2px !important;
-        line-height: 1.24 !important;
+        font-size: 13px !important;
+        line-height: 1.38 !important;
         color: #000 !important;
         background: #fff !important;
-        padding: 20px 34px 28px 34px !important;
-        max-width: 820px !important;
+        padding: 20px 36px 28px 36px !important;
+        width: 794px !important;
+        max-width: 794px !important;
         margin: 0 auto !important;
     }
     body.t165 section[data-section] {
-        margin-top: 10px !important;
+        margin-top: 8px !important;
         padding-bottom: 0 !important;
     }
     body.t165 section[data-section] > h2 {
-        margin-bottom: 6px !important;
-        padding-bottom: 1px !important;
-        border-bottom: 2.8px solid #000 !important;
-        letter-spacing: 0.2px !important;
+        margin-bottom: 4px !important;
+        padding-bottom: 0 !important;
+        border-bottom: 1.5px solid #000 !important;
+        letter-spacing: 0.3px !important;
     }
     body.t165 .experience-item,
     body.t165 .project-item {
         margin-bottom: 8px !important;
     }
-    body.t165 .education-item,
+    body.t165 .education-item {
+        margin-bottom: 5px !important;
+    }
     body.t165 .certification-item {
-        margin-bottom: 4px !important;
+        margin-bottom: 3px !important;
     }
     body.t165 .publication-item {
-        margin-bottom: 5px !important;
+        margin-bottom: 4px !important;
     }
     body.t165 .experience-header strong,
     body.t165 .education-header strong,
     body.t165 .project-header strong,
     body.t165 .certification-header strong {
-        font-size: 14px !important;
+        font-size: 13px !important;
     }
 
     /* t167: override PDF_PARITY_CSS h2 margin/padding so the border-bottom line is flush */
