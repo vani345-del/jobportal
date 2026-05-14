@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+﻿import { useMemo } from 'react';
 import DOMPurify from 'dompurify';
 import type { ResumeContent, Experience, Education, Project, Certification, Publication, StructuredSkill } from '../types';
 import { sampleResumesData, defaultSampleResumeData } from '../utils/sampleData';
@@ -47,7 +47,7 @@ const sanitizeUserInput = (input: unknown): string => {
 };
 
 /**
- * Converts sanitized text which may contain bullet points (lines starting with '•', '-', or '*')
+ * Converts sanitized text which may contain bullet points (lines starting with 'ΓÇó', '-', or '*')
  * into proper HTML unordered lists (<ul><li>...</li></ul>). Regular lines are separated by <br/>.
  */
 export const formatDescriptionToHtml = (text: unknown): string => {
@@ -62,7 +62,7 @@ export const formatDescriptionToHtml = (text: unknown): string => {
     lines.forEach(line => {
         const trimmed = line.trim();
         if (!trimmed) {
-            // Empty line
+            // Empty line: close any open list and add a single break
             if (inList) {
                 html += '</ul>\n';
                 inList = false;
@@ -71,15 +71,35 @@ export const formatDescriptionToHtml = (text: unknown): string => {
             return;
         }
 
-        // Check if line starts with a bullet character
-        const isBullet = /^[\u2022\-\*]\s+(.*)$/.exec(trimmed);
+        // If the line is only a bullet marker with no text (e.g. '•' or '-') skip it
+        if (/^[\u2022\-\*]\s*$/.test(trimmed)) {
+            if (inList) {
+                html += '</ul>\n';
+                inList = false;
+            }
+            return;
+        }
 
-        if (isBullet) {
+        // Check if line starts with a bullet character and capture text after it
+        const bulletMatch = /^[\u2022\-\*]\s+(.*)$/.exec(trimmed);
+        const isBullet = Boolean(bulletMatch);
+        const bulletText = bulletMatch ? bulletMatch[1].trim() : '';
+
+        // If bullet marker exists but there's no text after it, treat as an empty line (skip)
+        if (isBullet && !bulletText) {
+            if (inList) {
+                html += '</ul>\n';
+                inList = false;
+            }
+            return;
+        }
+
+        if (isBullet && bulletText) {
             if (!inList) {
                 html += '<ul class="description-list">\n';
                 inList = true;
             }
-            html += `  <li>${isBullet[1]}</li>\n`;
+            html += `  <li>${bulletText}</li>\n`;
         } else {
             if (inList) {
                 html += '</ul>\n';
@@ -137,11 +157,11 @@ const renderExperiences = (experiences: Experience[]): string => {
 /**
  * Renders the educations section as HTML.
  */
-const renderEducations = (educations: Education[], templateHtml?: string | null): string => {
+const renderEducations = (educations: Education[], templateHtml?: string | null, templateType?: string | number): string => {
     if (!educations || educations.length === 0) return '';
 
     return educations.map(edu => {
-        const isTemplate165 = /\bt165\b/i.test(templateHtml ?? '');
+        const isTemplate165 = (typeof templateType === 'number') ? Number(templateType) === 165 : /\bt165\b/i.test(templateHtml ?? '');
         const start = formatDate(edu.start_date);
         const end = formatDate(edu.end_date);
         const dateRange = start && end ? `${start} - ${end}` : start || end || '';
@@ -187,7 +207,7 @@ const renderEducations = (educations: Education[], templateHtml?: string | null)
  * For Template 165: Shows category with progress bar, then skills listed below
  * For other templates: Shows compact text format
  */
-const renderSkills = (skills: StructuredSkill[], templateHtml?: string, categoryOrder?: string[]): string => {
+const renderSkills = (skills: StructuredSkill[], templateHtml?: string, categoryOrder?: string[], templateType?: string | number): string => {
     if (!skills || skills.length === 0) return '';
 
     const ratingToLevel = (rating?: number): string | null => {
@@ -199,7 +219,7 @@ const renderSkills = (skills: StructuredSkill[], templateHtml?: string, category
     };
 
     // Check if this is template 165 (supports progress bars)
-    const isTemplate165 = /\bt165\b/i.test(templateHtml ?? '');
+    const isTemplate165 = (typeof templateType === 'number') ? Number(templateType) === 165 : /\bt165\b/i.test(templateHtml ?? '');
 
     // Group skills by category
     const categoryMap = new Map<string, StructuredSkill[]>();
@@ -290,8 +310,10 @@ const renderSkills = (skills: StructuredSkill[], templateHtml?: string, category
         const leftItems = htmlFragments.filter((_, i) => i % 2 === 0);
         const rightItems = htmlFragments.filter((_, i) => i % 2 === 1);
         return `
-            <div class="skills-col skills-col-left">${leftItems.join('\n')}</div>
-            <div class="skills-col skills-col-right">${rightItems.join('\n')}</div>
+            <div class="skills-grid">
+                <div class="skills-col skills-col-left">${leftItems.join('\n')}</div>
+                <div class="skills-col skills-col-right">${rightItems.join('\n')}</div>
+            </div>
         `;
     }
 
@@ -396,14 +418,10 @@ const PREVIEW_FONT_MAP: Record<string, { family: string; importUrl?: string }> =
     'Latin Modern Roman': { family: '"Latin Modern Roman", "Times New Roman", serif' },
 };
 
-const getPreviewStyles = (selectedFont?: string, templateType?: string): string => {
+const getPreviewStyles = (selectedFont?: string): string => {
     // Only apply font override if a font is explicitly selected (not empty string)
     const hasSelectedFont = selectedFont && selectedFont.trim().length > 0;
     const fontConfig = hasSelectedFont ? PREVIEW_FONT_MAP[selectedFont] : undefined;
-    // For 'professional' templates, default to Cambria serif when no font is explicitly chosen.
-    const defaultFontFamily = templateType === 'professional'
-        ? 'Cambria, "Times New Roman", Georgia, serif'
-        : 'Arial, sans-serif';
     const fontFamily = hasSelectedFont ? (fontConfig?.family || selectedFont) : null;
     const fontImport = fontConfig?.importUrl ? `@import url('${fontConfig.importUrl}');` : '';
 
@@ -592,7 +610,6 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 color: var(--cp-preview-text-color) !important;
                 margin-bottom: 6px;
                 padding-bottom: 3px;
-                border-bottom: 1px solid #e5e7eb;
             }
             .skill-list {
                 display: flex;
@@ -740,14 +757,14 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
             body.t166 .education-location {
                 display: inline !important;
             }
-            /* t166: project-header strong — template has .project-header strong (0,1,1) which ties
+            /* t166: project-header strong ΓÇö template has .project-header strong (0,1,1) which ties
                with PDF_PARITY_CSS font-size: 13px !important (0,1,1) and loses by source order.
                body.t166 prefix gives (0,2,1) to beat PDF_PARITY_CSS unconditionally. */
             body.t166 .project-header strong {
                 font-size: 11.5pt !important;
                 font-weight: 700 !important;
             }
-            /* t166: publication-header strong — template uses .publication-item .publication-header strong
+            /* t166: publication-header strong ΓÇö template uses .publication-item .publication-header strong
                (0,2,1) which beats generic rules. Mirror here at same specificity so preview matches PDF. */
             body.t166 .publication-item .publication-header strong {
                 font-size: 11.5pt !important;
@@ -827,13 +844,12 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 font-weight: 700 !important;
                 text-transform: uppercase !important;
                 letter-spacing: 0.3px !important;
-                border-bottom: 1.2px solid #000 !important;
                 padding-bottom: 0 !important;
                 margin: 0 0 4px 0 !important;
                 line-height: 1.2 !important;
             }
             body.t165 .summary {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 line-height: 1.4 !important;
                 text-align: left !important;
             }
@@ -843,11 +859,11 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
             body.t165 [data-section="summary"] p,
             body.t165 [data-section="summary"] span,
             body.t165 [data-section="summary"] li {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 line-height: 1.4 !important;
             }
             body.t165 .summary .resume-summary-text {
-                font-size: 13px !important;
+                font-size: 16px !important;
             }
             body.t165 .experience-item {
                 margin-bottom: 8px !important;
@@ -889,7 +905,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
             body.t165 .education-header {
                 display: block !important;
                 grid-area: eduhead !important;
-                font-size: 13px !important;
+                font-size: 16px !important;
                 line-height: 1.38 !important;
             }
             body.t165 .institution {
@@ -911,7 +927,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
             body.t165 .experience-header strong,
             body.t165 .education-header strong,
             body.t165 .project-header strong {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 color: #000 !important;
                 font-weight: 700 !important;
                 line-height: 1.38 !important;
@@ -926,7 +942,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
             body.t165 .company,
             body.t165 .institution,
             body.t165 .certification-issuer {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 font-style: italic !important;
                 display: block !important;
                 border-left: none !important;
@@ -939,7 +955,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
             body.t165 .education-location {
                 display: block !important;
                 grid-area: eduloc !important;
-                font-size: 13px !important;
+                font-size: 16px !important;
                 font-weight: 700 !important;
                 text-align: right !important;
                 white-space: nowrap !important;
@@ -949,7 +965,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
             body.t165 .education-gpa {
                 display: block !important;
                 grid-area: edugpa !important;
-                font-size: 13px !important;
+                font-size: 16px !important;
                 font-style: italic !important;
                 font-weight: 400 !important;
                 text-align: right !important;
@@ -969,14 +985,14 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 position: static !important;
                 top: auto !important;
                 right: auto !important;
-                font-size: 13px !important;
+                font-size: 16px !important;
                 text-align: right !important;
                 white-space: nowrap !important;
                 font-weight: 700 !important;
                 line-height: 1.38 !important;
             }
             body.t165 .experience-location {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 font-weight: 700 !important;
                 text-align: right !important;
                 white-space: nowrap !important;
@@ -986,7 +1002,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 position: absolute !important;
                 top: 0 !important;
                 right: 0 !important;
-                font-size: 13px !important;
+                font-size: 16px !important;
                 font-weight: 400 !important;
             }
             body.t165 .certification-item {
@@ -1002,7 +1018,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
             body.t165 .education-description,
             body.t165 .project-description,
             body.t165 .certification-description {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 line-height: 1.38 !important;
             }
             body.t165 .experience-description {
@@ -1018,7 +1034,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 margin-top: 3px !important;
             }
             body.t165 .publication-header strong {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 font-style: italic !important;
                 font-weight: 400 !important;
             }
@@ -1027,7 +1043,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 padding-left: 16px !important;
             }
             body.t165 li {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 line-height: 1.4 !important;
                 margin-bottom: 2px !important;
                 text-align: left !important;
@@ -1040,8 +1056,20 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 align-items: start !important;
             }
             body.t165 .skills-col {
-                display: flex !important;
-                flex-direction: column !important;
+                display: inline-block !important;
+                vertical-align: top !important;
+                width: calc(50% - 21px) !important;
+                box-sizing: border-box !important;
+            }
+            body.t165 .skills-col-left {
+                padding-right: 0 !important;
+            }
+            body.t165 .skills-col-right {
+                padding-left: 0 !important;
+                margin-left: 0 !important;
+            }
+            body.t165 .skills-col > * {
+                display: block !important;
             }
             body.t165 .skill-category-group {
                 margin-bottom: 8px !important;
@@ -1056,7 +1084,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 margin-bottom: 2px !important;
             }
             body.t165 .skill-category-inline strong {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 font-weight: 700 !important;
                 line-height: 1 !important;
                 white-space: nowrap !important;
@@ -1076,9 +1104,11 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 border-radius: 20px !important;
             }
             body.t165 .skill-list {
-                display: block !important;
+                display: flex !important;
+                flex-wrap: wrap !important;
+                gap: 6px !important;
                 width: 100% !important;
-                font-size: 13px !important;
+                font-size: 16px !important;
                 line-height: 1.3 !important;
                 margin: 0 !important;
                 padding: 0 !important;
@@ -1099,7 +1129,9 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 display: none !important;
             }
             body.t165 .skill-item {
-                display: block !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                gap: 6px !important;
             }
             /*
              * Template 167: Computer Modern / LaTeX-style academic template.
@@ -1107,10 +1139,10 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
              * otherwise clobber the template's own CSS (font sizes, line-heights, colors,
              * border on section h2, flex layout on item headers, etc.).
              * The body tag in the stored template HTML must have class="t167" for these rules
-             * to fire — see update_t167.ts for the DB migration that adds that class.
+             * to fire ΓÇö see update_t167.ts for the DB migration that adds that class.
              */
 
-            /* ── CSS variable overrides: everything that uses var(...) picks up t167 values ── */
+            /* ΓöÇΓöÇ CSS variable overrides: everything that uses var(...) picks up t167 values ΓöÇΓöÇ */
             body.t167 {
                 --cp-preview-base-font-size: 9pt;
                 --cp-preview-item-heading-font-size: 9pt;
@@ -1120,15 +1152,15 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 line-height: 1.2 !important;
             }
 
-            /* ── Font family: restore Computer Modern (beats generic body *:not()^8 override from
+            /* ΓöÇΓöÇ Font family: restore Computer Modern (beats generic body *:not()^8 override from
                fontOverrideStyles in PreviewPanel + getPreviewStyles; body.t167 *:not()^8 = 0,1,9
-               vs body *:not()^8 = 0,0,9 so this wins regardless of injection order) ── */
+               vs body *:not()^8 = 0,0,9 so this wins regardless of injection order) ΓöÇΓöÇ */
             body.t167,
             body.t167 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
                 font-family: "Computer Modern Serif", "CMU Serif", Georgia, "Times New Roman", serif !important;
             }
 
-            /* ── h1 (candidate full name) ── */
+            /* ΓöÇΓöÇ h1 (candidate full name) ΓöÇΓöÇ */
             body.t167 h1,
             body.t167 .full-name,
             body.t167 .full_name,
@@ -1140,27 +1172,26 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 margin-top: 0 !important;
             }
 
-            /* ── Headline / title row below name ── */
+            /* ΓöÇΓöÇ Headline / title row below name ΓöÇΓöÇ */
             body.t167 .header .title {
                 font-size: 10pt !important;
                 line-height: 1 !important;
             }
 
-            /* ── Section h2: restore 11pt, flush border, correct spacing ── */
-            body.t166 section[data-section] > h2,
-            body.t167 section[data-section] > h2 {
+            /* ΓöÇΓöÇ Section h2: restore 11pt, flush border, correct spacing ΓöÇΓöÇ */
+            body.t167 section[data-section] > h2,
+            body.t166 section[data-section] > h2 {
                 font-size: 11pt !important;
                 line-height: 1.2 !important;
-                border-bottom: 0.5pt solid #000 !important;
                 padding-bottom: 0 !important;
                 margin-bottom: 8pt !important;
                 letter-spacing: -0.03em !important;
             }
 
-            /* ── Section spacing ── */
+            /* ΓöÇΓöÇ Section spacing ΓöÇΓöÇ */
             body.t167 section[data-section] { margin-top: 12pt !important; }
 
-            /* ── Summary: restore compact line-height (preview forces 1.5) ── */
+            /* ΓöÇΓöÇ Summary: restore compact line-height (preview forces 1.5) ΓöÇΓöÇ */
             body.t167 .resume-summary-text,
             body.t167 [data-section="summary"] p,
             body.t167 [data-section="summary"] li,
@@ -1168,12 +1199,12 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 line-height: 1.2 !important;
             }
 
-            /* ── Skills: restore compact line-height (preview forces 1.6) ── */
+            /* ΓöÇΓöÇ Skills: restore compact line-height (preview forces 1.6) ΓöÇΓöÇ */
             body.t167 .skill-category-inline {
                 line-height: 1.2 !important;
             }
 
-            /* ── Item-header layout: restore block display so CSS grid + ::before pipe works ── */
+            /* ΓöÇΓöÇ Item-header layout: restore block display so CSS grid + ::before pipe works ΓöÇΓöÇ */
             body.t167 .experience-header,
             body.t167 .education-header,
             body.t167 .project-header,
@@ -1183,7 +1214,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 gap: 0 !important;
             }
 
-            /* ── Item inner headings at 9pt (hardcoded, beats PDF_PARITY_CSS 13px) ── */
+            /* ΓöÇΓöÇ Item inner headings at 9pt (hardcoded, beats PDF_PARITY_CSS 13px) ΓöÇΓöÇ */
             body.t167 .experience-header strong,
             body.t167 .education-header strong,
             body.t167 .project-header strong {
@@ -1191,14 +1222,14 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 font-weight: 700 !important;
             }
 
-            /* ── Company / institution / field: restore #000 (preview forces #555) ── */
+            /* ΓöÇΓöÇ Company / institution / field: restore #000 (preview forces #555) ΓöÇΓöÇ */
             body.t167 .company,
             body.t167 .institution,
             body.t167 .field {
                 color: #000 !important;
             }
 
-            /* ── Dates: restore #000 (preview forces #666) ── */
+            /* ΓöÇΓöÇ Dates: restore #000 (preview forces #666) ΓöÇΓöÇ */
             body.t167 .experience-dates,
             body.t167 .education-dates,
             body.t167 .project-dates,
@@ -1207,7 +1238,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 color: #000 !important;
             }
 
-            /* ── Item spacing: match template values ── */
+            /* ΓöÇΓöÇ Item spacing: match template values ΓöÇΓöÇ */
             body.t167 .experience-item,
             body.t167 .project-item {
                 margin-bottom: 5pt !important;
@@ -1220,7 +1251,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 margin-bottom: 2pt !important;
             }
 
-            /* ── Education GPA / location display ── */
+            /* ΓöÇΓöÇ Education GPA / location display ΓöÇΓöÇ */
             body.t167 .education-gpa {
                 display: block !important;
                 text-align: right !important;
@@ -1232,13 +1263,13 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 display: inline !important;
             }
 
-            /* ── Publication: non-bold italic title ── */
+            /* ΓöÇΓöÇ Publication: non-bold italic title ΓöÇΓöÇ */
             body.t167 .publication-item .publication-header strong {
                 font-weight: 400 !important;
                 font-style: italic !important;
             }
 
-            /* ── Preview-only padding: match PDF body padding so grid column widths are consistent ── */
+            /* ΓöÇΓöÇ Preview-only padding: match PDF body padding so grid column widths are consistent ΓöÇΓöÇ */
             body.t167 .cp-resume-page-content {
                 padding-left: 28px !important;
                 padding-right: 28px !important;
@@ -1298,6 +1329,7 @@ const buildPlaceholderMap = (
     content: ResumeContent,
     templateHtml?: string | null,
     noIcons = false,
+    templateType?: string | number,
 ): Record<string, string> => {
     const { personal_info, summary, experiences, educations, skills, skills_category_order, projects, certifications, publications } = content;
 
@@ -1327,8 +1359,8 @@ const buildPlaceholderMap = (
         address: noIcons ? rawAddress : (addressIcon(rawAddress) || rawAddress),
         summary: summary ? `<span class="resume-summary-text">${sanitizeUserInput(summary)}</span>` : '',
         experiences: renderExperiences(experiences),
-        educations: renderEducations(educations, templateHtml),
-        skills: renderSkills(skills, templateHtml ?? undefined, skills_category_order),
+        educations: renderEducations(educations, templateHtml, templateType),
+        skills: renderSkills(skills, templateHtml ?? undefined, skills_category_order, templateType),
         projects: renderProjects(projects),
         project: renderProjects(projects),
         certifications: renderCertifications(certifications),
@@ -1424,7 +1456,7 @@ const reorderSectionsInHtml = (html: string, sectionOrder: string[]): string => 
  * `allowedSections` is the user's effective section ordering, which is the
  * union of template-native sections AND any custom sections the user added
  * via the editor. We deliberately do NOT clamp against the template's
- * original section set — that would silently drop user-added customs.
+ * original section set ΓÇö that would silently drop user-added customs.
  * If `allowedSections` is empty (unknown / not yet derived), gate 1 is skipped.
  */
 const removeEmptySections = (
@@ -1470,7 +1502,7 @@ const removeEmptySections = (
                 .trim();
 
             if (!withoutHeading) {
-                return ''; // No content → remove entire section
+                return ''; // No content ΓåÆ remove entire section
             }
 
             return fullMatch;
@@ -1501,7 +1533,7 @@ export const useTemplateRenderer = (
     templateHtml: string | null,
     content: ResumeContent | null,
     selectedFont?: string,
-    templateType?: string,
+    templateType?: string | number,
     hiddenSections: string[] = [],
     sectionOrder: string[] = [],
 ): { renderedHtml: string } => {
@@ -1526,7 +1558,7 @@ export const useTemplateRenderer = (
         const templateSections = extractSectionOrderFromTemplate(templateHtml);
 
         // The user's effective section ordering. We deliberately do NOT clamp
-        // this against templateSections — the editor exposes a UI for adding
+        // this against templateSections ΓÇö the editor exposes a UI for adding
         // sections that aren't in the template ("custom sections"), and those
         // must survive into the rendered HTML. We only fall back to
         // templateSections when sectionOrder hasn't been hydrated yet (e.g.
@@ -1545,9 +1577,9 @@ export const useTemplateRenderer = (
             placeholderMap = { ...sampleData };
         } else {
             // Build placeholder map from user content
-            const showContactIcons = /\bt165\b/i.test(templateHtml ?? '');
+            const showContactIcons = (typeof templateType === 'number') ? Number(templateType) === 165 : /\bt165\b/i.test(templateHtml ?? '');
             const noIcons = !showContactIcons;
-            placeholderMap = buildPlaceholderMap(content, templateHtml, noIcons);
+            placeholderMap = buildPlaceholderMap(content, templateHtml, noIcons, templateType);
         }
 
         console.log('useTemplateRenderer - Placeholder map:', {
@@ -1581,7 +1613,7 @@ export const useTemplateRenderer = (
         //   1. Only inject if the section is in sectionOrder (user explicitly added it)
         //   2. Only inject if the section has non-empty content (user typed something)
         //   3. Inject at the correct position based on sectionOrder, not always at the end
-        // Builders for every section type the editor can manage — covers both
+        // Builders for every section type the editor can manage ΓÇö covers both
         // the case where a section already lives in the template (its placeholder
         // is replaced inline above) and the case where the user has added it as
         // a custom section (we synthesise a <section> block below). Each builder
@@ -1615,7 +1647,7 @@ export const useTemplateRenderer = (
                 placeholders: ['{{educations}}'],
                 buildHtml: () => {
                     if (!content?.educations || content.educations.length === 0) return '';
-                    const inner = renderEducations(content.educations, templateHtml);
+                    const inner = renderEducations(content.educations, templateHtml, templateType);
                     return inner ? `<section data-section="educations"><h2>Education</h2>${inner}</section>` : '';
                 },
             },
@@ -1624,7 +1656,7 @@ export const useTemplateRenderer = (
                 placeholders: ['{{skills}}'],
                 buildHtml: () => {
                     if (!content?.skills || content.skills.length === 0) return '';
-                    const inner = renderSkills(content.skills, templateHtml, content.skills_category_order);
+                    const inner = renderSkills(content.skills, templateHtml, content.skills_category_order, templateType);
                     return inner ? `<section data-section="skills"><h2>Skills</h2>${inner}</section>` : '';
                 },
             },
@@ -1722,7 +1754,7 @@ export const useTemplateRenderer = (
                     appendToBody(html);
                 }
             } else {
-                // No preceding section found — insert before the first <section> or before </body>
+                // No preceding section found ΓÇö insert before the first <section> or before </body>
                 const firstSectionIdx = rendered.search(/<section[\s>]/i);
                 if (firstSectionIdx !== -1) {
                     rendered = rendered.slice(0, firstSectionIdx) + html + rendered.slice(firstSectionIdx);
@@ -1746,30 +1778,28 @@ export const useTemplateRenderer = (
         // Replace multiple pipes with a single pipe
         rendered = rendered.replace(/(\s*\|\s*){2,}/g, ' | ');
 
-        // Clean up dangling bullet separators • left by empty fields
+        // Clean up dangling bullet separators ΓÇó left by empty fields
         // Replace multiple bullets with a single bullet
-        rendered = rendered.replace(/(\s*•\s*){2,}/g, ' • ');
+        rendered = rendered.replace(/(\s*ΓÇó\s*){2,}/g, ' ΓÇó ');
 
         // Clean up dangling <br> tags left by empty fields
         // Replace multiple <br> with a single <br>
         rendered = rendered.replace(/(<br\s*\/?>\s*){2,}/gi, '<br>');
 
-        // Remove trailing/leading separators in contact spans (| or • or <br>) at start/end of contact div
-        rendered = rendered.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*[|•]\s*/gi, '$1');
+        // Remove trailing/leading separators in contact spans (| or ΓÇó or <br>) at start/end of contact div
+        rendered = rendered.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*[|ΓÇó]\s*/gi, '$1');
         rendered = rendered.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*<br\s*\/?>\s*/gi, '$1');
 
-        rendered = rendered.replace(/\s*[|•]\s*(<\/div>)/gi, '$1');
+        rendered = rendered.replace(/\s*[|ΓÇó]\s*(<\/div>)/gi, '$1');
         rendered = rendered.replace(/\s*<br\s*\/?>\s*(<\/div>)/gi, '$1');
 
         // Aggressively remove stray bullets inside empty spans or between empty elements
-        rendered = rendered.replace(/>\s*[|•]\s*</g, '><');
-        rendered = rendered.replace(/>\s*[|•]\s*$/g, '>');
-        rendered = rendered.replace(/(<span[^>]*>)\s*[|•]\s*(<\/span>)/gi, '$1$2');
+        rendered = rendered.replace(/(<span[^>]*>)\s*[|ΓÇó]\s*(<\/span>)/gi, '$1$2');
 
         // Remove sections that are not part of the user's effective ordering,
         // that are explicitly hidden, or that are empty. We pass
         // effectiveSectionOrder (NOT templateSections) so user-added custom
-        // sections survive Gate 1 — they are in effectiveSectionOrder but not
+        // sections survive Gate 1 ΓÇö they are in effectiveSectionOrder but not
         // in templateSections. This aligns the preview exactly with what
         // renderForDownload() produces for the PDF/DOCX.
         rendered = removeEmptySections(rendered, hiddenSections, effectiveSectionOrder);
@@ -1778,15 +1808,54 @@ export const useTemplateRenderer = (
         rendered = reorderSectionsInHtml(rendered, effectiveSectionOrder);
 
         // Inject preview styles
-        const previewStyles = getPreviewStyles(selectedFont, templateType);
+        const previewStyles = getPreviewStyles(selectedFont);
 
-        // Insert styles into head if present, otherwise prepend
+        // Extract template's own <style> blocks so they can be re-injected after preview styles
+        // This ensures the template's CSS overrides generic preview CSS
+        const styleRegex = /<style[^>]*>([\s\S]*?)<\/style>/gi;
+        const templateStyles: string[] = [];
+        let match;
+        while ((match = styleRegex.exec(rendered)) !== null) {
+            templateStyles.push(match[0]);
+        }
+        // Remove template styles from document temporarily
+        rendered = rendered.replace(styleRegex, '');
+
+        // If caller passed templateType as a numeric templateId, ensure
+        // the rendered HTML's <body> has the appropriate template class
+        // (e.g. class="t165") so body-scoped preview rules apply.
+        if (typeof templateType === 'number' && Number(templateType) === 165) {
+            if (!/\bt165\b/i.test(rendered)) {
+                if (/<body[^>]*>/i.test(rendered)) {
+                    rendered = rendered.replace(/<body([^>]*)>/i, (_match, attrs) => {
+                        if (/class\s*=/.test(attrs)) {
+                            return `<body${attrs.replace(/class=(['"])(.*?)\1/, (_m, q, cls) => `class=${q}${cls} t165${q}`)}>`;
+                        }
+                        return `<body class=\"t165\"${attrs}>`;
+                    });
+                } else if (/\<html[^>]*>/i.test(rendered)) {
+                    rendered = rendered.replace(/<html([^>]*)>/i, `<html$1><body class=\"t165\">`);
+                    if (rendered.includes('</html>')) {
+                        rendered = rendered.replace('</html>', '</body></html>');
+                    } else {
+                        rendered = rendered + '</body>';
+                    }
+                } else {
+                    rendered = `<body class=\"t165\">${rendered}</body>`;
+                }
+            }
+        }
+
+        // Insert preview styles + template styles into head if present
         if (rendered.includes('</head>')) {
-            rendered = rendered.replace('</head>', `${previewStyles}</head>`);
+            const templateStylesBlock = templateStyles.length > 0 ? templateStyles.join('\n') : '';
+            rendered = rendered.replace('</head>', `${previewStyles}${templateStylesBlock}</head>`);
         } else if (rendered.includes('<body')) {
-            rendered = rendered.replace('<body', `${previewStyles}<body`);
+            const templateStylesBlock = templateStyles.length > 0 ? templateStyles.join('\n') : '';
+            rendered = rendered.replace('<body', `${previewStyles}${templateStylesBlock}<body`);
         } else {
-            rendered = previewStyles + rendered;
+            const templateStylesBlock = templateStyles.length > 0 ? templateStyles.join('\n') : '';
+            rendered = previewStyles + templateStylesBlock + rendered;
         }
 
         // Final sanitization with DOMPurify to ensure safety
@@ -1881,3 +1950,4 @@ export const useTemplateRenderer = (
 
     return { renderedHtml };
 };
+

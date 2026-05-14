@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState, useCallback } from 'react';
+﻿import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import type { RootState, AppDispatch } from '../../../../store';
@@ -36,16 +36,21 @@ import { resumeBuilderApi } from '../api/resumeBuilderApi';
 const A4_WIDTH = 794;
 const A4_HEIGHT = 1123;
 const MM_TO_PX = 96 / 25.4;
-const PAGE_MARGIN_MM = 10;
+const PAGE_MARGIN_MM = 12; // Increased from 10mm to give more clearance for bullets
 const PAGE_MARGIN_PX = Math.round(PAGE_MARGIN_MM * MM_TO_PX);
 const A4_CONTENT_HEIGHT = A4_HEIGHT - (PAGE_MARGIN_PX * 2);
 
 const PDF_PARITY_CSS = `
-    @page { size: A4; margin: 10mm; }
+    @page { size: A4; margin: 12mm; }
+    body, body * {
+        box-sizing: border-box !important;
+    }
     section, [data-section] {
         margin-top: 6px !important;
         margin-bottom: 0 !important;
         padding-bottom: 6px !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
     }
     h2, h3 {
         margin-top: 0 !important;
@@ -78,12 +83,13 @@ const PDF_PARITY_CSS = `
     .publication-description p {
         margin: 0 !important;
     }
-    ul, ol { margin: 1px 0 !important; }
-    li { margin-bottom: 1px !important; }
+    ul, ol { margin: 1px 0 !important; padding-left: 28px !important; list-style-position: outside !important; }
+    li { margin-bottom: 1px !important; margin-left: 0 !important; padding-left: 4px !important; }
+    .description-list { margin: 0 !important; padding-left: 28px !important; list-style-type: disc !important; }
 
     /* t165: restore classic enterprise spacing and borders */
     body.t165 {
-        font-size: 13px !important;
+        font-size: 16px !important;
         line-height: 1.38 !important;
         color: #000 !important;
         background: #fff !important;
@@ -99,7 +105,6 @@ const PDF_PARITY_CSS = `
     body.t165 section[data-section] > h2 {
         margin-bottom: 4px !important;
         padding-bottom: 0 !important;
-        border-bottom: 1.2px solid #000 !important;
         letter-spacing: 0.3px !important;
     }
     body.t165 .experience-item,
@@ -119,7 +124,7 @@ const PDF_PARITY_CSS = `
     body.t165 .education-header strong,
     body.t165 .project-header strong,
     body.t165 .certification-header strong {
-        font-size: 13px !important;
+        font-size: 16px !important;
     }
 
     /* t167: override PDF_PARITY_CSS h2 margin/padding so the border-bottom line is flush */
@@ -260,7 +265,7 @@ const TEMPLATE_DEFAULT_FONT_META: Record<number, { name: string; previewFamily: 
     167: {
         name: 'Computer Modern',
         previewFamily: '"Computer Modern Serif", "CMU Serif", Georgia, serif',
-        description: 'LaTeX-style academic serif — native font for this template',
+        description: 'LaTeX-style academic serif ΓÇö native font for this template',
     },
 };
 
@@ -269,7 +274,7 @@ const TEMPLATE_TYPE_DEFAULT_FONT_META: Record<string, { name: string; previewFam
     professional: {
         name: 'Cambria',
         previewFamily: 'Cambria, "Times New Roman", Georgia, serif',
-        description: 'Classic professional serif — native font for this template',
+        description: 'Classic professional serif ΓÇö native font for this template',
     },
 };
 
@@ -304,7 +309,7 @@ interface PreviewPanelProps {
     onUndo?: () => void;
     /** Redo handler */
     onRedo?: () => void;
-    /** Refresh preview handler — saves to DB, fetches, and updates previewContent */
+    /** Refresh preview handler ΓÇö saves to DB, fetches, and updates previewContent */
     onRefreshPreview?: () => void;
 }
 
@@ -387,7 +392,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
         templateHtml,
         content,
         selectedFont,
-        undefined,
+        templateId,
         hiddenSections,
         sectionOrder,
     );
@@ -833,8 +838,14 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 }
 
                 if (addedInChunk === 0 && cursor < bullets.length) {
-                    chunkList.appendChild(bullets[cursor].cloneNode(true));
-                    cursor += 1;
+                    // If no bullet fits in the current chunk, move to a fresh page
+                    // instead of forcing an overflowed list marker at the page boundary.
+                    target.removeChild(chunk);
+                    startNewPage();
+                    const continuation = buildSectionShell(sectionSource, false);
+                    currentPage.contentEl.appendChild(continuation.shell);
+                    target = continuation.itemTarget;
+                    continue;
                 }
 
                 if (isPageOverflowing()) {
@@ -979,6 +990,23 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
         };
 
         cleanupEmptyTrailingPages();
+
+        // Remove any empty list items or empty list containers that may have been
+        // introduced by slicing during pagination. This prevents stray bullets
+        // appearing at the top of continuation pages in the generated PDF.
+        // Only remove empty <li> elements
+        Array.from(pagesRoot.querySelectorAll('li')).forEach((li) => {
+            if (!li.textContent || li.textContent.trim() === '') {
+                li.parentElement?.removeChild(li);
+            }
+        });
+        // Only remove completely empty lists (no children at all, not even whitespace-only items)
+        Array.from(pagesRoot.querySelectorAll('ul, ol, .description-list')).forEach((list) => {
+            // Only remove if it has zero children (empty list after li cleanup)
+            if (list.children.length === 0) {
+                list.parentElement?.removeChild(list);
+            }
+        });
 
         const pageCount = pagesRoot.querySelectorAll('.cp-resume-page').length;
         const firstPageContent = pagesRoot.querySelector('.cp-resume-page-content') as HTMLElement | null;
@@ -1331,7 +1359,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                                 color: '#92400e',
                                 lineHeight: 1.4,
                             }}>
-                                ⚠️ Please fill at least <strong>90%</strong> of your resume before checking the ATS score. Currently at <strong>{completenessPercent}%</strong>.
+                                ΓÜá∩╕Å Please fill at least <strong>90%</strong> of your resume before checking the ATS score. Currently at <strong>{completenessPercent}%</strong>.
                             </div>
                         )}
                         <button style={{
@@ -1594,7 +1622,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                         </div>
 
                         <div style={{ padding: '14px 16px', overflowY: 'auto' }}>
-                            {/* ── Template Default option ── */}
+                            {/* ΓöÇΓöÇ Template Default option ΓöÇΓöÇ */}
                             <div style={{ fontSize: '13px', fontWeight: 700, color: '#111827', marginBottom: '8px' }}>Template Default</div>
                             <button
                                 type="button"
@@ -1618,7 +1646,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                                         <span style={{ fontSize: '11px', color: '#92400e', background: '#fef3c7', padding: '2px 8px', borderRadius: '999px', fontWeight: 600 }}>Default</span>
                                         {isUsingTemplateDefault && (
-                                            <span style={{ fontSize: '11px', color: '#d97706', fontWeight: 600 }}>✓ Active</span>
+                                            <span style={{ fontSize: '11px', color: '#d97706', fontWeight: 600 }}>Γ£ô Active</span>
                                         )}
                                     </div>
                                 </div>
@@ -1722,7 +1750,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                     flexShrink: 0,
                     position: 'relative',
                 }}>
-                    {/* Loading Spinner Overlay — covers only the resume card */}
+                    {/* Loading Spinner Overlay ΓÇö covers only the resume card */}
                     {isPreviewBusy && (
                         <div style={{
                             position: 'absolute',
@@ -1880,3 +1908,4 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
 };
 
 export default PreviewPanel;
+

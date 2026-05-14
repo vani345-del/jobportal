@@ -413,7 +413,7 @@ export async function seedResumeTemplates(dataSource: DataSource) {
 
   .t165 .certification-header strong {
     font-size: 13px;
-    font-weight: 400;
+    font-weight: 700;
   }
 
   .t165 .certification-issuer {
@@ -838,6 +838,350 @@ export async function seedResumeTemplates(dataSource: DataSource) {
 </body>
 </html>`.trim();
 
+    // ---------------------------------------------------------
+    // Template 4: Executive Elegance
+    // Section Order: Summary, Professional Experience, Education, Skills, Languages, Certifications
+    // Features: Serif display font (EB Garamond), elegant typography, right-aligned metadata
+    // ---------------------------------------------------------
+    const template4HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{full_name}} – Resume</title>
+  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Source+Sans+3:wght@300;400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --name-color:   #1a3a5c;
+      --accent:       #1a3a5c;
+      --text:         #1c1c1c;
+      --muted:        #444;
+      --rule:         #1a3a5c;
+      --font-body:    'Source Sans 3', sans-serif;
+      --font-display: 'EB Garamond', serif;
+      --page-w:       210mm;
+      --page-h:       297mm;
+      --pad-x:        18mm;
+      --pad-y:        14mm;
+    }
+
+    html, body {
+      background: #d0d0d0;
+      font-family: var(--font-body);
+      color: var(--text);
+      font-size: 9.2pt;
+      line-height: 1.45;
+    }
+
+    #resume {
+      width: var(--page-w);
+      min-height: var(--page-h);
+      margin: 24px auto;
+      background: #fff;
+      padding: var(--pad-y) var(--pad-x);
+      box-shadow: 0 4px 32px rgba(0,0,0,.18);
+    }
+
+    .r-header { text-align: center; margin-bottom: 10px; }
+    .r-name {
+      font-family: var(--font-display);
+      font-size: 28pt;
+      font-weight: 700;
+      color: var(--name-color);
+      letter-spacing: .5px;
+      line-height: 1.1;
+    }
+    .r-title {
+      font-family: var(--font-display);
+      font-size: 13pt;
+      font-style: italic;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .r-contact {
+      font-size: 8.4pt;
+      color: var(--muted);
+      margin-top: 5px;
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0 6px;
+    }
+    .r-contact span { white-space: nowrap; }
+    .r-contact .sep { color: #aaa; }
+
+    .r-section { margin-top: 9px; }
+    .r-section-title {
+      font-size: 9pt;
+      font-weight: 700;
+      letter-spacing: .6px;
+      text-transform: uppercase;
+      color: var(--accent);
+      border-bottom: 1.5px solid var(--rule);
+      padding-bottom: 2px;
+      margin-bottom: 6px;
+    }
+
+    .r-summary { font-size: 8.8pt; color: var(--text); }
+
+    .r-exp-item { margin-bottom: 7px; }
+    .r-exp-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 2px 8px;
+    }
+    .r-exp-left  { font-size: 8.8pt; }
+    .r-exp-company { font-weight: 700; }
+    .r-exp-role    { font-style: italic; color: var(--muted); }
+    .r-exp-right {
+      font-size: 8.4pt;
+      color: var(--muted);
+      white-space: nowrap;
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .r-exp-bullets {
+      margin-top: 3px;
+      padding-left: 14px;
+      list-style: disc;
+    }
+    .r-exp-bullets li { font-size: 8.6pt; margin-bottom: 2px; }
+
+    .r-edu-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 1px 8px;
+      margin-bottom: 3px;
+    }
+    .r-edu-left  { font-size: 8.8pt; }
+    .r-edu-degree { font-weight: 700; }
+    .r-edu-school { font-style: italic; color: var(--muted); }
+    .r-edu-right {
+      font-size: 8.4pt;
+      color: var(--muted);
+      white-space: nowrap;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .r-skills-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 2px 8px;
+    }
+    .r-skills-grid .skill-item {
+      font-size: 8.6pt;
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+    }
+    .r-skills-grid .skill-item::before { content: "•"; color: var(--accent); flex-shrink: 0; }
+
+    .r-lang-grid { display: flex; gap: 24px; flex-wrap: wrap; }
+    .r-lang-item { font-size: 8.8pt; }
+    .r-lang-name  { font-weight: 700; }
+    .r-lang-level { font-size: 8.2pt; color: var(--muted); }
+
+    .r-cert-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 3px 8px;
+    }
+    .r-cert-grid .cert-item {
+      font-size: 8.6pt;
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+    }
+    .r-cert-grid .cert-item::before { content: "•"; color: var(--accent); flex-shrink: 0; }
+
+    /* Shared-renderer output styles (experiences, educations, skills, certifications) */
+    .experience-item {
+      margin-bottom: 7px;
+      page-break-inside: avoid;
+    }
+    .experience-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 2px 8px;
+      font-size: 8.8pt;
+    }
+    .experience-header strong { font-weight: 700; }
+    .company {
+      font-weight: 700;
+      display: inline;
+    }
+    .experience-dates {
+      font-size: 8.4pt;
+      color: var(--muted);
+      white-space: nowrap;
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .experience-description {
+      font-size: 8.6pt;
+      margin-top: 3px;
+      line-height: 1.4;
+    }
+    .experience-description ul {
+      margin: 3px 0 0 0;
+      padding-left: 14px;
+      list-style: disc;
+    }
+    .experience-description li {
+      margin-bottom: 2px;
+      font-size: 8.6pt;
+    }
+
+    .education-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 1px 8px;
+      margin-bottom: 3px;
+      page-break-inside: avoid;
+      font-size: 8.8pt;
+    }
+    .education-header strong { font-weight: 700; }
+    .field {
+      font-style: italic;
+      color: var(--muted);
+    }
+    .institution {
+      font-style: italic;
+      color: var(--muted);
+      font-weight: 400;
+    }
+    .education-dates {
+      font-size: 8.4pt;
+      color: var(--muted);
+      white-space: nowrap;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .skill-category-group {
+      margin-bottom: 2px;
+      page-break-inside: avoid;
+    }
+    .skill-item {
+      font-size: 8.6pt;
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+    }
+    .skill-item::before {
+      content: "•";
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    .skill-list {
+      display: block;
+      font-size: 8.6pt;
+      line-height: 1.3;
+      margin: 0;
+      padding: 0;
+    }
+
+    .certification-item {
+      font-size: 8.6pt;
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+      margin-bottom: 3px;
+      page-break-inside: avoid;
+    }
+    .certification-item::before {
+      content: "•";
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    @media print {
+      html, body { background: none; }
+      #resume { margin: 0; box-shadow: none; width: 100%; min-height: 0; padding: var(--pad-y) var(--pad-x); }
+      .no-print { display: none !important; }
+    }
+
+    .controls {
+      width: var(--page-w);
+      margin: 0 auto 12px;
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+    .btn { padding: 7px 18px; border: none; border-radius: 4px; cursor: pointer; font-family: var(--font-body); font-size: 9pt; font-weight: 600; }
+    .btn-print { background: var(--accent); color: #fff; }
+    .btn-print:hover { background: #0f2a46; }
+  </style>
+</head>
+<body>
+
+<div class="controls no-print">
+  <button class="btn btn-print" onclick="window.print()">🖨 Print / Save PDF</button>
+</div>
+
+<div id="resume">
+
+  <!-- HEADER -->
+  <div class="r-header">
+    <div class="r-name">{{full_name}}</div>
+    <div class="r-title">{{headline}}</div>
+    <div class="r-contact">
+      <span>{{email}}</span>
+      <span class="sep"> | </span>
+      <span>{{phone}}</span>
+      <span class="sep"> | </span>
+      <span>{{address}}</span>
+      <span class="sep"> | </span>
+      <span>{{linkedin}}</span>
+    </div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div class="r-section">
+    <div class="r-section-title">Summary</div>
+    <div class="r-summary">{{summary}}</div>
+  </div>
+
+  <!-- EXPERIENCE -->
+  <div class="r-section">
+    <div class="r-section-title">Professional Experience</div>
+    {{experiences}}
+  </div>
+
+  <!-- EDUCATION -->
+  <div class="r-section">
+    <div class="r-section-title">Education</div>
+    {{educations}}
+  </div>
+
+  <!-- SKILLS -->
+  <div class="r-section">
+    <div class="r-section-title">Skills</div>
+    {{skills}}
+  </div>
+
+  <!-- CERTIFICATIONS -->
+  <div class="r-section">
+    <div class="r-section-title">Certifications</div>
+    {{certifications}}
+  </div>
+
+</div><!-- /#resume -->
+</body>
+
+</html>`.trim();
+
     const templates = [
       {
         name: 'Classic Enterprise',
@@ -856,20 +1200,40 @@ export async function seedResumeTemplates(dataSource: DataSource) {
         html: template3HTML,
         desc: 'Centered text, projects emphasized, narrative summary with subtle underlines.',
         type: 'professional'
+      },
+      {
+        name: 'Executive Elegance',
+        html: template4HTML,
+        desc: 'Elegant serif headers (EB Garamond), sophisticated typography, centered layout with right-aligned dates.',
+        type: 'executive'
       }
     ];
 
-    // Delete existing records to replace them entirely
-    console.log('🗑️  Deleting all existing resume templates...');
-    await queryRunner.query(
-      `DELETE FROM md.templates WHERE template_type_id = 1`
-    );
-
-    for (const t of templates) {
-      console.log(`  Creating new template: ${t.name}`);
+    // Insert only the new template (do not delete existing templates)
+    // This preserves existing template ids and avoids breaking foreign keys.
+    const newTemplateName = 'Executive Elegance';
+    const existing = await queryRunner.query(`SELECT id FROM md.templates WHERE template_name = $1 LIMIT 1`, [newTemplateName]);
+    if (!existing || existing.length === 0) {
+      console.log(`  Inserting new template: ${newTemplateName}`);
       await queryRunner.query(
-        `INSERT INTO md.templates (template_name, description, html_code, template_type, template_type_id, created_on, is_active) VALUES ($1, $2, $3, $4, 1, NOW(), true)`,
-        [t.name, t.desc, t.html, t.type]
+        `INSERT INTO md.templates (template_name, description, html_code, template_type, template_type_id, created_on) VALUES ($1, $2, $3, $4, 1, NOW())`,
+        [
+          'Executive Elegance',
+          'Elegant serif headers (EB Garamond), sophisticated typography, centered layout with right-aligned dates.',
+          template4HTML,
+          'executive',
+        ]
+      );
+    } else {
+      console.log(`  Template '${newTemplateName}' exists — updating HTML and metadata.`);
+      await queryRunner.query(
+        `UPDATE md.templates SET description = $1, html_code = $2, template_type = $3, updated_on = NOW() WHERE template_name = $4`,
+        [
+          'Elegant serif headers (EB Garamond), sophisticated typography, centered layout with right-aligned dates.',
+          template4HTML,
+          'executive',
+          newTemplateName,
+        ]
       );
     }
 

@@ -464,12 +464,20 @@ export class DownloadService {
             
             /* List spacing */
             ul, ol { 
-                margin: 2px 0 !important; 
-                padding-left: 18px !important;
+                margin: 1px 0 !important; 
+                padding-left: 28px !important; 
+                list-style-position: outside !important;
             }
             li { 
-                margin-bottom: 2px !important; 
+                margin-bottom: 1px !important; 
+                margin-left: 0 !important; 
+                padding-left: 4px !important; 
                 line-height: 1.4 !important;
+            }
+            .description-list { 
+                margin: 0 !important; 
+                padding-left: 28px !important; 
+                list-style-type: disc !important; 
             }
             
             /* Page break rules - LESS AGGRESSIVE for better flow */

@@ -32,6 +32,7 @@ import { CompanyReview } from '../schedulingjobs/jobs/entities/company-review.en
 import { CompanySalary } from '../company/entities/company-salary.entity';
 import { BenefitsSubmission } from '../company/entities/benefits-submission.entity';
 import { ResumeTemplate } from '../resume-builder/entities/resume-template.entity';
+import { seedResumeTemplates } from './seed-resume-templates';
 import { CoverLetter } from '../cover-letters/entities/cover-letter.entity';
 import { CoverLetterTemplate } from '../cover-letters/entities/cover-letter-template.entity';
 import { Job } from '../my-jobs/entities/job.entity';
@@ -291,6 +292,14 @@ async function seed() {
   }
 
   console.log('\n🎉 Seeding completed successfully!');
+
+  // Run resume templates seeder (does upsert for Executive Elegance)
+  try {
+    console.log('\n🗂️  Seeding resume templates...');
+    await seedResumeTemplates(AppDataSource as any);
+  } catch (err) {
+    console.error('❌ Error seeding resume templates:', err);
+  }
 
   await AppDataSource.destroy();
 }

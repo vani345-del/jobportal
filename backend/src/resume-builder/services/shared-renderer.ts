@@ -3,7 +3,7 @@
  *
  * This module ports the frontend `useTemplateRenderer` rendering logic to a
  * backend-compatible, standalone module.  It is the single source of truth for
- * "template + resume data → HTML" when generating downloads (PDF / DOCX).
+ * "template + resume data â†’ HTML" when generating downloads (PDF / DOCX).
  *
  * Key design decisions:
  *   - Every helper (escapeHtml, sanitizeUserInput, formatDescriptionToHtml,
@@ -20,7 +20,7 @@
 import * as DOMPurify from 'isomorphic-dompurify';
 import { JSDOM } from 'jsdom';
 
-// ─── Resume Data Types ──────────────────────────────────────────────────────
+// â”€â”€â”€ Resume Data Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // These mirror the frontend editor slice types so the shared renderer can
 // accept the same shape of data the frontend works with.
 
@@ -105,7 +105,7 @@ export interface ResumeContent {
     publications: Publication[];
 }
 
-// ─── Primitive Helpers (matching frontend exactly) ──────────────────────────
+// â”€â”€â”€ Primitive Helpers (matching frontend exactly) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const toSafeText = (value: unknown): string => {
     if (value === null || value === undefined) return '';
@@ -193,7 +193,7 @@ export const formatDate = (dateStr: unknown): string => {
     }
 };
 
-// ─── SVG Contact Icon Builders (matching frontend exactly) ──────────────────
+// â”€â”€â”€ SVG Contact Icon Builders (matching frontend exactly) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const withIcon = (svgPath: string, value: string, extraSvg?: string): string => {
     if (!value) return '';
@@ -232,7 +232,7 @@ export const addressIcon = (v: string) => withIcon(
     v
 );
 
-// ─── Section Renderers (matching frontend exactly) ──────────────────────────
+// â”€â”€â”€ Section Renderers (matching frontend exactly) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export const renderExperiences = (experiences: Experience[]): string => {
     if (!experiences || experiences.length === 0) return '';
@@ -479,7 +479,7 @@ export const renderPublications = (publications: Publication[]): string => {
     }).join('\n');
 };
 
-// ─── Placeholder Map Builder (matching frontend exactly) ────────────────────
+// â”€â”€â”€ Placeholder Map Builder (matching frontend exactly) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export const buildPlaceholderMap = (content: ResumeContent, noIcons = false, templateHtml?: string): Record<string, string> => {
     const { personal_info, summary, experiences, educations, skills, projects, certifications, publications } = content;
@@ -517,7 +517,7 @@ export const buildPlaceholderMap = (content: ResumeContent, noIcons = false, tem
     };
 };
 
-// ─── Section Reordering (using jsdom instead of browser DOMParser) ──────────
+// â”€â”€â”€ Section Reordering (using jsdom instead of browser DOMParser) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /**
  * Extract the section order from a template HTML string by scanning for
@@ -661,7 +661,7 @@ export const reorderSectionsInHtml = (html: string, sectionOrder: string[]): str
     }
 };
 
-// ─── Empty Section Removal (matching frontend exactly) ──────────────────────
+// â”€â”€â”€ Empty Section Removal (matching frontend exactly) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /**
  * Strip <section> blocks that should not render in the downloaded PDF/DOCX.
@@ -671,7 +671,7 @@ export const reorderSectionsInHtml = (html: string, sectionOrder: string[]): str
  *   2. Explicitly hidden          -> remove (user toggled it off)
  *   3. Empty content              -> remove (nothing to render anyway)
  *
- * `allowedSections` is the user's effective section ordering — the union of
+ * `allowedSections` is the user's effective section ordering â€” the union of
  * template-native sections AND any custom sections the user added via the
  * editor. We deliberately do NOT clamp against the template's original
  * section set: doing so would silently drop user-added customs from the
@@ -710,7 +710,7 @@ export const removeEmptySections = (html: string, hiddenSections: string[], allo
 
             // Gate 1: If the section is not in the user's effective section
             // order, remove it. Custom sections the user added via the editor
-            // ARE in allowedSections, so they survive this gate — only orphan
+            // ARE in allowedSections, so they survive this gate â€” only orphan
             // markup that the user has no intention of showing is dropped.
             if (sectionKey && allowedSections.length > 0 && !allowedSections.includes(sectionKey)) {
                 console.log(`[removeEmptySections] REMOVING section "${sectionKey}" - not in allowed sections`);
@@ -749,7 +749,7 @@ export const removeEmptySections = (html: string, hiddenSections: string[], allo
     return result;
 };
 
-// ─── Preview Styles (matching frontend exactly) ─────────────────────────────
+// â”€â”€â”€ Preview Styles (matching frontend exactly) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const PREVIEW_FONT_MAP: Record<string, { family: string; importUrl?: string }> = {
     'Liberation Sans': { family: '"Liberation Sans", Arial, sans-serif' },
@@ -1109,14 +1109,14 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             body.t166 .education-location {
                 display: inline !important;
             }
-            /* t166: project-header strong — template has .project-header strong (0,1,1) which ties
+            /* t166: project-header strong â€” template has .project-header strong (0,1,1) which ties
                with PDF_PARITY_CSS font-size: 13px !important (0,1,1) and loses by source order.
                body.t166 prefix gives (0,2,1) to beat PDF_PARITY_CSS unconditionally. */
             body.t166 .project-header strong {
                 font-size: 11.5pt !important;
                 font-weight: 700 !important;
             }
-            /* t166: publication-header strong — template uses .publication-item .publication-header strong
+            /* t166: publication-header strong â€” template uses .publication-item .publication-header strong
                (0,2,1) which beats generic rules. Mirror here so preview CSS matches PDF. */
             body.t166 .publication-item .publication-header strong {
                 font-size: 11.5pt !important;
@@ -1207,7 +1207,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 text-align: left !important;
             }
             body.t165 .summary .resume-summary-text {
-                font-size: 13px !important;
+                font-size: 16px !important;
             }
             body.t165 .experience-item {
                 margin-bottom: 8px !important;
@@ -1249,7 +1249,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             body.t165 .education-header {
                 display: block !important;
                 grid-area: eduhead !important;
-                font-size: 13px !important;
+                font-size: 16px !important;
                 line-height: 1.38 !important;
             }
             body.t165 .institution {
@@ -1271,7 +1271,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             body.t165 .experience-header strong,
             body.t165 .education-header strong,
             body.t165 .project-header strong {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 color: #000 !important;
                 font-weight: 700 !important;
                 line-height: 1.38 !important;
@@ -1286,7 +1286,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             body.t165 .company,
             body.t165 .institution,
             body.t165 .certification-issuer {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 font-style: italic !important;
                 display: block !important;
                 border-left: none !important;
@@ -1299,7 +1299,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             body.t165 .education-location {
                 display: block !important;
                 grid-area: eduloc !important;
-                font-size: 13px !important;
+                font-size: 16px !important;
                 font-weight: 700 !important;
                 text-align: right !important;
                 white-space: nowrap !important;
@@ -1309,7 +1309,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             body.t165 .education-gpa {
                 display: block !important;
                 grid-area: edugpa !important;
-                font-size: 13px !important;
+                font-size: 16px !important;
                 font-style: italic !important;
                 font-weight: 400 !important;
                 text-align: right !important;
@@ -1329,14 +1329,14 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 position: static !important;
                 top: auto !important;
                 right: auto !important;
-                font-size: 13px !important;
+                font-size: 16px !important;
                 text-align: right !important;
                 white-space: nowrap !important;
                 font-weight: 700 !important;
                 line-height: 1.38 !important;
             }
             body.t165 .experience-location {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 font-weight: 700 !important;
                 text-align: right !important;
                 white-space: nowrap !important;
@@ -1346,13 +1346,13 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 position: absolute !important;
                 top: 0 !important;
                 right: 0 !important;
-                font-size: 13px !important;
+                font-size: 16px !important;
                 font-weight: 400 !important;
             }
             body.t165 .experience-description,
             body.t165 .education-description,
             body.t165 .project-description {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 line-height: 1.38 !important;
             }
             body.t165 .experience-description {
@@ -1365,7 +1365,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 margin-top: 3px !important;
             }
             body.t165 .publication-header strong {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 font-style: italic !important;
                 font-weight: 400 !important;
             }
@@ -1374,7 +1374,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 padding-left: 16px !important;
             }
             body.t165 li {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 line-height: 1.4 !important;
                 margin-bottom: 2px !important;
                 text-align: left !important;
@@ -1403,7 +1403,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 margin-bottom: 2px !important;
             }
             body.t165 .skill-category-inline strong {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 font-weight: 700 !important;
                 line-height: 1 !important;
                 white-space: nowrap !important;
@@ -1425,7 +1425,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             body.t165 .skill-list {
                 display: block !important;
                 width: 100% !important;
-                font-size: 13px !important;
+                font-size: 16px !important;
                 line-height: 1.3 !important;
                 margin: 0 !important;
                 padding: 0 !important;
@@ -1455,10 +1455,10 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
              * otherwise clobber the template's own CSS (font sizes, line-heights, colors,
              * border on section h2, flex layout on item headers, etc.).
              * The body tag in the stored template HTML must have class="t167" for these rules
-             * to fire — see update_t167.ts for the DB migration that adds that class.
+             * to fire â€” see update_t167.ts for the DB migration that adds that class.
              */
 
-            /* ── CSS variable overrides: everything that uses var(...) picks up t167 values ── */
+            /* â”€â”€ CSS variable overrides: everything that uses var(...) picks up t167 values â”€â”€ */
             body.t167 {
                 --cp-preview-base-font-size: 9pt;
                 --cp-preview-item-heading-font-size: 9pt;
@@ -1468,13 +1468,13 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 line-height: 1.2 !important;
             }
 
-            /* ── Font family: restore Computer Modern ── */
+            /* â”€â”€ Font family: restore Computer Modern â”€â”€ */
             body.t167,
             body.t167 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
                 font-family: "Computer Modern Serif", "CMU Serif", Georgia, "Times New Roman", serif !important;
             }
 
-            /* ── h1 (candidate full name) ── */
+            /* â”€â”€ h1 (candidate full name) â”€â”€ */
             body.t167 h1,
             body.t167 .full-name,
             body.t167 .full_name,
@@ -1486,13 +1486,13 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 margin-top: 0 !important;
             }
 
-            /* ── Headline / title row below name ── */
+            /* â”€â”€ Headline / title row below name â”€â”€ */
             body.t167 .header .title {
                 font-size: 10pt !important;
                 line-height: 1 !important;
             }
 
-            /* ── Section h2: restore 11pt, flush border, correct spacing ── */
+            /* â”€â”€ Section h2: restore 11pt, flush border, correct spacing â”€â”€ */
             body.t166 section[data-section] > h2,
             body.t167 section[data-section] > h2 {
                 font-size: 11pt !important;
@@ -1503,10 +1503,10 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 letter-spacing: -0.03em !important;
             }
 
-            /* ── Section spacing ── */
+            /* â”€â”€ Section spacing â”€â”€ */
             body.t167 section[data-section] { margin-top: 12pt !important; }
 
-            /* ── Summary: restore compact line-height (preview forces 1.5) ── */
+            /* â”€â”€ Summary: restore compact line-height (preview forces 1.5) â”€â”€ */
             body.t167 .resume-summary-text,
             body.t167 [data-section="summary"] p,
             body.t167 [data-section="summary"] li,
@@ -1514,12 +1514,12 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 line-height: 1.2 !important;
             }
 
-            /* ── Skills: restore compact line-height (preview forces 1.6) ── */
+            /* â”€â”€ Skills: restore compact line-height (preview forces 1.6) â”€â”€ */
             body.t167 .skill-category-inline {
                 line-height: 1.2 !important;
             }
 
-            /* ── Item-header layout: restore block display so CSS grid + ::before pipe works ── */
+            /* â”€â”€ Item-header layout: restore block display so CSS grid + ::before pipe works â”€â”€ */
             body.t167 .experience-header,
             body.t167 .education-header,
             body.t167 .project-header,
@@ -1529,7 +1529,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 gap: 0 !important;
             }
 
-            /* ── Item inner headings at 9pt (hardcoded, beats PDF_PARITY_CSS 13px) ── */
+            /* â”€â”€ Item inner headings at 9pt (hardcoded, beats PDF_PARITY_CSS 13px) â”€â”€ */
             body.t167 .experience-header strong,
             body.t167 .education-header strong,
             body.t167 .project-header strong {
@@ -1537,14 +1537,14 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 font-weight: 700 !important;
             }
 
-            /* ── Company / institution / field: restore #000 (preview forces #555) ── */
+            /* â”€â”€ Company / institution / field: restore #000 (preview forces #555) â”€â”€ */
             body.t167 .company,
             body.t167 .institution,
             body.t167 .field {
                 color: #000 !important;
             }
 
-            /* ── Dates: restore #000 (preview forces #666) ── */
+            /* â”€â”€ Dates: restore #000 (preview forces #666) â”€â”€ */
             body.t167 .experience-dates,
             body.t167 .education-dates,
             body.t167 .project-dates,
@@ -1553,7 +1553,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 color: #000 !important;
             }
 
-            /* ── Item spacing: match template values ── */
+            /* â”€â”€ Item spacing: match template values â”€â”€ */
             body.t167 .experience-item,
             body.t167 .project-item {
                 margin-bottom: 5pt !important;
@@ -1566,7 +1566,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 margin-bottom: 2pt !important;
             }
 
-            /* ── Education GPA / location display ── */
+            /* â”€â”€ Education GPA / location display â”€â”€ */
             body.t167 .education-gpa {
                 display: block !important;
                 text-align: right !important;
@@ -1578,7 +1578,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 display: inline !important;
             }
 
-            /* ── Publication: non-bold italic title ── */
+            /* â”€â”€ Publication: non-bold italic title â”€â”€ */
             body.t167 .publication-item .publication-header strong {
                 font-weight: 400 !important;
                 font-style: italic !important;
@@ -1587,7 +1587,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
     `;
 };
 
-// ─── DOMPurify Allowlists (matching frontend exactly) ───────────────────────
+// â”€â”€â”€ DOMPurify Allowlists (matching frontend exactly) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const DOMPURIFY_CONFIG = {
     WHOLE_DOCUMENT: true,
@@ -1619,7 +1619,7 @@ const DOMPURIFY_CONFIG = {
     FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur'],
 };
 
-// ─── Main Entry Point ───────────────────────────────────────────────────────
+// â”€â”€â”€ Main Entry Point â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 /**
  * Render a resume for download (PDF / DOCX).
@@ -1655,7 +1655,7 @@ export function renderForDownload(
     console.log(`[renderForDownload] hiddenSections: ${hiddenSections.join(', ')}`);
 
     // The user's effective section ordering. We deliberately do NOT clamp
-    // this against templateSections — the editor exposes a UI for adding
+    // this against templateSections â€” the editor exposes a UI for adding
     // sections that aren't in the template ("custom sections"), and those
     // must survive into the rendered HTML. We only fall back to
     // templateSections when sectionOrder hasn't been provided (e.g. legacy
@@ -1763,7 +1763,7 @@ export function renderForDownload(
     //   4. Its builder produces non-empty HTML.
     //
     // The previous `inTemplateSections` requirement has been intentionally
-    // dropped — forbidding injection of sections not in templateSections
+    // dropped â€” forbidding injection of sections not in templateSections
     // defeated the editor's "Add optional sections" feature, since custom
     // sections are by definition not in templateSections. The frontend
     // useTemplateRenderer applies the same relaxed rule, so preview and
@@ -1841,23 +1841,23 @@ export function renderForDownload(
     rendered = rendered.replace(/<span[^>]*>\s*<\/span>/gi, '');
 
     rendered = rendered.replace(/(\s*\|\s*){2,}/g, ' | ');
-    rendered = rendered.replace(/(\s*•\s*){2,}/g, ' • ');
+    rendered = rendered.replace(/(\s*â€¢\s*){2,}/g, ' â€¢ ');
     rendered = rendered.replace(/(<br\s*\/?>\s*){2,}/gi, '<br>');
 
-    rendered = rendered.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*[|•]\s*/gi, '$1');
+    rendered = rendered.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*[|â€¢]\s*/gi, '$1');
     rendered = rendered.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*<br\s*\/?>\s*/gi, '$1');
 
-    rendered = rendered.replace(/\s*[|•]\s*(<\/div>)/gi, '$1');
+    rendered = rendered.replace(/\s*[|â€¢]\s*(<\/div>)/gi, '$1');
     rendered = rendered.replace(/\s*<br\s*\/?>\s*(<\/div>)/gi, '$1');
 
-    rendered = rendered.replace(/>\s*[|•]\s*</g, '><');
-    rendered = rendered.replace(/>\s*[|•]\s*$/g, '>');
-    rendered = rendered.replace(/(<span[^>]*>)\s*[|•]\s*(<\/span>)/gi, '$1$2');
+    rendered = rendered.replace(/>\s*[|â€¢]\s*</g, '><');
+    rendered = rendered.replace(/>\s*[|â€¢]\s*$/g, '>');
+    rendered = rendered.replace(/(<span[^>]*>)\s*[|â€¢]\s*(<\/span>)/gi, '$1$2');
 
     // 6. Remove sections that are not part of the user's effective ordering,
     // that are explicitly hidden, or that are empty. We pass
     // effectiveSectionOrder (NOT templateSections) so user-added custom
-    // sections survive Gate 1 — they are in effectiveSectionOrder but not
+    // sections survive Gate 1 â€” they are in effectiveSectionOrder but not
     // in templateSections. This keeps PDF/DOCX output byte-identical to the
     // live preview.
     console.log(`[DOWNLOAD DEBUG] Before removeEmptySections - effectiveSectionOrder: ${effectiveSectionOrder.join(', ')}`);
