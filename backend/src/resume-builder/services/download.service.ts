@@ -337,7 +337,7 @@ export class DownloadService {
             const hasSectionBorder = /section[^{]*\{[^}]*border-bottom/i.test(templateCss);
             const hasH2Border = /\bh2\b[^{]*\{[^}]*border-bottom/i.test(templateCss);
             const isT165 = document.body?.classList?.contains('t165');
-            const sectionRuleBorder = isT165 ? '1.5px solid #000' : '1px solid #333';
+            const sectionRuleBorder = isT165 ? '1.2px solid #000' : '1px solid #333';
 
             if (hasSectionBorder) {
                 // Template 166 style: bottom border on each section
@@ -541,7 +541,7 @@ export class DownloadService {
             body.t165 section[data-section] > h2 {
                 margin-bottom: 4px !important;
                 padding-bottom: 0 !important;
-                border-bottom-width: 1.5px !important;
+                border-bottom-width: 1.2px !important;
             }
             @media print {
                 body.t165 {
@@ -754,6 +754,18 @@ export class DownloadService {
                     const estimatedPages = innerHeight > 0
                         ? Math.max(1, Math.ceil(scrollHeight / innerHeight))
                         : null;
+                    const sample = (selector: string) => {
+                        const el = document.querySelector(selector) as HTMLElement | null;
+                        if (!el) return null;
+                        const st = window.getComputedStyle(el);
+                        return {
+                            selector,
+                            fontSize: st.fontSize,
+                            lineHeight: st.lineHeight,
+                            fontWeight: st.fontWeight,
+                            fontFamily: st.fontFamily,
+                        };
+                    };
                     return {
                         bodyClass: body?.className || '',
                         bodyWidth: cs?.width || null,
@@ -770,6 +782,21 @@ export class DownloadService {
                         viewport: { innerWidth: window.innerWidth, innerHeight, dpr: window.devicePixelRatio },
                         estimatedPages,
                         sectionCount: document.querySelectorAll('section[data-section]').length,
+                        fontSamples: {
+                            body: sample('body'),
+                            name: sample('.header h1'),
+                            contact: sample('.contact-item'),
+                            h2: sample('section[data-section] h2'),
+                            summary: sample('.summary'),
+                            educationTitle: sample('.education-header strong'),
+                            educationDates: sample('.education-location'),
+                            experienceTitle: sample('.experience-header strong'),
+                            projectTitle: sample('.project-header strong'),
+                            certificationTitle: sample('.certification-header strong'),
+                            publicationTitle: sample('.publication-header strong'),
+                            listItem: sample('li'),
+                            skillTitle: sample('.skill-category-inline strong'),
+                        },
                     };
                 });
                 const pdfMargins = isT165

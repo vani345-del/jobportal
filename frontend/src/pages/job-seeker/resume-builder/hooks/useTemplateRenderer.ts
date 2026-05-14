@@ -752,12 +752,12 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
              * The body tag in the stored template HTML must have class="t165" for these rules.
              */
             body.t165 {
-                --cp-preview-base-font-size: 13px;
-                --cp-preview-item-heading-font-size: 13px;
-                --cp-preview-section-heading-font-size: 13px;
-                --cp-preview-main-headline-font-size: 22px;
+                --cp-preview-base-font-size: 16px;
+                --cp-preview-item-heading-font-size: 16px;
+                --cp-preview-section-heading-font-size: 16px;
+                --cp-preview-main-headline-font-size: 30px;
                 --cp-preview-text-color: #000;
-                font-size: 13px !important;
+                font-size: 16px !important;
                 line-height: 1.38 !important;
                 color: #000 !important;
                 background: #fff !important;
@@ -779,7 +779,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
             body.t165 .full_name,
             body.t165 .resume-name,
             body.t165 .candidate-name {
-                font-size: 22px !important;
+                font-size: 30px !important;
                 text-transform: uppercase !important;
                 font-weight: 700 !important;
                 letter-spacing: 1px !important;
@@ -790,7 +790,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 display: none !important;
             }
             body.t165 .contact {
-                font-size: 11.5px !important;
+                font-size: 14px !important;
                 margin-top: 2px !important;
                 display: flex !important;
                 justify-content: center !important;
@@ -804,7 +804,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 align-items: center !important;
                 gap: 3px !important;
                 white-space: nowrap !important;
-                font-size: 11.5px !important;
+                font-size: 14px !important;
             }
             body.t165 section[data-section] {
                 margin-top: 8px !important;
@@ -815,19 +815,19 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 margin-top: 8px !important;
             }
             body.t165 section[data-section] > h2 {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 font-weight: 700 !important;
                 text-transform: uppercase !important;
                 letter-spacing: 0.3px !important;
-                border-bottom: 1.5px solid #000 !important;
+                border-bottom: 1.2px solid #000 !important;
                 padding-bottom: 0 !important;
                 margin: 0 0 4px 0 !important;
                 line-height: 1.2 !important;
             }
             body.t165 .summary {
-                font-size: 13px !important;
+                font-size: 16px !important;
                 line-height: 1.4 !important;
-                text-align: justify !important;
+                text-align: left !important;
             }
             body.t165 .summary .resume-summary-text {
                 font-size: 13px !important;
@@ -914,7 +914,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 line-height: 1.38 !important;
             }
             body.t165 .education-dates {
-                font-size: 12px !important;
+                font-size: 15px !important;
                 font-style: italic !important;
                 font-weight: 400 !important;
                 line-height: 1.38 !important;
@@ -973,7 +973,7 @@ const getPreviewStyles = (selectedFont?: string, templateType?: string): string 
                 font-size: 13px !important;
                 line-height: 1.4 !important;
                 margin-bottom: 2px !important;
-                text-align: justify !important;
+                text-align: left !important;
             }
             body.t165 .skills-grid {
                 display: grid !important;

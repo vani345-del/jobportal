@@ -99,7 +99,7 @@ const PDF_PARITY_CSS = `
     body.t165 section[data-section] > h2 {
         margin-bottom: 4px !important;
         padding-bottom: 0 !important;
-        border-bottom: 1.5px solid #000 !important;
+        border-bottom: 1.2px solid #000 !important;
         letter-spacing: 0.3px !important;
     }
     body.t165 .experience-item,
