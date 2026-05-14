@@ -75,6 +75,7 @@ export interface Certification {
     expiry_date: string;
     credential_id: string;
     credential_url: string;
+    description?: string;
 }
 
 export interface StructuredSkill {
@@ -398,6 +399,17 @@ export const renderSkills = (skills: StructuredSkill[], templateHtml?: string, c
         }
     }
 
+    if (isTemplate165) {
+        // Split into two explicit columns so items stack top-to-bottom independently,
+        // with no CSS height-balancing gap between them.
+        const leftItems = htmlFragments.filter((_, i) => i % 2 === 0);
+        const rightItems = htmlFragments.filter((_, i) => i % 2 === 1);
+        return `
+            <div class="skills-col skills-col-left">${leftItems.join('\n')}</div>
+            <div class="skills-col skills-col-right">${rightItems.join('\n')}</div>
+        `;
+    }
+
     return htmlFragments.join('\n');
 };
 
@@ -443,6 +455,7 @@ export const renderCertifications = (certifications: Certification[]): string =>
                 ${dateInfo ? `<div class="certification-dates">${sanitizeUserInput(dateInfo)}</div>` : ''}
                 ${cert.credential_id ? `<div class="credential-id">Credential ID: ${sanitizeUserInput(cert.credential_id)}</div>` : ''}
                 ${cert.credential_url ? `<a href="${sanitizeUserInput(cert.credential_url)}" class="credential-link">View Credential</a>` : ''}
+                ${cert.description ? `<div class="certification-description">${formatDescriptionToHtml(cert.description)}</div>` : ''}
             </div>
         `.trim();
     }).join('\n');
@@ -1158,9 +1171,10 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 display: flex !important;
                 justify-content: center !important;
                 align-items: center !important;
-                gap: 14px !important;
+                column-gap: 14px !important;
+                row-gap: 0 !important;
                 flex-wrap: wrap !important;
-                line-height: 1.4 !important;
+                line-height: 1.2 !important;
             }
             body.t165 .contact-item {
                 display: inline-flex !important;
@@ -1201,9 +1215,16 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 position: relative !important;
             }
             body.t165 .education-item {
+                display: grid !important;
+                grid-template-columns: 1fr auto !important;
+                grid-template-areas:
+                    "eduhead eduloc"
+                    "eduinst edugpa"
+                    "edudates edudates"
+                    "edudesc edudesc" !important;
+                column-gap: 12px !important;
                 margin-bottom: 5px !important;
                 page-break-inside: avoid !important;
-                position: relative !important;
             }
             body.t165 .project-item {
                 margin-bottom: 8px !important;
@@ -1221,14 +1242,24 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 position: relative !important;
             }
             body.t165 .experience-header,
-            body.t165 .education-header,
             body.t165 .project-header,
             body.t165 .certification-header {
                 display: block !important;
             }
             body.t165 .education-header {
+                display: block !important;
+                grid-area: eduhead !important;
                 font-size: 13px !important;
                 line-height: 1.38 !important;
+            }
+            body.t165 .institution {
+                grid-area: eduinst !important;
+            }
+            body.t165 .education-dates {
+                grid-area: edudates !important;
+            }
+            body.t165 .education-description {
+                grid-area: edudesc !important;
             }
             body.t165 .education-header .field {
                 font-style: italic !important;
@@ -1239,12 +1270,18 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             }
             body.t165 .experience-header strong,
             body.t165 .education-header strong,
-            body.t165 .project-header strong,
-            body.t165 .certification-header strong {
+            body.t165 .project-header strong {
                 font-size: 13px !important;
                 color: #000 !important;
                 font-weight: 700 !important;
                 line-height: 1.38 !important;
+            }
+            body.t165 .certification-item,
+            body.t165 .certification-item * {
+                font-weight: 400 !important;
+            }
+            body.t165 .certification-item .certification-header strong {
+                font-weight: 400 !important;
             }
             body.t165 .company,
             body.t165 .institution,
@@ -1261,20 +1298,24 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             }
             body.t165 .education-location {
                 display: block !important;
+                grid-area: eduloc !important;
                 font-size: 13px !important;
                 font-weight: 700 !important;
                 text-align: right !important;
                 white-space: nowrap !important;
                 line-height: 1.38 !important;
+                align-self: start !important;
             }
             body.t165 .education-gpa {
                 display: block !important;
+                grid-area: edugpa !important;
                 font-size: 13px !important;
                 font-style: italic !important;
                 font-weight: 400 !important;
                 text-align: right !important;
                 white-space: nowrap !important;
                 line-height: 1.38 !important;
+                align-self: start !important;
             }
             body.t165 .education-dates {
                 font-size: 15px !important;
@@ -1342,11 +1383,16 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 display: grid !important;
                 grid-template-columns: 1fr 1fr !important;
                 column-gap: 42px !important;
-                row-gap: 8px !important;
                 margin-top: 2px !important;
+                align-items: start !important;
+            }
+            body.t165 .skills-col {
+                display: flex !important;
+                flex-direction: column !important;
             }
             body.t165 .skill-category-group {
-                margin-bottom: 0 !important;
+                margin-bottom: 8px !important;
+                page-break-inside: avoid !important;
                 break-inside: avoid !important;
             }
             body.t165 .skill-category-inline {

@@ -24,6 +24,7 @@ import { RequireValidTrialGuard } from '../../subscriptions/decorators/check-sub
 import { SubscriptionsService } from '../../subscriptions/subscriptions.service';
 import { CreditTrackingService } from '../../subscriptions/credit-tracking.service';
 import { UsersService } from '../../users/users.service';
+import * as fs from 'fs';
 import { ResumeBuilderService } from '../services/resume-builder.service';
 import { NotificationService } from '../../notifications/notification.service';
 import { NotificationTypeId } from '../../notifications/entities/notification.entity';
@@ -399,6 +400,12 @@ export class ResumeBuilderController {
                 },
             };
         } catch (error) {
+            console.error('[ResumeBuilder] UPDATE RESUME ERROR - actual error:', error);
+            console.error('[ResumeBuilder] UPDATE RESUME ERROR - message:', error instanceof Error ? error.message : String(error));
+            console.error('[ResumeBuilder] UPDATE RESUME ERROR - stack:', error instanceof Error ? error.stack : 'N/A');
+            try {
+                fs.writeFileSync('error_debug.txt', String(error) + '\n' + (error instanceof Error ? error.stack : ''));
+            } catch (e) {}
             if (error instanceof HttpException) {
                 throw error;
             }

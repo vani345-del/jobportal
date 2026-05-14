@@ -395,11 +395,20 @@ body.t165 .skill-item,
     position: relative;
     margin-bottom: 3px;
     page-break-inside: avoid;
+    display: list-item;
+    list-style-type: disc;
+    margin-left: 16px;
+    padding-left: 0;
+}
+
+.t165 .certification-description {
+    font-size: 13px;
+    margin-top: 3px;
 }
 
 .t165 .certification-header strong {
     font-size: 13px;
-    font-weight: 700;
+    font-weight: 400;
 }
 
 .t165 .certification-issuer {

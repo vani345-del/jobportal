@@ -53,6 +53,7 @@ export interface Certification {
     expiry_date: string;
     credential_id: string;
     credential_url: string;
+    description?: string;
 }
 
 export interface StructuredSkill {

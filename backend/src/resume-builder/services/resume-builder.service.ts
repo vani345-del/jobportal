@@ -87,6 +87,11 @@ export class ResumeBuilderService {
 
     private parseStringArray(value?: string | null): string[] {
         if (!value) return [];
+        if (Array.isArray(value)) {
+            return value
+                .filter((item) => typeof item === 'string' && item.trim().length > 0)
+                .map((item) => item.trim());
+        }
         try {
             const parsed = JSON.parse(value);
             if (Array.isArray(parsed)) {
@@ -98,6 +103,11 @@ export class ResumeBuilderService {
             return [];
         }
         return [];
+    }
+
+    private serializeStringArray(value?: string[] | null): string | null {
+        if (!value || value.length === 0) return null;
+        return JSON.stringify(value.map((item) => item.trim()).filter(Boolean));
     }
 
     private isSystemGeneratedResume(resume: Resume): boolean {
@@ -332,14 +342,10 @@ export class ResumeBuilderService {
         if (dto.file_name !== undefined) resume.file_name = dto.file_name;
         if (dto.font_name !== undefined) resume.font_name = dto.font_name || null;
         if (dto.section_order !== undefined) {
-            (resume as any).section_order = dto.section_order.length > 0
-                ? JSON.stringify(dto.section_order)
-                : null;
+            (resume as any).section_order = this.serializeStringArray(dto.section_order);
         }
         if (dto.skills_category_order !== undefined) {
-            (resume as any).skills_category_order = dto.skills_category_order.length > 0
-                ? JSON.stringify(dto.skills_category_order)
-                : null;
+            (resume as any).skills_category_order = this.serializeStringArray(dto.skills_category_order);
         }
 
         // Helper: only set when incoming value is a non-empty string (prevents accidental overwrites
@@ -692,6 +698,7 @@ export class ResumeBuilderService {
                     issuer: cert.issuer || '',
                     credential_id: cert.credential_id || '',
                     credential_url: cert.credential_url || '',
+                    description: cert.description || '',
                 };
                 if (cert.issue_date) {
                     updateData.issue_date = new Date(cert.issue_date);
@@ -707,9 +714,9 @@ export class ResumeBuilderService {
                 newCert.issuer = cert.issuer || '';
                 newCert.credential_id = cert.credential_id || '';
                 newCert.credential_url = cert.credential_url || '';
-                if (cert.issue_date) {
-                    newCert.issue_date = new Date(cert.issue_date);
-                }
+                newCert.description = cert.description || '';
+                // issue_date is NOT NULL in DB — fall back to today if omitted
+                newCert.issue_date = cert.issue_date ? new Date(cert.issue_date) : new Date();
                 if (cert.expiry_date) {
                     newCert.expiry_date = new Date(cert.expiry_date);
                 }
@@ -1487,6 +1494,7 @@ export class ResumeBuilderService {
                 expiry_date: cert.expiry_date ? new Date(cert.expiry_date).toISOString() : '',
                 credential_id: cert.credential_id || '',
                 credential_url: cert.credential_url || '',
+                description: cert.description || '',
             })),
             publications: (resume.publications || []).map(pub => ({
                 id: Number(pub.id),

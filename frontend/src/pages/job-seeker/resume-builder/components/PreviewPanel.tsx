@@ -1090,7 +1090,8 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 body *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
                     font-family: ${fontFamily} !important;
                 }
-                ${explicitFontOverride}` : `
+                ${explicitFontOverride}
+            </style>` : `
             <style>
                 :root {
                     --cp-preview-base-font-size: 11pt;

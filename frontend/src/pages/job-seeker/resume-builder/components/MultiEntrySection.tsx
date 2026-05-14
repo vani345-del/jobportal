@@ -1097,7 +1097,7 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
                                     </span>
                                 </div>
                                 {isTemplate165 && (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: '180px' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: '220px' }}>
                                         <input
                                             type="range"
                                             min="1"
@@ -1129,8 +1129,8 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
                                                 target.style.background = `linear-gradient(to right, #000 0%, #000 ${percentage}%, #e5e7eb ${percentage}%, #e5e7eb 100%)`;
                                             }}
                                         />
-                                        <span style={{ fontSize: '12px', fontWeight: 600, color: '#000', minWidth: '36px', textAlign: 'right' }}>
-                                            {categoryRating}/10
+                                        <span style={{ fontSize: '12px', fontWeight: 600, color: '#000', minWidth: '70px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                            {categoryRating}/10 · {ratingToLevel(categoryPercent)}
                                         </span>
                                     </div>
                                 )}
@@ -1141,6 +1141,7 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
                                         <div style={chipStyle}>
                                             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1 }}>
                                                 <span>{skill.name}</span>
+                                                {/* For non-Template-165: show per-skill level label */}
                                                 {!isTemplate165 && ratingToLevel(skill.rating) && (
                                                     <span style={{ fontSize: '11px', color: '#0f766e', fontWeight: 600 }}>
                                                         {ratingToLevel(skill.rating)}

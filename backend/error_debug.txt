@@ -1,0 +1,14 @@
+QueryFailedError: invalid input syntax for type json
+QueryFailedError: invalid input syntax for type json
+    at PostgresQueryRunner.query (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\driver\postgres\PostgresQueryRunner.js:216:19)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async UpdateQueryBuilder.execute (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\query-builder\UpdateQueryBuilder.js:83:33)
+    at async updateSubject (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\persistence\SubjectExecutor.js:380:38)
+    at async Promise.all (index 0)
+    at async SubjectExecutor.executeUpdateOperations (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\persistence\SubjectExecutor.js:416:9)
+    at async SubjectExecutor.execute (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\persistence\SubjectExecutor.js:99:9)
+    at async EntityPersistExecutor.execute (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\persistence\EntityPersistExecutor.js:140:21)
+    at async ResumeBuilderService.updateResume (C:\Users\vanib\Projects\CareerPanda\backend\dist\resume-builder\services\resume-builder.service.js:334:9)
+    at async ResumeBuilderController.updateResume (C:\Users\vanib\Projects\CareerPanda\backend\dist\resume-builder\controllers\resume-builder.controller.js:313:28)
+    at async C:\Users\vanib\Projects\CareerPanda\backend\node_modules\@nestjs\core\router\router-execution-context.js:46:28
+    at async C:\Users\vanib\Projects\CareerPanda\backend\node_modules\@nestjs\core\router\router-proxy.js:9:17

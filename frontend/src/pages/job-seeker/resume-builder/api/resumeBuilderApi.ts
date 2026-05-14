@@ -67,6 +67,8 @@ export interface UpdateResumeDto {
         field_of_study?: string;
         start_date?: string;
         end_date?: string;
+        gpa?: string;
+        location?: string;
         description?: string;
     }>;
     skills?: Array<{
@@ -91,6 +93,7 @@ export interface UpdateResumeDto {
         expiry_date?: string;
         credential_id?: string;
         credential_url?: string;
+        description?: string;
     }>;
     publications?: Array<{
         id?: number;

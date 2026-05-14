@@ -9,6 +9,7 @@ export interface Certification {
     credential_url?: string;
     pdf_url?: string;  // Backend returns snake_case
     pdfUrl?: string;   // Redux stores camelCase
+    description?: string;
     created_on?: string;
     updated_on?: string;
 }

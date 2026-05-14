@@ -34,6 +34,9 @@ export class Certification {
     @Column({ name: 'pdf_url', type: 'text', nullable: true })
     pdf_url: string | null;
 
+    @Column({ name: 'description', type: 'text', nullable: true })
+    description: string;
+
 
     @CreateDateColumn({ name: 'created_on', type: 'timestamp without time zone' })
     created_on: Date;

@@ -239,14 +239,27 @@ const withCountryCode = (phone?: string | null): string => {
 const normalizeEducationFromApi = (edu: any) => {
     const rawDescription = (edu?.description || '').toString().trim();
     const rawGpa = (edu?.gpa ?? '').toString().trim();
-    const inferredGpa = rawGpa || (/^gpa\s*[:\-]/i.test(rawDescription) ? rawDescription.replace(/^gpa\s*[:\-]?\s*/i, '') : '');
-    const cleanedDescription = /^gpa\s*[:\-]/i.test(rawDescription) ? '' : rawDescription;
+
+    // Strip any "GPA: X.X" lines from description (legacy data may have stored GPA there)
+    // and recover the GPA value if edu.gpa is missing (backward compatibility)
+    const gpaLineRegex = /^gpa\s*[:\-]?\s*(.+)$/im;
+    const gpaMatch = gpaLineRegex.exec(rawDescription);
+    const inferredGpa = rawGpa || (gpaMatch ? gpaMatch[1].trim() : '');
+
+    // Remove all GPA lines from description so they don't appear in bullet points
+    const cleanedDescription = rawDescription
+        .split('\n')
+        .filter(line => !/^gpa\s*[:\-]/i.test(line.trim()))
+        .join('\n')
+        .trim();
 
     return {
         id: edu.id,
-        institution: edu.school_name || '',
+        // Handle both raw entity (school_name) and pre-serialized response (institution)
+        institution: edu.institution || edu.school_name || '',
         degree: edu.degree || '',
-        field_of_study: edu.field_of_study?.name || edu.field_of_study || '',
+        // Handle both relation object (.name) and plain string
+        field_of_study: edu.field_of_study?.name || (typeof edu.field_of_study === 'string' ? edu.field_of_study : '') || '',
         start_date: edu.start_date || '',
         end_date: edu.end_date || '',
         gpa: inferredGpa,
@@ -254,6 +267,7 @@ const normalizeEducationFromApi = (edu: any) => {
         description: cleanedDescription,
     };
 };
+
 
 const parseSectionOrderValue = (value: unknown): string[] | undefined => {
     if (!value) return undefined;
@@ -652,6 +666,7 @@ export const ResumeEditor: React.FC = () => {
                         expiry_date: cert.expiry_date || '',
                         credential_id: cert.credential_id || '',
                         credential_url: cert.credential_url || '',
+                        description: cert.description || '',
                     })),
                     publications: (resume.publications || []).map((pub: any) => ({
                         id: pub.id,

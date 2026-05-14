@@ -206,6 +206,11 @@ export class CertificationDto {
     @IsOptional()
     @MaxLength(255)
     credential_url?: string;
+
+    @IsString()
+    @IsOptional()
+    @MaxLength(2000)
+    description?: string;
 }
 
 export class PublicationDto {

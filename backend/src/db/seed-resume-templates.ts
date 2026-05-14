@@ -413,7 +413,7 @@ export async function seedResumeTemplates(dataSource: DataSource) {
 
   .t165 .certification-header strong {
     font-size: 13px;
-    font-weight: 700;
+    font-weight: 400;
   }
 
   .t165 .certification-issuer {
