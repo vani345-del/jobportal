@@ -1296,16 +1296,16 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             body.t165 {
                 --cp-preview-base-font-size: 14px;
                 --cp-preview-item-heading-font-size: 14px;
-                --cp-preview-section-heading-font-size: 16px;
+                --cp-preview-section-heading-font-size: 14px;
                 --cp-preview-main-headline-font-size: 30px;
                 --cp-preview-text-color: #000;
                 font-size: 14px !important;
-                line-height: 1.38 !important;
+                line-height: 1.2 !important;
                 color: #000 !important;
                 background: #fff !important;
                 width: 794px !important;
                 max-width: 794px !important;
-                padding: 20px 36px 28px 36px !important;
+                padding: 20px 44px 28px 44px !important;
                 margin: 0 auto !important;
             }
             body.t165,
@@ -1358,7 +1358,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 margin-top: 8px !important;
             }
             body.t165 section[data-section] > h2 {
-                font-size: 16px !important;
+                font-size: 14px !important;
                 font-weight: 700 !important;
                 text-transform: uppercase !important;
                 letter-spacing: 0.3px !important;
@@ -1382,6 +1382,11 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             }
             body.t165 .summary .resume-summary-text {
                 font-size: 14px !important;
+            }
+            
+            /* Sync Preview & PDF Layout */
+            body.t165 {
+                padding: 45px 68px !important;
             }
             body.t165 .experience-item {
                 margin-bottom: 8px !important;
@@ -1455,7 +1460,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 font-weight: 400 !important;
             }
             body.t165 .certification-item .certification-header strong {
-                font-weight: 400 !important;
+                font-weight: 700 !important;
             }
             body.t165 .company,
             body.t165 .institution,
@@ -1467,7 +1472,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 padding-left: 0 !important;
                 margin-left: 0 !important;
                 font-weight: 400 !important;
-                line-height: 1.38 !important;
+                line-height: 1.2 !important;
                 color: #000 !important;
             }
             body.t165 .education-location {
@@ -1477,7 +1482,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 font-weight: 700 !important;
                 text-align: right !important;
                 white-space: nowrap !important;
-                line-height: 1.38 !important;
+                line-height: 1.2 !important;
                 align-self: start !important;
             }
             body.t165 .education-gpa {
@@ -1488,14 +1493,14 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 font-weight: 400 !important;
                 text-align: right !important;
                 white-space: nowrap !important;
-                line-height: 1.38 !important;
+                line-height: 1.2 !important;
                 align-self: start !important;
             }
             body.t165 .education-dates {
                 font-size: 14px !important;
                 font-style: italic !important;
                 font-weight: 400 !important;
-                line-height: 1.38 !important;
+                line-height: 1.2 !important;
                 color: #333 !important;
             }
             body.t165 .experience-dates,
@@ -1507,14 +1512,14 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 text-align: right !important;
                 white-space: nowrap !important;
                 font-weight: 700 !important;
-                line-height: 1.38 !important;
+                line-height: 1.2 !important;
             }
             body.t165 .experience-location {
                 font-size: 14px !important;
                 font-weight: 700 !important;
                 text-align: right !important;
                 white-space: nowrap !important;
-                line-height: 1.38 !important;
+                line-height: 1.2 !important;
             }
             body.t165 .certification-dates {
                 position: absolute !important;
@@ -1537,7 +1542,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             body.t165 .project-description,
             body.t165 .certification-description {
                 font-size: 14px !important;
-                line-height: 1.38 !important;
+                line-height: 1.2 !important;
             }
             body.t165 .experience-description {
                 margin-top: 3px !important;
@@ -1604,7 +1609,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 min-width: 0 !important;
             }
             body.t165 .skill-category-inline strong {
-                font-size: 16px !important;
+                font-size: 14px !important;
                 font-weight: 700 !important;
                 line-height: 1 !important;
                 white-space: normal !important;
@@ -1631,7 +1636,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             body.t165 .skill-list {
                 display: block !important;
                 width: 100% !important;
-                font-size: 16px !important;
+                font-size: 14px !important;
                 line-height: 1.3 !important;
                 margin: 0 !important;
                 padding: 0 !important;

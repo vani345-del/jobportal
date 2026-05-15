@@ -337,7 +337,7 @@ export class DownloadService {
             const hasSectionBorder = /section[^{]*\{[^}]*border-bottom/i.test(templateCss);
             const hasH2Border = /\bh2\b[^{]*\{[^}]*border-bottom/i.test(templateCss);
             const isT165 = document.body?.classList?.contains('t165');
-            const sectionRuleBorder = isT165 ? '1.2px solid #000' : '1px solid #333';
+            const sectionRuleBorder = isT165 ? '2px solid #000' : '1px solid #333';
 
             if (hasSectionBorder) {
                 // Template 166 style: bottom border on each section
@@ -528,11 +528,11 @@ export class DownloadService {
             /* t165: restore template spacing after parity reset */
             body.t165 {
                 font-size: 14px !important;
-                line-height: 1.38 !important;
+                line-height: 1.2 !important;
                 /* Use template's fixed width so layout matches preview */
                 width: 794px !important;
                 max-width: 794px !important;
-                padding: 20px 24px 28px 24px !important;
+                padding: 20px 44px 28px 44px !important;
                 margin: 0 auto !important;
             }
             body.t165 section,
@@ -550,7 +550,7 @@ export class DownloadService {
             body.t165 section[data-section] > h2 {
                 margin-bottom: 4px !important;
                 padding-bottom: 0 !important;
-                border-bottom-width: 1.2px !important;
+                border-bottom-width: 2px !important;
             }
             body.t165 .certification-item {
                 display: list-item !important;
@@ -560,19 +560,26 @@ export class DownloadService {
                 padding-left: 0 !important;
             }
             @media print {
+                @page {
+                    margin: 15mm 18mm 18mm 18mm;
+                }
                 body.t165 {
                     /* Keep print layout identical to preview/template */
                     width: 794px !important;
                     max-width: 794px !important;
-                    padding: 20px 24px 28px 24px !important;
+                    padding: 0 !important;
                     margin: 0 auto !important;
+                }
+                /* Ensure content on page 2+ has no extra top gap */
+                body.t165 section[data-section] {
+                    margin-top: 6px !important;
                 }
             }
         `;
 
         // Use standard printable margins for template 165 so content doesn't
         // abut the physical page edge in generated PDFs.
-        const pageMargin = isT165 ? '10mm' : '10mm';
+        const pageMargin = isT165 ? '0mm' : '10mm';
         const pdfOnlyCss = !isDocx ? `
             ${baseParityCss}
             @page { size: A4; margin: ${pageMargin}; }
@@ -720,7 +727,7 @@ export class DownloadService {
             const isT165 = /class=["'][^"']*\bt165\b[^"']*["']/i.test(html)
                 || /body\.t165\b/i.test(html);
             const enablePdfDebug = process.env.RESUME_PDF_DEBUG === 'true';
-            const pageMargin = isT165 ? '10mm' : '10mm';
+            const pageMargin = isT165 ? '0mm' : '10mm';
             const wrappedHTML = this.wrapForDownload(html, 'pdf', font);
 
             const launchOptions: puppeteer.PuppeteerLaunchOptions = {

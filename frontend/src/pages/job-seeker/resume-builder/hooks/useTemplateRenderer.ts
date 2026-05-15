@@ -1015,6 +1015,201 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                body.t166 prefix gives (0,2,1) to beat PDF_PARITY_CSS unconditionally. */
             body.t166 .project-header strong {
                 font-size: 11.5pt !important;
+            .experience-description p,
+            .experience-description li,
+            .education-description p,
+            .education-description li,
+            .project-description p,
+            .project-description li {
+                font-size: var(--cp-preview-base-font-size) !important;
+                color: var(--cp-preview-text-color) !important;
+            }
+            .skill-tag {
+                display: inline-block;
+                background: #f0f0f0;
+                padding: 4px 8px;
+                border-radius: 4px;
+                margin: 2px;
+                font-size: var(--cp-preview-base-font-size) !important;
+                color: var(--cp-preview-text-color) !important;
+            }
+            .skill-category-group {
+                margin-bottom: 8px;
+            }
+            .skill-category-inline {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                margin-bottom: 3px;
+                font-size: var(--cp-preview-base-font-size) !important;
+                line-height: 1.4 !important;
+                color: var(--cp-preview-text-color) !important;
+            }
+            .skill-category-inline strong {
+                min-width: 90px;
+                white-space: nowrap;
+                flex-shrink: 0;
+                font-size: var(--cp-preview-base-font-size) !important;
+                color: var(--cp-preview-text-color) !important;
+            }
+            .skill-category-title {
+                font-size: var(--cp-preview-base-font-size) !important;
+                font-weight: 700 !important;
+                color: var(--cp-preview-text-color) !important;
+                margin-bottom: 6px;
+                padding-bottom: 3px;
+            }
+            .skill-list {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 4px;
+            }
+            .skill-list.has-bars {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+            .skill-item {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            .skill-name {
+                min-width: 100px;
+                font-size: var(--cp-preview-base-font-size) !important;
+                color: var(--cp-preview-text-color) !important;
+            }
+            .skill-bar-container {
+                flex: 1;
+                height: 6px;
+                background: #e5e7eb;
+                border-radius: 3px;
+                overflow: hidden;
+                max-width: 150px;
+            }
+            .skill-bar-fill {
+                height: 100%;
+                background: #10B981;
+                border-radius: 3px;
+            }
+            .company, .institution, .field, .certification-issuer {
+                color: #555 !important;
+                font-size: var(--cp-preview-base-font-size) !important;
+            }
+            .project-link, .credential-link {
+                color: #0066cc !important;
+                text-decoration: none;
+                font-size: var(--cp-preview-base-font-size) !important;
+            }
+            .credential-id {
+                font-size: var(--cp-preview-base-font-size) !important;
+                color: #666 !important;
+            }
+            .publication-item {
+                margin-bottom: 12px;
+            }
+            .publication-header {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                align-items: baseline;
+            }
+            .publication-publisher {
+                color: #555 !important;
+                font-size: var(--cp-preview-base-font-size) !important;
+            }
+            .publication-date {
+                color: #666 !important;
+                font-size: var(--cp-preview-base-font-size) !important;
+            }
+            .publication-link {
+                color: #0066cc !important;
+                text-decoration: none;
+                font-size: var(--cp-preview-base-font-size) !important;
+            }
+            .publication-description {
+                margin-top: 4px;
+                color: var(--cp-preview-text-color) !important;
+            }
+            /* Links should be blue */
+            a {
+                color: #0066cc !important;
+            }
+            [data-resume-item],
+            .experience-item,
+            .education-item,
+            .project-item,
+            .certification-item,
+            .publication-item,
+            .skill-category-group {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            h1, h2, h3, h4 {
+                break-after: avoid-page;
+                page-break-after: avoid;
+                color: var(--cp-preview-text-color) !important;
+            }
+            ul, ol, .description-list {
+                break-inside: auto;
+                page-break-inside: auto;
+            }
+            li {
+                break-inside: avoid-page;
+                page-break-inside: avoid;
+                font-size: var(--cp-preview-base-font-size) !important;
+                font-weight: 400 !important;
+                color: var(--cp-preview-text-color) !important;
+            }
+            .experience-header strong,
+            .education-header strong,
+            .project-header strong {
+                font-weight: 700 !important;
+            }
+            .certification-header strong,
+            .publication-header strong {
+                font-weight: 400 !important;
+            }
+            /* Force all paragraphs to use consistent font size and color */
+            p {
+                font-size: var(--cp-preview-base-font-size) !important;
+                color: var(--cp-preview-text-color) !important;
+            }
+            /* Force all divs to use consistent font size and color */
+            div {
+                font-size: var(--cp-preview-base-font-size) !important;
+                color: var(--cp-preview-text-color) !important;
+            }
+            /* Force all spans to use consistent font size and color */
+            span {
+                font-size: var(--cp-preview-base-font-size) !important;
+                color: var(--cp-preview-text-color) !important;
+            }
+            /*
+             * Optional education fields (GPA, location). Hidden by default so
+             * pre-existing templates that were never designed to show GPA or
+             * education-location keep their original appearance. Template 166
+             * (Modern US Tech) opts back in with body.t166 specificity.
+             */
+            .education-gpa,
+            .education-location {
+                display: none !important;
+            }
+            body.t166 .education-gpa {
+                display: block !important;
+                text-align: right !important;
+                white-space: nowrap !important;
+                font-size: 10.5pt !important;
+                font-weight: 700 !important;
+            }
+            body.t166 .education-location {
+                display: inline !important;
+            }
+            /* t166: project-header strong Î“Ã‡Ã¶ template has .project-header strong (0,1,1) which ties
+               with PDF_PARITY_CSS font-size: 13px !important (0,1,1) and loses by source order.
+               body.t166 prefix gives (0,2,1) to beat PDF_PARITY_CSS unconditionally. */
+            body.t166 .project-header strong {
+                font-size: 11.5pt !important;
                 font-weight: 700 !important;
             }
             /* t166: publication-header strong Î“Ã‡Ã¶ template uses .publication-item .publication-header strong
@@ -1028,19 +1223,20 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
              * Override generic preview CSS so the template's styling shows.
              * The body tag in the stored template HTML must have class="t165" for these rules.
              */
+            @page { margin: 45px 68px; }
             body.t165 {
                 --cp-preview-base-font-size: 14px;
                 --cp-preview-item-heading-font-size: 14px;
-                --cp-preview-section-heading-font-size: 16px;
+                --cp-preview-section-heading-font-size: 14px;
                 --cp-preview-main-headline-font-size: 30px;
                 --cp-preview-text-color: #000;
                 font-size: 14px !important;
-                line-height: 1.38 !important;
+                line-height: 1.2 !important;
                 color: #000 !important;
                 background: #fff !important;
                 width: 794px !important;
                 max-width: 794px !important;
-                padding: 20px 36px 28px 36px !important;
+                padding: 20px 44px 28px 44px !important;
                 margin: 0 auto !important;
             }
             body.t165,
@@ -1093,7 +1289,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 margin-top: 8px !important;
             }
             body.t165 section[data-section] > h2 {
-                font-size: 16px !important;
+                font-size: 14px !important;
                 font-weight: 700 !important;
                 text-transform: uppercase !important;
                 letter-spacing: 0.3px !important;
@@ -1103,7 +1299,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             }
             body.t165 .summary {
                 font-size: 14px !important;
-                line-height: 1.4 !important;
+                line-height: 1.2 !important;
                 text-align: left !important;
             }
             body.t165 .summary,
@@ -1113,84 +1309,18 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             body.t165 [data-section="summary"] span,
             body.t165 [data-section="summary"] li {
                 font-size: 14px !important;
-                line-height: 1.4 !important;
+                line-height: 1.2 !important;
             }
             body.t165 .summary .resume-summary-text {
                 font-size: 14px !important;
             }
-            body.t165 .experience-item {
-                margin-bottom: 8px !important;
-                page-break-inside: avoid !important;
-                position: relative !important;
-            }
-            body.t165 .education-item {
-                display: grid !important;
-                grid-template-columns: 1fr auto !important;
-                grid-template-areas:
-                    "eduhead eduloc"
-                    "eduinst edugpa"
-                    "edudates edudates"
-                    "edudesc edudesc" !important;
-                column-gap: 12px !important;
-                margin-bottom: 5px !important;
-                page-break-inside: avoid !important;
-            }
-            body.t165 .project-item {
-                margin-bottom: 8px !important;
-                page-break-inside: avoid !important;
-                position: relative !important;
-            }
-            body.t165 .certification-item {
-                margin-bottom: 3px !important;
-                page-break-inside: avoid !important;
-                position: relative !important;
-            }
-            body.t165 .publication-item {
-                margin-bottom: 4px !important;
-                page-break-inside: avoid !important;
-                position: relative !important;
-            }
-            body.t165 .experience-header,
-            body.t165 .project-header,
-            body.t165 .certification-header {
-                display: block !important;
-            }
-            body.t165 .education-header {
-                display: block !important;
-                grid-area: eduhead !important;
-                font-size: 14px !important;
-                line-height: 1.38 !important;
-            }
-            body.t165 .institution {
-                grid-area: eduinst !important;
-            }
-            body.t165 .education-dates {
-                grid-area: edudates !important;
-            }
-            body.t165 .education-description {
-                grid-area: edudesc !important;
-            }
-            body.t165 .education-header .field {
-                font-style: italic !important;
-                font-weight: 400 !important;
-            }
-            body.t165 .education-header .field::before {
-                content: ", " !important;
-            }
-            body.t165 .experience-header strong,
-            body.t165 .education-header strong,
-            body.t165 .project-header strong {
-                font-size: 14px !important;
-                color: #000 !important;
-                font-weight: 700 !important;
-                line-height: 1.38 !important;
-            }
-            body.t165 .certification-item,
-            body.t165 .certification-item * {
-                font-weight: 400 !important;
+            
+            /* Sync Preview & PDF Layout */
+            body.t165 {
+                padding: 45px 68px !important;
             }
             body.t165 .certification-item .certification-header strong {
-                font-weight: 400 !important;
+                font-weight: 700 !important;
             }
             body.t165 .company,
             body.t165 .institution,
@@ -1202,7 +1332,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 padding-left: 0 !important;
                 margin-left: 0 !important;
                 font-weight: 400 !important;
-                line-height: 1.38 !important;
+                line-height: 1.2 !important;
                 color: #000 !important;
             }
             body.t165 .education-location {
@@ -1212,7 +1342,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 font-weight: 700 !important;
                 text-align: right !important;
                 white-space: nowrap !important;
-                line-height: 1.38 !important;
+                line-height: 1.2 !important;
                 align-self: start !important;
             }
             body.t165 .education-gpa {
@@ -1223,14 +1353,14 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 font-weight: 400 !important;
                 text-align: right !important;
                 white-space: nowrap !important;
-                line-height: 1.38 !important;
+                line-height: 1.2 !important;
                 align-self: start !important;
             }
             body.t165 .education-dates {
                 font-size: 14px !important;
                 font-style: italic !important;
                 font-weight: 400 !important;
-                line-height: 1.38 !important;
+                line-height: 1.2 !important;
                 color: #333 !important;
             }
             body.t165 .experience-dates,
@@ -1242,14 +1372,14 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 text-align: right !important;
                 white-space: nowrap !important;
                 font-weight: 700 !important;
-                line-height: 1.38 !important;
+                line-height: 1.2 !important;
             }
             body.t165 .experience-location {
                 font-size: 14px !important;
                 font-weight: 700 !important;
                 text-align: right !important;
                 white-space: nowrap !important;
-                line-height: 1.38 !important;
+                line-height: 1.2 !important;
             }
             body.t165 .certification-dates {
                 position: absolute !important;
@@ -1272,7 +1402,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             body.t165 .project-description,
             body.t165 .certification-description {
                 font-size: 14px !important;
-                line-height: 1.38 !important;
+                line-height: 1.2 !important;
             }
             body.t165 .experience-description {
                 margin-top: 3px !important;
@@ -1339,7 +1469,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 min-width: 0 !important;
             }
             body.t165 .skill-category-inline strong {
-                font-size: 16px !important;
+                font-size: 14px !important;
                 font-weight: 700 !important;
                 line-height: 1 !important;
                 white-space: normal !important;
@@ -1366,7 +1496,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             body.t165 .skill-list {
                 display: block !important;
                 width: 100% !important;
-                font-size: 16px !important;
+                font-size: 14px !important;
                 line-height: 1.3 !important;
                 margin: 0 !important;
                 padding: 0 !important;
