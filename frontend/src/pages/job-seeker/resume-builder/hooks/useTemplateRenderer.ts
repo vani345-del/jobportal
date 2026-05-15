@@ -649,12 +649,24 @@ const PREVIEW_FONT_MAP: Record<string, { family: string; importUrl?: string }> =
     'Latin Modern Roman': { family: '"Latin Modern Roman", "Times New Roman", serif' },
 };
 
-const getPreviewStyles = (selectedFont?: string): string => {
+const GARAMOND_FONT_URL = 'https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Source+Sans+3:wght@300;400;600;700&display=swap';
+
+const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, templateType?: string | number): string => {
+    // Detect template 201/202 (Garamond Classic) — check numeric ID first (reliable),
+    // then fall back to scanning templateHtml for class="t201" or class="t202"
+    const isGaramondTemplate =
+        (typeof templateType === 'number')
+            ? [201, 202].includes(Number(templateType))
+            : /\bt20[12]\b/i.test(templateHtml ?? '');
     // Only apply font override if a font is explicitly selected (not empty string)
     const hasSelectedFont = selectedFont && selectedFont.trim().length > 0;
     const fontConfig = hasSelectedFont ? PREVIEW_FONT_MAP[selectedFont] : undefined;
-    const fontFamily = hasSelectedFont ? (fontConfig?.family || selectedFont) : null;
-    const fontImport = fontConfig?.importUrl ? `@import url('${fontConfig.importUrl}');` : '';
+    // For Garamond template, the template's own CSS handles fonts — don't override with selected font
+    const fontFamily = (!isGaramondTemplate && hasSelectedFont) ? (fontConfig?.family || selectedFont) : null;
+    // Always import Garamond fonts for template 201/202; optionally import user-selected font
+    const garamondImport = isGaramondTemplate ? `@import url('${GARAMOND_FONT_URL}');` : '';
+    const selectedFontImport = (!isGaramondTemplate && fontConfig?.importUrl) ? `@import url('${fontConfig.importUrl}');` : '';
+    const fontImport = [garamondImport, selectedFontImport].filter(Boolean).join('\n            ');
 
     return `
         <style>
@@ -2092,7 +2104,7 @@ export const useTemplateRenderer = (
         rendered = reorderSectionsInHtml(rendered, effectiveSectionOrder);
 
         // Inject preview styles
-        const previewStyles = getPreviewStyles(selectedFont);
+        const previewStyles = getPreviewStyles(selectedFont, rendered, templateType);
 
         // Extract template's own <style> blocks so they can be re-injected after preview styles
         // This ensures the template's CSS overrides generic preview CSS
@@ -2108,24 +2120,26 @@ export const useTemplateRenderer = (
         // If caller passed templateType as a numeric templateId, ensure
         // the rendered HTML's <body> has the appropriate template class
         // (e.g. class="t165") so body-scoped preview rules apply.
-        if (typeof templateType === 'number' && Number(templateType) === 165) {
-            if (!/\bt165\b/i.test(rendered)) {
+        if (typeof templateType === 'number') {
+            const tClass = `t${templateType}`;
+            const classRx = new RegExp(`\\b${tClass}\\b`, 'i');
+            if (!classRx.test(rendered)) {
                 if (/<body[^>]*>/i.test(rendered)) {
                     rendered = rendered.replace(/<body([^>]*)>/i, (_match, attrs) => {
                         if (/class\s*=/.test(attrs)) {
-                            return `<body${attrs.replace(/class=(['"])(.*?)\1/, (_m, q, cls) => `class=${q}${cls} t165${q}`)}>`;
+                            return `<body${attrs.replace(/class=(['"])(.*?)\1/, (_m2, q, cls) => `class=${q}${cls} ${tClass}${q}`)}>`;
                         }
-                        return `<body class=\"t165\"${attrs}>`;
+                        return `<body class="${tClass}"${attrs}>`;
                     });
                 } else if (/\<html[^>]*>/i.test(rendered)) {
-                    rendered = rendered.replace(/<html([^>]*)>/i, `<html$1><body class=\"t165\">`);
+                    rendered = rendered.replace(/<html([^>]*)>/i, `<html$1><body class="${tClass}">`);
                     if (rendered.includes('</html>')) {
                         rendered = rendered.replace('</html>', '</body></html>');
                     } else {
                         rendered = rendered + '</body>';
                     }
                 } else {
-                    rendered = `<body class=\"t165\">${rendered}</body>`;
+                    rendered = `<body class="${tClass}">${rendered}</body>`;
                 }
             }
         }
@@ -2136,25 +2150,29 @@ export const useTemplateRenderer = (
         // For template 165 (classic Krishna), the preview includes body.t165 rules
         // that must override the template's own CSS for correct two-column skills layout.
         // When detected, inject previewStyles after template styles so the t165 rules win.
+        const isGaramondPreview = (typeof templateType === 'number')
+            ? [201, 202].includes(Number(templateType))
+            : /\bt20[12]\b/i.test(rendered);
         const isTemplate165Preview = (typeof templateType === 'number') ? Number(templateType) === 165 : /\bt165\b/i.test(rendered);
+        const injectAfterTemplate = isTemplate165Preview || isGaramondPreview;
         try {
             console.debug('useTemplateRenderer - injecting styles', { isTemplate165Preview, templateStylesCount: templateStyles.length });
         } catch (e) {}
 
         if (rendered.includes('</head>')) {
-            if (isTemplate165Preview) {
+            if (injectAfterTemplate) {
                 rendered = rendered.replace('</head>', `${templateStylesBlock}${previewStyles}</head>`);
             } else {
                 rendered = rendered.replace('</head>', `${previewStyles}${templateStylesBlock}</head>`);
             }
         } else if (rendered.includes('<body')) {
-            if (isTemplate165Preview) {
+            if (injectAfterTemplate) {
                 rendered = rendered.replace('<body', `${templateStylesBlock}${previewStyles}<body`);
             } else {
                 rendered = rendered.replace('<body', `${previewStyles}${templateStylesBlock}<body`);
             }
         } else {
-            if (isTemplate165Preview) {
+            if (injectAfterTemplate) {
                 rendered = templateStylesBlock + previewStyles + rendered;
             } else {
                 rendered = previewStyles + templateStylesBlock + rendered;

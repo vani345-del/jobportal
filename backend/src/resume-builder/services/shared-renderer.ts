@@ -913,12 +913,25 @@ const PREVIEW_FONT_MAP: Record<string, { family: string; importUrl?: string }> =
     'Latin Modern Roman': { family: '"Latin Modern Roman", "Times New Roman", serif' },
 };
 
-const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null): string => {
+const GARAMOND_FONT_URL = 'https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Source+Sans+3:wght@300;400;600;700&display=swap';
+
+const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, templateType?: string | number): string => {
+    // Detect template 201/202 (Garamond Classic) by numeric template ID first
+    // then fall back to scanning templateHtml for class="t20[12]"
+    const isGaramondTemplate =
+        (typeof templateType === 'number')
+            ? [201, 202].includes(Number(templateType))
+            : /\bt20[12]\b/i.test(templateHtml ?? '');
+
     // Only apply font override if a font is explicitly selected (not empty string)
     const hasSelectedFont = selectedFont && selectedFont.trim().length > 0;
     const fontConfig = hasSelectedFont ? PREVIEW_FONT_MAP[selectedFont] : undefined;
-    const fontFamily = hasSelectedFont ? (fontConfig?.family || selectedFont) : null;
-    const fontImport = fontConfig?.importUrl ? `@import url('${fontConfig.importUrl}');` : '';
+    // For Garamond template, the template's own CSS handles fonts — don't override with selected font
+    const fontFamily = (!isGaramondTemplate && hasSelectedFont) ? (fontConfig?.family || selectedFont) : null;
+    // Always import Garamond fonts for template 201/202; optionally import user-selected font
+    const garamondImport = isGaramondTemplate ? `@import url('${GARAMOND_FONT_URL}');` : '';
+    const selectedFontImport = (!isGaramondTemplate && fontConfig?.importUrl) ? `@import url('${fontConfig.importUrl}');` : '';
+    const fontImport = [garamondImport, selectedFontImport].filter(Boolean).join('\n            ');
 
     return `
         <style>
@@ -2182,7 +2195,7 @@ export function renderForDownload(
     rendered = reorderSectionsInHtml(rendered, effectiveSectionOrder);
 
     // 8. Inject preview styles (same styles the frontend uses)
-    const previewStyles = getPreviewStyles(font, templateHtml);
+    const previewStyles = getPreviewStyles(font, templateHtml, templateType);
 
     if (typeof templateType === 'number') {
         const tClass = 't' + templateType;

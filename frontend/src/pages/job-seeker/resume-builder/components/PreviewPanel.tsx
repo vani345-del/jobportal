@@ -312,6 +312,11 @@ const TEMPLATE_DEFAULT_FONT_META: Record<number, { name: string; previewFamily: 
         previewFamily: '"EB Garamond", Georgia, serif',
         description: 'Garamond display with Source Sans 3 body — native fonts for this template',
     },
+    202: {
+        name: 'EB Garamond / Source Sans 3',
+        previewFamily: '"EB Garamond", Georgia, serif',
+        description: 'Garamond display with Source Sans 3 body — native fonts for this template',
+    },
 };
 
 /** Per-template-type fallback native font metadata */
