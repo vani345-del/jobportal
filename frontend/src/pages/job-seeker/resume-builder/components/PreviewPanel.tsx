@@ -80,8 +80,19 @@ const PDF_PARITY_CSS = `
     .experience-description p,
     .education-description p,
     .project-description p,
+    .certification-description p,
     .publication-description p {
         margin: 0 !important;
+    }
+    /* t165: zero out <p> margins AND lock font-size/line-height so that
+       fontOverrideStyles "section p { font-size: 11pt }" (specificity 0,0,2) cannot
+       make preview text slightly larger than the PDF (which uses 14px throughout).
+       This is the root cause of preview showing 2 pages while the PDF shows 1 page. */
+    body.t165 p {
+        margin: 0 !important;
+        padding: 0 !important;
+        font-size: 14px !important;
+        line-height: 1.38 !important;
     }
     ul, ol { margin: 1px 0 !important; padding-left: 32px !important; list-style-position: outside !important; }
     li { margin-bottom: 1px !important; margin-left: 0 !important; padding-left: 4px !important; }
@@ -125,6 +136,39 @@ const PDF_PARITY_CSS = `
     body.t165 .project-header strong,
     body.t165 .certification-header strong {
         font-size: 16px !important;
+    }
+    /* t165: cert content is normal weight — same-specificity (0,3,1) override of
+       getPreviewStyles cert-header-strong-700 rule; later source order wins. */
+    body.t165 .certification-item .certification-header strong {
+        font-weight: 400 !important;
+    }
+    /* t165: skills spacing — must match baseParityCss in download.service.ts
+       so preview page count and layout are identical to the downloaded PDF. */
+    body.t165 .skill-category-group {
+        margin-bottom: 8px !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+    }
+    body.t165 .skill-category-inline {
+        margin-bottom: 2px !important;
+    }
+    body.t165 .skill-list {
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    /* t165: per-section <p> margin + font locks for higher-specificity override */
+    body.t165 section p,
+    body.t165 .summary p,
+    body.t165 [data-section="summary"] p,
+    body.t165 .experience-description p,
+    body.t165 .education-description p,
+    body.t165 .project-description p,
+    body.t165 .certification-description p,
+    body.t165 .publication-description p {
+        margin: 0 !important;
+        padding: 0 !important;
+        font-size: 14px !important;
+        line-height: 1.38 !important;
     }
 
     /* t167: override PDF_PARITY_CSS h2 margin/padding so the border-bottom line is flush */

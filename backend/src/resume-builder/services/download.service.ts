@@ -457,7 +457,9 @@ export class DownloadService {
             }
             
             .experience-description p, .education-description p,
-            .project-description p { 
+            .project-description p,
+            .certification-description p,
+            .publication-description p { 
                 margin: 0 !important; 
                 padding: 0 !important;
             }
@@ -525,14 +527,15 @@ export class DownloadService {
                 orphans: 3; 
                 widows: 3; 
             }
-            /* t165: restore template spacing after parity reset */
+            /* t165: restore template spacing after parity reset — matches PDF_PARITY_CSS in PreviewPanel.tsx */
             body.t165 {
                 font-size: 14px !important;
-                line-height: 1.2 !important;
+                line-height: 1.38 !important;
                 /* Use template's fixed width so layout matches preview */
                 width: 794px !important;
                 max-width: 794px !important;
-                padding: 20px 44px 28px 44px !important;
+                /* Match PreviewPanel.tsx PDF_PARITY_CSS exactly */
+                padding: 20px 36px 28px 36px !important;
                 margin: 0 auto !important;
             }
             body.t165 section,
@@ -552,6 +555,32 @@ export class DownloadService {
                 padding-bottom: 0 !important;
                 border-bottom-width: 2px !important;
             }
+            /* Fix: zero out <p> and block-element margins for ALL t165 section content.
+               Puppeteer print mode applies browser UA p { margin: 1em 0 } which creates
+               visible vertical gaps between every paragraph — this removes them completely. */
+            body.t165 p,
+            body.t165 .summary p,
+            body.t165 .resume-summary-text p,
+            body.t165 [data-section="summary"] p,
+            body.t165 .experience-description p,
+            body.t165 .education-description p,
+            body.t165 .project-description p,
+            body.t165 .certification-description p,
+            body.t165 .publication-description p {
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            /* Fix: ALL certification content must be normal weight in PDF (not bold).
+               The wildcard rule (spec 0,2,0) is overridden by getPreviewStyles()
+               which has body.t165 .certification-item .certification-header strong (spec 0,3,1).
+               The explicit same-selector rule below wins via source order (injected later). */
+            body.t165 .certification-item,
+            body.t165 .certification-item * {
+                font-weight: 400 !important;
+            }
+            body.t165 .certification-item .certification-header strong {
+                font-weight: 400 !important;
+            }
             body.t165 .certification-item {
                 display: list-item !important;
                 list-style-type: disc !important;
@@ -559,20 +588,38 @@ export class DownloadService {
                 margin-left: 16px !important;
                 padding-left: 0 !important;
             }
+            /* Fix: skills spacing — matches getPreviewStyles() values for visual consistency */
+            body.t165 .skill-category-inline {
+                margin-bottom: 2px !important;
+            }
+            body.t165 .skill-category-group {
+                margin-bottom: 8px !important;
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+            }
+            body.t165 .skill-list {
+                margin: 0 !important;
+                padding: 0 !important;
+            }
             @media print {
-                @page {
-                    margin: 15mm 18mm 18mm 18mm;
-                }
+                /* body top/bottom padding is intentionally 0 here.
+                   page.pdf() margin { top: '20px', bottom: '28px' } provides those
+                   margins on EVERY page (including page 2+), while body padding only
+                   applies at the start of the body (i.e., only page 1). */
                 body.t165 {
-                    /* Keep print layout identical to preview/template */
                     width: 794px !important;
                     max-width: 794px !important;
-                    padding: 0 !important;
+                    padding: 0 36px !important;
                     margin: 0 auto !important;
                 }
-                /* Ensure content on page 2+ has no extra top gap */
+                /* Reinforce <p> margin removal inside @media print context */
+                body.t165 p {
+                    margin: 0 !important;
+                    padding: 0 !important;
+                }
+                /* Consistent section spacing on page 2+ continuations */
                 body.t165 section[data-section] {
-                    margin-top: 6px !important;
+                    margin-top: 8px !important;
                 }
             }
         `;
@@ -826,7 +873,7 @@ export class DownloadService {
                     };
                 });
                 const pdfMargins = isT165
-                    ? { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' }
+                    ? { top: '20px', right: '0px', bottom: '28px', left: '0px' }
                     : { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' };
                 this.logger.log(`[PDF DEBUG] t165=${isT165} htmlLength=${html.length}`);
                 this.logger.log(`[PDF DEBUG] pdfMargins=${JSON.stringify(pdfMargins)}`);
@@ -843,8 +890,11 @@ export class DownloadService {
             const pdf = await page.pdf({
                 format: 'A4',
                 printBackground: true,
+                // t165: top/bottom page margins apply on EVERY page (including page 2+)
+                // so content never abuts the top/bottom edge on continuation pages.
+                // Left/right margins are 0 because body.t165 { padding: 0 36px } handles sides.
                 margin: isT165
-                    ? { top: '0mm', right: '0mm', bottom: '0mm', left: '0mm' }
+                    ? { top: '20px', right: '0px', bottom: '28px', left: '0px' }
                     : { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' },
                 timeout: 30000,
             });

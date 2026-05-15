@@ -290,6 +290,7 @@ const renderSkills = (skills: StructuredSkill[], templateHtml?: string, category
     // Check template identity
     const isTemplate201 = (typeof templateType === 'number') ? ([201, 202].includes(Number(templateType))) : /\bt201\b/i.test(templateHtml ?? String(templateType ?? ''));
     const isTemplate165 = (typeof templateType === 'number') ? Number(templateType) === 165 : /\bt165\b/i.test(templateHtml ?? '');
+    const isTemplate167 = (typeof templateType === 'number') ? Number(templateType) === 167 : /\bt167\b/i.test(templateHtml ?? '');
 
     // â”€â”€ Template 201: flat bullet-grid items â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     // The t201 template wraps {{skills}} in <div class="r-skills-grid">.
@@ -377,10 +378,11 @@ const renderSkills = (skills: StructuredSkill[], templateHtml?: string, category
                 .join(', ');
 
             if (skillNames) {
+                const categoryLabel = isTemplate167 ? `${escapeHtml(category)}:` : escapeHtml(category);
                 htmlFragments.push(`
                     <div class="skill-category-group" data-resume-item="skill-category">
                         <div class="skill-category-inline">
-                            <strong>${escapeHtml(category)}</strong>
+                            <strong>${categoryLabel}</strong>
                             <div class="skill-bar-container">
                                 <div class="skill-bar-fill" style="width:${avgRating}%;"></div>
                             </div>
@@ -396,10 +398,11 @@ const renderSkills = (skills: StructuredSkill[], templateHtml?: string, category
                     .map((n) => `<span class="skill-tag">${n}</span>`)
                     .join('');
 
+                const categoryLabel = isTemplate167 ? `${escapeHtml(category)}:` : escapeHtml(category);
                 htmlFragments.push(`
                     <div class="skill-category-group" data-resume-item="skill-category">
                         <div class="skill-category-inline">
-                            <strong>${escapeHtml(category)}</strong>
+                            <strong>${categoryLabel}</strong>
                             <div class="skill-bar-container">
                                 <div class="skill-bar-fill" style="width:${avgRating}%;"></div>
                             </div>
@@ -421,10 +424,11 @@ const renderSkills = (skills: StructuredSkill[], templateHtml?: string, category
                 .join(', ');
 
             if (skillNames) {
+                const categoryLabel = isTemplate167 ? `${escapeHtml(category)}:` : escapeHtml(category);
                 htmlFragments.push(`
                     <div class="skill-category-group" data-resume-item="skill-category">
                         <div class="skill-category-inline">
-                            <strong>${escapeHtml(category)}</strong>
+                            <strong>${categoryLabel}</strong>
                             <div class="skill-bar-container">
                                 <div class="skill-bar-fill" style="width:${avgRating}%;"></div>
                             </div>
@@ -1589,8 +1593,32 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             }
 
             /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Skills: restore compact line-height (preview forces 1.6) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
+            /* Skills for t167: category + skills on ONE line — "Frontend: React, JS..." */
+            body.t167 .skill-category-group {
+                display: block !important;
+                margin-bottom: 0 !important;
+            }
             body.t167 .skill-category-inline {
-                line-height: 1.2 !important;
+                display: inline !important;
+                line-height: 1.4 !important;
+            }
+            body.t167 .skill-category-inline strong {
+                display: inline !important;
+                min-width: unset !important;
+                white-space: normal !important;
+                font-weight: bold !important;
+                font-family: Cambria, 'Times New Roman', Georgia, serif !important;
+                font-size: 10.5pt !important;
+                color: #000 !important;
+            }
+            body.t167 .skill-bar-container {
+                display: none !important;
+            }
+            body.t167 .skill-list {
+                display: inline !important;
+                font-family: Cambria, 'Times New Roman', Georgia, serif !important;
+                font-size: 10.5pt !important;
+                color: #000 !important;
             }
 
             /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Item-header layout: restore block display so CSS grid + ::before pipe works Î“Ã¶Ã‡Î“Ã¶Ã‡ */
@@ -2284,7 +2312,8 @@ export const useTemplateRenderer = (
             ? [201, 202].includes(Number(templateType))
             : /\bt20[12]\b/i.test(rendered);
         const isTemplate165Preview = (typeof templateType === 'number') ? Number(templateType) === 165 : /\bt165\b/i.test(rendered);
-        const injectAfterTemplate = isTemplate165Preview || isGaramondPreview;
+        const isTemplate167Preview = (typeof templateType === 'number') ? Number(templateType) === 167 : /\bt167\b/i.test(rendered);
+        const injectAfterTemplate = isTemplate165Preview || isGaramondPreview || isTemplate167Preview;
         try {
             console.debug('useTemplateRenderer - injecting styles', { isTemplate165Preview, templateStylesCount: templateStyles.length });
         } catch (e) {}

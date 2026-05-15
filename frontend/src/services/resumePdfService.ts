@@ -226,6 +226,28 @@ export const generateResumePdf = async (data: ResumePdfData, options: ResumePdfO
             htmlContent = generateResumeHtml(data);
         }
         
+        // If this is template 165 (classic Krishna) ensure print @page margins
+        // are present in the document so PDF export preserves left/right/top/bottom
+        // margins even if the template's own CSS resets them. Detect by
+        // explicit template id (options.templateId or template.id) or by
+        // presence of the t165 body class in the HTML.
+        const isT165 = (options.templateId && Number(options.templateId) === 165)
+            || (template && (template.id === 165 || Number(template.id) === 165))
+            || /\bt165\b/i.test(htmlContent);
+
+        // Only inject @page rules if t165 and the generated HTML doesn't already
+        // contain an @page rule (avoid duplicating or conflicting CSS).
+        if (isT165 && !/@page\s*\{/i.test(htmlContent)) {
+            const pageCss = `<style>@page { size: A4; margin: 12mm; } @media print { body { margin: 0 !important; padding: 12mm !important; box-sizing: border-box !important; } }</style>`;
+            if (htmlContent.includes('</head>')) {
+                htmlContent = htmlContent.replace('</head>', `${pageCss}</head>`);
+            } else if (htmlContent.includes('<body')) {
+                htmlContent = htmlContent.replace(/<body([^>]*)>/i, match => `${pageCss}${match}`);
+            } else {
+                htmlContent = pageCss + htmlContent;
+            }
+        }
+
         // Create a new window with the HTML
         const printWindow = window.open('', '_blank');
         if (!printWindow) {
