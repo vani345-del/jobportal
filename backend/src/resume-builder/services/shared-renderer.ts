@@ -234,13 +234,59 @@ export const addressIcon = (v: string) => withIcon(
 
 // â”€â”€â”€ Section Renderers (matching frontend exactly) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-export const renderExperiences = (experiences: Experience[]): string => {
+const formatDescriptionToT201Bullets = (text: unknown): string => {
+    const raw = toSafeText(text);
+    if (!raw) return '';
+    const sanitized = sanitizeUserInput(raw);
+    const lines = sanitized.split('\n');
+    let bulletItems = '';
+    let plainLines = '';
+
+    lines.forEach(line => {
+        const trimmed = line.trim();
+        if (!trimmed) return;
+        const bulletMatch = /^[\u2022\-\*]\s+(.*)$/.exec(trimmed);
+        if (bulletMatch && bulletMatch[1].trim()) {
+            bulletItems += `<li>${bulletMatch[1].trim()}</li>\n`;
+        } else if (!/^[\u2022\-\*]\s*$/.test(trimmed)) {
+            // non-bullet, non-empty line: add as a list item too for consistency
+            bulletItems += `<li>${trimmed}</li>\n`;
+        }
+    });
+
+    if (bulletItems) {
+        return `<ul class="r-exp-bullets">\n${bulletItems}</ul>`;
+    }
+    return plainLines ? `<p>${plainLines.trim()}</p>` : '';
+};
+
+export const renderExperiences = (experiences: Experience[], templateHtml?: string | null, templateType?: string | number): string => {
     if (!experiences || experiences.length === 0) return '';
+
+    const isTemplate201 = (typeof templateType === 'number')
+        ? ([201, 202].includes(Number(templateType)))
+        : /\bt201\b/i.test(templateHtml ?? String(templateType ?? ''));
 
     return experiences.map(exp => {
         const dateRange = exp.is_current
             ? `${formatDate(exp.start_date)} - Present`
             : `${formatDate(exp.start_date)} - ${formatDate(exp.end_date)}`;
+        const location = sanitizeUserInput((exp as any).location ?? '');
+        // Right column: "period \u00a0|\u00a0 location" â€” exactly matches client HTML
+        const rightText = [dateRange, location].filter(Boolean).join(' \u00a0|\u00a0 ');
+
+        if (isTemplate201) {
+            // Uses r-exp-item (not experience-item) and r-exp-bullets for the ul â€”
+            // exactly matching clintsend4resume.html structure.
+            const bulletsHtml = formatDescriptionToT201Bullets(exp.description);
+            return `<div class="r-exp-item" data-resume-item="experience">
+  <div class="r-exp-header">
+    <div class="r-exp-left"><span class="r-exp-company">${sanitizeUserInput(exp.company)},</span> <span class="r-exp-role">${sanitizeUserInput(exp.role)}</span></div>
+    ${rightText ? `<div class="r-exp-right">${rightText}</div>` : ''}
+  </div>
+  ${bulletsHtml}
+</div>`;
+        }
 
         return `
             <div class="experience-item" data-resume-item="experience">
@@ -255,33 +301,47 @@ export const renderExperiences = (experiences: Experience[]): string => {
     }).join('\n');
 };
 
-export const renderEducations = (educations: Education[], templateHtml?: string | null): string => {
+export const renderEducations = (educations: Education[], templateHtml?: string | null, templateType?: string | number): string => {
     if (!educations || educations.length === 0) return '';
 
     return educations.map(edu => {
-        const isTemplate165 = /\bt165\b/i.test(templateHtml ?? '');
+        const isTemplate165 = (typeof templateType === 'number') ? Number(templateType) === 165 : /\bt165\b/i.test(templateHtml ?? '');
+        const isTemplate201 = (typeof templateType === 'number') ? ([201, 202].includes(Number(templateType))) : /\bt201\b/i.test(templateHtml ?? String(templateType ?? ''));
         const start = formatDate(edu.start_date);
         const end = formatDate(edu.end_date);
         const dateRange = start && end ? `${start} - ${end}` : start || end || '';
-        const rawGpa = (edu.gpa ?? '').toString().trim();
+        const rawGpa = ((edu as any).gpa ?? '').toString().trim();
         const gpa = rawGpa ? sanitizeUserInput(rawGpa) : '';
-        const rawLocation = (edu.location ?? '').toString().trim();
+        const rawLocation = ((edu as any).location ?? '').toString().trim();
         const location = rawLocation ? sanitizeUserInput(rawLocation) : '';
         const institutionName = sanitizeUserInput(edu.institution);
         const institutionLine = location ? `${institutionName}, ${location}` : institutionName;
 
+        if (isTemplate201) {
+            // Matches the r-edu-item (flex row) in clintsend4resume.html:
+            // left: "degree, school"  |  right: "period \u00a0|\u00a0 location"
+            const degreeLabel = sanitizeUserInput(edu.degree);
+            const schoolLabel = institutionLine ? `, <span class="r-edu-school">${institutionLine}</span>` : '';
+            const rightParts = [dateRange, location].filter(Boolean);
+            const rightText = rightParts.join(' \u00a0|\u00a0 ');
+            return `<div class="r-edu-item" data-resume-item="education">
+  <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel},</span>${schoolLabel}</div>
+  ${rightText ? `<div class="r-edu-right">${rightText}</div>` : ''}
+</div>`;
+        }
+
         if (isTemplate165) {
             return `
-            <div class="education-item" data-resume-item="education">
-                <div class="education-header">
-                    <strong>${sanitizeUserInput(edu.degree)}</strong>
-                    <span class="field">${sanitizeUserInput(edu.field_of_study)}</span>
+                <div class="education-item" data-resume-item="education">
+                    <div class="education-header">
+                        <strong>${sanitizeUserInput(edu.degree)}</strong>
+                        <span class="field">${sanitizeUserInput(edu.field_of_study)}</span>
+                    </div>
+                    ${dateRange ? `<div class="education-location">${sanitizeUserInput(dateRange)}</div>` : ''}
+                    <div class="institution">${institutionLine}</div>
+                    ${gpa ? `<div class="education-gpa">GPA: ${gpa}</div>` : ''}
+                    ${edu.description ? `<div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : ''}
                 </div>
-                ${dateRange ? `<div class="education-location">${sanitizeUserInput(dateRange)}</div>` : ''}
-                <div class="institution">${institutionLine}</div>
-                ${gpa ? `<div class="education-gpa">GPA: ${gpa}</div>` : ''}
-                ${edu.description ? `<div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : ''}
-            </div>
             `.trim();
         }
 
@@ -300,7 +360,7 @@ export const renderEducations = (educations: Education[], templateHtml?: string 
     }).join('\n');
 };
 
-export const renderSkills = (skills: StructuredSkill[], templateHtml?: string, categoryOrder?: string[]): string => {
+export const renderSkills = (skills: StructuredSkill[], templateHtml?: string, categoryOrder?: string[], templateType?: string | number): string => {
     if (!skills || skills.length === 0) return '';
 
     const ratingToLevel = (rating?: number): string | null => {
@@ -311,11 +371,48 @@ export const renderSkills = (skills: StructuredSkill[], templateHtml?: string, c
         return 'Expert';
     };
 
-    const isTemplate165 = /\bt165\b/i.test(templateHtml ?? '');
+    // Check template identity
+    const isTemplate201 = (typeof templateType === 'number') ? ([201, 202].includes(Number(templateType))) : /\bt201\b/i.test(templateHtml ?? String(templateType ?? ''));
+    const isTemplate165 = (typeof templateType === 'number') ? Number(templateType) === 165 : /\bt165\b/i.test(templateHtml ?? '');
+
+    // â”€â”€ Template 201: flat bullet-grid items â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // The t201 template wraps {{skills}} in <div class="r-skills-grid">.
+    // Emit one <div class="skill-item"> per skill; ::before CSS adds the bullet.
+    if (isTemplate201) {
+        const normalizedSkills201 = (skills || []).map((s) => {
+            if (!s) return '';
+            const name = typeof s === 'string' ? s : (s.name || '');
+            return name.trim();
+        }).filter(Boolean);
+
+        return normalizedSkills201
+            .map(name => `<div class="skill-item" data-resume-item="skill">${escapeHtml(name)}</div>`)
+            .join('\n');
+    }
+
+    // Debug logs to help diagnose preview vs download differences for template 165
+    try {
+        console.debug('renderSkills - debug:', {
+            templateType,
+            isTemplate165,
+            templateHtmlSnippet: (templateHtml || '').substring(0, 200),
+            skillsCount: skills.length,
+            categoryOrderProvided: Array.isArray(categoryOrder) ? categoryOrder.slice(0, 10) : categoryOrder,
+        });
+    } catch (e) {
+        // swallow for safety in production
+    }
+
+    // Normalize skills: accept both `string[]` and `StructuredSkill[]` from various flows.
+    const normalizedSkills = (skills || []).map((s) => {
+        if (!s) return { name: '' } as StructuredSkill;
+        if (typeof s === 'string') return { name: s } as StructuredSkill;
+        return s as StructuredSkill;
+    });
 
     // Group skills by category
     const categoryMap = new Map<string, StructuredSkill[]>();
-    skills.forEach(skill => {
+    normalizedSkills.forEach((skill) => {
         const cat = skill.category && String(skill.category).trim() !== ''
             ? String(skill.category).trim()
             : 'Skills';
@@ -344,15 +441,59 @@ export const renderSkills = (skills: StructuredSkill[], templateHtml?: string, c
     for (const category of orderedCategories) {
         const groupedSkills = categoryMap.get(category);
         if (!groupedSkills) continue;
+        // Calculate average rating for the category (for progress bar)
         const ratingsInCategory = groupedSkills
             .map(s => s.rating)
             .filter(r => r !== null && r !== undefined && r > 0) as number[];
-
+        
         const avgRating = ratingsInCategory.length > 0
             ? Math.round(ratingsInCategory.reduce((sum, r) => sum + r, 0) / ratingsInCategory.length)
-            : 50;
+            : 50; // Default to 50% if no ratings
 
         if (isTemplate165) {
+            // Template 165 format: Category with progress bar, skills listed below
+            // Build a comma-separated line of skills; if skill names are missing
+            // fall back to rendering each skill as a `.skill-tag` so the preview
+            // doesn't end up with an empty column.
+            const skillNames = groupedSkills
+                .map((s) => escapeHtml((s && (s.name || '')) as unknown as string))
+                .filter(Boolean)
+                .join(', ');
+
+            if (skillNames) {
+                htmlFragments.push(`
+                    <div class="skill-category-group" data-resume-item="skill-category">
+                        <div class="skill-category-inline">
+                            <strong>${escapeHtml(category)}</strong>
+                            <div class="skill-bar-container">
+                                <div class="skill-bar-fill" style="width:${avgRating}%;"></div>
+                            </div>
+                        </div>
+                        <div class="skill-list">${skillNames}</div>
+                    </div>
+                `);
+            } else if (groupedSkills.length > 0) {
+                // Fallback: render tags for any skill entries even if names were empty
+                const tags = groupedSkills
+                    .map((s) => escapeHtml((s && (s.name || '')) as unknown as string))
+                    .filter(Boolean)
+                    .map((n) => `<span class="skill-tag">${n}</span>`)
+                    .join('');
+
+                htmlFragments.push(`
+                    <div class="skill-category-group" data-resume-item="skill-category">
+                        <div class="skill-category-inline">
+                            <strong>${escapeHtml(category)}</strong>
+                            <div class="skill-bar-container">
+                                <div class="skill-bar-fill" style="width:${avgRating}%;"></div>
+                            </div>
+                        </div>
+                        <div class="skill-list">${tags}</div>
+                    </div>
+                `);
+            }
+        } else {
+            // Standard format: category label with progress bar, skills listed below
             const skillNames = groupedSkills
                 .map((s) => {
                     const name = s.name || '';
@@ -376,26 +517,6 @@ export const renderSkills = (skills: StructuredSkill[], templateHtml?: string, c
                     </div>
                 `);
             }
-        } else {
-            const skillNames = groupedSkills
-                .map((s) => {
-                    const name = s.name || '';
-                    if (!name) return '';
-                    const level = ratingToLevel(s.rating);
-                    return level ? `${escapeHtml(name)} (${level})` : escapeHtml(name);
-                })
-                .filter(Boolean)
-                .join(', ');
-
-            if (skillNames) {
-                // If only the default uncategorized 'Skills' group, render without the bold prefix
-                const isDefaultCategory = category === 'Skills';
-                htmlFragments.push(`
-                    <div class="skill-category-group" data-resume-item="skill-category">
-                        <span class="skill-category-inline">${isDefaultCategory ? skillNames : `<strong>${escapeHtml(category)}:</strong> ${skillNames}`}</span>
-                    </div>
-                `);
-            }
         }
     }
 
@@ -404,6 +525,15 @@ export const renderSkills = (skills: StructuredSkill[], templateHtml?: string, c
         // with no CSS height-balancing gap between them.
         const leftItems = htmlFragments.filter((_, i) => i % 2 === 0);
         const rightItems = htmlFragments.filter((_, i) => i % 2 === 1);
+        try {
+            console.debug('renderSkills - t165 column split', {
+                totalFragments: htmlFragments.length,
+                leftCount: leftItems.length,
+                rightCount: rightItems.length,
+                leftSample: leftItems.slice(0,3).map(s => s.replace(/\s+/g,' ').substring(0,120)),
+                rightSample: rightItems.slice(0,3).map(s => s.replace(/\s+/g,' ').substring(0,120)),
+            });
+        } catch (e) {}
         return `
             <div class="skills-col skills-col-left">${leftItems.join('\n')}</div>
             <div class="skills-col skills-col-right">${rightItems.join('\n')}</div>
@@ -436,8 +566,16 @@ export const renderProjects = (projects: Project[]): string => {
     }).join('\n');
 };
 
-export const renderCertifications = (certifications: Certification[]): string => {
+export const renderCertifications = (certifications: Certification[], templateHtml?: string | null, templateType?: string | number): string => {
     if (!certifications || certifications.length === 0) return '';
+
+    const isTemplate201 = (typeof templateType === 'number') ? ([201, 202].includes(Number(templateType))) : /\bt201\b/i.test(templateHtml ?? String(templateType ?? ''));
+
+    if (isTemplate201) {
+        return certifications
+            .map(cert => `<div class="cert-item" data-resume-item="certification">${escapeHtml(cert.name || '')}</div>`)
+            .join('\n');
+    }
 
     return certifications.map(cert => {
         const dateInfo = cert.issue_date && cert.expiry_date
@@ -481,7 +619,12 @@ export const renderPublications = (publications: Publication[]): string => {
 
 // â”€â”€â”€ Placeholder Map Builder (matching frontend exactly) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-export const buildPlaceholderMap = (content: ResumeContent, noIcons = false, templateHtml?: string): Record<string, string> => {
+export const buildPlaceholderMap = (
+    content: ResumeContent,
+    templateHtml: string | null,
+    noIcons: boolean,
+    templateType?: string | number
+): Record<string, string> => {
     const { personal_info, summary, experiences, educations, skills, projects, certifications, publications } = content;
 
     const fullName = [personal_info.first_name, personal_info.last_name]
@@ -507,12 +650,11 @@ export const buildPlaceholderMap = (content: ResumeContent, noIcons = false, tem
         website: noIcons ? rawWebsite : (websiteIcon(rawWebsite) || rawWebsite),
         address: noIcons ? rawAddress : (addressIcon(rawAddress) || rawAddress),
         summary: summary ? `<span class="resume-summary-text">${sanitizeUserInput(summary)}</span>` : '',
-        experiences: renderExperiences(experiences),
-        educations: renderEducations(educations, templateHtml),
-        skills: renderSkills(skills, templateHtml, content.skills_category_order),
+        experiences: renderExperiences(experiences, templateHtml, templateType),
+        educations: renderEducations(educations, templateHtml, templateType),
+        skills: renderSkills(skills, templateHtml ?? '', content.skills_category_order, templateType),
         projects: renderProjects(projects),
-        project: renderProjects(projects),
-        certifications: renderCertifications(certifications),
+        certifications: renderCertifications(certifications, templateHtml, templateType),
         publications: renderPublications(publications),
     };
 };
@@ -771,11 +913,12 @@ const PREVIEW_FONT_MAP: Record<string, { family: string; importUrl?: string }> =
     'Latin Modern Roman': { family: '"Latin Modern Roman", "Times New Roman", serif' },
 };
 
-const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string => {
-    const fontConfig = selectedFont ? PREVIEW_FONT_MAP[selectedFont] : undefined;
-    const fontFamily = selectedFont ? (fontConfig?.family || selectedFont) : null;
+const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null): string => {
+    // Only apply font override if a font is explicitly selected (not empty string)
+    const hasSelectedFont = selectedFont && selectedFont.trim().length > 0;
+    const fontConfig = hasSelectedFont ? PREVIEW_FONT_MAP[selectedFont] : undefined;
+    const fontFamily = hasSelectedFont ? (fontConfig?.family || selectedFont) : null;
     const fontImport = fontConfig?.importUrl ? `@import url('${fontConfig.importUrl}');` : '';
-    const isTemplate165 = /\bt165\b/i.test(templateHtml ?? '');
 
     return `
         <style>
@@ -791,21 +934,23 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             * {
                 box-sizing: border-box;
             }
-            ${fontFamily && !isTemplate165 ? `html,
+            ${fontFamily ? `html,
             body,
             body *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
                 font-family: ${fontFamily} !important;
             }` : ''}
             body {
-                line-height: ${isTemplate165 ? '1.24' : '1.4'};
+                line-height: 1.4;
                 color: var(--cp-preview-text-color) !important;
-                font-size: ${isTemplate165 ? '14.2px' : 'var(--cp-preview-base-font-size)'} !important;
+                font-size: var(--cp-preview-base-font-size) !important;
                 margin: 0;
                 padding: 0;
             }
+            /* CRITICAL: Force all text to use consistent dark gray color - no colored text except links */
             body *:not(a):not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
                 color: var(--cp-preview-text-color) !important;
             }
+            /* Production hierarchy: Main headline > section heading > inner item heading. */
             h1,
             .full-name,
             .full_name,
@@ -832,6 +977,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 font-weight: 700 !important;
                 color: var(--cp-preview-text-color) !important;
             }
+            /* Normalize body text size so summary and section content stay consistent. */
             .resume-summary-text,
             section p,
             section li,
@@ -945,12 +1091,22 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 color: var(--cp-preview-text-color) !important;
             }
             .skill-category-group {
-                margin-bottom: 6px;
+                margin-bottom: 8px;
             }
             .skill-category-inline {
-                display: block;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                margin-bottom: 3px;
                 font-size: var(--cp-preview-base-font-size) !important;
-                line-height: 1.6 !important;
+                line-height: 1.4 !important;
+                color: var(--cp-preview-text-color) !important;
+            }
+            .skill-category-inline strong {
+                min-width: 90px;
+                white-space: nowrap;
+                flex-shrink: 0;
+                font-size: var(--cp-preview-base-font-size) !important;
                 color: var(--cp-preview-text-color) !important;
             }
             .skill-category-title {
@@ -959,7 +1115,6 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 color: var(--cp-preview-text-color) !important;
                 margin-bottom: 6px;
                 padding-bottom: 3px;
-                border-bottom: 1px solid #e5e7eb;
             }
             .skill-list {
                 display: flex;
@@ -1033,6 +1188,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 margin-top: 4px;
                 color: var(--cp-preview-text-color) !important;
             }
+            /* Links should be blue */
             a {
                 color: #0066cc !important;
             }
@@ -1071,14 +1227,17 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             .publication-header strong {
                 font-weight: 400 !important;
             }
+            /* Force all paragraphs to use consistent font size and color */
             p {
                 font-size: var(--cp-preview-base-font-size) !important;
                 color: var(--cp-preview-text-color) !important;
             }
+            /* Force all divs to use consistent font size and color */
             div {
                 font-size: var(--cp-preview-base-font-size) !important;
                 color: var(--cp-preview-text-color) !important;
             }
+            /* Force all spans to use consistent font size and color */
             span {
                 font-size: var(--cp-preview-base-font-size) !important;
                 color: var(--cp-preview-text-color) !important;
@@ -1093,12 +1252,6 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             .education-location {
                 display: none !important;
             }
-            /* Template 166: preserve section margin-top so header-border-to-EDUCATION gap
-             * is maintained in PDF. The download baseParityCss injects
-             * section:first-of-type { margin-top: 0 !important } (spec 0,1,1) AFTER these
-             * styles, which zeroes the gap. body.t166 section[data-section] has spec 0,2,1
-             * which beats 0,1,1 regardless of source order. */
-            body.t166 section[data-section] { margin-top: 10px !important; }
             body.t166 .education-gpa {
                 display: block !important;
                 text-align: right !important;
@@ -1109,15 +1262,15 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             body.t166 .education-location {
                 display: inline !important;
             }
-            /* t166: project-header strong â€” template has .project-header strong (0,1,1) which ties
+            /* t166: project-header strong Î“Ã‡Ã¶ template has .project-header strong (0,1,1) which ties
                with PDF_PARITY_CSS font-size: 13px !important (0,1,1) and loses by source order.
                body.t166 prefix gives (0,2,1) to beat PDF_PARITY_CSS unconditionally. */
             body.t166 .project-header strong {
                 font-size: 11.5pt !important;
                 font-weight: 700 !important;
             }
-            /* t166: publication-header strong â€” template uses .publication-item .publication-header strong
-               (0,2,1) which beats generic rules. Mirror here so preview CSS matches PDF. */
+            /* t166: publication-header strong Î“Ã‡Ã¶ template uses .publication-item .publication-header strong
+               (0,2,1) which beats generic rules. Mirror here at same specificity so preview matches PDF. */
             body.t166 .publication-item .publication-header strong {
                 font-size: 11.5pt !important;
                 font-weight: 700 !important;
@@ -1128,12 +1281,12 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
              * The body tag in the stored template HTML must have class="t165" for these rules.
              */
             body.t165 {
-                --cp-preview-base-font-size: 16px;
-                --cp-preview-item-heading-font-size: 16px;
+                --cp-preview-base-font-size: 14px;
+                --cp-preview-item-heading-font-size: 14px;
                 --cp-preview-section-heading-font-size: 16px;
                 --cp-preview-main-headline-font-size: 30px;
                 --cp-preview-text-color: #000;
-                font-size: 16px !important;
+                font-size: 14px !important;
                 line-height: 1.38 !important;
                 color: #000 !important;
                 background: #fff !important;
@@ -1196,18 +1349,26 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 font-weight: 700 !important;
                 text-transform: uppercase !important;
                 letter-spacing: 0.3px !important;
-                border-bottom: 1.2px solid #000 !important;
                 padding-bottom: 0 !important;
                 margin: 0 0 4px 0 !important;
                 line-height: 1.2 !important;
             }
             body.t165 .summary {
-                font-size: 16px !important;
+                font-size: 14px !important;
                 line-height: 1.4 !important;
                 text-align: left !important;
             }
+            body.t165 .summary,
+            body.t165 .summary *,
+            body.t165 [data-section="summary"] div,
+            body.t165 [data-section="summary"] p,
+            body.t165 [data-section="summary"] span,
+            body.t165 [data-section="summary"] li {
+                font-size: 14px !important;
+                line-height: 1.4 !important;
+            }
             body.t165 .summary .resume-summary-text {
-                font-size: 16px !important;
+                font-size: 14px !important;
             }
             body.t165 .experience-item {
                 margin-bottom: 8px !important;
@@ -1249,7 +1410,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             body.t165 .education-header {
                 display: block !important;
                 grid-area: eduhead !important;
-                font-size: 16px !important;
+                font-size: 14px !important;
                 line-height: 1.38 !important;
             }
             body.t165 .institution {
@@ -1271,7 +1432,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             body.t165 .experience-header strong,
             body.t165 .education-header strong,
             body.t165 .project-header strong {
-                font-size: 16px !important;
+                font-size: 14px !important;
                 color: #000 !important;
                 font-weight: 700 !important;
                 line-height: 1.38 !important;
@@ -1286,7 +1447,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             body.t165 .company,
             body.t165 .institution,
             body.t165 .certification-issuer {
-                font-size: 16px !important;
+                font-size: 14px !important;
                 font-style: italic !important;
                 display: block !important;
                 border-left: none !important;
@@ -1299,7 +1460,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             body.t165 .education-location {
                 display: block !important;
                 grid-area: eduloc !important;
-                font-size: 16px !important;
+                font-size: 14px !important;
                 font-weight: 700 !important;
                 text-align: right !important;
                 white-space: nowrap !important;
@@ -1309,7 +1470,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             body.t165 .education-gpa {
                 display: block !important;
                 grid-area: edugpa !important;
-                font-size: 16px !important;
+                font-size: 14px !important;
                 font-style: italic !important;
                 font-weight: 400 !important;
                 text-align: right !important;
@@ -1318,7 +1479,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 align-self: start !important;
             }
             body.t165 .education-dates {
-                font-size: 15px !important;
+                font-size: 14px !important;
                 font-style: italic !important;
                 font-weight: 400 !important;
                 line-height: 1.38 !important;
@@ -1329,14 +1490,14 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 position: static !important;
                 top: auto !important;
                 right: auto !important;
-                font-size: 16px !important;
+                font-size: 14px !important;
                 text-align: right !important;
                 white-space: nowrap !important;
                 font-weight: 700 !important;
                 line-height: 1.38 !important;
             }
             body.t165 .experience-location {
-                font-size: 16px !important;
+                font-size: 14px !important;
                 font-weight: 700 !important;
                 text-align: right !important;
                 white-space: nowrap !important;
@@ -1346,13 +1507,23 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 position: absolute !important;
                 top: 0 !important;
                 right: 0 !important;
-                font-size: 16px !important;
+                font-size: 14px !important;
                 font-weight: 400 !important;
+            }
+            body.t165 .certification-item {
+                position: relative !important;
+                margin-bottom: 3px !important;
+                page-break-inside: avoid !important;
+                display: list-item !important;
+                list-style-type: disc !important;
+                margin-left: 16px !important;
+                padding-left: 0 !important;
             }
             body.t165 .experience-description,
             body.t165 .education-description,
-            body.t165 .project-description {
-                font-size: 16px !important;
+            body.t165 .project-description,
+            body.t165 .certification-description {
+                font-size: 14px !important;
                 line-height: 1.38 !important;
             }
             body.t165 .experience-description {
@@ -1364,31 +1535,48 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
             body.t165 .project-description {
                 margin-top: 3px !important;
             }
+            body.t165 .certification-description {
+                margin-top: 3px !important;
+            }
             body.t165 .publication-header strong {
-                font-size: 16px !important;
+                font-size: 14px !important;
                 font-style: italic !important;
                 font-weight: 400 !important;
             }
             body.t165 ul {
                 margin: 2px 0 0 0 !important;
-                padding-left: 16px !important;
+                padding-left: 20px !important;
+                list-style-position: outside !important;
             }
             body.t165 li {
-                font-size: 16px !important;
+                font-size: 14px !important;
                 line-height: 1.4 !important;
                 margin-bottom: 2px !important;
                 text-align: left !important;
             }
             body.t165 .skills-grid {
                 display: grid !important;
-                grid-template-columns: 1fr 1fr !important;
-                column-gap: 42px !important;
+                grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+                column-gap: 40px !important;
                 margin-top: 2px !important;
                 align-items: start !important;
             }
             body.t165 .skills-col {
                 display: flex !important;
                 flex-direction: column !important;
+                min-width: 0 !important;
+                width: auto !important;
+                box-sizing: border-box !important;
+            }
+            body.t165 .skills-col-left {
+                padding-right: 0 !important;
+            }
+            body.t165 .skills-col-right {
+                padding-left: 0 !important;
+                margin-left: 0 !important;
+            }
+            body.t165 .skills-col > * {
+                display: block !important;
             }
             body.t165 .skill-category-group {
                 margin-bottom: 8px !important;
@@ -1396,20 +1584,25 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 break-inside: avoid !important;
             }
             body.t165 .skill-category-inline {
-                display: grid !important;
-                grid-template-columns: auto 1fr !important;
+                display: flex !important;
                 align-items: center !important;
                 column-gap: 8px !important;
                 margin-bottom: 2px !important;
+                min-width: 0 !important;
             }
             body.t165 .skill-category-inline strong {
                 font-size: 16px !important;
                 font-weight: 700 !important;
                 line-height: 1 !important;
-                white-space: nowrap !important;
+                white-space: normal !important;
+                flex: 0 0 44% !important;
+                max-width: 44% !important;
+                min-width: 0 !important;
             }
             body.t165 .skill-bar-container {
-                width: 100% !important;
+                flex: 1 1 auto !important;
+                width: auto !important;
+                min-width: 110px !important;
                 height: 5px !important;
                 background: #d8d8d8 !important;
                 border-radius: 20px !important;
@@ -1430,6 +1623,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 margin: 0 !important;
                 padding: 0 !important;
                 text-align: left !important;
+                overflow-wrap: anywhere !important;
             }
             body.t165 .skill-list * {
                 margin: 0 !important;
@@ -1446,19 +1640,20 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 display: none !important;
             }
             body.t165 .skill-item {
-                display: block !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                gap: 6px !important;
             }
             /*
-             * Template 167 (Full Stack Portfolio): compact Morgan Stanley-style sizing.
              * Template 167: Computer Modern / LaTeX-style academic template.
              * All body.t167 rules override the generic !important preview rules that would
              * otherwise clobber the template's own CSS (font sizes, line-heights, colors,
              * border on section h2, flex layout on item headers, etc.).
              * The body tag in the stored template HTML must have class="t167" for these rules
-             * to fire â€” see update_t167.ts for the DB migration that adds that class.
+             * to fire Î“Ã‡Ã¶ see update_t167.ts for the DB migration that adds that class.
              */
 
-            /* â”€â”€ CSS variable overrides: everything that uses var(...) picks up t167 values â”€â”€ */
+            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ CSS variable overrides: everything that uses var(...) picks up t167 values Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167 {
                 --cp-preview-base-font-size: 9pt;
                 --cp-preview-item-heading-font-size: 9pt;
@@ -1468,13 +1663,15 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 line-height: 1.2 !important;
             }
 
-            /* â”€â”€ Font family: restore Computer Modern â”€â”€ */
+            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Font family: restore Computer Modern (beats generic body *:not()^8 override from
+               fontOverrideStyles in PreviewPanel + getPreviewStyles; body.t167 *:not()^8 = 0,1,9
+               vs body *:not()^8 = 0,0,9 so this wins regardless of injection order) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167,
             body.t167 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
                 font-family: "Computer Modern Serif", "CMU Serif", Georgia, "Times New Roman", serif !important;
             }
 
-            /* â”€â”€ h1 (candidate full name) â”€â”€ */
+            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ h1 (candidate full name) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167 h1,
             body.t167 .full-name,
             body.t167 .full_name,
@@ -1486,27 +1683,26 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 margin-top: 0 !important;
             }
 
-            /* â”€â”€ Headline / title row below name â”€â”€ */
+            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Headline / title row below name Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167 .header .title {
                 font-size: 10pt !important;
                 line-height: 1 !important;
             }
 
-            /* â”€â”€ Section h2: restore 11pt, flush border, correct spacing â”€â”€ */
-            body.t166 section[data-section] > h2,
-            body.t167 section[data-section] > h2 {
+            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Section h2: restore 11pt, flush border, correct spacing Î“Ã¶Ã‡Î“Ã¶Ã‡ */
+            body.t167 section[data-section] > h2,
+            body.t166 section[data-section] > h2 {
                 font-size: 11pt !important;
                 line-height: 1.2 !important;
-                border-bottom: 0.5pt solid #000 !important;
                 padding-bottom: 0 !important;
                 margin-bottom: 8pt !important;
                 letter-spacing: -0.03em !important;
             }
 
-            /* â”€â”€ Section spacing â”€â”€ */
+            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Section spacing Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167 section[data-section] { margin-top: 12pt !important; }
 
-            /* â”€â”€ Summary: restore compact line-height (preview forces 1.5) â”€â”€ */
+            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Summary: restore compact line-height (preview forces 1.5) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167 .resume-summary-text,
             body.t167 [data-section="summary"] p,
             body.t167 [data-section="summary"] li,
@@ -1514,12 +1710,12 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 line-height: 1.2 !important;
             }
 
-            /* â”€â”€ Skills: restore compact line-height (preview forces 1.6) â”€â”€ */
+            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Skills: restore compact line-height (preview forces 1.6) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167 .skill-category-inline {
                 line-height: 1.2 !important;
             }
 
-            /* â”€â”€ Item-header layout: restore block display so CSS grid + ::before pipe works â”€â”€ */
+            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Item-header layout: restore block display so CSS grid + ::before pipe works Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167 .experience-header,
             body.t167 .education-header,
             body.t167 .project-header,
@@ -1529,7 +1725,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 gap: 0 !important;
             }
 
-            /* â”€â”€ Item inner headings at 9pt (hardcoded, beats PDF_PARITY_CSS 13px) â”€â”€ */
+            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Item inner headings at 9pt (hardcoded, beats PDF_PARITY_CSS 13px) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167 .experience-header strong,
             body.t167 .education-header strong,
             body.t167 .project-header strong {
@@ -1537,14 +1733,14 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 font-weight: 700 !important;
             }
 
-            /* â”€â”€ Company / institution / field: restore #000 (preview forces #555) â”€â”€ */
+            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Company / institution / field: restore #000 (preview forces #555) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167 .company,
             body.t167 .institution,
             body.t167 .field {
                 color: #000 !important;
             }
 
-            /* â”€â”€ Dates: restore #000 (preview forces #666) â”€â”€ */
+            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Dates: restore #000 (preview forces #666) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167 .experience-dates,
             body.t167 .education-dates,
             body.t167 .project-dates,
@@ -1553,7 +1749,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 color: #000 !important;
             }
 
-            /* â”€â”€ Item spacing: match template values â”€â”€ */
+            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Item spacing: match template values Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167 .experience-item,
             body.t167 .project-item {
                 margin-bottom: 5pt !important;
@@ -1566,7 +1762,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 margin-bottom: 2pt !important;
             }
 
-            /* â”€â”€ Education GPA / location display â”€â”€ */
+            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Education GPA / location display Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167 .education-gpa {
                 display: block !important;
                 text-align: right !important;
@@ -1578,11 +1774,127 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string): string 
                 display: inline !important;
             }
 
-            /* â”€â”€ Publication: non-bold italic title â”€â”€ */
+            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Publication: non-bold italic title Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167 .publication-item .publication-header strong {
                 font-weight: 400 !important;
                 font-style: italic !important;
             }
+
+            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Preview-only padding: match PDF body padding so grid column widths are consistent Î“Ã¶Ã‡Î“Ã¶Ã‡ */
+            body.t167 .cp-resume-page-content {
+                padding-left: 28px !important;
+                padding-right: 28px !important;
+            }
+            /*
+             * Template 201: Garamond Classic
+             * Restore native EB Garamond / Source Sans 3 and all .t201 scoped CSS
+             * without being clobbered by the generic preview !important rules above.
+             * The <body> tag must carry class="t201".
+             */
+            body.t201 {,             body.t202 {
+                --cp-preview-text-color: #1c1c1c;
+                --cp-preview-base-font-size: 9.2pt;
+                --cp-preview-item-heading-font-size: 8.8pt;
+                --cp-preview-section-heading-font-size: 9pt;
+                --cp-preview-main-headline-font-size: 28pt;
+                font-size: 9.2pt !important;
+                line-height: 1.45 !important;
+                color: #1c1c1c !important;
+                background: #fff !important;
+                width: 794px !important;
+                max-width: 794px !important;
+                padding: 53px 68px !important;
+                margin: 0 auto !important;
+            }
+            body.t201,             body.t202,
+            body.t201 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {,             body.t202 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
+                font-family: 'Source Sans 3', Arial, sans-serif !important;
+            }
+            body.t201 .r-name {,             body.t202 .r-name {
+                font-family: 'EB Garamond', Georgia, serif !important;
+                font-size: 28pt !important; font-weight: 700 !important;
+                color: #1a3a5c !important; letter-spacing: .5px !important; line-height: 1.1 !important;
+            }
+            body.t201 .r-title {,             body.t202 .r-title {
+                font-family: 'EB Garamond', Georgia, serif !important;
+                font-size: 13pt !important; font-style: italic !important;
+                color: #444 !important; margin-top: 2px !important;
+            }
+            body.t201 .r-contact,             body.t202 .r-contact,
+            body.t201 .r-contact span { font-size: 8.4pt !important; color: #444 !important; },             body.t202 .r-contact span { font-size: 8.4pt !important; color: #444 !important; }
+            body.t201 .r-section-title {,             body.t202 .r-section-title {
+                font-size: 9pt !important; font-weight: 700 !important;
+                letter-spacing: .6px !important; text-transform: uppercase !important;
+                color: #1a3a5c !important; border-bottom: 1.5px solid #1a3a5c !important;
+                padding-bottom: 2px !important; margin-bottom: 6px !important;
+            }
+            body.t201 .r-summary,             body.t202 .r-summary,
+            body.t201 .r-summary * { font-size: 8.8pt !important; color: #1c1c1c !important; },             body.t202 .r-summary * { font-size: 8.8pt !important; color: #1c1c1c !important; }
+            body.t201 .r-exp-header {,             body.t202 .r-exp-header {
+                display: flex !important; justify-content: space-between !important;
+                align-items: baseline !important; flex-wrap: wrap !important;
+                gap: 2px 8px !important; font-size: 8.8pt !important;
+            }
+            body.t201 .r-exp-left { font-size: 8.8pt !important; flex: 1 !important; min-width: 0 !important; },             body.t202 .r-exp-left { font-size: 8.8pt !important; flex: 1 !important; min-width: 0 !important; }
+            body.t201 .r-exp-company { font-weight: 700 !important; },             body.t202 .r-exp-company { font-weight: 700 !important; }
+            body.t201 .r-exp-role { font-style: italic !important; color: #444 !important; },             body.t202 .r-exp-role { font-style: italic !important; color: #444 !important; }
+            body.t201 .r-exp-right {,             body.t202 .r-exp-right {
+                font-size: 8.4pt !important; color: #444 !important;
+                white-space: nowrap !important; text-align: right !important; flex-shrink: 0 !important;
+            }
+            body.t201 .experience-item { margin-bottom: 7px !important; },             body.t202 .experience-item { margin-bottom: 7px !important; }
+            body.t201 .experience-description,             body.t202 .experience-description,
+            body.t201 .experience-description * { font-size: 8.6pt !important; },             body.t202 .experience-description * { font-size: 8.6pt !important; }
+            body.t201 .experience-description ul {,             body.t202 .experience-description ul {
+                margin: 3px 0 0 0 !important; padding-left: 14px !important; list-style: disc !important;
+            }
+            body.t201 .experience-description li { font-size: 8.6pt !important; margin-bottom: 2px !important; },             body.t202 .experience-description li { font-size: 8.6pt !important; margin-bottom: 2px !important; }
+            body.t201 .education-item {,             body.t202 .education-item {
+                display: flex !important; justify-content: space-between !important;
+                align-items: baseline !important; flex-wrap: wrap !important;
+                gap: 1px 8px !important; margin-bottom: 3px !important; font-size: 8.8pt !important;
+            }
+            body.t201 .r-edu-left { font-size: 8.8pt !important; flex: 1 !important; min-width: 0 !important; },             body.t202 .r-edu-left { font-size: 8.8pt !important; flex: 1 !important; min-width: 0 !important; }
+            body.t201 .r-edu-degree { font-weight: 700 !important; },             body.t202 .r-edu-degree { font-weight: 700 !important; }
+            body.t201 .r-edu-school { font-style: italic !important; color: #444 !important; },             body.t202 .r-edu-school { font-style: italic !important; color: #444 !important; }
+            body.t201 .education-dates {,             body.t202 .education-dates {
+                font-size: 8.4pt !important; color: #444 !important;
+                white-space: nowrap !important; text-align: right !important; flex-shrink: 0 !important;
+            }
+            body.t201 .education-gpa,             body.t202 .education-gpa,
+            body.t201 .education-location { display: none !important; },             body.t202 .education-location { display: none !important; }
+            body.t201 .r-skills-grid {,             body.t202 .r-skills-grid {
+                display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 2px 8px !important;
+            }
+            body.t201 .r-skills-grid .skill-item {,             body.t202 .r-skills-grid .skill-item {
+                font-size: 8.6pt !important; display: flex !important;
+                align-items: flex-start !important; gap: 5px !important;
+                background: transparent !important; padding: 0 !important;
+                border-radius: 0 !important; margin: 0 !important;
+            }
+            body.t201 .r-skills-grid .skill-item::before {,             body.t202 .r-skills-grid .skill-item::before {
+                content: "\\2022" !important; color: #1a3a5c !important; flex-shrink: 0 !important;
+            }
+            body.t201 .skill-category-group { display: none !important; },             body.t202 .skill-category-group { display: none !important; }
+            body.t201 .skill-bar-container,             body.t202 .skill-bar-container,
+            body.t201 .skill-bar-fill { display: none !important; },             body.t202 .skill-bar-fill { display: none !important; }
+            body.t201 .r-cert-grid {,             body.t202 .r-cert-grid {
+                display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 3px 8px !important;
+            }
+            body.t201 .r-cert-grid .cert-item {,             body.t202 .r-cert-grid .cert-item {
+                font-size: 8.6pt !important; display: flex !important;
+                align-items: flex-start !important; gap: 5px !important;
+                background: transparent !important; padding: 0 !important;
+                border-radius: 0 !important; margin: 0 !important;
+            }
+            body.t201 .r-cert-grid .cert-item::before {,             body.t202 .r-cert-grid .cert-item::before {
+                content: "\\2022" !important; color: #1a3a5c !important; flex-shrink: 0 !important;
+            }
+            body.t201 .certification-item { display: none !important; },             body.t202 .certification-item { display: none !important; }
+            body.t201 .publication-item { margin-bottom: 4px !important; },             body.t202 .publication-item { margin-bottom: 4px !important; }
+            body.t201 .publication-header strong { font-size: 8.8pt !important; font-weight: 700 !important; },             body.t202 .publication-header strong { font-size: 8.8pt !important; font-weight: 700 !important; }
+            body.t201 .publication-publisher,             body.t202 .publication-publisher,
+            body.t201 .publication-date { font-size: 8.4pt !important; color: #444 !important; },             body.t202 .publication-date { font-size: 8.4pt !important; color: #444 !important; }
         </style>
     `;
 };
@@ -1640,6 +1952,7 @@ export function renderForDownload(
     sectionOrder: string[] = [],
     hiddenSections: string[] = [],
     font?: string,
+    templateType?: string | number
 ): string {
     if (!templateHtml) return '';
 
@@ -1668,7 +1981,7 @@ export function renderForDownload(
 
     // 1. Build placeholder map from resume content (identical to frontend)
     const showContactIcons = /\bt165\b/i.test(templateHtml ?? '');
-    const placeholderMap = buildPlaceholderMap(resumeData, !showContactIcons, templateHtml);
+    const placeholderMap = buildPlaceholderMap(resumeData, templateHtml, !showContactIcons, templateType);
 
     // 2. Replace all placeholders
     let rendered = templateHtml;
@@ -1870,6 +2183,30 @@ export function renderForDownload(
 
     // 8. Inject preview styles (same styles the frontend uses)
     const previewStyles = getPreviewStyles(font, templateHtml);
+
+    if (typeof templateType === 'number') {
+        const tClass = 't' + templateType;
+        const regex = new RegExp('\\b' + tClass + '\\b', 'i');
+        if (!regex.test(rendered)) {
+            if (/<body[^>]*>/i.test(rendered)) {
+                rendered = rendered.replace(/<body([^>]*)>/i, (_match, attrs) => {
+                    if (/class\s*=/.test(attrs)) {
+                        return '<body' + attrs.replace(/class=(['"])(.*?)\1/, (_m, q, cls) => 'class=' + q + cls + ' ' + tClass + q) + '>';
+                    }
+                    return '<body class="' + tClass + '"' + attrs + '>';
+                });
+            } else if (/\<html[^>]*>/i.test(rendered)) {
+                rendered = rendered.replace(/<html([^>]*)>/i, '<html$1><body class="' + tClass + '">');
+                if (rendered.includes('</html>')) {
+                    rendered = rendered.replace('</html>', '</body></html>');
+                } else {
+                    rendered = rendered + '</body>';
+                }
+            } else {
+                rendered = '<body class="' + tClass + '">' + rendered + '</body>';
+            }
+        }
+    }
 
     if (rendered.includes('</head>')) {
         rendered = rendered.replace('</head>', `${previewStyles}</head>`);

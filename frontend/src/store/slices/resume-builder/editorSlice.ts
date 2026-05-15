@@ -632,7 +632,9 @@ export const selectSummary = (state: { resumeEditor: EditorState }) => state.res
 export const selectExperiences = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.experiences;
 export const selectEducations = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.educations;
 export const selectSkills = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.skills;
-export const selectSkillsCategoryOrder = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.skills_category_order || [];
+// Reuse a single empty array instance to avoid returning a new reference on each call
+const EMPTY_SKILLS_CATEGORY_ORDER: string[] = [];
+export const selectSkillsCategoryOrder = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.skills_category_order ?? EMPTY_SKILLS_CATEGORY_ORDER;
 export const selectProjects = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.projects;
 export const selectCertifications = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.certifications;
 export const selectPublications = (state: { resumeEditor: EditorState }) => state.resumeEditor.content.publications;

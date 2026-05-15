@@ -2,17 +2,12 @@ QueryFailedError: Connection terminated unexpectedly
 QueryFailedError: Connection terminated unexpectedly
     at PostgresQueryRunner.query (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\driver\postgres\PostgresQueryRunner.js:216:19)
     at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
-    at async SelectQueryBuilder.loadRawResults (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\query-builder\SelectQueryBuilder.js:2231:25)
-    at async SelectQueryBuilder.executeEntitiesAndRawResults (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\query-builder\SelectQueryBuilder.js:2079:26)
-    at async SelectQueryBuilder.getRawAndEntities (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\query-builder\SelectQueryBuilder.js:684:29)
-    at async SelectQueryBuilder.getMany (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\query-builder\SelectQueryBuilder.js:750:25)
-    at async C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\persistence\SubjectDatabaseEntityLoader.js:88:28
-    at async Promise.all (index 0)
-    at async SubjectDatabaseEntityLoader.load (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\persistence\SubjectDatabaseEntityLoader.js:113:9)
-    at async C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\persistence\EntityPersistExecutor.js:93:17
-    at async Promise.all (index 0)
-    at async EntityPersistExecutor.execute (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\persistence\EntityPersistExecutor.js:59:31)
+    at async InsertQueryBuilder.execute (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\query-builder\InsertQueryBuilder.js:106:33)
+    at async SubjectExecutor.executeInsertOperations (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\persistence\SubjectExecutor.js:260:42)
+    at async SubjectExecutor.execute (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\persistence\SubjectExecutor.js:92:9)
+    at async EntityPersistExecutor.execute (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\persistence\EntityPersistExecutor.js:140:21)
     at async ResumeBuilderService.updateSkills (C:\Users\vanib\Projects\CareerPanda\backend\dist\resume-builder\services\resume-builder.service.js:495:13)
     at async ResumeBuilderService.updateResume (C:\Users\vanib\Projects\CareerPanda\backend\dist\resume-builder\services\resume-builder.service.js:326:13)
     at async ResumeBuilderController.updateResume (C:\Users\vanib\Projects\CareerPanda\backend\dist\resume-builder\controllers\resume-builder.controller.js:313:28)
     at async C:\Users\vanib\Projects\CareerPanda\backend\node_modules\@nestjs\core\router\router-execution-context.js:46:28
+    at async C:\Users\vanib\Projects\CareerPanda\backend\node_modules\@nestjs\core\router\router-proxy.js:9:17

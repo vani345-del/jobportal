@@ -1,4 +1,4 @@
-﻿import React, { useRef, useEffect, useState, useCallback } from 'react';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import type { RootState, AppDispatch } from '../../../../store';
@@ -83,13 +83,13 @@ const PDF_PARITY_CSS = `
     .publication-description p {
         margin: 0 !important;
     }
-    ul, ol { margin: 1px 0 !important; padding-left: 28px !important; list-style-position: outside !important; }
+    ul, ol { margin: 1px 0 !important; padding-left: 32px !important; list-style-position: outside !important; }
     li { margin-bottom: 1px !important; margin-left: 0 !important; padding-left: 4px !important; }
     .description-list { margin: 0 !important; padding-left: 28px !important; list-style-type: disc !important; }
 
     /* t165: restore classic enterprise spacing and borders */
     body.t165 {
-        font-size: 16px !important;
+        font-size: 14px !important;
         line-height: 1.38 !important;
         color: #000 !important;
         background: #fff !important;
@@ -149,12 +149,52 @@ const PDF_PARITY_CSS = `
     body.t167 .project-header strong {
         font-size: 9pt !important;
     }
+
+    /* t201: Garamond Classic uses .r-section wrappers inside <section> elements.
+       Override generic section/h2 rules so template-native spacing is preserved. */
+    body.t201 section[data-section] {
+        margin-top: 0 !important;
+        padding-bottom: 0 !important;
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+    /* The actual visual section block is .r-section, not the <section> tag */
+    body.t201 .r-section { margin-top: 9px !important; }
+    body.t201 .r-section-title {
+        font-size: 9pt !important;
+        margin-bottom: 6px !important;
+        padding-bottom: 2px !important;
+        margin-top: 0 !important;
+    }
+    body.t201 .r-exp-item { margin-bottom: 7px !important; }
+    body.t201 .r-edu-item { margin-bottom: 3px !important; }
+    body.t201 .publication-item { margin-bottom: 4px !important; }
+    /* Undo generic item-heading font-size override for t201 (uses 8.8pt, not 13px) */
+    body.t201 .r-exp-company,
+    body.t201 .r-exp-role,
+    body.t201 .r-edu-degree,
+    body.t201 .r-edu-school { font-size: 8.8pt !important; }
+    /* Undo generic ul/li padding overrides so bullet lists align correctly */
+    body.t201 .r-exp-bullets {
+        margin-top: 3px !important;
+        padding-left: 14px !important;
+        list-style: disc !important;
+        list-style-position: outside !important;
+    }
+    body.t201 .r-exp-bullets li {
+        font-size: 8.6pt !important;
+        margin-bottom: 2px !important;
+        padding-left: 0 !important;
+        margin-left: 0 !important;
+    }
 `;
 
 const RESUME_ITEM_SELECTOR = [
     '[data-resume-item]',
     '.experience-item',
+    '.r-exp-item',
     '.education-item',
+    '.r-edu-item',
     '.project-item',
     '.certification-item',
     '.publication-item',
@@ -265,7 +305,12 @@ const TEMPLATE_DEFAULT_FONT_META: Record<number, { name: string; previewFamily: 
     167: {
         name: 'Computer Modern',
         previewFamily: '"Computer Modern Serif", "CMU Serif", Georgia, serif',
-        description: 'LaTeX-style academic serif ΓÇö native font for this template',
+        description: 'LaTeX-style academic serif — native font for this template',
+    },
+    201: {
+        name: 'EB Garamond / Source Sans 3',
+        previewFamily: '"EB Garamond", Georgia, serif',
+        description: 'Garamond display with Source Sans 3 body — native fonts for this template',
     },
 };
 
@@ -388,11 +433,14 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
     });
 
     // Use the template renderer hook to get sanitized HTML with placeholders replaced
+    // Pass the template's `template_type` (when available) so template-specific
+    // rendering rules (e.g. t165 two-column skills grid) are applied.
     const { renderedHtml } = useTemplateRenderer(
         templateHtml,
         content,
         selectedFont,
-        templateId,
+        // prefer the template's native template_type, fall back to templateId
+        currentTemplate?.template_type ?? templateId,
         hiddenSections,
         sectionOrder,
     );
@@ -866,6 +914,20 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
         const paginateSection = (sectionSource: HTMLElement) => {
             const sourceItems = Array.from(sectionSource.querySelectorAll(RESUME_ITEM_SELECTOR)) as HTMLElement[];
             if (sourceItems.length === 0) {
+                appendAtomicBlock(sectionSource);
+                return;
+            }
+
+            // Guard: if items live in multiple different parent containers (e.g. the
+            // two-column .skills-grid for template 165 where .skill-category-group
+            // items are split between .skills-col-left and .skills-col-right), we
+            // cannot safely interleave them into a single target element without
+            // destroying the column layout. Treat the whole section as atomic so the
+            // grid structure is preserved — exactly as the PDF download does it.
+            const itemsShareOneParent = sourceItems.every(
+                (item) => item.parentElement === sourceItems[0].parentElement,
+            );
+            if (!itemsShareOneParent) {
                 appendAtomicBlock(sectionSource);
                 return;
             }

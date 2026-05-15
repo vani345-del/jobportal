@@ -1544,6 +1544,7 @@ export class ResumeBuilderService {
             effectiveSectionOrder,
             hiddenSections || [],
             font,
+              template.id,
         );
 
         // Generate PDF
@@ -1593,6 +1594,7 @@ export class ResumeBuilderService {
             effectiveSectionOrder,
             hiddenSections || [],
             font,
+              template.id,
         );
 
         // Generate DOCX

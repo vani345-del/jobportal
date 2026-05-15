@@ -366,6 +366,128 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             </div>
         `,
     },
+    '201': {
+        full_name: 'Olivia Bennett',
+        first_name: 'Olivia',
+        last_name: 'Bennett',
+        headline: 'Head of Customer Service',
+        email: 'olivia.bennett@email.com',
+        phone: '+61 412 683 947',
+        location: 'Sydney, Australia',
+        linkedin: 'linkedin.com/in/olivia-bennett',
+        website: '',
+        github: '',
+        summary: 'Customer service leader with over 16 years of experience building high-performing support functions across retail, telecom, financial services, and digital service environments. Brings strong expertise in service operations, team leadership, customer journey improvement, and quality management across multi-site and omnichannel teams. Known for driving measurable gains in customer satisfaction, first-contact resolution, and workforce efficiency through process redesign, coaching frameworks, and service analytics. Well aligned with senior customer experience and service leadership roles that require operational discipline, people development, and scalable service strategy.',
+        experiences: `
+            <div class="r-exp-item">
+                <div class="r-exp-header">
+                    <div class="r-exp-left">
+                        <span class="r-exp-company">BrightWave Mobile</span><span class="r-exp-role">, Head of Customer Service</span>
+                    </div>
+                    <div class="r-exp-right">2020 – Present | Sydney, Australia</div>
+                </div>
+                <ul class="r-exp-bullets">
+                    <li>Directed customer service operations across phone, email, live chat, and social channels, supporting over 1.2 million customers annually.</li>
+                    <li>Led a team of 6 managers and 145 service professionals, improving CSAT from 84% to 92% within two years.</li>
+                    <li>Drove service transformation initiatives, including workforce planning, QA redesign, and knowledge base optimisation, reducing average handling time by 18%.</li>
+                    <li>Partnered with product and operations leaders to improve escalation management and complaint resolution, strengthening retention in key customer segments.</li>
+                </ul>
+            </div>
+            <div class="r-exp-item">
+                <div class="r-exp-header">
+                    <div class="r-exp-left">
+                        <span class="r-exp-company">Southern Lane Retail Group</span><span class="r-exp-role">, Customer Service Director</span>
+                    </div>
+                    <div class="r-exp-right">2016 – 2020 | Melbourne, Australia</div>
+                </div>
+                <ul class="r-exp-bullets">
+                    <li>Oversaw customer contact centre and in-store service support functions across Australia, maintaining service consistency during a major omnichannel expansion.</li>
+                    <li>Scaled performance management and training programs that increased first-contact resolution and reduced repeat contacts across core service queues.</li>
+                    <li>Introduced service dashboards and root-cause analysis routines, enabling faster decisions on staffing, service recovery, and policy improvements.</li>
+                </ul>
+            </div>
+            <div class="r-exp-item">
+                <div class="r-exp-header">
+                    <div class="r-exp-left">
+                        <span class="r-exp-company">Pacific Utility Services</span><span class="r-exp-role">, Senior Customer Experience Manager</span>
+                    </div>
+                    <div class="r-exp-right">2012 – 2016 | Brisbane, Australia</div>
+                </div>
+                <ul class="r-exp-bullets">
+                    <li>Managed frontline and back-office customer service teams handling billing, account enquiries, and complaint cases for customers.</li>
+                    <li>Improved service level performance through scheduling changes, coaching standards, and revised workflows across high-volume periods.</li>
+                    <li>Worked closely with compliance and operations teams to strengthen complaint handling practices and improve audit readiness.</li>
+                </ul>
+            </div>
+            <div class="r-exp-item">
+                <div class="r-exp-header">
+                    <div class="r-exp-left">
+                        <span class="r-exp-company">Eastshore Financial Services</span><span class="r-exp-role">, Customer Service Manager</span>
+                    </div>
+                    <div class="r-exp-right">2008 – 2012 | Sydney, Australia</div>
+                </div>
+                <ul class="r-exp-bullets">
+                    <li>Led a team of advisors delivering phone-based customer support, account servicing, and issue resolution for consumer banking products.</li>
+                    <li>Optimised onboarding and call quality processes, supporting stronger service consistency and improved new starter ramp-up times.</li>
+                    <li>Coordinated daily roster coverage and assisted with workload balancing during high-volume service periods.</li>
+                </ul>
+            </div>
+        `,
+        educations: `
+            <div class="r-edu-item">
+                <div class="r-edu-left">
+                    <span class="r-edu-degree">Master of Business Administration</span><span class="r-edu-school">, Macquarie University</span>
+                </div>
+                <div class="r-edu-right">2014 – 2016 | Sydney, Australia</div>
+            </div>
+            <div class="r-edu-item">
+                <div class="r-edu-left">
+                    <span class="r-edu-degree">Graduate Certificate in Leadership and Management</span><span class="r-edu-school">, RMIT University</span>
+                </div>
+                <div class="r-edu-right">2012 – 2013 | Melbourne, Australia</div>
+            </div>
+            <div class="r-edu-item">
+                <div class="r-edu-left">
+                    <span class="r-edu-degree">Advanced Diploma of Customer Engagement</span><span class="r-edu-school">, TAFE NSW</span>
+                </div>
+                <div class="r-edu-right">2009 – 2010 | Sydney, Australia</div>
+            </div>
+            <div class="r-edu-item">
+                <div class="r-edu-left">
+                    <span class="r-edu-degree">Bachelor of Business</span><span class="r-edu-school">, University of Technology Sydney</span>
+                </div>
+                <div class="r-edu-right">2004 – 2007 | Sydney, Australia</div>
+            </div>
+        `,
+        skills: `
+            
+                <div class="skill-item">Customer Service Operations</div>
+                <div class="skill-item">Contact Centre Leadership</div>
+                <div class="skill-item">Workforce Planning</div>
+                <div class="skill-item">Customer Journey Mgmt</div>
+                <div class="skill-item">Quality Assurance</div>
+                <div class="skill-item">Complaint Resolution</div>
+                <div class="skill-item">Performance Coaching</div>
+                <div class="skill-item">Service Process Optimisation</div>
+                <div class="skill-item">Stakeholder Management</div>
+                <div class="skill-item">Change Management</div>
+                <div class="skill-item">Service Analytics</div>
+                <div class="skill-item">Team Development</div>
+        `,
+        projects: '',
+        certifications: `
+            
+                <div class="cert-item">Certified Customer Experience Professional (CCXP)</div>
+                <div class="cert-item">Customer Journey Mapping Certification</div>
+                <div class="cert-item">ITIL 4 Foundation</div>
+                <div class="cert-item">Advanced Certificate in Service Operations</div>
+                <div class="cert-item">Diploma of Leadership and Management</div>
+                <div class="cert-item">Prosci Change Management Certification</div>
+                <div class="cert-item">Lean Six Sigma Green Belt</div>
+                <div class="cert-item">Certified Contact Centre Manager</div>
+        `,
+        publications: '',
+    }
 };
 
 /**
@@ -387,8 +509,8 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
  */
 export const TEMPLATE_TYPE_CANONICAL_ORDERS: Record<string, string[]> = {
     // Template 3 — Professional / Full Stack Developer
-    // Desired order: Summary → Skills → Professional Experience → Projects
-    //                → Education → Certifications → Publications
+    // Desired order: Summary ? Skills ? Professional Experience ? Projects
+    //                ? Education ? Certifications ? Publications
     'professional': [
         'summary',
         'skills',

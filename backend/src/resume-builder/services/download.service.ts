@@ -527,11 +527,12 @@ export class DownloadService {
             }
             /* t165: restore template spacing after parity reset */
             body.t165 {
-                font-size: 13px !important;
+                font-size: 14px !important;
                 line-height: 1.38 !important;
+                /* Use template's fixed width so layout matches preview */
                 width: 794px !important;
                 max-width: 794px !important;
-                padding: 20px 36px 28px 36px !important;
+                padding: 20px 24px 28px 24px !important;
                 margin: 0 auto !important;
             }
             body.t165 section,
@@ -551,16 +552,26 @@ export class DownloadService {
                 padding-bottom: 0 !important;
                 border-bottom-width: 1.2px !important;
             }
+            body.t165 .certification-item {
+                display: list-item !important;
+                list-style-type: disc !important;
+                list-style-position: outside !important;
+                margin-left: 16px !important;
+                padding-left: 0 !important;
+            }
             @media print {
                 body.t165 {
-                    width: auto !important;
-                    max-width: none !important;
-                    padding: 0 !important;
-                    margin: 0 !important;
+                    /* Keep print layout identical to preview/template */
+                    width: 794px !important;
+                    max-width: 794px !important;
+                    padding: 20px 24px 28px 24px !important;
+                    margin: 0 auto !important;
                 }
             }
         `;
 
+        // Use standard printable margins for template 165 so content doesn't
+        // abut the physical page edge in generated PDFs.
         const pageMargin = isT165 ? '10mm' : '10mm';
         const pdfOnlyCss = !isDocx ? `
             ${baseParityCss}
