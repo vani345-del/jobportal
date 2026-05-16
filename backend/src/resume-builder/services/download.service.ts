@@ -35,11 +35,10 @@ export class DownloadService {
         },
         'DejaVu Serif': { family: '"DejaVu Serif", "Times New Roman", serif' },
         'Latin Modern Roman': { family: '"Latin Modern Roman", "Times New Roman", serif' },
-        // t167 (Morgon) template default — Cambria is the original proven system font.
-        // It renders in Puppeteer without any network request (pre-installed on Windows).
+        // t167 (Morgon) uses the Computer Modern web font via jsDelivr CDN.
         'Computer Modern': {
-            family: 'Cambria, "Times New Roman", Georgia, serif',
-            importUrl: '',
+            family: '"Computer Modern", "CMU Serif", "Latin Modern Roman", Georgia, serif',
+            importUrl: 'https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/fonts.css',
         },
     };
 
@@ -415,9 +414,12 @@ export class DownloadService {
         const fontImport = fontConfig?.importUrl
             ? `@import url('${fontConfig.importUrl}');`
             : '';
-        // t167: font is Cambria (system font, no CDN needed). t167FontImport is empty
-        // since Cambria is pre-installed on Windows Puppeteer environments.
-        const t167FontImport = '';
+        // t167 (Morgon): load Computer Modern from jsDelivr CDN.
+        // @import must be the FIRST rule in the injected <style> block — baseParityCss
+        // starts with this variable so it is guaranteed to appear before any other rule.
+        const t167FontImport = isT167
+            ? `@import url('https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/fonts.css');`
+            : '';
 
         const baseParityCss = `
             ${fontImport}
@@ -647,11 +649,11 @@ export class DownloadService {
                 max-width: 780px !important;
                 font-size: 10.5pt !important;
                 line-height: 1.4 !important;
-                font-family: Cambria, 'Times New Roman', Georgia, serif !important;
+                font-family: "Computer Modern", "CMU Serif", "Latin Modern Roman", Georgia, serif !important;
             }
             body.t167,
             body.t167 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
-                font-family: Cambria, 'Times New Roman', Georgia, serif !important;
+                font-family: "Computer Modern", "CMU Serif", "Latin Modern Roman", Georgia, serif !important;
             }
             body.t167 section[data-section] {
                 margin-top: 10pt !important;
@@ -680,7 +682,24 @@ export class DownloadService {
                 padding-top: 0 !important;
             }
             body.t167 ul { margin: 2px 0 0 0 !important; padding-left: 18px !important; }
-            body.t167 li { margin-bottom: 2px !important; line-height: 1.35 !important; padding-left: 0 !important; }
+            body.t167 li { margin-bottom: 2px !important; line-height: 1.35 !important; padding-left: 0 !important; text-align: justify !important; }
+            body.t167 .experience-header strong,
+            body.t167 .education-header strong,
+            body.t167 .project-header strong {
+                display: inline !important;
+            }
+            body.t167 .summary,
+            body.t167 .summary p,
+            body.t167 .experience-description,
+            body.t167 .experience-description p,
+            body.t167 .project-description,
+            body.t167 .project-description p,
+            body.t167 .education-description,
+            body.t167 .education-description p,
+            body.t167 .publication-description,
+            body.t167 .publication-description p {
+                text-align: justify !important;
+            }
             @media print {
                 body.t167 {
                     padding: 0 16px !important;
@@ -699,7 +718,7 @@ export class DownloadService {
         // Setting @page { margin } in CSS takes precedence over Puppeteer margin option in Chrome.
         // Use '20px 0 28px 0' (top right bottom left) so top/bottom spacing renders on every page.
         // Left/right is 0 here because body.t165 { padding: 0 36px } handles horizontal spacing.
-        // For t167, use standard 10mm page margins (Cambria handles fonts without CDN).
+        // For t167, use standard 10mm page margins; Computer Modern is loaded via CDN.
         const pageMargin = isT165 ? '20px 0 28px 0' : '10mm';
         const pdfOnlyCss = !isDocx ? `
             ${baseParityCss}
@@ -1035,6 +1054,15 @@ export class DownloadService {
         try {
             this.logger.log(`Generating DOCX: ${filename}`);
 
+            // t167 (Morgon) uses Computer Modern at 10.5pt (21 half-points).
+            // Without this detection, html-to-docx sets the Word document's
+            // Normal-style default to Calibri/11pt, which bleeds through on
+            // any text node that lacks an explicit CSS font-family/font-size.
+            // Computer Modern is a web font and not available in Word, so we
+            // use Times New Roman as the closest DOCX document-level fallback.
+            const isT167 = /class=["'][^"']*\bt167\b[^"']*["']/i.test(html)
+                || /body\.t167\b/i.test(html);
+
             const normalizedHtml = this.prepareHtmlForDocx(html);
             const wrappedHTML = this.wrapForDownload(normalizedHtml, 'docx', font);
 
@@ -1048,9 +1076,9 @@ export class DownloadService {
                         orientation: 'portrait',
                         pageSize: { width: 11906, height: 16838 },
                         margins: { top: 567, right: 567, bottom: 567, left: 567, header: 360, footer: 360, gutter: 0 },
-                        font: font || 'Calibri',
-                        fontSize: 22,
-                        complexScriptFontSize: 22,
+                        font: font || (isT167 ? 'Times New Roman' : 'Calibri'),
+                        fontSize: isT167 ? 21 : 22,
+                        complexScriptFontSize: isT167 ? 21 : 22,
                     }
                 );
 

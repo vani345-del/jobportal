@@ -1,12 +1,11 @@
 <!DOCTYPE html>
 <html>
 <head>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/fonts.css">
   <style>
-    /* No @import needed - uses system fonts available in all environments */
-
     /* ── GLOBAL ──────────────────────────────────────────────────────────── */
     body.t167 {
-      font-family: Cambria, 'Times New Roman', Georgia, serif;
+      font-family: "Computer Modern", "CMU Serif", "Latin Modern Roman", Georgia, serif;
       font-size: 10.5pt;
       line-height: 1.4;
       color: #000;
@@ -50,8 +49,8 @@
     }
 
     /* ── SUMMARY ──────────────────────────────────────────────────────────── */
-    body.t167 .summary { font-size: 10.5pt; line-height: 1.4; text-align: left; }
-    body.t167 .summary p { margin: 0 !important; padding: 0 !important; }
+    body.t167 .summary { font-size: 10.5pt; line-height: 1.4; text-align: justify; }
+    body.t167 .summary p { margin: 0 !important; padding: 0 !important; text-align: justify; }
 
     /* ── SKILLS ───────────────────────────────────────────────────────────── */
     body.t167 .skills-container .skill-category-group { display: block; margin-bottom: 0 !important; }
@@ -80,12 +79,11 @@
       page-break-inside: avoid;
     }
     body.t167 .experience-header { grid-area: exphead; display: block !important; font-size: 10.5pt; }
-    /* FIX: inner job title bumped to 11pt to match visual weight of Skills category names */
     body.t167 .experience-header strong {
       font-weight: bold !important;
       font-size: 11pt !important;
       color: #000 !important;
-      display: block;
+      display: inline;
     }
     body.t167 .experience-header .company {
       display: inline !important;
@@ -104,10 +102,10 @@
       color: #000 !important;
       align-self: start;
     }
-    body.t167 .experience-description { grid-area: expdesc; font-size: 10.5pt; margin-top: 1px !important; }
-    body.t167 .experience-description p { margin: 0 !important; padding: 0 !important; }
+    body.t167 .experience-description { grid-area: expdesc; font-size: 10.5pt; margin-top: 1px !important; text-align: justify; }
+    body.t167 .experience-description p { margin: 0 !important; padding: 0 !important; text-align: justify; }
     body.t167 ul { margin: 2px 0 0 0 !important; padding-left: 18px !important; }
-    body.t167 li { margin-bottom: 2px !important; line-height: 1.35 !important; padding-left: 0 !important; }
+    body.t167 li { margin-bottom: 2px !important; line-height: 1.35 !important; padding-left: 0 !important; text-align: justify; }
 
     /* ── EDUCATION ────────────────────────────────────────────────────────── */
     body.t167 .education-item {
@@ -134,8 +132,8 @@
       color: #000 !important;
       align-self: start;
     }
-    body.t167 .education-description { grid-area: edudesc; font-size: 10.5pt; }
-    body.t167 .education-description p { margin: 0 !important; padding: 0 !important; }
+    body.t167 .education-description { grid-area: edudesc; font-size: 10.5pt; text-align: justify; }
+    body.t167 .education-description p { margin: 0 !important; padding: 0 !important; text-align: justify; }
 
     /* ── PROJECTS ─────────────────────────────────────────────────────────── */
     body.t167 .project-item {
@@ -147,12 +145,11 @@
       page-break-inside: avoid;
     }
     body.t167 .project-header { grid-area: projhead; display: block !important; font-weight: bold; font-size: 10.5pt; }
-    /* FIX: inner project title bumped to 11pt to match visual weight of Skills category names */
     body.t167 .project-header strong {
       font-weight: bold !important;
       font-size: 11pt !important;
       color: #000 !important;
-      display: block;
+      display: inline;
     }
     body.t167 .project-dates {
       grid-area: projdates;
@@ -162,8 +159,8 @@
       text-align: right;
       align-self: start;
     }
-    body.t167 .project-description { grid-area: projdesc; font-size: 10.5pt; margin-top: 1px !important; }
-    body.t167 .project-description p { margin: 0 !important; padding: 0 !important; }
+    body.t167 .project-description { grid-area: projdesc; font-size: 10.5pt; margin-top: 1px !important; text-align: justify; }
+    body.t167 .project-description p { margin: 0 !important; padding: 0 !important; text-align: justify; }
     body.t167 .project-link { color: #000; font-size: 10pt; text-decoration: none; }
 
     /* ── CERTIFICATIONS ───────────────────────────────────────────────────── */
@@ -212,8 +209,8 @@
     body.t167 .publication-publisher { font-size: 10.5pt; }
     body.t167 .publication-date { font-size: 10.5pt; font-style: italic; }
     body.t167 .publication-link { color: #000; font-size: 10pt; }
-    body.t167 .publication-description { font-size: 10.5pt; }
-    body.t167 .publication-description p { margin: 0 !important; padding: 0 !important; }
+    body.t167 .publication-description { font-size: 10.5pt; text-align: justify; }
+    body.t167 .publication-description p { margin: 0 !important; padding: 0 !important; text-align: justify; }
 
     /* ── PRINT / PDF ──────────────────────────────────────────────────────── */
     /* NOTE: @page is NOT inside @media print — that is invalid CSS.

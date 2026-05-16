@@ -192,7 +192,7 @@ const PDF_PARITY_CSS = `
     body.t167 .education-header strong,
     body.t167 .project-header strong {
         font-size: 11pt !important;
-        display: block !important;
+        display: inline !important;
     }
     /* t167: certification grid — name left, date right on same line */
     body.t167 .certification-item {
@@ -211,6 +211,20 @@ const PDF_PARITY_CSS = `
         align-self: start !important;
     }
     body.t167 .certification-issuer { grid-area: certissuer !important; }
+    /* t167: justify all body text — overrides the generic text-align:left rule above */
+    body.t167 .summary,
+    body.t167 .summary p,
+    body.t167 .experience-description,
+    body.t167 .experience-description p,
+    body.t167 .project-description,
+    body.t167 .project-description p,
+    body.t167 .education-description,
+    body.t167 .education-description p,
+    body.t167 .publication-description,
+    body.t167 .publication-description p,
+    body.t167 li {
+        text-align: justify !important;
+    }
 
     /* t201: Garamond Classic uses .r-section wrappers inside <section> elements.
        Override generic section/h2 rules so template-native spacing is preserved. */
