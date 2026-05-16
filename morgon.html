@@ -2,7 +2,9 @@
 <html>
 <head>
   <style>
-    /* ── GLOBAL ─────────────────────────────────────────────────────────── */
+    /* No @import needed - uses system fonts available in all environments */
+
+    /* ── GLOBAL ──────────────────────────────────────────────────────────── */
     body.t167 {
       font-family: Cambria, 'Times New Roman', Georgia, serif;
       font-size: 10.5pt;
@@ -13,62 +15,63 @@
       max-width: 780px;
     }
 
-    /* ── HEADER ─────────────────────────────────────────────────────────── */
-    .header { text-align: center; margin-bottom: 4px; }
-    .header h1 { font-size: 20pt; font-weight: bold; margin: 0 !important; line-height: 1.0 !important; color: #000; }
-    .header .title { font-size: 10.5pt; font-weight: normal; margin: 0 !important; line-height: 1.15 !important; color: #000; display: block; }
-    .header-contact { font-size: 10pt; text-align: center; line-height: 1.2; margin-top: 2px; }
-    .header-address { font-size: 10pt; text-align: center; line-height: 1.2; margin-top: 0; }
-    .header-address:empty { display: none; }
-    .header-contact svg { display: none !important; }
-    .header-address svg { display: none !important; }
-    .ci { display: inline; }
-    .ci:empty { display: none; }
-    .ci:not(:empty) ~ .ci:not(:empty)::before { content: "\00A0\00A0\00A0\00A0"; }
+    /* ── HEADER ──────────────────────────────────────────────────────────── */
+    body.t167 .header { text-align: center; margin-bottom: 4px; }
+    body.t167 .header h1 { font-size: 20pt; font-weight: bold; margin: 0 !important; line-height: 1.0 !important; color: #000; }
+    body.t167 .header .title { font-size: 10.5pt; font-weight: normal; margin: 0 !important; line-height: 1.15 !important; color: #000; display: block; }
+    body.t167 .header-contact { font-size: 10pt; text-align: center; line-height: 1.2; margin-top: 2px; }
+    body.t167 .header-address { font-size: 10pt; text-align: center; line-height: 1.2; margin-top: 0; }
+    body.t167 .header-address:empty { display: none; }
+    body.t167 .header-contact svg { display: none !important; }
+    body.t167 .header-address svg { display: none !important; }
+    body.t167 .ci { display: inline; }
+    body.t167 .ci:empty { display: none; }
+    body.t167 .ci:not(:empty) ~ .ci:not(:empty)::before { content: "\00A0\00A0\00A0\00A0"; }
 
-    /* ── SECTIONS ────────────────────────────────────────────────────────── */
-    section[data-section] {
-      margin-top: 12pt !important;
+    /* ── SECTIONS ─────────────────────────────────────────────────────────── */
+    body.t167 section[data-section] {
+      margin-top: 10pt !important;
       margin-bottom: 0 !important;
     }
-    section[data-section]:first-of-type {
+    body.t167 section[data-section]:first-of-type {
       margin-top: 6pt !important;
     }
 
-    /* ── SECTION HEADINGS ────────────────────────────────────────────────── */
-    section[data-section] > h2 {
+    /* ── SECTION HEADINGS ─────────────────────────────────────────────────── */
+    body.t167 section[data-section] > h2 {
       font-size: 13pt !important;
       font-weight: bold !important;
       color: #000 !important;
       display: block !important;
       padding: 0 !important;
-      margin: 0 0 6pt 0 !important;
-      border-bottom: 1pt solid #333;
+      margin: 0 0 4pt 0 !important;
+      border-bottom: 1pt solid #333 !important;
       line-height: 1.15 !important;
     }
 
-    /* ── SUMMARY ─────────────────────────────────────────────────────────── */
-    .summary { font-size: 10.5pt; line-height: 1.4; text-align: left; }
+    /* ── SUMMARY ──────────────────────────────────────────────────────────── */
+    body.t167 .summary { font-size: 10.5pt; line-height: 1.4; text-align: left; }
+    body.t167 .summary p { margin: 0 !important; padding: 0 !important; }
 
-    /* ── SKILLS ──────────────────────────────────────────────────────────── */
-    .skills-container .skill-category-group { display: block; margin-bottom: 0 !important; }
-    .skills-container .skill-category-inline {
+    /* ── SKILLS ───────────────────────────────────────────────────────────── */
+    body.t167 .skills-container .skill-category-group { display: block; margin-bottom: 0 !important; }
+    body.t167 .skills-container .skill-category-inline {
       display: inline;
       font-size: 10.5pt;
       line-height: 1.4;
       color: #000 !important;
     }
-    .skills-container .skill-category-inline strong {
+    body.t167 .skills-container .skill-category-inline strong {
       font-weight: bold !important;
       font-size: 10.5pt !important;
       color: #000 !important;
     }
-    .skill-bar-container { display: none !important; }
-    .skill-list { display: inline; font-size: 10.5pt; color: #000; }
-    .skill-tag { display: none; }
+    body.t167 .skill-bar-container { display: none !important; }
+    body.t167 .skill-list { display: inline; font-size: 10.5pt; color: #000; }
+    body.t167 .skill-tag { display: none; }
 
-    /* ── WORK EXPERIENCE ─────────────────────────────────────────────────── */
-    .experience-item {
+    /* ── WORK EXPERIENCE ──────────────────────────────────────────────────── */
+    body.t167 .experience-item {
       display: grid !important;
       grid-template-areas: "exphead expdates" "expdesc expdesc";
       grid-template-columns: 1fr auto;
@@ -76,20 +79,22 @@
       margin-bottom: 6pt !important;
       page-break-inside: avoid;
     }
-    .experience-header { grid-area: exphead; display: block !important; font-size: 10.5pt; }
-    .experience-header strong {
+    body.t167 .experience-header { grid-area: exphead; display: block !important; font-size: 10.5pt; }
+    /* FIX: inner job title bumped to 11pt to match visual weight of Skills category names */
+    body.t167 .experience-header strong {
       font-weight: bold !important;
-      font-size: 10.5pt !important;
+      font-size: 11pt !important;
       color: #000 !important;
+      display: block;
     }
-    .experience-header .company {
+    body.t167 .experience-header .company {
       display: inline !important;
       font-weight: bold !important;
       font-size: 10.5pt !important;
       color: #000 !important;
     }
-    .experience-header .company::before { content: " | "; font-weight: normal; }
-    .experience-dates {
+    body.t167 .experience-header .company::before { content: " | "; font-weight: normal; }
+    body.t167 .experience-dates {
       grid-area: expdates;
       font-size: 10.5pt;
       font-style: italic;
@@ -97,14 +102,15 @@
       white-space: nowrap;
       text-align: right;
       color: #000 !important;
-      min-width: max-content;
+      align-self: start;
     }
-    .experience-description { grid-area: expdesc; font-size: 10.5pt; margin-top: 0 !important; }
-    ul { margin: 2px 0 0 0; padding-left: 18px; }
-    li { margin-bottom: 2px; line-height: 1.35; }
+    body.t167 .experience-description { grid-area: expdesc; font-size: 10.5pt; margin-top: 1px !important; }
+    body.t167 .experience-description p { margin: 0 !important; padding: 0 !important; }
+    body.t167 ul { margin: 2px 0 0 0 !important; padding-left: 18px !important; }
+    body.t167 li { margin-bottom: 2px !important; line-height: 1.35 !important; padding-left: 0 !important; }
 
-    /* ── EDUCATION ───────────────────────────────────────────────────────── */
-    .education-item {
+    /* ── EDUCATION ────────────────────────────────────────────────────────── */
+    body.t167 .education-item {
       display: grid !important;
       grid-template-columns: 1fr auto;
       grid-template-areas: "eduinst edudates" "eduhead edugpa" "edudesc edudesc";
@@ -112,71 +118,117 @@
       column-gap: 12px;
       page-break-inside: avoid;
     }
-    .education-item .institution { grid-area: eduinst; font-weight: bold; font-size: 10.5pt; color: #000 !important; display: block; }
-    .education-location { font-weight: bold; }
-    .education-header { grid-area: eduhead; display: block !important; font-style: italic; font-weight: normal; font-size: 10.5pt; }
-    .education-item .education-header strong { font-weight: normal !important; font-style: italic !important; font-size: 10.5pt !important; color: #000 !important; }
-    .education-header .field { font-style: italic; color: #000 !important; }
-    .education-header .field::before { content: ", "; }
-    .education-gpa { grid-area: edugpa; font-style: italic; font-size: 10pt; text-align: right; white-space: nowrap; color: #000 !important; }
-    .education-dates {
+    body.t167 .education-item .institution { grid-area: eduinst; font-weight: bold; font-size: 10.5pt; color: #000 !important; display: block; }
+    body.t167 .education-location { font-weight: bold; }
+    body.t167 .education-header { grid-area: eduhead; display: block !important; font-style: italic; font-weight: normal; font-size: 10.5pt; }
+    body.t167 .education-item .education-header strong { font-weight: normal !important; font-style: italic !important; font-size: 10.5pt !important; color: #000 !important; }
+    body.t167 .education-header .field { font-style: italic; color: #000 !important; }
+    body.t167 .education-header .field::before { content: ", "; }
+    body.t167 .education-gpa { grid-area: edugpa; font-style: italic; font-size: 10pt; text-align: right; white-space: nowrap; color: #000 !important; }
+    body.t167 .education-dates {
       grid-area: edudates;
       font-style: italic;
       font-size: 10.5pt;
       text-align: right;
       white-space: nowrap;
       color: #000 !important;
-      min-width: max-content;
+      align-self: start;
     }
-    .education-description { grid-area: edudesc; font-size: 10.5pt; }
+    body.t167 .education-description { grid-area: edudesc; font-size: 10.5pt; }
+    body.t167 .education-description p { margin: 0 !important; padding: 0 !important; }
 
-    /* ── PROJECTS ────────────────────────────────────────────────────────── */
-    .project-item {
-      display: grid;
+    /* ── PROJECTS ─────────────────────────────────────────────────────────── */
+    body.t167 .project-item {
+      display: grid !important;
       grid-template-areas: "projhead projdates" "projdesc projdesc";
       grid-template-columns: 1fr auto;
       column-gap: 12px;
       margin-bottom: 6pt !important;
       page-break-inside: avoid;
     }
-    .project-header { grid-area: projhead; display: block !important; font-weight: bold; font-size: 10.5pt; }
-    .project-header strong { font-weight: bold !important; font-size: 10.5pt !important; color: #000 !important; }
-    .project-dates {
+    body.t167 .project-header { grid-area: projhead; display: block !important; font-weight: bold; font-size: 10.5pt; }
+    /* FIX: inner project title bumped to 11pt to match visual weight of Skills category names */
+    body.t167 .project-header strong {
+      font-weight: bold !important;
+      font-size: 11pt !important;
+      color: #000 !important;
+      display: block;
+    }
+    body.t167 .project-dates {
       grid-area: projdates;
       font-size: 10.5pt;
       font-style: italic;
       white-space: nowrap;
       text-align: right;
-      min-width: max-content;
+      align-self: start;
     }
-    .project-description { grid-area: projdesc; font-size: 10.5pt; margin-top: 0 !important; }
-    .project-link { color: #000; font-size: 10pt; text-decoration: none; }
+    body.t167 .project-description { grid-area: projdesc; font-size: 10.5pt; margin-top: 1px !important; }
+    body.t167 .project-description p { margin: 0 !important; padding: 0 !important; }
+    body.t167 .project-link { color: #000; font-size: 10pt; text-decoration: none; }
 
-    /* ── CERTIFICATIONS ──────────────────────────────────────────────────── */
-    .certification-item { margin-bottom: 2pt !important; page-break-inside: avoid; }
-    .certification-item .certification-header strong {
+    /* ── CERTIFICATIONS ───────────────────────────────────────────────────── */
+    /* FIX: grid layout so name is left, date is right on the same line */
+    body.t167 .certification-item {
+      display: grid !important;
+      grid-template-areas:
+        "certhead certdates"
+        "certissuer certissuer"
+        "certid certid";
+      grid-template-columns: 1fr auto;
+      column-gap: 12px;
+      margin-bottom: 4pt !important;
+      page-break-inside: avoid;
+    }
+    body.t167 .certification-header { grid-area: certhead; }
+    body.t167 .certification-item .certification-header strong {
       font-weight: bold !important;
       font-size: 10.5pt !important;
       color: #000 !important;
     }
-    .certification-issuer { font-size: 10.5pt; }
-    .certification-dates { font-size: 10.5pt; font-style: italic; }
-    .credential-id { font-size: 10pt; }
-    .credential-link { color: #000; font-size: 10pt; }
+    body.t167 .certification-dates {
+      grid-area: certdates;
+      font-size: 10.5pt;
+      font-style: italic;
+      white-space: nowrap;
+      text-align: right;
+      align-self: start;
+      color: #000 !important;
+    }
+    body.t167 .certification-issuer {
+      grid-area: certissuer;
+      font-size: 10.5pt;
+    }
+    body.t167 .credential-id { grid-area: certid; font-size: 10pt; }
+    body.t167 .credential-link { color: #000; font-size: 10pt; }
 
-    /* ── PUBLICATIONS ────────────────────────────────────────────────────── */
-    .publication-item { margin-bottom: 2pt !important; page-break-inside: avoid; }
-    /* body.t167 prefix gives 0,4,1 specificity, beating any generic rule with !important. */
+    /* ── PUBLICATIONS ─────────────────────────────────────────────────────── */
+    body.t167 .publication-item { margin-bottom: 2pt !important; page-break-inside: avoid; }
     body.t167 .publication-item .publication-header strong {
       font-weight: 400 !important;
       font-style: italic !important;
       font-size: 10.5pt !important;
       color: #000 !important;
     }
-    .publication-publisher { font-size: 10.5pt; }
-    .publication-date { font-size: 10.5pt; font-style: italic; }
-    .publication-link { color: #000; font-size: 10pt; }
-    .publication-description { font-size: 10.5pt; }
+    body.t167 .publication-publisher { font-size: 10.5pt; }
+    body.t167 .publication-date { font-size: 10.5pt; font-style: italic; }
+    body.t167 .publication-link { color: #000; font-size: 10pt; }
+    body.t167 .publication-description { font-size: 10.5pt; }
+    body.t167 .publication-description p { margin: 0 !important; padding: 0 !important; }
+
+    /* ── PRINT / PDF ──────────────────────────────────────────────────────── */
+    /* NOTE: @page is NOT inside @media print — that is invalid CSS.
+       download.service.ts injects @page { margin: 10mm } for non-t165 templates. */
+    @media print {
+      body.t167 {
+        padding: 16px 28px !important;
+        max-width: 780px !important;
+        margin: 0 !important;
+      }
+      body.t167 p {
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+    }
   </style>
 </head>
 <body class="t167">

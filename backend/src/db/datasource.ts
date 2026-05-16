@@ -199,25 +199,28 @@ export const connectionSource = new DataSource({
     MasterCountry,
   ],
   migrations: [join(__dirname, '/migrations/**/*{.ts,.js}')],
-  synchronize: false, // Sync only in development
-  // Keep query logging opt-in to avoid very noisy startup logs in local watch mode.
+  synchronize: false,
   logging: isProduction ? false : enableQueryLogging,
-  ssl: isProduction ? { rejectUnauthorized: false } : false, // Enable SSL for Railway production
+  // FIX: Enable SSL whenever DATABASE_URL is present (Railway requires SSL even from local dev).
+  // The old "isProduction only" logic caused Railway to accept then silently terminate
+  // connections because the proxy enforces SSL after the handshake completes.
+  ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false,
   extra: {
     timezone: 'UTC',
-    // Reduced pool size to prevent connection exhaustion on Railway
     max: Math.min(dbPoolMax, 10),
-    min: Math.min(dbPoolMin, 2),
-    // Idle connections recycled every 10s — before Railway PgBouncer's ~30s proxy timeout
-    // kills them and causes "Connection terminated unexpectedly"
-    idleTimeoutMillis: 10000,
+    // FIX: min=0 so no idle connections sit in the pool.
+    // With min>0, pg-pool keeps connections alive permanently. Railway's PgBouncer
+    // eventually kills these idle connections server-side, but pg-pool thinks they
+    // are still valid — next query on a dead connection → "Connection terminated unexpectedly".
+    min: 0,
+    // Recycle connections after 5s idle — well before Railway's proxy timeout.
+    idleTimeoutMillis: 5000,
     connectionTimeoutMillis: dbConnectionTimeoutMs,
     statement_timeout: dbStatementTimeoutMs,
     query_timeout: dbStatementTimeoutMs,
-    // TCP keepalive — sends keepalive probes every 10s to prevent NAT/proxy timeout
+    // TCP keepalive probes every 10s to prevent NAT/proxy from silently dropping the socket.
     keepAlive: true,
     keepAliveInitialDelayMillis: 10000,
-    // Allow connection to be destroyed and recreated on error
     allowExitOnIdle: false,
   },
 });

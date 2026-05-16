@@ -47,7 +47,7 @@ const sanitizeUserInput = (input: unknown): string => {
 };
 
 /**
- * Converts sanitized text which may contain bullet points (lines starting with 'Î“Ã‡Ã³', '-', or '*')
+ * Converts sanitized text which may contain bullet points (lines starting with 'ÃŽâ€œÃƒâ€¡ÃƒÂ³', '-', or '*')
  * into proper HTML unordered lists (<ul><li>...</li></ul>). Regular lines are separated by <br/>.
  */
 export const formatDescriptionToHtml = (text: unknown): string => {
@@ -71,7 +71,7 @@ export const formatDescriptionToHtml = (text: unknown): string => {
             return;
         }
 
-        // If the line is only a bullet marker with no text (e.g. 'â€¢' or '-') skip it
+        // If the line is only a bullet marker with no text (e.g. 'Ã¢â‚¬Â¢' or '-') skip it
         if (/^[\u2022\-\*]\s*$/.test(trimmed)) {
             if (inList) {
                 html += '</ul>\n';
@@ -178,11 +178,11 @@ const renderExperiences = (experiences: Experience[], templateHtml?: string | nu
             ? `${formatDate(exp.start_date)} - Present`
             : `${formatDate(exp.start_date)} - ${formatDate(exp.end_date)}`;
         const location = sanitizeUserInput((exp as any).location ?? '');
-        // Right column: "period \u00a0|\u00a0 location" â€” exactly matches client HTML
+        // Right column: "period \u00a0|\u00a0 location" Ã¢â‚¬â€ exactly matches client HTML
         const rightText = [dateRange, location].filter(Boolean).join(' \u00a0|\u00a0 ');
 
         if (isTemplate201) {
-            // Uses r-exp-item (not experience-item) and r-exp-bullets for the ul â€”
+            // Uses r-exp-item (not experience-item) and r-exp-bullets for the ul Ã¢â‚¬â€
             // exactly matching clintsend4resume.html structure.
             const bulletsHtml = formatDescriptionToT201Bullets(exp.description);
             return `<div class="r-exp-item" data-resume-item="experience">
@@ -271,7 +271,7 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
 
 /**
  * Renders the skills section as HTML.
- * For Template 201 (Garamond Classic): Flat <div class="skill-item"> list â€” the parent
+ * For Template 201 (Garamond Classic): Flat <div class="skill-item"> list Ã¢â‚¬â€ the parent
  *   template wraps these in a 4-column r-skills-grid, so we emit one item per skill.
  * For Template 165: Shows category with progress bar, then skills listed below
  * For other templates: Shows compact text format
@@ -292,7 +292,7 @@ const renderSkills = (skills: StructuredSkill[], templateHtml?: string, category
     const isTemplate165 = (typeof templateType === 'number') ? Number(templateType) === 165 : /\bt165\b/i.test(templateHtml ?? '');
     const isTemplate167 = (typeof templateType === 'number') ? Number(templateType) === 167 : /\bt167\b/i.test(templateHtml ?? '');
 
-    // â”€â”€ Template 201: flat bullet-grid items â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // Ã¢â€â‚¬Ã¢â€â‚¬ Template 201: flat bullet-grid items Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
     // The t201 template wraps {{skills}} in <div class="r-skills-grid">.
     // Emit one <div class="skill-item"> per skill; ::before CSS adds the bullet.
     if (isTemplate201) {
@@ -491,7 +491,7 @@ const renderProjects = (projects: Project[]): string => {
 
 /**
  * Renders the certifications section as HTML.
- * Template 201 (Garamond Classic): flat <div class="cert-item"> list â€” the parent
+ * Template 201 (Garamond Classic): flat <div class="cert-item"> list Ã¢â‚¬â€ the parent
  *   template wraps these in a 4-column r-cert-grid; ::before CSS adds the bullet.
  */
 const renderCertifications = (certifications: Certification[], templateHtml?: string | null, templateType?: string | number): string => {
@@ -548,7 +548,7 @@ const renderPublications = (publications: Publication[]): string => {
     }).join('\n');
 };
 
-// â”€â”€â”€ SVG Contact Icon Builders (matching backend exactly) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ SVG Contact Icon Builders (matching backend exactly) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 const withIcon = (svgPath: string, value: string, extraSvg?: string): string => {
     if (!value) return '';
@@ -654,23 +654,33 @@ const PREVIEW_FONT_MAP: Record<string, { family: string; importUrl?: string }> =
 };
 
 const GARAMOND_FONT_URL = 'https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Source+Sans+3:wght@300;400;600;700&display=swap';
+// Computer Modern web font served from jsDelivr CDN (dreampulse/computer-modern-web-font).
+// Provides font-family names: "Computer Modern Serif", "Computer Modern", "CMU Serif"
+const COMPUTER_MODERN_URL = 'https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/fonts.css';
 
 const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, templateType?: string | number): string => {
-    // Detect template 201/202 (Garamond Classic) — check numeric ID first (reliable),
+    // Detect template 201/202 (Garamond Classic) â€” check numeric ID first (reliable),
     // then fall back to scanning templateHtml for class="t201" or class="t202"
     const isGaramondTemplate =
         (typeof templateType === 'number')
             ? [201, 202].includes(Number(templateType))
             : /\bt20[12]\b/i.test(templateHtml ?? '');
+    // t167 (Morgon) uses Computer Modern - detect so we can load the CDN font
+    const isMorgonTemplate =
+        (typeof templateType === 'number')
+            ? Number(templateType) === 167
+            : /\bt167\b/i.test(templateHtml ?? '');
     // Only apply font override if a font is explicitly selected (not empty string)
     const hasSelectedFont = selectedFont && selectedFont.trim().length > 0;
     const fontConfig = hasSelectedFont ? PREVIEW_FONT_MAP[selectedFont] : undefined;
-    // For Garamond template, the template's own CSS handles fonts — don't override with selected font
-    const fontFamily = (!isGaramondTemplate && hasSelectedFont) ? (fontConfig?.family || selectedFont) : null;
-    // Always import Garamond fonts for template 201/202; optionally import user-selected font
+    // For Garamond (t201/202) and Morgon (t167), template CSS handles fonts - don't override
+    const fontFamily = (!isGaramondTemplate && !isMorgonTemplate && hasSelectedFont) ? (fontConfig?.family || selectedFont) : null;
+    // Always import font CDNs: Garamond for t201/202, Computer Modern for t167
     const garamondImport = isGaramondTemplate ? `@import url('${GARAMOND_FONT_URL}');` : '';
-    const selectedFontImport = (!isGaramondTemplate && fontConfig?.importUrl) ? `@import url('${fontConfig.importUrl}');` : '';
-    const fontImport = [garamondImport, selectedFontImport].filter(Boolean).join('\n            ');
+    // t167 (Morgon) uses Cambria system font - no CDN needed
+    const computerModernImport = '';
+    const selectedFontImport = (!isGaramondTemplate && !isMorgonTemplate && fontConfig?.importUrl) ? `@import url('${fontConfig.importUrl}');` : '';
+    const fontImport = [garamondImport, computerModernImport, selectedFontImport].filter(Boolean).join('\n            ');
 
     return `
         <style>
@@ -1014,7 +1024,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             body.t166 .education-location {
                 display: inline !important;
             }
-            /* t166: project-header strong Î“Ã‡Ã¶ template has .project-header strong (0,1,1) which ties
+            /* t166: project-header strong ÃŽâ€œÃƒâ€¡ÃƒÂ¶ template has .project-header strong (0,1,1) which ties
                with PDF_PARITY_CSS font-size: 13px !important (0,1,1) and loses by source order.
                body.t166 prefix gives (0,2,1) to beat PDF_PARITY_CSS unconditionally. */
             body.t166 .project-header strong {
@@ -1209,14 +1219,14 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             body.t166 .education-location {
                 display: inline !important;
             }
-            /* t166: project-header strong Î“Ã‡Ã¶ template has .project-header strong (0,1,1) which ties
+            /* t166: project-header strong ÃŽâ€œÃƒâ€¡ÃƒÂ¶ template has .project-header strong (0,1,1) which ties
                with PDF_PARITY_CSS font-size: 13px !important (0,1,1) and loses by source order.
                body.t166 prefix gives (0,2,1) to beat PDF_PARITY_CSS unconditionally. */
             body.t166 .project-header strong {
                 font-size: 11.5pt !important;
                 font-weight: 700 !important;
             }
-            /* t166: publication-header strong Î“Ã‡Ã¶ template uses .publication-item .publication-header strong
+            /* t166: publication-header strong ÃŽâ€œÃƒâ€¡ÃƒÂ¶ template uses .publication-item .publication-header strong
                (0,2,1) which beats generic rules. Mirror here at same specificity so preview matches PDF. */
             body.t166 .publication-item .publication-header strong {
                 font-size: 11.5pt !important;
@@ -1532,10 +1542,10 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
              * otherwise clobber the template's own CSS (font sizes, line-heights, colors,
              * border on section h2, flex layout on item headers, etc.).
              * The body tag in the stored template HTML must have class="t167" for these rules
-             * to fire Î“Ã‡Ã¶ see update_t167.ts for the DB migration that adds that class.
+             * to fire ÃŽâ€œÃƒâ€¡ÃƒÂ¶ see update_t167.ts for the DB migration that adds that class.
              */
 
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ CSS variable overrides: everything that uses var(...) picks up t167 values Î“Ã¶Ã‡Î“Ã¶Ã‡ */
+            /* ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ CSS variable overrides: everything that uses var(...) picks up t167 values ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ */
             body.t167 {
                 --cp-preview-base-font-size: 9pt;
                 --cp-preview-item-heading-font-size: 9pt;
@@ -1545,15 +1555,15 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 line-height: 1.2 !important;
             }
 
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Font family: restore Computer Modern (beats generic body *:not()^8 override from
+            /* ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ Font family: restore Computer Modern (beats generic body *:not()^8 override from
                fontOverrideStyles in PreviewPanel + getPreviewStyles; body.t167 *:not()^8 = 0,1,9
-               vs body *:not()^8 = 0,0,9 so this wins regardless of injection order) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
+               vs body *:not()^8 = 0,0,9 so this wins regardless of injection order) ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ */
             body.t167,
             body.t167 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
-                font-family: "Computer Modern Serif", "CMU Serif", Georgia, "Times New Roman", serif !important;
+                font-family: Cambria, 'Times New Roman', Georgia, serif !important;
             }
 
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ h1 (candidate full name) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
+            /* ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ h1 (candidate full name) ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ */
             body.t167 h1,
             body.t167 .full-name,
             body.t167 .full_name,
@@ -1565,13 +1575,13 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 margin-top: 0 !important;
             }
 
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Headline / title row below name Î“Ã¶Ã‡Î“Ã¶Ã‡ */
+            /* ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ Headline / title row below name ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ */
             body.t167 .header .title {
                 font-size: 10pt !important;
                 line-height: 1 !important;
             }
 
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Section h2: restore 11pt, flush border, correct spacing Î“Ã¶Ã‡Î“Ã¶Ã‡ */
+            /* ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ Section h2: restore 11pt, flush border, correct spacing ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ */
             body.t167 section[data-section] > h2,
             body.t166 section[data-section] > h2 {
                 font-size: 11pt !important;
@@ -1581,10 +1591,10 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 letter-spacing: -0.03em !important;
             }
 
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Section spacing Î“Ã¶Ã‡Î“Ã¶Ã‡ */
+            /* ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ Section spacing ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ */
             body.t167 section[data-section] { margin-top: 12pt !important; }
 
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Summary: restore compact line-height (preview forces 1.5) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
+            /* ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ Summary: restore compact line-height (preview forces 1.5) ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ */
             body.t167 .resume-summary-text,
             body.t167 [data-section="summary"] p,
             body.t167 [data-section="summary"] li,
@@ -1592,8 +1602,8 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 line-height: 1.2 !important;
             }
 
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Skills: restore compact line-height (preview forces 1.6) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
-            /* Skills for t167: category + skills on ONE line — "Frontend: React, JS..." */
+            /* ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ Skills: restore compact line-height (preview forces 1.6) ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ */
+            /* Skills for t167: category + skills on ONE line â€” "Frontend: React, JS..." */
             body.t167 .skill-category-group {
                 display: block !important;
                 margin-bottom: 0 !important;
@@ -1621,7 +1631,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 color: #000 !important;
             }
 
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Item-header layout: restore block display so CSS grid + ::before pipe works Î“Ã¶Ã‡Î“Ã¶Ã‡ */
+            /* ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ Item-header layout: restore block display so CSS grid + ::before pipe works ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ */
             body.t167 .experience-header,
             body.t167 .education-header,
             body.t167 .project-header,
@@ -1631,22 +1641,23 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 gap: 0 !important;
             }
 
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Item inner headings at 9pt (hardcoded, beats PDF_PARITY_CSS 13px) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
+            /* ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ Item inner headings at 9pt (hardcoded, beats PDF_PARITY_CSS 13px) ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ */
             body.t167 .experience-header strong,
             body.t167 .education-header strong,
             body.t167 .project-header strong {
-                font-size: 9pt !important;
-                font-weight: 700 !important;
+                font-size: 11pt !important;
+                font-weight: bold !important;
+                display: block !important;
             }
 
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Company / institution / field: restore #000 (preview forces #555) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
+            /* ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ Company / institution / field: restore #000 (preview forces #555) ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ */
             body.t167 .company,
             body.t167 .institution,
             body.t167 .field {
                 color: #000 !important;
             }
 
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Dates: restore #000 (preview forces #666) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
+            /* ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ Dates: restore #000 (preview forces #666) ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ */
             body.t167 .experience-dates,
             body.t167 .education-dates,
             body.t167 .project-dates,
@@ -1655,7 +1666,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 color: #000 !important;
             }
 
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Item spacing: match template values Î“Ã¶Ã‡Î“Ã¶Ã‡ */
+            /* ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ Item spacing: match template values ÃŽâ€œÃƒÂ¶Ãƒâ€¡ÃŽâ€œÃƒÂ¶Ãƒâ€¡ */
             body.t167 .experience-item,
             body.t167 .project-item {
                 margin-bottom: 5pt !important;
@@ -1663,41 +1674,24 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             body.t167 .education-item {
                 margin-bottom: 4pt !important;
             }
-            body.t167 .certification-item,
-            body.t167 .publication-item {
-                margin-bottom: 2pt !important;
+            /* FIX: certification grid â€” name left, date right */
+            body.t167 .certification-item {
+                display: grid !important;
+                grid-template-areas: "certhead certdates" "certissuer certissuer" "certid certid" !important;
+                grid-template-columns: 1fr auto !important;
+                column-gap: 12px !important;
+                margin-bottom: 3pt !important;
             }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Education GPA / location display Î“Ã¶Ã‡Î“Ã¶Ã‡ */
-            body.t167 .education-gpa {
-                display: block !important;
-                text-align: right !important;
-                white-space: nowrap !important;
-                font-size: 9pt !important;
-                font-style: italic !important;
-            }
-            body.t167 .education-location {
-                display: inline !important;
-            }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Publication: non-bold italic title Î“Ã¶Ã‡Î“Ã¶Ã‡ */
-            body.t167 .publication-item .publication-header strong {
-                font-weight: 400 !important;
-                font-style: italic !important;
-            }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Preview-only padding: match PDF body padding so grid column widths are consistent Î“Ã¶Ã‡Î“Ã¶Ã‡ */
-            body.t167 .cp-resume-page-content {
-                padding-left: 28px !important;
-                padding-right: 28px !important;
-            }
-            /*
+            body.t167 .certification-header { grid-area: certhead !important; }
+            body.t167 .certification-dates {
+                grid-area: certdates !important;
+                           /*
              * Template 201: Garamond Classic
              * Restore native EB Garamond / Source Sans 3 and all .t201 scoped CSS
              * without being clobbered by the generic preview !important rules above.
              * The <body> tag must carry class="t201".
              */
-            body.t201 {,             body.t202 {
+            body.t201 {
                 --cp-preview-text-color: #1c1c1c;
                 --cp-preview-base-font-size: 9.2pt;
                 --cp-preview-item-heading-font-size: 8.8pt;
@@ -1712,95 +1706,204 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 padding: 53px 68px !important;
                 margin: 0 auto !important;
             }
-            body.t201,             body.t202,
-            body.t201 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {,             body.t202 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
+            body.t201,
+            body.t201 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
                 font-family: 'Source Sans 3', Arial, sans-serif !important;
             }
-            body.t201 .r-name {,             body.t202 .r-name {
+            body.t201 .r-name {
                 font-family: 'EB Garamond', Georgia, serif !important;
                 font-size: 28pt !important; font-weight: 700 !important;
                 color: #1a3a5c !important; letter-spacing: .5px !important; line-height: 1.1 !important;
             }
-            body.t201 .r-title {,             body.t202 .r-title {
+            body.t201 .r-title {
                 font-family: 'EB Garamond', Georgia, serif !important;
                 font-size: 13pt !important; font-style: italic !important;
                 color: #444 !important; margin-top: 2px !important;
             }
-            body.t201 .r-contact,             body.t202 .r-contact,
-            body.t201 .r-contact span { font-size: 8.4pt !important; color: #444 !important; },             body.t202 .r-contact span { font-size: 8.4pt !important; color: #444 !important; }
-            body.t201 .r-section-title {,             body.t202 .r-section-title {
+            body.t201 .r-contact,
+            body.t201 .r-contact span { font-size: 8.4pt !important; color: #444 !important; }
+            body.t201 .r-section-title {
                 font-size: 9pt !important; font-weight: 700 !important;
                 letter-spacing: .6px !important; text-transform: uppercase !important;
                 color: #1a3a5c !important; border-bottom: 1.5px solid #1a3a5c !important;
                 padding-bottom: 2px !important; margin-bottom: 6px !important;
             }
-            body.t201 .r-summary,             body.t202 .r-summary,
-            body.t201 .r-summary * { font-size: 8.8pt !important; color: #1c1c1c !important; },             body.t202 .r-summary * { font-size: 8.8pt !important; color: #1c1c1c !important; }
-            body.t201 .r-exp-header {,             body.t202 .r-exp-header {
+            body.t201 .r-summary,
+            body.t201 .r-summary * { font-size: 8.8pt !important; color: #1c1c1c !important; }
+            body.t201 .r-exp-header {
                 display: flex !important; justify-content: space-between !important;
                 align-items: baseline !important; flex-wrap: wrap !important;
                 gap: 2px 8px !important; font-size: 8.8pt !important;
             }
-            body.t201 .r-exp-left { font-size: 8.8pt !important; flex: 1 !important; min-width: 0 !important; },             body.t202 .r-exp-left { font-size: 8.8pt !important; flex: 1 !important; min-width: 0 !important; }
-            body.t201 .r-exp-company { font-weight: 700 !important; },             body.t202 .r-exp-company { font-weight: 700 !important; }
-            body.t201 .r-exp-role { font-style: italic !important; color: #444 !important; },             body.t202 .r-exp-role { font-style: italic !important; color: #444 !important; }
-            body.t201 .r-exp-right {,             body.t202 .r-exp-right {
+            body.t201 .r-exp-left { font-size: 8.8pt !important; flex: 1 !important; min-width: 0 !important; }
+            body.t201 .r-exp-company { font-weight: 700 !important; }
+            body.t201 .r-exp-role { font-style: italic !important; color: #444 !important; }
+            body.t201 .r-exp-right {
                 font-size: 8.4pt !important; color: #444 !important;
                 white-space: nowrap !important; text-align: right !important; flex-shrink: 0 !important;
             }
-            body.t201 .experience-item { margin-bottom: 7px !important; },             body.t202 .experience-item { margin-bottom: 7px !important; }
-            body.t201 .experience-description,             body.t202 .experience-description,
-            body.t201 .experience-description * { font-size: 8.6pt !important; },             body.t202 .experience-description * { font-size: 8.6pt !important; }
-            body.t201 .experience-description ul {,             body.t202 .experience-description ul {
+            body.t201 .experience-item { margin-bottom: 7px !important; }
+            body.t201 .experience-description,
+            body.t201 .experience-description * { font-size: 8.6pt !important; }
+            body.t201 .experience-description ul {
                 margin: 3px 0 0 0 !important; padding-left: 14px !important; list-style: disc !important;
             }
-            body.t201 .experience-description li { font-size: 8.6pt !important; margin-bottom: 2px !important; },             body.t202 .experience-description li { font-size: 8.6pt !important; margin-bottom: 2px !important; }
-            body.t201 .education-item {,             body.t202 .education-item {
+            body.t201 .experience-description li { font-size: 8.6pt !important; margin-bottom: 2px !important; }
+            body.t201 .education-item {
                 display: flex !important; justify-content: space-between !important;
                 align-items: baseline !important; flex-wrap: wrap !important;
                 gap: 1px 8px !important; margin-bottom: 3px !important; font-size: 8.8pt !important;
             }
-            body.t201 .r-edu-left { font-size: 8.8pt !important; flex: 1 !important; min-width: 0 !important; },             body.t202 .r-edu-left { font-size: 8.8pt !important; flex: 1 !important; min-width: 0 !important; }
-            body.t201 .r-edu-degree { font-weight: 700 !important; },             body.t202 .r-edu-degree { font-weight: 700 !important; }
-            body.t201 .r-edu-school { font-style: italic !important; color: #444 !important; },             body.t202 .r-edu-school { font-style: italic !important; color: #444 !important; }
-            body.t201 .education-dates {,             body.t202 .education-dates {
+            body.t201 .r-edu-left { font-size: 8.8pt !important; flex: 1 !important; min-width: 0 !important; }
+            body.t201 .r-edu-degree { font-weight: 700 !important; }
+            body.t201 .r-edu-school { font-style: italic !important; color: #444 !important; }
+            body.t201 .education-dates {
                 font-size: 8.4pt !important; color: #444 !important;
                 white-space: nowrap !important; text-align: right !important; flex-shrink: 0 !important;
             }
-            body.t201 .education-gpa,             body.t202 .education-gpa,
-            body.t201 .education-location { display: none !important; },             body.t202 .education-location { display: none !important; }
-            body.t201 .r-skills-grid {,             body.t202 .r-skills-grid {
+            body.t201 .education-gpa,
+            body.t201 .education-location { display: none !important; }
+            body.t201 .r-skills-grid {
                 display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 2px 8px !important;
             }
-            body.t201 .r-skills-grid .skill-item {,             body.t202 .r-skills-grid .skill-item {
+            body.t201 .r-skills-grid .skill-item {
                 font-size: 8.6pt !important; display: flex !important;
                 align-items: flex-start !important; gap: 5px !important;
                 background: transparent !important; padding: 0 !important;
                 border-radius: 0 !important; margin: 0 !important;
             }
-            body.t201 .r-skills-grid .skill-item::before {,             body.t202 .r-skills-grid .skill-item::before {
-                content: "\\2022" !important; color: #1a3a5c !important; flex-shrink: 0 !important;
+            body.t201 .r-skills-grid .skill-item::before {
+                content: "\u2022" !important; color: #1a3a5c !important; flex-shrink: 0 !important;
             }
-            body.t201 .skill-category-group { display: none !important; },             body.t202 .skill-category-group { display: none !important; }
-            body.t201 .skill-bar-container,             body.t202 .skill-bar-container,
-            body.t201 .skill-bar-fill { display: none !important; },             body.t202 .skill-bar-fill { display: none !important; }
-            body.t201 .r-cert-grid {,             body.t202 .r-cert-grid {
+            body.t201 .skill-category-group { display: none !important; }
+            body.t201 .skill-bar-container,
+            body.t201 .skill-bar-fill { display: none !important; }
+            body.t201 .r-cert-grid {
                 display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 3px 8px !important;
             }
-            body.t201 .r-cert-grid .cert-item {,             body.t202 .r-cert-grid .cert-item {
+            body.t201 .r-cert-grid .cert-item {
                 font-size: 8.6pt !important; display: flex !important;
                 align-items: flex-start !important; gap: 5px !important;
                 background: transparent !important; padding: 0 !important;
                 border-radius: 0 !important; margin: 0 !important;
             }
-            body.t201 .r-cert-grid .cert-item::before {,             body.t202 .r-cert-grid .cert-item::before {
-                content: "\\2022" !important; color: #1a3a5c !important; flex-shrink: 0 !important;
+            body.t201 .r-cert-grid .cert-item::before {
+                content: "\u2022" !important; color: #1a3a5c !important; flex-shrink: 0 !important;
             }
-            body.t201 .certification-item { display: none !important; },             body.t202 .certification-item { display: none !important; }
-            body.t201 .publication-item { margin-bottom: 4px !important; },             body.t202 .publication-item { margin-bottom: 4px !important; }
-            body.t201 .publication-header strong { font-size: 8.8pt !important; font-weight: 700 !important; },             body.t202 .publication-header strong { font-size: 8.8pt !important; font-weight: 700 !important; }
-            body.t201 .publication-publisher,             body.t202 .publication-publisher,
-            body.t201 .publication-date { font-size: 8.4pt !important; color: #444 !important; },             body.t202 .publication-date { font-size: 8.4pt !important; color: #444 !important; }
+            body.t201 .certification-item { display: none !important; }
+            body.t201 .publication-item { margin-bottom: 4px !important; }
+            body.t201 .publication-header strong { font-size: 8.8pt !important; font-weight: 700 !important; }
+            body.t201 .publication-publisher,
+            body.t201 .publication-date { font-size: 8.4pt !important; color: #444 !important; }
+
+            /*
+             * Template 202: Olivabennet (same design as t201, +1pt font-size bump throughout)
+             * Body must carry class="t202".
+             */
+            body.t202 {
+                --cp-preview-text-color: #1c1c1c;
+                --cp-preview-base-font-size: 10.2pt;
+                --cp-preview-item-heading-font-size: 9.8pt;
+                --cp-preview-section-heading-font-size: 10pt;
+                --cp-preview-main-headline-font-size: 28pt;
+                font-size: 10.2pt !important;
+                line-height: 1.45 !important;
+                color: #1c1c1c !important;
+                background: #fff !important;
+                width: 794px !important;
+                max-width: 794px !important;
+                padding: 53px 68px !important;
+                margin: 0 auto !important;
+            }
+            body.t202,
+            body.t202 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
+                font-family: 'Source Sans 3', Arial, sans-serif !important;
+            }
+            body.t202 .r-name {
+                font-family: 'EB Garamond', Georgia, serif !important;
+                font-size: 28pt !important; font-weight: 700 !important;
+                color: #1a3a5c !important; letter-spacing: .5px !important; line-height: 1.1 !important;
+            }
+            body.t202 .r-title {
+                font-family: 'EB Garamond', Georgia, serif !important;
+                font-size: 13pt !important; font-style: italic !important;
+                color: #444 !important; margin-top: 2px !important;
+            }
+            body.t202 .r-contact,
+            body.t202 .r-contact span { font-size: 9.4pt !important; color: #444 !important; }
+            body.t202 .r-section-title {
+                font-size: 10pt !important; font-weight: 700 !important;
+                letter-spacing: .6px !important; text-transform: uppercase !important;
+                color: #1a3a5c !important; border-bottom: 1.5px solid #1a3a5c !important;
+                padding-bottom: 2px !important; margin-bottom: 6px !important;
+            }
+            body.t202 .r-summary,
+            body.t202 .r-summary * { font-size: 9.8pt !important; color: #1c1c1c !important; }
+            body.t202 .r-exp-header {
+                display: flex !important; justify-content: space-between !important;
+                align-items: baseline !important; flex-wrap: wrap !important;
+                gap: 2px 8px !important; font-size: 9.8pt !important;
+            }
+            body.t202 .r-exp-left { font-size: 9.8pt !important; flex: 1 !important; min-width: 0 !important; }
+            body.t202 .r-exp-company { font-weight: 700 !important; }
+            body.t202 .r-exp-role { font-style: italic !important; color: #444 !important; }
+            body.t202 .r-exp-right {
+                font-size: 9.4pt !important; color: #444 !important;
+                white-space: nowrap !important; text-align: right !important; flex-shrink: 0 !important;
+            }
+            body.t202 .experience-item { margin-bottom: 7px !important; }
+            body.t202 .experience-description,
+            body.t202 .experience-description * { font-size: 9.6pt !important; }
+            body.t202 .experience-description ul {
+                margin: 3px 0 0 0 !important; padding-left: 14px !important; list-style: disc !important;
+            }
+            body.t202 .experience-description li { font-size: 9.6pt !important; margin-bottom: 2px !important; }
+            body.t202 .education-item {
+                display: flex !important; justify-content: space-between !important;
+                align-items: baseline !important; flex-wrap: wrap !important;
+                gap: 1px 8px !important; margin-bottom: 3px !important; font-size: 9.8pt !important;
+            }
+            body.t202 .r-edu-left { font-size: 9.8pt !important; flex: 1 !important; min-width: 0 !important; }
+            body.t202 .r-edu-degree { font-weight: 700 !important; }
+            body.t202 .r-edu-school { font-style: italic !important; color: #444 !important; }
+            body.t202 .education-dates {
+                font-size: 9.4pt !important; color: #444 !important;
+                white-space: nowrap !important; text-align: right !important; flex-shrink: 0 !important;
+            }
+            body.t202 .education-gpa,
+            body.t202 .education-location { display: none !important; }
+            body.t202 .r-skills-grid {
+                display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 2px 8px !important;
+            }
+            body.t202 .r-skills-grid .skill-item {
+                font-size: 9.6pt !important; display: flex !important;
+                align-items: flex-start !important; gap: 5px !important;
+                background: transparent !important; padding: 0 !important;
+                border-radius: 0 !important; margin: 0 !important;
+            }
+            body.t202 .r-skills-grid .skill-item::before {
+                content: "\u2022" !important; color: #1a3a5c !important; flex-shrink: 0 !important;
+            }
+            body.t202 .skill-category-group { display: none !important; }
+            body.t202 .skill-bar-container,
+            body.t202 .skill-bar-fill { display: none !important; }
+            body.t202 .r-cert-grid {
+                display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 3px 8px !important;
+            }
+            body.t202 .r-cert-grid .cert-item {
+                font-size: 9.6pt !important; display: flex !important;
+                align-items: flex-start !important; gap: 5px !important;
+                background: transparent !important; padding: 0 !important;
+                border-radius: 0 !important; margin: 0 !important;
+            }
+            body.t202 .r-cert-grid .cert-item::before {
+                content: "\u2022" !important; color: #1a3a5c !important; flex-shrink: 0 !important;
+            }
+            body.t202 .certification-item { display: none !important; }
+            body.t202 .publication-item { margin-bottom: 4px !important; }
+            body.t202 .publication-header strong { font-size: 9.8pt !important; font-weight: 700 !important; }
+            body.t202 .publication-publisher,
+            body.t202 .publication-date { font-size: 9.4pt !important; color: #444 !important; }
         </style>
     `;
 };
@@ -1893,7 +1996,7 @@ const reorderSectionsInHtml = (html: string, sectionOrder: string[]): string => 
  * `allowedSections` is the user's effective section ordering, which is the
  * union of template-native sections AND any custom sections the user added
  * via the editor. We deliberately do NOT clamp against the template's
- * original section set — that would silently drop user-added customs.
+ * original section set â€” that would silently drop user-added customs.
  * If `allowedSections` is empty (unknown / not yet derived), gate 1 is skipped.
  */
 const removeEmptySections = (
@@ -1939,7 +2042,7 @@ const removeEmptySections = (
                 .trim();
 
             if (!withoutHeading) {
-                return ''; // No content — remove entire section
+                return ''; // No content â€” remove entire section
             }
 
             return fullMatch;
@@ -1995,7 +2098,7 @@ export const useTemplateRenderer = (
         const templateSections = extractSectionOrderFromTemplate(templateHtml);
 
         // The user's effective section ordering. We deliberately do NOT clamp
-        // this against templateSections â€” the editor exposes a UI for adding
+        // this against templateSections Ã¢â‚¬â€ the editor exposes a UI for adding
         // sections that aren't in the template ("custom sections"), and those
         // must survive into the rendered HTML. We only fall back to
         // templateSections when sectionOrder hasn't been hydrated yet (e.g.
@@ -2067,7 +2170,7 @@ export const useTemplateRenderer = (
         //   1. Only inject if the section is in sectionOrder (user explicitly added it)
         //   2. Only inject if the section has non-empty content (user typed something)
         //   3. Inject at the correct position based on sectionOrder, not always at the end
-        // Builders for every section type the editor can manage Î“Ã‡Ã¶ covers both
+        // Builders for every section type the editor can manage ÃŽâ€œÃƒâ€¡ÃƒÂ¶ covers both
         // the case where a section already lives in the template (its placeholder
         // is replaced inline above) and the case where the user has added it as
         // a custom section (we synthesise a <section> block below). Each builder
@@ -2208,7 +2311,7 @@ export const useTemplateRenderer = (
                     appendToBody(html);
                 }
             } else {
-                // No preceding section found Î“Ã‡Ã¶ insert before the first <section> or before </body>
+                // No preceding section found ÃŽâ€œÃƒâ€¡ÃƒÂ¶ insert before the first <section> or before </body>
                 const firstSectionIdx = rendered.search(/<section[\s>]/i);
                 if (firstSectionIdx !== -1) {
                     rendered = rendered.slice(0, firstSectionIdx) + html + rendered.slice(firstSectionIdx);
@@ -2232,28 +2335,28 @@ export const useTemplateRenderer = (
         // Replace multiple pipes with a single pipe
         rendered = rendered.replace(/(\s*\|\s*){2,}/g, ' | ');
 
-        // Clean up dangling bullet separators Î“Ã‡Ã³ left by empty fields
+        // Clean up dangling bullet separators ÃŽâ€œÃƒâ€¡ÃƒÂ³ left by empty fields
         // Replace multiple bullets with a single bullet
-        rendered = rendered.replace(/(\s*Î“Ã‡Ã³\s*){2,}/g, ' Î“Ã‡Ã³ ');
+        rendered = rendered.replace(/(\s*ÃŽâ€œÃƒâ€¡ÃƒÂ³\s*){2,}/g, ' ÃŽâ€œÃƒâ€¡ÃƒÂ³ ');
 
         // Clean up dangling <br> tags left by empty fields
         // Replace multiple <br> with a single <br>
         rendered = rendered.replace(/(<br\s*\/?>\s*){2,}/gi, '<br>');
 
-        // Remove trailing/leading separators in contact spans (| or Î“Ã‡Ã³ or <br>) at start/end of contact div
-        rendered = rendered.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*[|Î“Ã‡Ã³]\s*/gi, '$1');
+        // Remove trailing/leading separators in contact spans (| or ÃŽâ€œÃƒâ€¡ÃƒÂ³ or <br>) at start/end of contact div
+        rendered = rendered.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*[|ÃŽâ€œÃƒâ€¡ÃƒÂ³]\s*/gi, '$1');
         rendered = rendered.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*<br\s*\/?>\s*/gi, '$1');
 
-        rendered = rendered.replace(/\s*[|Î“Ã‡Ã³]\s*(<\/div>)/gi, '$1');
+        rendered = rendered.replace(/\s*[|ÃŽâ€œÃƒâ€¡ÃƒÂ³]\s*(<\/div>)/gi, '$1');
         rendered = rendered.replace(/\s*<br\s*\/?>\s*(<\/div>)/gi, '$1');
 
         // Aggressively remove stray bullets inside empty spans or between empty elements
-        rendered = rendered.replace(/(<span[^>]*>)\s*[|Î“Ã‡Ã³]\s*(<\/span>)/gi, '$1$2');
+        rendered = rendered.replace(/(<span[^>]*>)\s*[|ÃŽâ€œÃƒâ€¡ÃƒÂ³]\s*(<\/span>)/gi, '$1$2');
 
         // Remove sections that are not part of the user's effective ordering,
         // that are explicitly hidden, or that are empty. We pass
         // effectiveSectionOrder (NOT templateSections) so user-added custom
-        // sections survive Gate 1 Î“Ã‡Ã¶ they are in effectiveSectionOrder but not
+        // sections survive Gate 1 ÃŽâ€œÃƒâ€¡ÃƒÂ¶ they are in effectiveSectionOrder but not
         // in templateSections. This aligns the preview exactly with what
         // renderForDownload() produces for the PDF/DOCX.
         rendered = removeEmptySections(rendered, hiddenSections, effectiveSectionOrder);

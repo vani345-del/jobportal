@@ -191,8 +191,26 @@ const PDF_PARITY_CSS = `
     body.t167 .experience-header strong,
     body.t167 .education-header strong,
     body.t167 .project-header strong {
-        font-size: 9pt !important;
+        font-size: 11pt !important;
+        display: block !important;
     }
+    /* t167: certification grid — name left, date right on same line */
+    body.t167 .certification-item {
+        display: grid !important;
+        grid-template-areas: "certhead certdates" "certissuer certissuer" "certid certid" !important;
+        grid-template-columns: 1fr auto !important;
+        column-gap: 12px !important;
+        margin-bottom: 3pt !important;
+    }
+    body.t167 .certification-header { grid-area: certhead !important; }
+    body.t167 .certification-dates {
+        grid-area: certdates !important;
+        font-style: italic !important;
+        white-space: nowrap !important;
+        text-align: right !important;
+        align-self: start !important;
+    }
+    body.t167 .certification-issuer { grid-area: certissuer !important; }
 
     /* t201: Garamond Classic uses .r-section wrappers inside <section> elements.
        Override generic section/h2 rules so template-native spacing is preserved. */

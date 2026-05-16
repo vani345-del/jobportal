@@ -506,11 +506,14 @@ const editorSlice = createSlice({
                 const mergedOrder = [...newSections, ...userAdded];
                 state.sectionOrder = mergedOrder;
                 state.hiddenSections = state.hiddenSections.filter((k) => mergedOrder.includes(k));
+                // Mark dirty so auto-save fires and persists the new section order to DB.
+                // Without this, a page reload after template switch would restore the OLD
+                // section order from DB (savedSectionOrder takes precedence in loadResume).
+                state.hasUnsavedChanges = true;
             }
 
             // Template ID is already saved to DB via the switchTemplate API call
-            // before this action is dispatched. Don't mark as unsaved to avoid
-            // a spurious auto-save + "Saving..." indicator.
+            // before this action is dispatched.
         },
         setTemplateHtml: (state, action: PayloadAction<string>) => {
             state.templateHtml = action.payload;

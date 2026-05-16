@@ -31,10 +31,16 @@ export class DownloadService {
         'Liberation Serif': { family: '"Liberation Serif", "Times New Roman", serif' },
         'Noto Serif': {
             family: '"Noto Serif", serif',
-            importUrl: 'https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;500;700&display=swap',
+            importUrl: 'https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;700&display=swap',
         },
         'DejaVu Serif': { family: '"DejaVu Serif", "Times New Roman", serif' },
         'Latin Modern Roman': { family: '"Latin Modern Roman", "Times New Roman", serif' },
+        // t167 (Morgon) template default — Cambria is the original proven system font.
+        // It renders in Puppeteer without any network request (pre-installed on Windows).
+        'Computer Modern': {
+            family: 'Cambria, "Times New Roman", Georgia, serif',
+            importUrl: '',
+        },
     };
 
     /**
@@ -399,15 +405,23 @@ export class DownloadService {
         const isDocx = format === 'docx';
         const isT165 = /class=["'][^"']*\bt165\b[^"']*["']/i.test(html)
             || /body\.t165\b/i.test(html);
+        // t167 detection — needed to put Noto Serif @import at the top of the stylesheet.
+        // @import must be the FIRST rule; any CSS before it causes Puppeteer to discard it.
+        const isT167 = /class=["'][^"']*\bt167\b[^"']*["']/i.test(html)
+            || /body\.t167\b/i.test(html);
 
         const fontConfig = font ? this.fontMap[font] : undefined;
         const fontFamily = font ? (fontConfig?.family || `'${font}', sans-serif`) : null;
         const fontImport = fontConfig?.importUrl
             ? `@import url('${fontConfig.importUrl}');`
             : '';
+        // t167: font is Cambria (system font, no CDN needed). t167FontImport is empty
+        // since Cambria is pre-installed on Windows Puppeteer environments.
+        const t167FontImport = '';
 
         const baseParityCss = `
             ${fontImport}
+            ${t167FontImport}
             * { box-sizing: border-box; }
             html, body { margin: 0 !important; padding: 0 !important; width: 100%; }
             ${fontFamily ? `html, body, body * { font-family: ${fontFamily} !important; }` : ''}
@@ -530,24 +544,24 @@ export class DownloadService {
             /* t165: restore template spacing after parity reset — matches PDF_PARITY_CSS in PreviewPanel.tsx */
             body.t165 {
                 font-size: 14px !important;
-                line-height: 1.38 !important;
+                line-height: 1.1 !important;
                 /* Use template's fixed width so layout matches preview */
                 width: 794px !important;
                 max-width: 794px !important;
                 /* Match PreviewPanel.tsx PDF_PARITY_CSS exactly */
-                padding: 20px 36px 28px 36px !important;
+                padding: 36px 36px 28px 36px !important;
                 margin: 0 auto !important;
             }
             body.t165 section,
             body.t165 [data-section] {
-                margin-top: 8px !important;
+                margin-top: 12px !important;
                 margin-bottom: 0 !important;
                 padding-bottom: 0 !important;
                 padding-top: 0 !important;
             }
             body.t165 section:first-of-type,
             body.t165 [data-section]:first-of-type {
-                margin-top: 8px !important;
+                margin-top: 12px !important;
             }
             body.t165 h2,
             body.t165 section[data-section] > h2 {
@@ -622,11 +636,71 @@ export class DownloadService {
                     margin-top: 8px !important;
                 }
             }
+            /* ── t167 (Morgan) restore ────────────────────────────────────────────
+               baseParityCss above resets html,body { padding: 0 } and sets generic
+               section/item spacing. Re-apply t167's correct values with body.t167
+               prefix (specificity 0,1,1) which beats the generic reset (0,0,1).
+               Noto Serif is imported at the very TOP of this block (t167FontImport)
+               since @import must precede all other CSS rules to take effect.      */
+            body.t167 {
+                padding: 0 16px !important;
+                max-width: 780px !important;
+                font-size: 10.5pt !important;
+                line-height: 1.4 !important;
+                font-family: Cambria, 'Times New Roman', Georgia, serif !important;
+            }
+            body.t167,
+            body.t167 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
+                font-family: Cambria, 'Times New Roman', Georgia, serif !important;
+            }
+            body.t167 section[data-section] {
+                margin-top: 10pt !important;
+                margin-bottom: 0 !important;
+                padding-bottom: 0 !important;
+                padding-top: 0 !important;
+            }
+            body.t167 section[data-section]:first-of-type {
+                margin-top: 6pt !important;
+            }
+            body.t167 section[data-section] > h2 {
+                font-size: 13pt !important;
+                font-weight: bold !important;
+                border-bottom: 1pt solid #333 !important;
+                margin: 0 0 4pt 0 !important;
+                padding: 0 !important;
+                line-height: 1.15 !important;
+            }
+            body.t167 .experience-item,
+            body.t167 .project-item,
+            body.t167 .education-item,
+            body.t167 .certification-item,
+            body.t167 .publication-item {
+                margin-bottom: 6pt !important;
+                margin-top: 0 !important;
+                padding-top: 0 !important;
+            }
+            body.t167 ul { margin: 2px 0 0 0 !important; padding-left: 18px !important; }
+            body.t167 li { margin-bottom: 2px !important; line-height: 1.35 !important; padding-left: 0 !important; }
+            @media print {
+                body.t167 {
+                    padding: 0 16px !important;
+                    max-width: 780px !important;
+                }
+                body.t167 p {
+                    margin: 0 !important;
+                    padding: 0 !important;
+                }
+            }
         `;
 
         // Use standard printable margins for template 165 so content doesn't
         // abut the physical page edge in generated PDFs.
-        const pageMargin = isT165 ? '0mm' : '10mm';
+        // FIX: was '0mm' for t165 which OVERRIDES Puppeteer's page.pdf() margin parameter.
+        // Setting @page { margin } in CSS takes precedence over Puppeteer margin option in Chrome.
+        // Use '20px 0 28px 0' (top right bottom left) so top/bottom spacing renders on every page.
+        // Left/right is 0 here because body.t165 { padding: 0 36px } handles horizontal spacing.
+        // For t167, use standard 10mm page margins (Cambria handles fonts without CDN).
+        const pageMargin = isT165 ? '20px 0 28px 0' : '10mm';
         const pdfOnlyCss = !isDocx ? `
             ${baseParityCss}
             @page { size: A4; margin: ${pageMargin}; }
@@ -815,7 +889,11 @@ export class DownloadService {
                 timeout: 20000,
             });
 
-            await new Promise(resolve => setTimeout(resolve, 500));
+            // Wait for CSS web-font @imports (e.g. Noto Serif for t167) to finish
+            // downloading. document.fonts.ready resolves only after ALL fonts defined
+            // via @import url() / @font-face are loaded and available for layout.
+            await page.evaluate(() => (document as any).fonts.ready);
+            await new Promise(resolve => setTimeout(resolve, 200));
 
             if (enablePdfDebug) {
                 const layoutInfo = await page.evaluate(() => {
@@ -827,7 +905,29 @@ export class DownloadService {
                     const estimatedPages = innerHeight > 0
                         ? Math.max(1, Math.ceil(scrollHeight / innerHeight))
                         : null;
-                    const sample = (selector: string) => {
+
+                    // ── Extended spacing debug ──────────────────────────────────────
+                    const firstSection = document.querySelector('section[data-section]') as HTMLElement | null;
+                    const firstSectionRect = firstSection?.getBoundingClientRect();
+                    const firstSectionCs = firstSection ? window.getComputedStyle(firstSection) : null;
+
+                    // Detect @page margin from any style rule in the document
+                    const pageMarginFromCss = (() => {
+                        try {
+                            for (const sheet of Array.from(document.styleSheets)) {
+                                try {
+                                    for (const rule of Array.from(sheet.cssRules || [])) {
+                                        if (rule.type === CSSRule.PAGE_RULE) {
+                                            return (rule as CSSPageRule).cssText;
+                                        }
+                                    }
+                                } catch { /* cross-origin sheet */ }
+                            }
+                        } catch { /* no sheets */ }
+                        return 'none detected';
+                    })();
+
+                    const sampleFull = (selector: string) => {
                         const el = document.querySelector(selector) as HTMLElement | null;
                         if (!el) return null;
                         const st = window.getComputedStyle(el);
@@ -836,18 +936,25 @@ export class DownloadService {
                             fontSize: st.fontSize,
                             lineHeight: st.lineHeight,
                             fontWeight: st.fontWeight,
-                            fontFamily: st.fontFamily,
+                            marginTop: st.marginTop,
+                            marginBottom: st.marginBottom,
+                            paddingTop: st.paddingTop,
+                            paddingBottom: st.paddingBottom,
+                            marginBlockStart: st.marginBlockStart,
+                            marginBlockEnd: st.marginBlockEnd,
                         };
                     };
+
                     return {
                         bodyClass: body?.className || '',
                         bodyWidth: cs?.width || null,
-                        bodyPadding: cs
-                            ? `${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft}`
-                            : null,
-                        bodyMargin: cs
-                            ? `${cs.marginTop} ${cs.marginRight} ${cs.marginBottom} ${cs.marginLeft}`
-                            : null,
+                        bodyPaddingTop: cs?.paddingTop || null,
+                        bodyPaddingRight: cs?.paddingRight || null,
+                        bodyPaddingBottom: cs?.paddingBottom || null,
+                        bodyPaddingLeft: cs?.paddingLeft || null,
+                        bodyMarginTop: cs?.marginTop || null,
+                        bodyMarginBottom: cs?.marginBottom || null,
+                        bodyOffsetHeight: body?.offsetHeight || null,
                         fontSize: cs?.fontSize || null,
                         lineHeight: cs?.lineHeight || null,
                         docClient: { width: docEl.clientWidth, height: docEl.clientHeight },
@@ -855,20 +962,23 @@ export class DownloadService {
                         viewport: { innerWidth: window.innerWidth, innerHeight, dpr: window.devicePixelRatio },
                         estimatedPages,
                         sectionCount: document.querySelectorAll('section[data-section]').length,
-                        fontSamples: {
-                            body: sample('body'),
-                            name: sample('.header h1'),
-                            contact: sample('.contact-item'),
-                            h2: sample('section[data-section] h2'),
-                            summary: sample('.summary'),
-                            educationTitle: sample('.education-header strong'),
-                            educationDates: sample('.education-location'),
-                            experienceTitle: sample('.experience-header strong'),
-                            projectTitle: sample('.project-header strong'),
-                            certificationTitle: sample('.certification-header strong'),
-                            publicationTitle: sample('.publication-header strong'),
-                            listItem: sample('li'),
-                            skillTitle: sample('.skill-category-inline strong'),
+                        firstSection: firstSection ? {
+                            tagName: firstSection.tagName,
+                            offsetTop: firstSection.offsetTop,
+                            boundingTop: firstSectionRect?.top,
+                            marginTop: firstSectionCs?.marginTop,
+                            paddingTop: firstSectionCs?.paddingTop,
+                        } : null,
+                        pageMarginFromCss,
+                        spacingSamples: {
+                            body: sampleFull('body'),
+                            summary: sampleFull('.summary'),
+                            summaryP: sampleFull('.summary p'),
+                            li: sampleFull('li'),
+                            experienceDesc: sampleFull('.experience-description'),
+                            experienceDescP: sampleFull('.experience-description p'),
+                            h2: sampleFull('section[data-section] h2'),
+                            section: sampleFull('section[data-section]'),
                         },
                     };
                 });
@@ -877,8 +987,12 @@ export class DownloadService {
                     : { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' };
                 this.logger.log(`[PDF DEBUG] t165=${isT165} htmlLength=${html.length}`);
                 this.logger.log(`[PDF DEBUG] pdfMargins=${JSON.stringify(pdfMargins)}`);
-                this.logger.log(`[PDF DEBUG] pageMargin=${pageMargin}`);
-                this.logger.log(`[PDF DEBUG] layout=${JSON.stringify(layoutInfo)}`);
+                this.logger.log(`[PDF DEBUG] pageMargin(injected @page CSS)=${pageMargin}`);
+                this.logger.log(`[PDF DEBUG] bodyPaddingTop=${layoutInfo.bodyPaddingTop} bodyPaddingBottom=${layoutInfo.bodyPaddingBottom}`);
+                this.logger.log(`[PDF DEBUG] bodyOffsetHeight=${layoutInfo.bodyOffsetHeight}`);
+                this.logger.log(`[PDF DEBUG] firstSection=${JSON.stringify(layoutInfo.firstSection)}`);
+                this.logger.log(`[PDF DEBUG] pageMarginFromCss=${layoutInfo.pageMarginFromCss}`);
+                this.logger.log(`[PDF DEBUG] spacingSamples=${JSON.stringify(layoutInfo.spacingSamples)}`);
             }
 
             // DISABLED: Aggressive JavaScript pagination that causes poor page breaks
