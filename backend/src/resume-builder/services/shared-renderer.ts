@@ -1681,93 +1681,102 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
              * to fire Î“Ã‡Ã¶ see update_t167.ts for the DB migration that adds that class.
              */
 
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ CSS variable overrides: everything that uses var(...) picks up t167 values Î“Ã¶Ã‡Î“Ã¶Ã‡ */
+            /* t167 (Morgon): mirror morgon.html typography + spacing exactly */
             body.t167 {
-                --cp-preview-base-font-size: 9pt;
-                --cp-preview-item-heading-font-size: 9pt;
-                --cp-preview-section-heading-font-size: 11pt;
-                --cp-preview-main-headline-font-size: 24.5pt;
+                --cp-preview-base-font-size: 10pt;
+                --cp-preview-item-heading-font-size: 10pt;
+                --cp-preview-section-heading-font-size: 13pt;
+                --cp-preview-main-headline-font-size: 22pt;
                 --cp-preview-text-color: #000;
-                line-height: 1.2 !important;
+                font-family: "LMRoman", "Latin Modern Roman", "CMU Serif", Georgia, serif !important;
+                font-size: 10pt !important;
+                line-height: 1.35 !important;
+                color: #000 !important;
+                margin: 0 !important;
+                padding: 14px 28px !important;
+                max-width: 790px !important;
             }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Font family: restore Computer Modern (beats generic body *:not()^8 override from
-               fontOverrideStyles in PreviewPanel + getPreviewStyles; body.t167 *:not()^8 = 0,1,9
-               vs body *:not()^8 = 0,0,9 so this wins regardless of injection order) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167,
             body.t167 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
-                font-family: "Computer Modern Serif", "CMU Serif", Georgia, "Times New Roman", serif !important;
+                font-family: "LMRoman", "Latin Modern Roman", "CMU Serif", Georgia, serif !important;
             }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ h1 (candidate full name) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
-            body.t167 h1,
+            body.t167 .header h1,
             body.t167 .full-name,
             body.t167 .full_name,
             body.t167 .resume-name,
             body.t167 .candidate-name {
-                font-size: 24.5pt !important;
-                line-height: 1 !important;
-                margin-bottom: 0 !important;
-                margin-top: 0 !important;
+                font-size: 22pt !important;
+                line-height: 1.1 !important;
+                margin: 0 !important;
+                color: #000 !important;
             }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Headline / title row below name Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167 .header .title {
-                font-size: 10pt !important;
-                line-height: 1 !important;
-            }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Section h2: restore 11pt, flush border, correct spacing Î“Ã¶Ã‡Î“Ã¶Ã‡ */
-            body.t167 section[data-section] > h2,
-            body.t166 section[data-section] > h2 {
                 font-size: 11pt !important;
                 line-height: 1.2 !important;
-                padding-bottom: 0 !important;
-                margin-bottom: 8pt !important;
-                letter-spacing: -0.03em !important;
+                margin: 0 !important;
+                color: #000 !important;
             }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Section spacing Î“Ã¶Ã‡Î“Ã¶Ã‡ */
-            body.t167 section[data-section] { margin-top: 12pt !important; }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Summary: restore compact line-height (preview forces 1.5) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
-            body.t167 .resume-summary-text,
-            body.t167 [data-section="summary"] p,
-            body.t167 [data-section="summary"] li,
-            body.t167 [data-section="summary"] span {
+            body.t167 .header-contact,
+            body.t167 .header-address {
+                font-size: 10pt !important;
+                line-height: 1.3 !important;
+                color: #000 !important;
+            }
+            body.t167 section[data-section] {
+                margin-top: 8pt !important;
+                margin-bottom: 0 !important;
+            }
+            body.t167 section[data-section]:first-of-type {
+                margin-top: 6pt !important;
+            }
+            body.t167 section[data-section] > h2 {
+                font-size: 13pt !important;
                 line-height: 1.2 !important;
+                font-weight: 700 !important;
+                padding: 0 !important;
+                margin: 0 0 2pt 0 !important;
+                border-bottom: 0.6pt solid #000 !important;
             }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Skills: restore compact line-height (preview forces 1.6) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
-            /* Skills for t167: category + skills on ONE line — "Frontend: React, JS..." */
+            body.t167 .summary,
+            body.t167 .summary p,
+            body.t167 .experience-description,
+            body.t167 .experience-description p,
+            body.t167 .education-description,
+            body.t167 .education-description p,
+            body.t167 .project-description,
+            body.t167 .project-description p,
+            body.t167 .publication-description,
+            body.t167 .publication-description p {
+                font-size: 10pt !important;
+                line-height: 1.35 !important;
+                text-align: justify !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
             body.t167 .skill-category-group {
                 display: block !important;
                 margin-bottom: 0 !important;
+                line-height: 1.35 !important;
             }
-            body.t167 .skill-category-inline {
+            body.t167 .skill-category-inline,
+            body.t167 .skill-list {
                 display: inline !important;
-                line-height: 1.4 !important;
+                font-size: 10pt !important;
+                line-height: 1.35 !important;
+                color: #000 !important;
             }
             body.t167 .skill-category-inline strong {
                 display: inline !important;
                 min-width: unset !important;
                 white-space: normal !important;
-                font-weight: bold !important;
-                font-family: Cambria, 'Times New Roman', Georgia, serif !important;
-                font-size: 10.5pt !important;
+                font-weight: 700 !important;
+                font-size: 10pt !important;
                 color: #000 !important;
             }
-            body.t167 .skill-bar-container {
+            body.t167 .skill-bar-container,
+            body.t167 .skill-tag {
                 display: none !important;
             }
-            body.t167 .skill-list {
-                display: inline !important;
-                font-family: Cambria, 'Times New Roman', Georgia, serif !important;
-                font-size: 10.5pt !important;
-                color: #000 !important;
-            }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Item-header layout: restore block display so CSS grid + ::before pipe works Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167 .experience-header,
             body.t167 .education-header,
             body.t167 .project-header,
@@ -1775,68 +1784,74 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             body.t167 .publication-header {
                 display: block !important;
                 gap: 0 !important;
+                font-size: 10pt !important;
             }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Item inner headings at 9pt (hardcoded, beats PDF_PARITY_CSS 13px) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167 .experience-header strong,
             body.t167 .education-header strong,
-            body.t167 .project-header strong {
-                font-size: 9pt !important;
+            body.t167 .project-header strong,
+            body.t167 .certification-item .certification-header strong {
+                font-size: 10pt !important;
                 font-weight: 700 !important;
-            }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Company / institution / field: restore #000 (preview forces #555) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
-            body.t167 .company,
-            body.t167 .institution,
-            body.t167 .field {
+                display: inline !important;
                 color: #000 !important;
             }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Dates: restore #000 (preview forces #666) Î“Ã¶Ã‡Î“Ã¶Ã‡ */
+            body.t167 .publication-item .publication-header strong {
+                font-weight: 400 !important;
+                font-style: italic !important;
+                font-size: 10pt !important;
+                color: #000 !important;
+            }
+            body.t167 .company,
+            body.t167 .institution,
+            body.t167 .field,
+            body.t167 .experience-dates,
+            body.t167 .education-dates,
+            body.t167 .project-dates,
+            body.t167 .certification-dates,
+            body.t167 .publication-date,
+            body.t167 .publication-publisher,
+            body.t167 .certification-issuer,
+            body.t167 .credential-id,
+            body.t167 .project-link,
+            body.t167 .credential-link,
+            body.t167 .publication-link {
+                font-size: 10pt !important;
+                color: #000 !important;
+            }
             body.t167 .experience-dates,
             body.t167 .education-dates,
             body.t167 .project-dates,
             body.t167 .certification-dates,
             body.t167 .publication-date {
-                color: #000 !important;
+                font-style: italic !important;
             }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Item spacing: match template values Î“Ã¶Ã‡Î“Ã¶Ã‡ */
             body.t167 .experience-item,
+            body.t167 .education-item,
             body.t167 .project-item {
                 margin-bottom: 5pt !important;
             }
-            body.t167 .education-item {
-                margin-bottom: 4pt !important;
+            body.t167 .certification-item {
+                display: grid !important;
+                grid-template-areas: "certhead certdates" "certissuer certissuer" "certid certid" !important;
+                grid-template-columns: 1fr auto !important;
+                column-gap: 10px !important;
+                margin-bottom: 3pt !important;
             }
-            body.t167 .certification-item,
+            body.t167 .certification-header { grid-area: certhead !important; }
+            body.t167 .certification-dates {
+                grid-area: certdates !important;
+                white-space: nowrap !important;
+                text-align: right !important;
+                align-self: start !important;
+            }
+            body.t167 .certification-issuer { grid-area: certissuer !important; }
+            body.t167 .credential-id { grid-area: certid !important; }
             body.t167 .publication-item {
                 margin-bottom: 2pt !important;
+                page-break-inside: avoid !important;
             }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Education GPA / location display Î“Ã¶Ã‡Î“Ã¶Ã‡ */
-            body.t167 .education-gpa {
-                display: block !important;
-                text-align: right !important;
-                white-space: nowrap !important;
-                font-size: 9pt !important;
-                font-style: italic !important;
-            }
-            body.t167 .education-location {
-                display: inline !important;
-            }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Publication: non-bold italic title Î“Ã¶Ã‡Î“Ã¶Ã‡ */
-            body.t167 .publication-item .publication-header strong {
-                font-weight: 400 !important;
-                font-style: italic !important;
-            }
-
-            /* Î“Ã¶Ã‡Î“Ã¶Ã‡ Preview-only padding: match PDF body padding so grid column widths are consistent Î“Ã¶Ã‡Î“Ã¶Ã‡ */
-            body.t167 .cp-resume-page-content {
-                padding-left: 28px !important;
-                padding-right: 28px !important;
-            }
+            body.t167 ul { margin: 1px 0 0 0 !important; padding-left: 16px !important; }
+            body.t167 li { margin-bottom: 1px !important; line-height: 1.32 !important; padding-left: 0 !important; text-align: justify !important; }
             /*
              * Template 201: Garamond Classic
              * Restore native EB Garamond / Source Sans 3 and all .t201 scoped CSS

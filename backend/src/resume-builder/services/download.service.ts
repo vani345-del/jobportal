@@ -645,18 +645,18 @@ export class DownloadService {
                Noto Serif is imported at the very TOP of this block (t167FontImport)
                since @import must precede all other CSS rules to take effect.      */
             body.t167 {
-                padding: 0 16px !important;
-                max-width: 780px !important;
-                font-size: 10.5pt !important;
-                line-height: 1.4 !important;
-                font-family: "Computer Modern", "CMU Serif", "Latin Modern Roman", Georgia, serif !important;
+                padding: 14px 28px !important;
+                max-width: 790px !important;
+                font-size: 10pt !important;
+                line-height: 1.35 !important;
+                font-family: "LMRoman", "Latin Modern Roman", "CMU Serif", Georgia, serif !important;
             }
             body.t167,
             body.t167 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
-                font-family: "Computer Modern", "CMU Serif", "Latin Modern Roman", Georgia, serif !important;
+                font-family: "LMRoman", "Latin Modern Roman", "CMU Serif", Georgia, serif !important;
             }
             body.t167 section[data-section] {
-                margin-top: 10pt !important;
+                margin-top: 8pt !important;
                 margin-bottom: 0 !important;
                 padding-bottom: 0 !important;
                 padding-top: 0 !important;
@@ -667,26 +667,62 @@ export class DownloadService {
             body.t167 section[data-section] > h2 {
                 font-size: 13pt !important;
                 font-weight: bold !important;
-                border-bottom: 1pt solid #333 !important;
-                margin: 0 0 4pt 0 !important;
+                border-bottom: 0.6pt solid #000 !important;
+                margin: 0 0 2pt 0 !important;
                 padding: 0 !important;
-                line-height: 1.15 !important;
+                line-height: 1.2 !important;
             }
             body.t167 .experience-item,
             body.t167 .project-item,
             body.t167 .education-item,
             body.t167 .certification-item,
             body.t167 .publication-item {
-                margin-bottom: 6pt !important;
+                margin-bottom: 5pt !important;
                 margin-top: 0 !important;
                 padding-top: 0 !important;
             }
-            body.t167 ul { margin: 2px 0 0 0 !important; padding-left: 18px !important; }
-            body.t167 li { margin-bottom: 2px !important; line-height: 1.35 !important; padding-left: 0 !important; text-align: justify !important; }
+            body.t167 ul { margin: 1px 0 0 0 !important; padding-left: 16px !important; }
+            body.t167 li { margin-bottom: 1px !important; line-height: 1.32 !important; padding-left: 0 !important; text-align: justify !important; }
             body.t167 .experience-header strong,
             body.t167 .education-header strong,
             body.t167 .project-header strong {
                 display: inline !important;
+                font-size: 10pt !important;
+            }
+            body.t167 .certification-item .certification-header strong {
+                font-size: 10pt !important;
+                font-weight: 700 !important;
+                color: #000 !important;
+            }
+            body.t167 .publication-item .publication-header strong {
+                font-weight: 400 !important;
+                font-style: italic !important;
+                font-size: 10pt !important;
+                color: #000 !important;
+            }
+            body.t167 .company,
+            body.t167 .institution,
+            body.t167 .field,
+            body.t167 .experience-dates,
+            body.t167 .education-dates,
+            body.t167 .project-dates,
+            body.t167 .certification-dates,
+            body.t167 .publication-date,
+            body.t167 .publication-publisher,
+            body.t167 .certification-issuer,
+            body.t167 .credential-id,
+            body.t167 .project-link,
+            body.t167 .credential-link,
+            body.t167 .publication-link {
+                font-size: 10pt !important;
+                color: #000 !important;
+            }
+            body.t167 .experience-dates,
+            body.t167 .education-dates,
+            body.t167 .project-dates,
+            body.t167 .certification-dates,
+            body.t167 .publication-date {
+                font-style: italic !important;
             }
             body.t167 .summary,
             body.t167 .summary p,
@@ -700,10 +736,55 @@ export class DownloadService {
             body.t167 .publication-description p {
                 text-align: justify !important;
             }
+            body.t167 .skill-category-group {
+                display: block !important;
+                margin-bottom: 0 !important;
+                line-height: 1.35 !important;
+            }
+            body.t167 .skill-category-inline,
+            body.t167 .skill-list {
+                display: inline !important;
+                font-size: 10pt !important;
+                line-height: 1.35 !important;
+                color: #000 !important;
+            }
+            body.t167 .skill-category-inline strong {
+                display: inline !important;
+                min-width: unset !important;
+                white-space: normal !important;
+                font-weight: 700 !important;
+                font-size: 10pt !important;
+                color: #000 !important;
+            }
+            body.t167 .skill-bar-container,
+            body.t167 .skill-tag {
+                display: none !important;
+            }
+            body.t167 .certification-item {
+                display: grid !important;
+                grid-template-areas: "certhead certdates" "certissuer certissuer" "certid certid" !important;
+                grid-template-columns: 1fr auto !important;
+                column-gap: 10px !important;
+                margin-bottom: 3pt !important;
+            }
+            body.t167 .certification-header { grid-area: certhead !important; }
+            body.t167 .certification-dates {
+                grid-area: certdates !important;
+                white-space: nowrap !important;
+                text-align: right !important;
+                align-self: start !important;
+            }
+            body.t167 .certification-issuer { grid-area: certissuer !important; }
+            body.t167 .credential-id { grid-area: certid !important; }
+            body.t167 .publication-item {
+                margin-bottom: 2pt !important;
+                page-break-inside: avoid !important;
+            }
             @media print {
                 body.t167 {
-                    padding: 0 16px !important;
-                    max-width: 780px !important;
+                    padding: 14px 28px !important;
+                    max-width: 790px !important;
+                    margin: 0 !important;
                 }
                 body.t167 p {
                     margin: 0 !important;

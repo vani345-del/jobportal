@@ -173,8 +173,9 @@ const PDF_PARITY_CSS = `
 
     /* t167: override PDF_PARITY_CSS h2 margin/padding so the border-bottom line is flush */
     body.t167 section[data-section] > h2 {
-        margin-bottom: 8pt !important;
+        margin-bottom: 2pt !important;
         padding-bottom: 0 !important;
+        border-bottom: 0.6pt solid #000 !important;
     }
     /* t167: undo item spacing overrides so they match the template's compact layout */
     body.t167 .experience-item,
@@ -182,17 +183,25 @@ const PDF_PARITY_CSS = `
         margin-bottom: 5pt !important;
     }
     body.t167 .education-item {
-        margin-bottom: 4pt !important;
+        margin-bottom: 5pt !important;
     }
-    body.t167 .certification-item,
+    body.t167 .certification-item {
+        margin-bottom: 3pt !important;
+    }
     body.t167 .publication-item {
         margin-bottom: 2pt !important;
     }
     body.t167 .experience-header strong,
     body.t167 .education-header strong,
     body.t167 .project-header strong {
-        font-size: 11pt !important;
+        font-size: 10pt !important;
         display: inline !important;
+    }
+    body.t167 .certification-item .certification-header strong {
+        font-size: 10pt !important;
+    }
+    body.t167 .publication-item .publication-header strong {
+        font-size: 10pt !important;
     }
     /* t167: certification grid — name left, date right on same line */
     body.t167 .certification-item {
@@ -206,11 +215,35 @@ const PDF_PARITY_CSS = `
     body.t167 .certification-dates {
         grid-area: certdates !important;
         font-style: italic !important;
+        font-size: 10pt !important;
         white-space: nowrap !important;
         text-align: right !important;
         align-self: start !important;
     }
     body.t167 .certification-issuer { grid-area: certissuer !important; }
+    body.t167 .summary,
+    body.t167 .summary p,
+    body.t167 .experience-description,
+    body.t167 .experience-description p,
+    body.t167 .project-description,
+    body.t167 .project-description p,
+    body.t167 .education-description,
+    body.t167 .education-description p,
+    body.t167 .publication-description,
+    body.t167 .publication-description p {
+        font-size: 10pt !important;
+        line-height: 1.35 !important;
+    }
+    body.t167 .skill-category-inline,
+    body.t167 .skill-list {
+        font-size: 10pt !important;
+        line-height: 1.35 !important;
+    }
+    body.t167 .skill-category-inline strong {
+        font-size: 10pt !important;
+    }
+    body.t167 ul { margin: 1px 0 0 0 !important; padding-left: 16px !important; }
+    body.t167 li { margin-bottom: 1px !important; line-height: 1.32 !important; }
     /* t167: justify all body text — overrides the generic text-align:left rule above */
     body.t167 .summary,
     body.t167 .summary p,
