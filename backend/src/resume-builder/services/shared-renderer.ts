@@ -264,8 +264,8 @@ export const renderExperiences = (experiences: Experience[], templateHtml?: stri
     if (!experiences || experiences.length === 0) return '';
 
     const isTemplate201 = (typeof templateType === 'number')
-        ? ([201, 202].includes(Number(templateType)))
-        : /\bt201\b/i.test(templateHtml ?? String(templateType ?? ''));
+        ? ([201, 202, 204].includes(Number(templateType)))
+        : /\b(t201|t204)\b/i.test(templateHtml ?? String(templateType ?? ''));
 
     return experiences.map(exp => {
         const dateRange = exp.is_current
@@ -306,7 +306,7 @@ export const renderEducations = (educations: Education[], templateHtml?: string 
 
     return educations.map(edu => {
         const isTemplate165 = (typeof templateType === 'number') ? Number(templateType) === 165 : /\bt165\b/i.test(templateHtml ?? '');
-        const isTemplate201 = (typeof templateType === 'number') ? ([201, 202].includes(Number(templateType))) : /\bt201\b/i.test(templateHtml ?? String(templateType ?? ''));
+        const isTemplate201 = (typeof templateType === 'number') ? ([201, 202, 204].includes(Number(templateType))) : /\b(t201|t202|t204)\b/i.test(templateHtml ?? String(templateType ?? ''));
         const start = formatDate(edu.start_date);
         const end = formatDate(edu.end_date);
         const dateRange = start && end ? `${start} - ${end}` : start || end || '';
@@ -372,7 +372,7 @@ export const renderSkills = (skills: StructuredSkill[], templateHtml?: string, c
     };
 
     // Check template identity
-    const isTemplate201 = (typeof templateType === 'number') ? ([201, 202].includes(Number(templateType))) : /\bt201\b/i.test(templateHtml ?? String(templateType ?? ''));
+    const isTemplate201 = (typeof templateType === 'number') ? ([201, 202, 204].includes(Number(templateType))) : /\b(t201|t202|t204)\b/i.test(templateHtml ?? String(templateType ?? ''));
     const isTemplate165 = (typeof templateType === 'number') ? Number(templateType) === 165 : /\bt165\b/i.test(templateHtml ?? '');
     const isTemplate167 = (typeof templateType === 'number') ? Number(templateType) === 167 : /\bt167\b/i.test(templateHtml ?? '');
 
@@ -573,7 +573,7 @@ export const renderProjects = (projects: Project[]): string => {
 export const renderCertifications = (certifications: Certification[], templateHtml?: string | null, templateType?: string | number): string => {
     if (!certifications || certifications.length === 0) return '';
 
-    const isTemplate201 = (typeof templateType === 'number') ? ([201, 202].includes(Number(templateType))) : /\bt201\b/i.test(templateHtml ?? String(templateType ?? ''));
+    const isTemplate201 = (typeof templateType === 'number') ? ([201, 202, 204].includes(Number(templateType))) : /\b(t201|t202|t204)\b/i.test(templateHtml ?? String(templateType ?? ''));
 
     if (isTemplate201) {
         return certifications

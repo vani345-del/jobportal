@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title id="page-title">Resume</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Source+Serif+4:ital,wght@0,300;0,400;0,600;0,700;1,400;1,600&display=swap"
+        rel="stylesheet" />
+    <style>
+        /* ─── Reset ────────────────────────────────────────────────────── */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --text: #1a1a1a;
+            --muted: #444;
+            --rule: #888;
+            --font-body: 'Source Serif 4', serif;
+            --font-head: 'Playfair Display', serif;
+            --page-w: 210mm;
+            --pad-x: 16mm;
+            --pad-y: 13mm;
+        }
+
+        html,
+        body {
+            background: #c8c8c8;
+            font-family: var(--font-body);
+            color: var(--text);
+            font-size: 9pt;
+            line-height: 1.45;
+        }
+
+        /* ─── Page Shell ───────────────────────────────────────────────── */
+        #resume {
+            width: var(--page-w);
+            min-height: 297mm;
+            margin: 24px auto;
+            background: #fff;
+            padding: var(--pad-y) var(--pad-x);
+            box-shadow: 0 4px 32px rgba(0, 0, 0, .18);
+        }
+
+        /* ─── Header ───────────────────────────────────────────────────── */
+        .r-header {
+            margin-bottom: 8px;
+        }
+
+        .r-name-row {
+            display: flex;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 0 10px;
+        }
+
+        .r-name {
+            font-family: var(--font-head);
+            font-size: 22pt;
+            font-weight: 700;
+            color: var(--text);
+            line-height: 1.1;
+        }
+
+        .r-title {
+            font-family: var(--font-body);
+            font-size: 11pt;
+            font-weight: 400;
+            color: var(--text);
+        }
+
+        .r-contact {
+            font-size: 8.2pt;
+            color: var(--muted);
+            margin-top: 3px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0 4px;
+        }
+
+        .r-contact .sep {
+            color: #aaa;
+        }
+
+        /* ─── Section ──────────────────────────────────────────────────── */
+        .r-section {
+            margin-top: 8px;
+        }
+
+        .r-section-title {
+            font-family: var(--font-head);
+            font-size: 11pt;
+            font-weight: 700;
+            color: var(--text);
+            border-bottom: 1px solid var(--rule);
+            padding-bottom: 2px;
+            margin-bottom: 5px;
+        }
+
+        /* ─── Summary ──────────────────────────────────────────────────── */
+        .r-summary {
+            font-size: 8.7pt;
+        }
+
+        /* ─── Experience ───────────────────────────────────────────────── */
+        .r-exp-item {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            grid-template-rows: auto auto;
+            gap: 0 12px;
+            margin-bottom: 6px;
+        }
+
+        /* left col */
+        .r-exp-main {
+            grid-column: 1;
+        }
+
+        .r-exp-headline {
+            font-size: 8.9pt;
+            font-weight: 700;
+            line-height: 1.3;
+        }
+
+        .r-exp-headline .role-sep {
+            font-weight: 400;
+        }
+
+        .r-exp-headline .company {
+            font-style: italic;
+            font-weight: 400;
+        }
+
+        .r-exp-bullets {
+            margin-top: 2px;
+            padding-left: 0;
+            list-style: none;
+        }
+
+        .r-exp-bullets li {
+            font-size: 8.5pt;
+            padding-left: 10px;
+            position: relative;
+            margin-bottom: 1.5px;
+        }
+
+        .r-exp-bullets li::before {
+            content: "•";
+            position: absolute;
+            left: 0;
+        }
+
+        /* right col — date stacked above location */
+        .r-exp-meta {
+            grid-column: 2;
+            grid-row: 1 / 3;
+            text-align: right;
+            white-space: nowrap;
+            font-size: 8.2pt;
+            color: var(--muted);
+            padding-top: 1px;
+            line-height: 1.5;
+        }
+
+        .r-exp-period {
+            display: block;
+        }
+
+        .r-exp-location {
+            display: block;
+        }
+
+        /* ─── Education ────────────────────────────────────────────────── */
+        .r-edu-item {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 0 12px;
+            margin-bottom: 5px;
+        }
+
+        .r-edu-main {
+            grid-column: 1;
+        }
+
+        .r-edu-degree {
+            font-size: 8.9pt;
+            font-weight: 700;
+        }
+
+        .r-edu-school {
+            font-style: italic;
+            font-weight: 400;
+        }
+
+        .r-edu-meta {
+            grid-column: 2;
+            text-align: right;
+            white-space: nowrap;
+            font-size: 8.2pt;
+            color: var(--muted);
+            line-height: 1.5;
+        }
+
+        /* ─── Skills ───────────────────────────────────────────────────── */
+        .r-skills-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 2px 8px;
+        }
+
+        .r-skills-grid .skill-item {
+            font-size: 8.5pt;
+            display: flex;
+            align-items: flex-start;
+            gap: 5px;
+        }
+
+        .r-skills-grid .skill-item::before {
+            content: "•";
+            flex-shrink: 0;
+        }
+
+        /* ─── Languages ────────────────────────────────────────────────── */
+        .r-lang-grid {
+            display: flex;
+            gap: 28px;
+            flex-wrap: wrap;
+        }
+
+        .r-lang-item {
+            font-size: 8.8pt;
+        }
+
+        .r-lang-name {
+            font-weight: 700;
+        }
+
+        .r-lang-level {
+            font-size: 8.2pt;
+            color: var(--muted);
+        }
+
+        /* ─── Certificates ─────────────────────────────────────────────── */
+        .r-cert-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 3px 8px;
+        }
+
+        .r-cert-grid .cert-item {
+            font-size: 8.5pt;
+            display: flex;
+            align-items: flex-start;
+            gap: 5px;
+        }
+
+        .r-cert-grid .cert-item::before {
+            content: "•";
+            flex-shrink: 0;
+        }
+
+        /* ─── Print ────────────────────────────────────────────────────── */
+        @media print {
+
+            html,
+            body {
+                background: none;
+            }
+
+            #resume {
+                margin: 0;
+                box-shadow: none;
+                width: 100%;
+                min-height: 0;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+        }
+
+        /* ─── Controls ─────────────────────────────────────────────────── */
+        .controls {
+            width: var(--page-w);
+            margin: 0 auto 12px;
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        .btn {
+            padding: 7px 18px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: var(--font-body);
+            font-size: 9pt;
+            font-weight: 600;
+        }
+
+        .btn-print {
+            background: #1a1a1a;
+            color: #fff;
+        }
+
+        .btn-print:hover {
+            background: #333;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ── Print Button ──────────────────────────────────────────────── -->
+    <div class="controls no-print">
+        <button class="btn btn-print" onclick="window.print()">🖨 Print / Save PDF</button>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════════
+     RESUME
+══════════════════════════════════════════════════════════════════ -->
+    <div id="resume"></div>
+
+    <script>
+        /* ================================================================
+           ▶  RESUME DATA — replace this object to generate any resume
+           ================================================================ */
+        const resumeData = {
+
+            /* ── Personal Info ──────────────────────────────────────────── */
+            name: "Charlotte Harrington",
+            title: "Head of Operations",
+            contact: {
+                email: "charlotte.harrington@email.com",
+                phone: "+44 7700 482 615",
+                location: "Manchester, United Kingdom",
+                linkedin: "linkedin.com/in/charlotte-harrington"
+            },
+
+            /* ── Summary ────────────────────────────────────────────────── */
+            summary: "Operations leader with 14+ years of experience across business operations, process improvement, supply chain coordination, and cross-functional delivery in fast-paced commercial environments. Strong background in operational planning, service performance, team leadership, and building scalable processes that support growth and efficiency. Known for improving execution standards, streamlining workflows, and translating operational data into practical decisions for senior stakeholders. Brings a structured, collaborative leadership style well suited to senior operations roles with regional or multi-site scope.",
+
+            /* ── Professional Experience ────────────────────────────────── */
+            experience: [
+                {
+                    role: "Head of Operations",
+                    company: "Norbridge Industrial Services",
+                    period: "2021 – Present",
+                    location: "Manchester, UK",
+                    bullets: [
+                        "Direct operational planning, performance governance, and service delivery reviews across regional business units, ensuring alignment between customer commitments, workforce capacity, and long-term objectives.",
+                        "Oversee annual operating plans and resource allocation across multi-site functions, improving service consistency through standardised workflows, KPI tracking, and closer coordination with commercial, logistics, and site leadership teams.",
+                        "Drive efficiency initiatives with operations and customer teams, improving service performance by 11%.",
+                        "Strengthen process governance, escalation management, and operational readiness across regional functions."
+                    ]
+                },
+                {
+                    role: "Operations Director",
+                    company: "Clearstone Mobility Group",
+                    period: "2017 – 2021",
+                    location: "Birmingham, UK",
+                    bullets: [
+                        "Led operational planning, service coordination, and performance reporting for UK and Ireland operations, supporting executive decision-making across expansion planning, cost control, and performance priorities.",
+                        "Scaled leadership dashboards for executives, reducing reporting turnaround by four days and improving visibility into service quality, utilisation rates, incident trends, and site-level productivity.",
+                        "Partnered with department heads to optimise workflows, and improve delivery performance.",
+                        "Managed a team of 12 operations professionals across planning, reporting, and compliance activities."
+                    ]
+                },
+                {
+                    role: "Senior Operations Manager",
+                    company: "Westfield Consumer Products",
+                    period: "2013 – 2017",
+                    location: "London, UK",
+                    bullets: [
+                        "Owned operational planning, and quarterly improvement roadmaps for a multi-brand business division.",
+                        "Improved service visibility through inventory coordination and consistent fulfilment reporting routines.",
+                        "Supported ERP process enhancements that increased operational consistency across regional sites."
+                    ]
+                },
+                {
+                    role: "Operations Manager",
+                    company: "Alder & Rowe Business Services",
+                    period: "2009 – 2013",
+                    location: "Leeds, UK",
+                    bullets: [
+                        "Managed monthly operations reviews, service reporting, and leadership presentation for stakeholders.",
+                        "Coordinated audits and maintained compliance with internal operating standards and procedures.",
+                        "Delivered process analysis for department leaders, helping identify efficiency gains in support functions."
+                    ]
+                },
+                {
+                    role: "Operations Analyst Intern",
+                    company: "Northgate Retail Group",
+                    period: "2007 – 2009",
+                    location: "Manchester, UK",
+                    bullets: [
+                        "Supported monthly performance reporting, service reviews, and process analysis during master studies.",
+                        "Built tracking files and prepared operational data for management presentations."
+                    ]
+                }
+            ],
+
+            /* ── Education ──────────────────────────────────────────────── */
+            education: [
+                {
+                    degree: "Executive Program in Organisational Leadership",
+                    school: "London Business School",
+                    year: "2018",
+                    location: "London, UK"
+                },
+                {
+                    degree: "Postgraduate Diploma in Operations Strategy",
+                    school: "University of Oxford",
+                    year: "2012 – 2013",
+                    location: "Oxford, UK"
+                },
+                {
+                    degree: "Master of Science in Operations, Project and Supply Chain Management",
+                    school: "University of Manchester",
+                    year: "2007 – 2009",
+                    location: "Manchester, UK"
+                },
+                {
+                    degree: "Bachelor of Arts in Business Management",
+                    school: "University of Leeds",
+                    year: "2003 – 2007",
+                    location: "Leeds, UK"
+                }
+            ],
+
+            /* ── Skills ─────────────────────────────────────────────────── */
+            skills: [
+                "Operational Strategy",
+                "Process Improvement",
+                "Performance Reporting",
+                "Resource Planning",
+                "Service Delivery Management",
+                "Cross-Functional Leadership",
+                "ERP Systems",
+                "Stakeholder Management"
+            ],
+
+            /* ── Languages ──────────────────────────────────────────────── */
+            languages: [
+                { name: "English", level: "Native" },
+                { name: "French", level: "Conversational" },
+                { name: "German", level: "Basic" }
+            ],
+
+            /* ── Certificates ───────────────────────────────────────────── */
+            certificates: [
+                "Lean Six Sigma Black Belt",
+                "PRINCE2 Practitioner",
+                "APICS Certified in Planning and Inventory Management",
+                "IOSH Managing Safely"
+            ]
+        };
+
+        /* ================================================================
+           ▶  RENDERER
+           ================================================================ */
+        (function render(d) {
+
+            document.title = `${d.name} – Resume`;
+
+            const el = (tag, cls, html) => {
+                const e = document.createElement(tag);
+                if (cls) e.className = cls;
+                if (html !== undefined) e.innerHTML = html;
+                return e;
+            };
+            const div = (cls, html) => el('div', cls, html);
+
+            const root = document.getElementById('resume');
+
+            /* ── HEADER ───────────────────────────────────────────────── */
+            const hdr = div('r-header');
+
+            const nameRow = div('r-name-row');
+            nameRow.appendChild(div('r-name', d.name));
+            nameRow.appendChild(div('r-title', d.title));
+            hdr.appendChild(nameRow);
+
+            const contactParts = Object.values(d.contact);
+            const cDiv = div('r-contact');
+            cDiv.innerHTML = contactParts
+                .map((v, i) => `<span>${v}</span>${i < contactParts.length - 1 ? '<span class="sep"> &nbsp;|&nbsp; </span>' : ''}`)
+                .join('');
+            hdr.appendChild(cDiv);
+            root.appendChild(hdr);
+
+            /* ── SUMMARY ──────────────────────────────────────────────── */
+            if (d.summary) {
+                const sec = div('r-section');
+                sec.appendChild(div('r-section-title', 'Summary'));
+                sec.appendChild(div('r-summary', d.summary));
+                root.appendChild(sec);
+            }
+
+            /* ── EXPERIENCE ───────────────────────────────────────────── */
+            if (d.experience && d.experience.length) {
+                const sec = div('r-section');
+                sec.appendChild(div('r-section-title', 'Professional Experience'));
+
+                d.experience.forEach(job => {
+                    const item = div('r-exp-item');
+
+                    /* left: headline + bullets */
+                    const main = div('r-exp-main');
+                    main.appendChild(div('r-exp-headline',
+                        `<strong>${job.role},</strong> <span class="company">${job.company}</span>`
+                    ));
+
+                    if (job.bullets && job.bullets.length) {
+                        const ul = el('ul', 'r-exp-bullets');
+                        job.bullets.forEach(b => {
+                            const li = document.createElement('li');
+                            li.textContent = b;
+                            ul.appendChild(li);
+                        });
+                        main.appendChild(ul);
+                    }
+                    item.appendChild(main);
+
+                    /* right: date + location stacked */
+                    const meta = div('r-exp-meta');
+                    meta.innerHTML = `<span class="r-exp-period">${job.period}</span><span class="r-exp-location">${job.location}</span>`;
+                    item.appendChild(meta);
+
+                    sec.appendChild(item);
+                });
+                root.appendChild(sec);
+            }
+
+            /* ── EDUCATION ────────────────────────────────────────────── */
+            if (d.education && d.education.length) {
+                const sec = div('r-section');
+                sec.appendChild(div('r-section-title', 'Education'));
+
+                d.education.forEach(edu => {
+                    const item = div('r-edu-item');
+
+                    const main = div('r-edu-main');
+                    main.innerHTML = `<span class="r-edu-degree">${edu.degree},</span> <span class="r-edu-school">${edu.school}</span>`;
+                    item.appendChild(main);
+
+                    const meta = div('r-edu-meta');
+                    meta.innerHTML = `<span>${edu.year}</span><span>${edu.location}</span>`;
+                    item.appendChild(meta);
+
+                    sec.appendChild(item);
+                });
+                root.appendChild(sec);
+            }
+
+            /* ── SKILLS ───────────────────────────────────────────────── */
+            if (d.skills && d.skills.length) {
+                const sec = div('r-section');
+                sec.appendChild(div('r-section-title', 'Skills'));
+                const grid = div('r-skills-grid');
+                d.skills.forEach(s => {
+                    const sk = div('skill-item');
+                    sk.textContent = s;
+                    grid.appendChild(sk);
+                });
+                sec.appendChild(grid);
+                root.appendChild(sec);
+            }
+
+            /* ── LANGUAGES ────────────────────────────────────────────── */
+            if (d.languages && d.languages.length) {
+                const sec = div('r-section');
+                sec.appendChild(div('r-section-title', 'Languages'));
+                const lg = div('r-lang-grid');
+                d.languages.forEach(l => {
+                    const item = div('r-lang-item');
+                    item.innerHTML = `<div class="r-lang-name">${l.name}</div><div class="r-lang-level">${l.level}</div>`;
+                    lg.appendChild(item);
+                });
+                sec.appendChild(lg);
+                root.appendChild(sec);
+            }
+
+            /* ── CERTIFICATES ─────────────────────────────────────────── */
+            if (d.certificates && d.certificates.length) {
+                const sec = div('r-section');
+                sec.appendChild(div('r-section-title', 'Certificates'));
+                const grid = div('r-cert-grid');
+                d.certificates.forEach(c => {
+                    const cert = div('cert-item');
+                    cert.textContent = c;
+                    grid.appendChild(cert);
+                });
+                sec.appendChild(grid);
+                root.appendChild(sec);
+            }
+
+        })(resumeData);
+    </script>
+
+</body>
+
+</html>

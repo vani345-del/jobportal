@@ -408,6 +408,8 @@ export class DownloadService {
         // @import must be the FIRST rule; any CSS before it causes Puppeteer to discard it.
         const isT167 = /class=["'][^"']*\bt167\b[^"']*["']/i.test(html)
             || /body\.t167\b/i.test(html);
+        const isT204 = /class=["'][^"']*\bt204\b[^"']*["']/i.test(html)
+            || /body\.t204\b/i.test(html);
 
         const fontConfig = font ? this.fontMap[font] : undefined;
         const fontFamily = font ? (fontConfig?.family || `'${font}', sans-serif`) : null;
@@ -800,7 +802,7 @@ export class DownloadService {
         // Use '20px 0 28px 0' (top right bottom left) so top/bottom spacing renders on every page.
         // Left/right is 0 here because body.t165 { padding: 0 36px } handles horizontal spacing.
         // For t167, use standard 10mm page margins; Computer Modern is loaded via CDN.
-        const pageMargin = isT165 ? '20px 0 28px 0' : '10mm';
+        const pageMargin = isT165 ? '20px 0 28px 0' : isT204 ? '13mm 16mm' : '10mm';
         const pdfOnlyCss = !isDocx ? `
             ${baseParityCss}
             @page { size: A4; margin: ${pageMargin}; }
@@ -948,7 +950,9 @@ export class DownloadService {
             const isT165 = /class=["'][^"']*\bt165\b[^"']*["']/i.test(html)
                 || /body\.t165\b/i.test(html);
             const enablePdfDebug = process.env.RESUME_PDF_DEBUG === 'true';
-            const pageMargin = isT165 ? '0mm' : '10mm';
+            const isT204 = /class=["'][^"']*\bt204\b[^"']*["']/i.test(html)
+                || /body\.t204\b/i.test(html);
+            const pageMargin = isT165 ? '0mm' : isT204 ? '13mm 16mm' : '10mm';
             const wrappedHTML = this.wrapForDownload(html, 'pdf', font);
 
             const launchOptions: puppeteer.PuppeteerLaunchOptions = {
@@ -1084,6 +1088,8 @@ export class DownloadService {
                 });
                 const pdfMargins = isT165
                     ? { top: '20px', right: '0px', bottom: '28px', left: '0px' }
+                    : isT204
+                    ? { top: '13mm', right: '16mm', bottom: '13mm', left: '16mm' }
                     : { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' };
                 this.logger.log(`[PDF DEBUG] t165=${isT165} htmlLength=${html.length}`);
                 this.logger.log(`[PDF DEBUG] pdfMargins=${JSON.stringify(pdfMargins)}`);
@@ -1109,6 +1115,8 @@ export class DownloadService {
                 // Left/right margins are 0 because body.t165 { padding: 0 36px } handles sides.
                 margin: isT165
                     ? { top: '20px', right: '0px', bottom: '28px', left: '0px' }
+                    : isT204
+                    ? { top: '13mm', right: '16mm', bottom: '13mm', left: '16mm' }
                     : { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' },
                 timeout: 30000,
             });
