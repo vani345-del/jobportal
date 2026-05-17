@@ -1,0 +1,12 @@
+QueryFailedError: Query read timeout
+QueryFailedError: Query read timeout
+    at PostgresQueryRunner.query (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\driver\postgres\PostgresQueryRunner.js:216:19)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async SelectQueryBuilder.loadRawResults (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\query-builder\SelectQueryBuilder.js:2231:25)
+    at async SelectQueryBuilder.executeEntitiesAndRawResults (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\query-builder\SelectQueryBuilder.js:2070:30)
+    at async SelectQueryBuilder.getRawAndEntities (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\query-builder\SelectQueryBuilder.js:684:29)
+    at async SelectQueryBuilder.getOne (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\query-builder\SelectQueryBuilder.js:711:25)
+    at async resolveEffectiveDelegation (C:\Users\vanib\Projects\CareerPanda\backend\dist\self-marketing\delegation.guard.js:99:24)
+    at async ResumeBuilderController.updateResume (C:\Users\vanib\Projects\CareerPanda\backend\dist\resume-builder\controllers\resume-builder.controller.js:304:32)
+    at async C:\Users\vanib\Projects\CareerPanda\backend\node_modules\@nestjs\core\router\router-execution-context.js:46:28
+    at async C:\Users\vanib\Projects\CareerPanda\backend\node_modules\@nestjs\core\router\router-proxy.js:9:17
