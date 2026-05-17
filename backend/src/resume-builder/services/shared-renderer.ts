@@ -274,7 +274,7 @@ const formatDescriptionToT201Bullets = (text: unknown): string => {
   if (bulletItems) {
     return `<ul class="r-exp-bullets">\n${bulletItems}</ul>`;
   }
-  return plainLines ? `<p>${plainLines.trim()}</p>` : '';
+  return '';
 };
 
 export const renderExperiences = (
@@ -286,8 +286,13 @@ export const renderExperiences = (
 
   const isTemplate201 =
     typeof templateType === 'number'
-      ? [201, 202, 204].includes(Number(templateType))
-      : /\b(t201|t204)\b/i.test(templateHtml ?? String(templateType ?? ''));
+      ? [201, 202].includes(Number(templateType))
+      : /\b(t201|t202)\b/i.test(templateHtml ?? String(templateType ?? ''));
+
+  const isTemplate204 =
+    typeof templateType === 'number'
+      ? Number(templateType) === 204
+      : /\bt204\b/i.test(templateHtml ?? String(templateType ?? ''));
 
   return experiences
     .map((exp) => {
@@ -295,14 +300,11 @@ export const renderExperiences = (
         ? `${formatDate(exp.start_date)} - Present`
         : `${formatDate(exp.start_date)} - ${formatDate(exp.end_date)}`;
       const location = sanitizeUserInput((exp as any).location ?? '');
-      // Right column: "period \u00a0|\u00a0 location" â€” exactly matches client HTML
       const rightText = [dateRange, location]
         .filter(Boolean)
         .join(' \u00a0|\u00a0 ');
 
       if (isTemplate201) {
-        // Uses r-exp-item (not experience-item) and r-exp-bullets for the ul â€”
-        // exactly matching clintsend4resume.html structure.
         const bulletsHtml = formatDescriptionToT201Bullets(exp.description);
         return `<div class="r-exp-item" data-resume-item="experience">
   <div class="r-exp-header">
@@ -310,6 +312,20 @@ export const renderExperiences = (
     ${rightText ? `<div class="r-exp-right">${rightText}</div>` : ''}
   </div>
   ${bulletsHtml}
+</div>`;
+      }
+
+      if (isTemplate204) {
+        const bulletsHtml = formatDescriptionToT201Bullets(exp.description);
+        return `<div class="r-exp-item" data-resume-item="experience">
+  <div class="r-exp-main">
+    <div class="r-exp-headline"><strong>${sanitizeUserInput(exp.role)},</strong> <span class="company">${sanitizeUserInput(exp.company)}</span></div>
+    ${bulletsHtml}
+  </div>
+  <div class="r-exp-meta">
+    <span class="r-exp-period">${sanitizeUserInput(dateRange)}</span>
+    ${location ? `<span class="r-exp-location">${location}</span>` : ''}
+  </div>
 </div>`;
       }
 
@@ -342,10 +358,14 @@ export const renderEducations = (
           : /\bt165\b/i.test(templateHtml ?? '');
       const isTemplate201 =
         typeof templateType === 'number'
-          ? [201, 202, 204].includes(Number(templateType))
-          : /\b(t201|t202|t204)\b/i.test(
+          ? [201, 202].includes(Number(templateType))
+          : /\b(t201|t202)\b/i.test(
               templateHtml ?? String(templateType ?? ''),
             );
+      const isTemplate204 =
+        typeof templateType === 'number'
+          ? Number(templateType) === 204
+          : /\bt204\b/i.test(templateHtml ?? String(templateType ?? ''));
       const start = formatDate(edu.start_date);
       const end = formatDate(edu.end_date);
       const dateRange = start && end ? `${start} - ${end}` : start || end || '';
@@ -370,6 +390,22 @@ export const renderEducations = (
         return `<div class="r-edu-item" data-resume-item="education">
   <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel},</span>${schoolLabel}</div>
   ${rightText ? `<div class="r-edu-right">${rightText}</div>` : ''}
+</div>`;
+      }
+
+      if (isTemplate204) {
+        const degreeLabel = sanitizeUserInput(edu.degree);
+        const schoolLabel = institutionLine
+          ? `, <span class="r-edu-school">${institutionLine}</span>`
+          : '';
+        return `<div class="r-edu-item" data-resume-item="education">
+  <div class="r-edu-main">
+    <span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}
+  </div>
+  <div class="r-edu-meta">
+    <span>${sanitizeUserInput(dateRange)}</span>
+    ${location ? `<span>${location}</span>` : ''}
+  </div>
 </div>`;
       }
 

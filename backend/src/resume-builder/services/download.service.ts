@@ -1072,7 +1072,7 @@ export class DownloadService {
             firstSection: firstSection
               ? {
                   tagName: firstSection.tagName,
-                  offsetTop: firstSection.offsetTop,
+                  offsetTop: (firstSection as any).offsetTop,
                   boundingTop: firstSectionRect?.top,
                   marginTop: firstSectionCs?.marginTop,
                   paddingTop: firstSectionCs?.paddingTop,

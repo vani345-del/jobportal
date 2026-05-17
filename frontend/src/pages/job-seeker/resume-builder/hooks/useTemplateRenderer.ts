@@ -157,7 +157,7 @@ const formatDescriptionToT201Bullets = (text: unknown): string => {
     if (bulletItems) {
         return `<ul class="r-exp-bullets">\n${bulletItems}</ul>`;
     }
-    return plainLines ? `<p>${plainLines.trim()}</p>` : '';
+    return '';
 };
 
 /**
