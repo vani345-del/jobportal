@@ -486,8 +486,8 @@ export const renderSkills = (
 
     return normalizedSkills201
       .map(
-        (name) =>
-          `<div class="skill-item" data-resume-item="skill">${escapeHtml(name)}</div>`,
+        (name, index) =>
+          `<div class="skill-item" data-resume-item="skill" style="grid-column:${(index % 4) + 1};grid-row:${Math.floor(index / 4) + 1};">${escapeHtml(name)}</div>`,
       )
       .join('\n');
   }

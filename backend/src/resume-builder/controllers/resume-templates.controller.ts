@@ -14,13 +14,15 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { ResumeTemplate } from '../entities/resume-template.entity';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
 import { UsersService } from '../../users/users.service';
 import { SetDefaultTemplateDto } from '../dto/set-default-template.dto';
 import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
 import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
+
+const HIDDEN_RESUME_TEMPLATE_IDS = [166];
 
 @Controller('resume-builder/templates')
 export class ResumeTemplatesController {
@@ -50,10 +52,16 @@ export class ResumeTemplatesController {
     const user = await this.usersService.findById(delegation.userId);
     if (!user) throw new NotFoundException('User not found');
 
+    const defaultTemplateId = user.default_resume_template_id ?? null;
+
     return {
       success: true,
       data: {
-        default_resume_template_id: user.default_resume_template_id ?? null,
+        default_resume_template_id:
+          defaultTemplateId !== null &&
+          HIDDEN_RESUME_TEMPLATE_IDS.includes(defaultTemplateId)
+          ? null
+          : defaultTemplateId,
       },
     };
   }
@@ -79,6 +87,10 @@ export class ResumeTemplatesController {
     const templateId = dto.template_id ?? null;
 
     if (templateId !== null) {
+      if (HIDDEN_RESUME_TEMPLATE_IDS.includes(templateId)) {
+        throw new BadRequestException('Invalid resume template id');
+      }
+
       const template = await this.templateRepo.findOne({
         where: { id: templateId, templateTypeId: 1 },
         select: ['id'],
@@ -115,7 +127,7 @@ export class ResumeTemplatesController {
     try {
       console.log('Fetching resume templates with template_type_id = 1...');
       const templates = await this.templateRepo.find({
-        where: { templateTypeId: 1 }, // 1 = Resume templates
+        where: { templateTypeId: 1, id: Not(166) }, // 1 = Resume templates
         select: [
           'id',
           'templateName',
@@ -156,6 +168,10 @@ export class ResumeTemplatesController {
   @Get(':id')
   async getTemplateById(@Param('id', ParseIntPipe) id: number) {
     try {
+      if (HIDDEN_RESUME_TEMPLATE_IDS.includes(id)) {
+        throw new NotFoundException('Template not found');
+      }
+
       const template = await this.templateRepo.findOne({
         where: { id, templateTypeId: 1 },
         select: [

@@ -17,6 +17,8 @@ const initialState: TemplatesState = {
     lastFetched: null,
 };
 
+const HIDDEN_RESUME_TEMPLATE_IDS = [166];
+
 // Cache duration: disabled (always re-fetch to pick up template changes)
 const CACHE_DURATION = 0;
 
@@ -37,7 +39,9 @@ export const fetchResumeTemplates = createAsyncThunk(
             }
 
             const response = await resumeBuilderApi.fetchTemplates(token);
-            return response.data.data;
+            return response.data.data.filter(
+                (template) => !HIDDEN_RESUME_TEMPLATE_IDS.includes(Number(template.id))
+            );
         } catch (error: any) {
             return rejectWithValue(
                 error.response?.data?.message || 'Failed to fetch resume templates'
@@ -52,6 +56,11 @@ const templatesSlice = createSlice({
     initialState,
     reducers: {
         setSelectedTemplate: (state, action) => {
+            const templateId = Number(action.payload);
+            if (HIDDEN_RESUME_TEMPLATE_IDS.includes(templateId)) {
+                state.selectedTemplateId = null;
+                return;
+            }
             state.selectedTemplateId = action.payload;
         },
         clearTemplatesCache: (state) => {
@@ -69,7 +78,15 @@ const templatesSlice = createSlice({
             })
             .addCase(fetchResumeTemplates.fulfilled, (state, action) => {
                 state.status = 'succeeded';
-                state.templates = action.payload;
+                state.templates = action.payload.filter(
+                    (template) => !HIDDEN_RESUME_TEMPLATE_IDS.includes(Number(template.id))
+                );
+                if (
+                    state.selectedTemplateId !== null &&
+                    HIDDEN_RESUME_TEMPLATE_IDS.includes(Number(state.selectedTemplateId))
+                ) {
+                    state.selectedTemplateId = null;
+                }
                 state.lastFetched = Date.now();
                 state.error = null;
             })

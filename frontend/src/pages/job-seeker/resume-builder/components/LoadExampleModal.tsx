@@ -30,14 +30,42 @@ const buttonStyle: React.CSSProperties = {
     cursor: 'pointer',
 };
 
+/**
+ * Canonical section orders for each template (keyed by template array index).
+ * These are applied when the user clicks "Load Example" so the editor always
+ * shows sections in the correct order for that template, regardless of what
+ * extractSectionOrderFromTemplate returns.
+ *
+ * Index 0: Classic Enterprise  — education-first, no prominent summary
+ * Index 1: Modern US Tech      — use default HTML parsing (template is hidden)
+ * Index 2: Full Stack Portfolio — summary → skills → experiences → projects → …
+ * Index 3: Executive Elegance  — summary → experiences → skills → education → …
+ * Index 4: Charlotte           — summary → experiences → education → skills → …
+ *
+ * All 7 known sections must be present so the template effect in ResumeEditor
+ * doesn't append "missing" sections at unexpected positions.
+ */
+const TEMPLATE_INDEX_SECTION_ORDERS: Record<number, string[]> = {
+    0: ['educations', 'skills', 'experiences', 'projects', 'certifications', 'publications', 'summary'],
+    2: ['summary', 'skills', 'experiences', 'projects', 'certifications', 'publications', 'educations'],
+    3: ['summary', 'experiences', 'skills', 'educations', 'certifications', 'projects', 'publications'],
+    4: ['summary', 'experiences', 'educations', 'skills', 'projects', 'certifications', 'publications'],
+};
+
 const normalizeSampleContentForEditor = (content: any, templateHtml?: string) => {
     const normalizedEducations = (content.educations || []).map((edu: any) => {
         const rawGpa = (edu?.gpa || '').toString().trim();
         const rawDescription = (edu?.description || '').toString().trim();
 
         // Backward compatibility for older sample data where GPA was stored in description.
-        const inferredGpa = rawGpa || (/^gpa\s*[:\-]/i.test(rawDescription) ? rawDescription : '');
-        const cleanedDescription = inferredGpa && /^gpa\s*[:\-]/i.test(rawDescription) ? '' : rawDescription;
+        const gpaLineRegex = /^[\s\u2022\-*]*gpa\s*[:\-]?\s*(.+)$/im;
+        const gpaMatch = gpaLineRegex.exec(rawDescription);
+        const inferredGpa = rawGpa || (gpaMatch ? gpaMatch[1].trim() : '');
+        const cleanedDescription = rawDescription
+            .split('\n')
+            .filter(line => !/^[\s\u2022\-*]*gpa\s*[:\-]?/i.test(line.trim()))
+            .join('\n')
+            .trim();
 
         return {
             ...edu,
@@ -177,6 +205,11 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
                 ? (capturedTemplateIndex % sampleResumeContents.length)
                 : 0;
 
+            // Canonical section order for this template index (user-defined ordering)
+            const exampleSectionOrder = capturedTemplateIndex >= 0
+                ? TEMPLATE_INDEX_SECTION_ORDERS[capturedTemplateIndex]
+                : undefined;
+
             // Load the selected example but preserve the current resume's personal info
             // Pass templateHtml to filter sample data to only include sections in the template
             const sampleContent = normalizeSampleContentForEditor(
@@ -195,8 +228,8 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
                             headline: sampleContent.personal_info.headline,
                         },
                     },
-                    // Pass templateHtml to loadResume so section order is preserved from template
                     templateHtml: templateHtml || undefined,
+                    savedSectionOrder: exampleSectionOrder,
                 })
             );
 

@@ -42,6 +42,8 @@ import {
   resolveResumeFileName,
 } from '../utils/resume-naming';
 
+const HIDDEN_RESUME_TEMPLATE_IDS = [166];
+
 @Injectable()
 export class ResumeBuilderService {
   private readonly logger = new Logger(ResumeBuilderService.name);
@@ -169,6 +171,21 @@ export class ResumeBuilderService {
     );
   }
 
+  private async validateSelectableResumeTemplate(templateId: number) {
+    if (HIDDEN_RESUME_TEMPLATE_IDS.includes(templateId)) {
+      throw new BadRequestException('Invalid resume template id');
+    }
+
+    const template = await this.templateRepo.findOne({
+      where: { id: templateId, templateTypeId: 1 },
+      select: ['id'],
+    });
+
+    if (!template) {
+      throw new NotFoundException('Template not found');
+    }
+  }
+
   /**
    * Create a new resume
    * Sets is_default=false and resume_origin=user_builder for new user-created resumes
@@ -181,6 +198,8 @@ export class ResumeBuilderService {
     actedByAgentId?: number | null,
   ): Promise<Resume> {
     this.logger.log(`Creating resume for user ${userId}`);
+
+    await this.validateSelectableResumeTemplate(dto.template_id);
 
     const user = await this.userRepo.findOne({
       where: { id: userId },
@@ -1252,14 +1271,7 @@ export class ResumeBuilderService {
       `Switching template for resume ${resumeId} to template ${templateId}`,
     );
 
-    // Validate template exists
-    const template = await this.templateRepo.findOne({
-      where: { id: templateId },
-    });
-
-    if (!template) {
-      throw new NotFoundException('Template not found');
-    }
+    await this.validateSelectableResumeTemplate(templateId);
 
     resume.template_id = templateId;
     resume.version = (resume.version || 1) + 1;

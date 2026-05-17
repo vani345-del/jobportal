@@ -249,8 +249,12 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
             // Matches the r-edu-item (flex row) in clintsend4resume.html:
             // left: "degree, school"  |  right: "period \u00a0|\u00a0 location"
             const degreeLabel = sanitizeUserInput(edu.degree);
-            const schoolLabel = institutionLine ? `, <span class="r-edu-school">${institutionLine}</span>` : '';
-            const rightParts = [dateRange, location].filter(Boolean);
+            const schoolLabel = institutionName ? `, <span class="r-edu-school">${institutionName}</span>` : '';
+            const rightParts = [
+                dateRange,
+                location ? `<span class="education-location">${location}</span>` : '',
+                gpa ? `<span class="education-gpa">GPA: ${gpa}</span>` : '',
+            ].filter(Boolean);
             const rightText = rightParts.join(' \u00a0|\u00a0 ');
             return `<div class="r-edu-item" data-resume-item="education">
   <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel},</span>${schoolLabel}</div>
@@ -260,14 +264,15 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
 
         if (isTemplate204) {
             const degreeLabel = sanitizeUserInput(edu.degree);
-            const schoolLabel = institutionLine ? `, <span class="r-edu-school">${institutionLine}</span>` : '';
+            const schoolLabel = institutionName ? `, <span class="r-edu-school">${institutionName}</span>` : '';
             return `<div class="r-edu-item" data-resume-item="education">
   <div class="r-edu-main">
     <span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}
   </div>
   <div class="r-edu-meta">
     <span>${sanitizeUserInput(dateRange)}</span>
-    ${location ? `<span>${location}</span>` : ''}
+    ${location ? `<span class="education-location">${location}</span>` : ''}
+    ${gpa ? `<span class="education-gpa">GPA: ${gpa}</span>` : ''}
   </div>
 </div>`;
         }
@@ -336,7 +341,7 @@ const renderSkills = (skills: StructuredSkill[], templateHtml?: string, category
         }).filter(Boolean);
 
         return normalizedSkills201
-            .map(name => `<div class="skill-item" data-resume-item="skill">${escapeHtml(name)}</div>`)
+            .map((name, index) => `<div class="skill-item" data-resume-item="skill" style="grid-column:${(index % 4) + 1};grid-row:${Math.floor(index / 4) + 1};">${escapeHtml(name)}</div>`)
             .join('\n');
     }
 

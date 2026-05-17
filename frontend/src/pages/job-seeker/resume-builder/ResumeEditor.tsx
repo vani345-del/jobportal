@@ -242,14 +242,14 @@ const normalizeEducationFromApi = (edu: any) => {
 
     // Strip any "GPA: X.X" lines from description (legacy data may have stored GPA there)
     // and recover the GPA value if edu.gpa is missing (backward compatibility)
-    const gpaLineRegex = /^gpa\s*[:\-]?\s*(.+)$/im;
+    const gpaLineRegex = /^[\s\u2022\-*]*gpa\s*[:\-]?\s*(.+)$/im;
     const gpaMatch = gpaLineRegex.exec(rawDescription);
     const inferredGpa = rawGpa || (gpaMatch ? gpaMatch[1].trim() : '');
 
     // Remove all GPA lines from description so they don't appear in bullet points
     const cleanedDescription = rawDescription
         .split('\n')
-        .filter(line => !/^gpa\s*[:\-]/i.test(line.trim()))
+        .filter(line => !/^[\s\u2022\-*]*gpa\s*[:\-]?/i.test(line.trim()))
         .join('\n')
         .trim();
 
