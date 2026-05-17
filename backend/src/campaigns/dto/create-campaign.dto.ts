@@ -26,7 +26,8 @@ export class CreateCampaignDto {
   name: string;
 
   @IsEnum(CampaignType, {
-    message: 'Campaign type must be one of: welcome_email, newsletter, promotion, re_engagement',
+    message:
+      'Campaign type must be one of: welcome_email, newsletter, promotion, re_engagement',
   })
   campaignType: CampaignType;
 
@@ -42,7 +43,8 @@ export class CreateCampaignDto {
 
   @IsOptional()
   @IsEnum(TargetAudience, {
-    message: 'Target audience must be one of: all_users, active_subscribers, inactive_users',
+    message:
+      'Target audience must be one of: all_users, active_subscribers, inactive_users',
   })
   targetAudience?: TargetAudience;
 

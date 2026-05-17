@@ -7,7 +7,11 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import Stripe from 'stripe';
-import { CreateEventDto, EventHostDto, EventStatus } from './dto/create-event.dto';
+import {
+  CreateEventDto,
+  EventHostDto,
+  EventStatus,
+} from './dto/create-event.dto';
 import { UpdateEventDto } from './dto/update-event.dto';
 import { ListEventsQueryDto } from './dto/list-events-query.dto';
 import { ListPublicEventsQueryDto } from './dto/list-public-events-query.dto';
@@ -178,7 +182,9 @@ export class EventsService {
       [...whereParams, limit, offset],
     );
 
-    const eventIds = rows.map((row) => Number(row.id)).filter((id) => Number.isFinite(id));
+    const eventIds = rows
+      .map((row) => Number(row.id))
+      .filter((id) => Number.isFinite(id));
     const hostsByEventId = await this.fetchHostsByEventIds(eventIds);
 
     const allCategoryIds: number[] = Array.from(
@@ -190,7 +196,9 @@ export class EventsService {
     );
 
     const categories = await this.listCategoriesByIds(allCategoryIds);
-    const categoryLookup = new Map(categories.map((category) => [Number(category.id), category]));
+    const categoryLookup = new Map(
+      categories.map((category) => [Number(category.id), category]),
+    );
 
     const data = rows.map((row) => {
       const id = Number(row.id);
@@ -215,7 +223,10 @@ export class EventsService {
         status: this.normalizeStatus(row.status) || EventStatus.DRAFT,
         registration_end_date: row.registration_end_date || null,
         meeting_link: row.meeting_link || null,
-        capacity: row.capacity !== null && row.capacity !== undefined ? Number(row.capacity) : null,
+        capacity:
+          row.capacity !== null && row.capacity !== undefined
+            ? Number(row.capacity)
+            : null,
         total_registered: Number(row.total_registered || 0),
         media_assets: this.parseStringArray(row.media_assets),
         category_ids: categoryIds,
@@ -266,7 +277,11 @@ export class EventsService {
       );
     }
 
-    if (Number.isInteger(categoryId) && categoryId > 0 && eventColumns.categoryIds) {
+    if (
+      Number.isInteger(categoryId) &&
+      categoryId > 0 &&
+      eventColumns.categoryIds
+    ) {
       whereParams.push(categoryId);
       whereParts.push(
         `$${whereParams.length} = ANY(COALESCE(e.${this.quoteIdentifier(eventColumns.categoryIds)}, '{}'::bigint[]))`,
@@ -333,7 +348,9 @@ export class EventsService {
       ),
     );
     const categories = await this.listCategoriesByIds(allCategoryIds);
-    const categoryLookup = new Map(categories.map((category) => [Number(category.id), category]));
+    const categoryLookup = new Map(
+      categories.map((category) => [Number(category.id), category]),
+    );
 
     const data = rows.map((row) => {
       const id = Number(row.id);
@@ -455,7 +472,7 @@ export class EventsService {
         ${this.registrationCountFilterSql(regColumns)}
         GROUP BY ${this.quoteIdentifier(regColumns.eventId)}
       ) reg ON reg.event_id = e.${this.quoteIdentifier(eventColumns.id)}
-      WHERE r.${this.quoteIdentifier(regColumns.userId!)} = $1
+      WHERE r.${this.quoteIdentifier(regColumns.userId)} = $1
       ORDER BY COALESCE(r.${this.quoteIdentifier(regColumns.createdAt || regColumns.paymentDate || regColumns.eventId)}, NOW()) DESC
       `,
       [userId],
@@ -469,12 +486,16 @@ export class EventsService {
       ),
     );
     const categories = await this.listCategoriesByIds(allCategoryIds);
-    const categoryLookup = new Map(categories.map((category) => [Number(category.id), category]));
+    const categoryLookup = new Map(
+      categories.map((category) => [Number(category.id), category]),
+    );
 
     return {
       data: rows.map((row) => {
         const categoryIds = this.parseNumberArray(row.category_ids);
-        const paymentStatus = String(row.payment_status || EventsService.PAYMENT_STATUS_COMPLETED)
+        const paymentStatus = String(
+          row.payment_status || EventsService.PAYMENT_STATUS_COMPLETED,
+        )
           .trim()
           .toLowerCase();
         const registrationState = this.computeRegistrationState({
@@ -489,7 +510,8 @@ export class EventsService {
         } as any);
 
         const canJoin =
-          Boolean(row.is_free) || paymentStatus === EventsService.PAYMENT_STATUS_COMPLETED;
+          Boolean(row.is_free) ||
+          paymentStatus === EventsService.PAYMENT_STATUS_COMPLETED;
 
         return {
           id: Number(row.id),
@@ -505,9 +527,14 @@ export class EventsService {
           timezone: row.timezone || 'UTC',
           is_free: Boolean(row.is_free),
           payment_amount: Number(row.payment_amount || 0),
-          locked_price: Number(row.locked_price || row.registration_payment_amount || 0),
+          locked_price: Number(
+            row.locked_price || row.registration_payment_amount || 0,
+          ),
           payment_status: paymentStatus,
-          registration_status: String(row.registration_status || EventsService.REGISTRATION_STATUS_REGISTERED)
+          registration_status: String(
+            row.registration_status ||
+              EventsService.REGISTRATION_STATUS_REGISTERED,
+          )
             .trim()
             .toLowerCase(),
           stripe_payment_id: row.stripe_payment_id || null,
@@ -516,7 +543,10 @@ export class EventsService {
           status: this.normalizeStatus(row.status) || EventStatus.DRAFT,
           registration_open: registrationState.registrationOpen,
           registration_closed_reason: registrationState.closedReason,
-          capacity: row.capacity !== null && row.capacity !== undefined ? Number(row.capacity) : null,
+          capacity:
+            row.capacity !== null && row.capacity !== undefined
+              ? Number(row.capacity)
+              : null,
           total_registered: Number(row.total_registered || 0),
           category_ids: categoryIds,
           categories: categoryIds
@@ -536,13 +566,18 @@ export class EventsService {
     const registrationState = this.computeRegistrationState(event as any);
     const paymentStatus = String(
       registration?.payment_status ||
-        (event.is_free ? EventsService.PAYMENT_STATUS_COMPLETED : EventsService.PAYMENT_STATUS_PENDING),
+        (event.is_free
+          ? EventsService.PAYMENT_STATUS_COMPLETED
+          : EventsService.PAYMENT_STATUS_PENDING),
     )
       .trim()
       .toLowerCase();
 
     const alreadyRegistered = Boolean(registration);
-    const canJoin = alreadyRegistered && (Boolean(event.is_free) || paymentStatus === EventsService.PAYMENT_STATUS_COMPLETED);
+    const canJoin =
+      alreadyRegistered &&
+      (Boolean(event.is_free) ||
+        paymentStatus === EventsService.PAYMENT_STATUS_COMPLETED);
 
     return {
       already_registered: alreadyRegistered,
@@ -573,7 +608,7 @@ export class EventsService {
       );
     }
 
-    if (Boolean(event.is_free)) {
+    if (event.is_free) {
       const payload = await this.registerFreeEvent(userId, eventId, dto);
       return {
         booking_type: 'free',
@@ -583,12 +618,17 @@ export class EventsService {
 
     const lockedPrice = Number(event.payment_amount || 0);
     if (lockedPrice <= 0) {
-      throw new BadRequestException('Paid events must have a valid payment amount.');
+      throw new BadRequestException(
+        'Paid events must have a valid payment amount.',
+      );
     }
 
     const secretKey = await this.getStripeSecretKey();
     const stripe = new Stripe(secretKey);
-    const currency = String(dto.currency || 'USD').trim().toUpperCase() || 'USD';
+    const currency =
+      String(dto.currency || 'USD')
+        .trim()
+        .toUpperCase() || 'USD';
     const timeZone = this.normalizeTimezone(dto.time_zone || event.timezone);
     const customerEmail = await this.resolveUserCheckoutEmail(userId);
 
@@ -620,7 +660,9 @@ export class EventsService {
     });
 
     if (!session.url) {
-      throw new BadRequestException('Failed to initialize event checkout session.');
+      throw new BadRequestException(
+        'Failed to initialize event checkout session.',
+      );
     }
 
     return {
@@ -644,7 +686,9 @@ export class EventsService {
         : session.payment_intent?.id;
 
     if (!paymentId) {
-      throw new BadRequestException('Stripe payment intent is missing for this session.');
+      throw new BadRequestException(
+        'Stripe payment intent is missing for this session.',
+      );
     }
 
     if (session.payment_status !== 'paid') {
@@ -661,14 +705,23 @@ export class EventsService {
     }
 
     if (metadataUserId && metadataUserId !== userId) {
-      throw new ConflictException('Payment session does not belong to this user.');
+      throw new ConflictException(
+        'Payment session does not belong to this user.',
+      );
     }
 
     const finalEventId = metadataEventId;
 
-    const existingRegistration = await this.findUserRegistration(userId, finalEventId);
+    const existingRegistration = await this.findUserRegistration(
+      userId,
+      finalEventId,
+    );
     if (existingRegistration) {
-      return this.buildBookingSuccessPayload(userId, finalEventId, existingRegistration);
+      return this.buildBookingSuccessPayload(
+        userId,
+        finalEventId,
+        existingRegistration,
+      );
     }
 
     const queryRunner = this.dataSource.createQueryRunner();
@@ -676,8 +729,11 @@ export class EventsService {
     await queryRunner.startTransaction();
 
     try {
-      const lockedEvent = await this.getEventByIdForUpdate(finalEventId, queryRunner);
-      const registrationState = this.computeRegistrationState(lockedEvent as any);
+      const lockedEvent = await this.getEventByIdForUpdate(
+        finalEventId,
+        queryRunner,
+      );
+      const registrationState = this.computeRegistrationState(lockedEvent);
       if (!registrationState.registrationOpen) {
         throw new ConflictException(
           this.describeClosedReason(registrationState.closedReason),
@@ -691,22 +747,32 @@ export class EventsService {
       );
       if (duplicateInsideTx) {
         await queryRunner.commitTransaction();
-        return this.buildBookingSuccessPayload(userId, finalEventId, duplicateInsideTx);
+        return this.buildBookingSuccessPayload(
+          userId,
+          finalEventId,
+          duplicateInsideTx,
+        );
       }
 
       const currency =
-        String(session.metadata?.currency || session.currency || 'USD').trim().toUpperCase() ||
-        'USD';
+        String(session.metadata?.currency || session.currency || 'USD')
+          .trim()
+          .toUpperCase() || 'USD';
       const timeZone = this.normalizeTimezone(
         session.metadata?.time_zone || lockedEvent.timezone || 'UTC',
       );
-      const lockedPriceFromMetadata = Number(session.metadata?.locked_price || 0);
-      const lockedPrice = Number.isFinite(lockedPriceFromMetadata) && lockedPriceFromMetadata > 0
-        ? Number(lockedPriceFromMetadata.toFixed(2))
-        : Number(lockedEvent.payment_amount || 0);
+      const lockedPriceFromMetadata = Number(
+        session.metadata?.locked_price || 0,
+      );
+      const lockedPrice =
+        Number.isFinite(lockedPriceFromMetadata) && lockedPriceFromMetadata > 0
+          ? Number(lockedPriceFromMetadata.toFixed(2))
+          : Number(lockedEvent.payment_amount || 0);
 
-      if (lockedPrice <= 0 && !Boolean(lockedEvent.is_free)) {
-        throw new BadRequestException('Invalid locked event price in payment verification.');
+      if (lockedPrice <= 0 && !lockedEvent.is_free) {
+        throw new BadRequestException(
+          'Invalid locked event price in payment verification.',
+        );
       }
 
       const transactionId = await this.findOrCreateEventTransaction(
@@ -775,13 +841,12 @@ export class EventsService {
       hostColumns = await this.resolveEventHostColumns();
     }
 
-    const hostsForPersistence =
-      hostColumns.image
-        ? hosts
-        : hosts.map((host) => ({
-            ...host,
-            image: null,
-          }));
+    const hostsForPersistence = hostColumns.image
+      ? hosts
+      : hosts.map((host) => ({
+          ...host,
+          image: null,
+        }));
 
     if (!hostColumns.image && hosts.some((host) => Boolean(host.image))) {
       this.logger.warn(
@@ -825,7 +890,9 @@ export class EventsService {
       timezone,
     );
 
-    const registrationEndDate = this.normalizeOptionalDate(dto.registration_end_date);
+    const registrationEndDate = this.normalizeOptionalDate(
+      dto.registration_end_date,
+    );
 
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
@@ -844,7 +911,10 @@ export class EventsService {
       };
 
       pushInsert(eventColumns.eventName, eventName);
-      pushInsert(eventColumns.coverImage, this.normalizeOptionalText(dto.cover_image));
+      pushInsert(
+        eventColumns.coverImage,
+        this.normalizeOptionalText(dto.cover_image),
+      );
       pushInsert(eventColumns.eventDescription, eventDescription);
       pushInsert(eventColumns.startDate, startDateUtc);
       pushInsert(eventColumns.startTime, startTimeUtc);
@@ -854,7 +924,10 @@ export class EventsService {
       pushInsert(eventColumns.isFree, isFree);
       pushInsert(eventColumns.status, status);
       pushInsert(eventColumns.registrationEndDate, registrationEndDate);
-      pushInsert(eventColumns.meetingLink, this.normalizeOptionalText(dto.meeting_link));
+      pushInsert(
+        eventColumns.meetingLink,
+        this.normalizeOptionalText(dto.meeting_link),
+      );
       pushInsert(eventColumns.capacity, capacity);
       pushInsert(eventColumns.totalRegistered, 0);
       pushInsert(eventColumns.mediaAssets, mediaAssets);
@@ -903,7 +976,9 @@ export class EventsService {
     const existing = await this.getEventByIdOrThrow(id);
 
     const nextName =
-      dto.event_name !== undefined ? String(dto.event_name || '').trim() : existing.event_name;
+      dto.event_name !== undefined
+        ? String(dto.event_name || '').trim()
+        : existing.event_name;
     const nextDescription =
       dto.event_description !== undefined
         ? String(dto.event_description || '').trim()
@@ -916,7 +991,9 @@ export class EventsService {
       throw new BadRequestException('event_description is required.');
     }
 
-    const nextTimezone = this.normalizeTimezone(dto.timezone ?? existing.timezone);
+    const nextTimezone = this.normalizeTimezone(
+      dto.timezone ?? existing.timezone,
+    );
 
     let nextStartDate = existing.start_date;
     let nextStartTime = existing.start_time;
@@ -926,11 +1003,12 @@ export class EventsService {
       dto.start_time !== undefined ||
       dto.timezone !== undefined
     ) {
-      const { startDateUtc, startTimeUtc } = await this.convertLocalDateTimeToUtc(
-        dto.start_date ?? existing.start_date,
-        dto.start_time ?? existing.start_time,
-        nextTimezone,
-      );
+      const { startDateUtc, startTimeUtc } =
+        await this.convertLocalDateTimeToUtc(
+          dto.start_date ?? existing.start_date,
+          dto.start_time ?? existing.start_time,
+          nextTimezone,
+        );
       nextStartDate = startDateUtc;
       nextStartTime = startTimeUtc;
     }
@@ -947,13 +1025,18 @@ export class EventsService {
     }
 
     const nextIsFree =
-      dto.is_free !== undefined ? Boolean(dto.is_free) : Boolean(existing.is_free);
+      dto.is_free !== undefined
+        ? Boolean(dto.is_free)
+        : Boolean(existing.is_free);
     const nextPaymentAmount = this.resolvePaymentAmount(
       nextIsFree,
-      dto.payment_amount !== undefined ? dto.payment_amount : existing.payment_amount,
+      dto.payment_amount !== undefined
+        ? dto.payment_amount
+        : existing.payment_amount,
     );
 
-    const nextStatus = this.normalizeStatus(dto.status ?? existing.status) || EventStatus.DRAFT;
+    const nextStatus =
+      this.normalizeStatus(dto.status ?? existing.status) || EventStatus.DRAFT;
 
     const nextCategoryIds =
       dto.category_ids !== undefined
@@ -981,20 +1064,25 @@ export class EventsService {
       );
     }
 
-    if (normalizedHosts.some((host) => Boolean(host.image)) && !hostColumns.image) {
+    if (
+      normalizedHosts.some((host) => Boolean(host.image)) &&
+      !hostColumns.image
+    ) {
       this.columnCache.delete('cp.event_hosts');
       hostColumns = await this.resolveEventHostColumns();
     }
 
-    const hostsForPersistence =
-      hostColumns.image
-        ? normalizedHosts
-        : normalizedHosts.map((host) => ({
-            ...host,
-            image: null,
-          }));
+    const hostsForPersistence = hostColumns.image
+      ? normalizedHosts
+      : normalizedHosts.map((host) => ({
+          ...host,
+          image: null,
+        }));
 
-    if (!hostColumns.image && normalizedHosts.some((host) => Boolean(host.image))) {
+    if (
+      !hostColumns.image &&
+      normalizedHosts.some((host) => Boolean(host.image))
+    ) {
       this.logger.warn(
         'cp.event_hosts host image column is missing (expected one of: host_image, image, image_url, avatar). Host images will not persist until migration is applied.',
       );
@@ -1265,7 +1353,9 @@ export class EventsService {
 
     const existing = rows[0];
     const nextCategory =
-      dto.category !== undefined ? String(dto.category || '').trim() : existing.category;
+      dto.category !== undefined
+        ? String(dto.category || '').trim()
+        : existing.category;
 
     if (!nextCategory) {
       throw new BadRequestException('Category name is required.');
@@ -1333,7 +1423,9 @@ export class EventsService {
     };
   }
 
-  private registrationCountFilterSql(regColumns: EventRegistrationColumnMap): string {
+  private registrationCountFilterSql(
+    regColumns: EventRegistrationColumnMap,
+  ): string {
     if (!regColumns.registrationStatus) {
       return '';
     }
@@ -1355,7 +1447,9 @@ export class EventsService {
     return `${tableAlias}.${this.quoteIdentifier(column)} AS ${alias}`;
   }
 
-  private ensureRegistrationUserColumn(regColumns: EventRegistrationColumnMap): asserts regColumns is EventRegistrationColumnMap & { userId: string } {
+  private ensureRegistrationUserColumn(
+    regColumns: EventRegistrationColumnMap,
+  ): asserts regColumns is EventRegistrationColumnMap & { userId: string } {
     if (!regColumns.userId) {
       throw new BadRequestException(
         'cp.event_registrations.user_id column is required for event booking. Run event booking migration first.',
@@ -1374,7 +1468,10 @@ export class EventsService {
     return formatter.format(new Date());
   }
 
-  private parseEventStartUtc(startDate: unknown, startTime: unknown): Date | null {
+  private parseEventStartUtc(
+    startDate: unknown,
+    startTime: unknown,
+  ): Date | null {
     const startDateText = String(startDate || '').trim();
     const startTimeText = String(startTime || '').trim();
 
@@ -1485,7 +1582,11 @@ export class EventsService {
         : null;
     const totalRegistered = Number(event.total_registered || 0);
 
-    if (capacity !== null && Number.isFinite(capacity) && totalRegistered >= capacity) {
+    if (
+      capacity !== null &&
+      Number.isFinite(capacity) &&
+      totalRegistered >= capacity
+    ) {
       return { registrationOpen: false, closedReason: 'capacity_reached' };
     }
 
@@ -1503,7 +1604,9 @@ export class EventsService {
       return { registrationOpen: false, closedReason: 'event_started' };
     }
 
-    const registrationEndDate = this.normalizeOptionalDate(event.registration_end_date);
+    const registrationEndDate = this.normalizeOptionalDate(
+      event.registration_end_date,
+    );
     if (registrationEndDate) {
       const timeZone = this.normalizeTimezone(event.timezone);
       const todayInEventZone = this.getDateKeyInTimeZone(timeZone);
@@ -1655,9 +1758,15 @@ export class EventsService {
         );
       }
 
-      const duplicate = await this.findUserRegistration(userId, eventId, queryRunner);
+      const duplicate = await this.findUserRegistration(
+        userId,
+        eventId,
+        queryRunner,
+      );
       if (duplicate) {
-        throw new ConflictException('You are already registered for this event.');
+        throw new ConflictException(
+          'You are already registered for this event.',
+        );
       }
 
       await this.insertRegistrationRecord(
@@ -1670,7 +1779,10 @@ export class EventsService {
           transactionId: null,
           paymentStatus: EventsService.PAYMENT_STATUS_COMPLETED,
           registrationStatus: EventsService.REGISTRATION_STATUS_REGISTERED,
-          currency: String(dto.currency || 'USD').trim().toUpperCase() || 'USD',
+          currency:
+            String(dto.currency || 'USD')
+              .trim()
+              .toUpperCase() || 'USD',
           timeZone: this.normalizeTimezone(dto.time_zone || event.timezone),
         },
         queryRunner,
@@ -1797,7 +1909,11 @@ export class EventsService {
     try {
       const columns = await this.getColumns('cp', 'users', executor);
       const idColumn = this.resolveColumn(columns, ['id']);
-      const emailColumn = this.resolveColumn(columns, ['email', 'email_address', 'user_email']);
+      const emailColumn = this.resolveColumn(columns, [
+        'email',
+        'email_address',
+        'user_email',
+      ]);
 
       if (!idColumn || !emailColumn) {
         return null;
@@ -1939,7 +2055,9 @@ export class EventsService {
     );
 
     if (!insertedRows?.length) {
-      throw new BadRequestException('Failed to create event transaction record.');
+      throw new BadRequestException(
+        'Failed to create event transaction record.',
+      );
     }
 
     return Number(insertedRows[0].id);
@@ -1952,15 +2070,20 @@ export class EventsService {
   ) {
     const event = await this.getEventByIdOrThrow(eventId);
     const registration =
-      existingRegistration || (await this.findUserRegistration(userId, eventId));
+      existingRegistration ||
+      (await this.findUserRegistration(userId, eventId));
     const paymentStatus = String(
       registration?.payment_status ||
-        (event.is_free ? EventsService.PAYMENT_STATUS_COMPLETED : EventsService.PAYMENT_STATUS_PENDING),
+        (event.is_free
+          ? EventsService.PAYMENT_STATUS_COMPLETED
+          : EventsService.PAYMENT_STATUS_PENDING),
     )
       .trim()
       .toLowerCase();
 
-    const canJoin = Boolean(event.is_free) || paymentStatus === EventsService.PAYMENT_STATUS_COMPLETED;
+    const canJoin =
+      Boolean(event.is_free) ||
+      paymentStatus === EventsService.PAYMENT_STATUS_COMPLETED;
 
     return {
       success: true,
@@ -2089,7 +2212,10 @@ export class EventsService {
     }
   }
 
-  private async notifyUserOnRegistrationSuccess(userId: number, eventId: number) {
+  private async notifyUserOnRegistrationSuccess(
+    userId: number,
+    eventId: number,
+  ) {
     try {
       const event = await this.getEventByIdOrThrow(eventId);
       await this.notificationService.createForUser({
@@ -2390,10 +2516,7 @@ export class EventsService {
     }
   }
 
-  private resolvePaymentAmount(
-    isFree: boolean,
-    inputAmount: unknown,
-  ): number {
+  private resolvePaymentAmount(isFree: boolean, inputAmount: unknown): number {
     if (isFree) {
       return 0;
     }
@@ -2409,7 +2532,9 @@ export class EventsService {
   }
 
   private normalizeStatus(value: unknown): EventStatus | null {
-    const normalized = String(value || '').trim().toLowerCase();
+    const normalized = String(value || '')
+      .trim()
+      .toLowerCase();
     if (normalized === EventStatus.DRAFT) {
       return EventStatus.DRAFT;
     }
@@ -2456,11 +2581,7 @@ export class EventsService {
   private sanitizeMediaAssets(value: unknown): string[] {
     const rows = Array.isArray(value) ? value : [];
     return Array.from(
-      new Set(
-        rows
-          .map((item) => String(item || '').trim())
-          .filter(Boolean),
-      ),
+      new Set(rows.map((item) => String(item || '').trim()).filter(Boolean)),
     );
   }
 
@@ -2505,9 +2626,7 @@ export class EventsService {
 
   private parseStringArray(value: unknown): string[] {
     if (Array.isArray(value)) {
-      return value
-        .map((item) => String(item || '').trim())
-        .filter(Boolean);
+      return value.map((item) => String(item || '').trim()).filter(Boolean);
     }
 
     const stringValue = String(value || '').trim();
@@ -2563,7 +2682,9 @@ export class EventsService {
     }
 
     if (!/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(timePartRaw)) {
-      throw new BadRequestException('start_time must be in HH:mm or HH:mm:ss format.');
+      throw new BadRequestException(
+        'start_time must be in HH:mm or HH:mm:ss format.',
+      );
     }
 
     const timePart = /^\d{2}:\d{2}$/.test(timePartRaw)
@@ -2603,7 +2724,8 @@ export class EventsService {
         throw error;
       }
 
-      const errorMessage = error instanceof Error ? error.message : String(error);
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
       const timezoneError = /time\s*zone|timezone/i.test(errorMessage);
 
       if (timezoneError && timezone !== 'UTC') {
@@ -2628,7 +2750,9 @@ export class EventsService {
 
   private quoteIdentifier(identifier: string): string {
     if (!/^[a-z_][a-z0-9_]*$/i.test(identifier)) {
-      throw new BadRequestException(`Unsafe SQL identifier detected: ${identifier}`);
+      throw new BadRequestException(
+        `Unsafe SQL identifier detected: ${identifier}`,
+      );
     }
 
     return `"${identifier}"`;
@@ -2700,7 +2824,10 @@ export class EventsService {
     return `${this.quoteIdentifier(columns.id)} DESC`;
   }
 
-  private resolveColumn(columns: Set<string>, candidates: string[]): string | null {
+  private resolveColumn(
+    columns: Set<string>,
+    candidates: string[],
+  ): string | null {
     for (const candidate of candidates) {
       if (columns.has(candidate)) {
         return candidate;
@@ -2752,7 +2879,11 @@ export class EventsService {
 
     const columns = new Set(
       rows
-        .map((row) => String(row?.column_name || '').trim().toLowerCase())
+        .map((row) =>
+          String(row?.column_name || '')
+            .trim()
+            .toLowerCase(),
+        )
         .filter(Boolean),
     );
 
@@ -2816,16 +2947,26 @@ export class EventsService {
       eventDescription,
       startDate,
       startTime,
-      durationMin: this.resolveColumn(columns, ['duration_min', 'duration_minutes']),
+      durationMin: this.resolveColumn(columns, [
+        'duration_min',
+        'duration_minutes',
+      ]),
       timezone: this.resolveColumn(columns, ['timezone']),
       paymentAmount: this.resolveColumn(columns, ['payment_amount']),
       isFree,
       status,
-      registrationEndDate: this.resolveColumn(columns, ['registration_end_date']),
+      registrationEndDate: this.resolveColumn(columns, [
+        'registration_end_date',
+      ]),
       meetingLink: this.resolveColumn(columns, ['meeting_link']),
       capacity: this.resolveColumn(columns, ['capacity']),
       totalRegistered: this.resolveColumn(columns, ['total_registered']),
-      mediaAssets: this.resolveColumn(columns, ['media_assets', 'media_urls', 'media_images', 'media_url']),
+      mediaAssets: this.resolveColumn(columns, [
+        'media_assets',
+        'media_urls',
+        'media_images',
+        'media_url',
+      ]),
       categoryIds: this.resolveColumn(columns, ['category_ids']),
       createdAt: this.resolveColumn(columns, ['created_at', 'created_on']),
       updatedAt: this.resolveColumn(columns, ['updated_at', 'updated_on']),
@@ -2861,7 +3002,12 @@ export class EventsService {
       id: this.resolveColumn(columns, ['id']),
       eventId,
       name,
-      image: this.resolveColumn(columns, ['host_image', 'image', 'image_url', 'avatar']),
+      image: this.resolveColumn(columns, [
+        'host_image',
+        'image',
+        'image_url',
+        'avatar',
+      ]),
       isPrimary,
       createdAt: this.resolveColumn(columns, ['created_at', 'created_on']),
       updatedAt: this.resolveColumn(columns, ['updated_at', 'updated_on']),
@@ -2871,7 +3017,11 @@ export class EventsService {
   private async resolveRegistrationColumns(
     executor: SqlExecutor = this.dataSource,
   ): Promise<EventRegistrationColumnMap> {
-    const columns = await this.getColumns('cp', 'event_registrations', executor);
+    const columns = await this.getColumns(
+      'cp',
+      'event_registrations',
+      executor,
+    );
     const eventIdCandidates = ['event_id'];
 
     return {
@@ -2883,7 +3033,10 @@ export class EventsService {
       userId: this.resolveColumn(columns, ['user_id']),
       paymentAmount: this.resolveColumn(columns, ['payment_amount']),
       lockedPrice: this.resolveColumn(columns, ['locked_price']),
-      stripePaymentId: this.resolveColumn(columns, ['stripe_payment_id', 'payment_id']),
+      stripePaymentId: this.resolveColumn(columns, [
+        'stripe_payment_id',
+        'payment_id',
+      ]),
       transactionId: this.resolveColumn(columns, ['transaction_id']),
       paymentDate: this.resolveColumn(columns, ['payment_date']),
       paymentStatus: this.resolveColumn(columns, ['payment_status']),

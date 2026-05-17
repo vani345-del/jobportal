@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class PatchEventColumnsForAdminManagement1785000000000
-  implements MigrationInterface
-{
+export class PatchEventColumnsForAdminManagement1785000000000 implements MigrationInterface {
   name = 'PatchEventColumnsForAdminManagement1785000000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

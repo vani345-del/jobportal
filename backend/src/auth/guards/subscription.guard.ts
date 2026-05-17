@@ -13,7 +13,7 @@ export class SubscriptionGuard implements CanActivate {
   constructor(
     private reflector: Reflector,
     private usersService: UsersService,
-  ) { }
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const requiredSubscriptions = this.reflector.get<string[]>(
@@ -37,7 +37,8 @@ export class SubscriptionGuard implements CanActivate {
     const activeSub = user.subscriptions?.find(
       (s) =>
         s.status === SubscriptionStatus.ACTIVE &&
-        s.end_date && new Date(s.end_date) > new Date(),
+        s.end_date &&
+        new Date(s.end_date) > new Date(),
     );
 
     if (!activeSub) {

@@ -3,179 +3,209 @@ import { ConfigService } from '@nestjs/config';
 import OpenAI from 'openai';
 
 export interface JobMatchAnalysisResult {
-    overallMatchScore: number;
-    skillMatchScore: number;
-    experienceMatchScore: number;
-    keywordMatchScore: number;
-    matchQualityLabel: string;
-    matchedSkills: string[];
-    missingSkills: string[];
-    optimizationAdvice: string[];
-    skillInventoryAnalysis: {
-        matched: string[];
-        missing: string[];
-        wellCovered: boolean;
-    };
+  overallMatchScore: number;
+  skillMatchScore: number;
+  experienceMatchScore: number;
+  keywordMatchScore: number;
+  matchQualityLabel: string;
+  matchedSkills: string[];
+  missingSkills: string[];
+  optimizationAdvice: string[];
+  skillInventoryAnalysis: {
+    matched: string[];
+    missing: string[];
+    wellCovered: boolean;
+  };
 }
 
 @Injectable()
 export class JobMatchAiService {
-    private readonly logger = new Logger(JobMatchAiService.name);
-    private openai: OpenAI;
-    private readonly model: string;
+  private readonly logger = new Logger(JobMatchAiService.name);
+  private openai: OpenAI;
+  private readonly model: string;
 
-    constructor(private configService: ConfigService) {
-        const apiKey = this.configService.get<string>('OPENAI_API_KEY');
-        const baseURL = this.configService.get<string>('OPENAI_BASE_URL');
-        this.model = this.configService.get<string>('OPENAI_MODEL') || 'gpt-4';
+  constructor(private configService: ConfigService) {
+    const apiKey = this.configService.get<string>('OPENAI_API_KEY');
+    const baseURL = this.configService.get<string>('OPENAI_BASE_URL');
+    this.model = this.configService.get<string>('OPENAI_MODEL') || 'gpt-4';
 
-        this.openai = new OpenAI({
-            apiKey,
-            baseURL: baseURL || undefined,
-        });
+    this.openai = new OpenAI({
+      apiKey,
+      baseURL: baseURL || undefined,
+    });
 
-        this.logger.log(`JobMatchAiService configured with model: ${this.model}`);
-    }
+    this.logger.log(`JobMatchAiService configured with model: ${this.model}`);
+  }
 
-    async analyzeJobMatch(
-        resumeText: string,
-        jobTitle: string,
-        jobDescription: string,
-        retryCount = 0,
-    ): Promise<JobMatchAnalysisResult> {
-        const MAX_RETRIES = 2;
+  async analyzeJobMatch(
+    resumeText: string,
+    jobTitle: string,
+    jobDescription: string,
+    retryCount = 0,
+  ): Promise<JobMatchAnalysisResult> {
+    const MAX_RETRIES = 2;
 
-        try {
-            this.logger.log(`Analyzing job match for: ${jobTitle} (attempt ${retryCount + 1})`);
-            this.logger.debug(
-                `[JobMatch] Resume text: ${resumeText.length} chars | JD: ${jobDescription.length} chars`,
-            );
-            this.logger.debug(
-                `[JobMatch] Resume snippet (first 300): ${resumeText.slice(0, 300).replace(/\n/g, ' ')}`,
-            );
-            this.logger.debug(
-                `[JobMatch] JD snippet (first 300): ${jobDescription.slice(0, 300).replace(/\n/g, ' ')}`,
-            );
+    try {
+      this.logger.log(
+        `Analyzing job match for: ${jobTitle} (attempt ${retryCount + 1})`,
+      );
+      this.logger.debug(
+        `[JobMatch] Resume text: ${resumeText.length} chars | JD: ${jobDescription.length} chars`,
+      );
+      this.logger.debug(
+        `[JobMatch] Resume snippet (first 300): ${resumeText.slice(0, 300).replace(/\n/g, ' ')}`,
+      );
+      this.logger.debug(
+        `[JobMatch] JD snippet (first 300): ${jobDescription.slice(0, 300).replace(/\n/g, ' ')}`,
+      );
 
-            const prompt = this.buildAnalysisPrompt(resumeText, jobTitle, jobDescription);
+      const prompt = this.buildAnalysisPrompt(
+        resumeText,
+        jobTitle,
+        jobDescription,
+      );
 
-            // Reasoning models (o1, o3, o4-mini, gpt-5-nano, gpt-5-mini, etc.) consume
-            // tokens for internal chain-of-thought (reasoning_tokens) BEFORE writing the
-            // response. With only 2000 tokens they exhaust the budget on reasoning alone
-            // and return an empty content field (finish_reason=length). We need a much
-            // larger budget so there is room for the JSON response after reasoning.
-            const modelLower = (this.model || '').toLowerCase();
-            const isReasoningModel =
-                /^o\d/i.test(this.model) || modelLower.startsWith('gpt-5');
+      // Reasoning models (o1, o3, o4-mini, gpt-5-nano, gpt-5-mini, etc.) consume
+      // tokens for internal chain-of-thought (reasoning_tokens) BEFORE writing the
+      // response. With only 2000 tokens they exhaust the budget on reasoning alone
+      // and return an empty content field (finish_reason=length). We need a much
+      // larger budget so there is room for the JSON response after reasoning.
+      const modelLower = (this.model || '').toLowerCase();
+      const isReasoningModel =
+        /^o\d/i.test(this.model) || modelLower.startsWith('gpt-5');
 
-            // Reasoning models need ~4-8k for internal thinking + ~1k for the JSON output.
-            // Non-reasoning models only need the output tokens.
-            const maxTokens = isReasoningModel ? 12000 : 2000;
+      // Reasoning models need ~4-8k for internal thinking + ~1k for the JSON output.
+      // Non-reasoning models only need the output tokens.
+      const maxTokens = isReasoningModel ? 12000 : 2000;
 
-            const apiParams: any = {
-                model: this.model,
-                messages: [
-                    {
-                        role: 'system',
-                        content:
-                            'You are an expert resume and job description analyzer. Analyze the resume against the job description and return ONLY a valid JSON object. No markdown formatting, no extra text. IMPORTANT: matchedSkills and missingSkills MUST only contain skills explicitly mentioned in the job description text — do not add skills from general industry knowledge that are not in the provided JD.',
-                    },
-                    {
-                        role: 'user',
-                        content: prompt,
-                    },
-                ],
-                max_completion_tokens: maxTokens,
-            };
+      const apiParams: any = {
+        model: this.model,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are an expert resume and job description analyzer. Analyze the resume against the job description and return ONLY a valid JSON object. No markdown formatting, no extra text. IMPORTANT: matchedSkills and missingSkills MUST only contain skills explicitly mentioned in the job description text — do not add skills from general industry knowledge that are not in the provided JD.',
+          },
+          {
+            role: 'user',
+            content: prompt,
+          },
+        ],
+        max_completion_tokens: maxTokens,
+      };
 
-            if (!isReasoningModel) {
-                apiParams.temperature = 0;
-            }
+      if (!isReasoningModel) {
+        apiParams.temperature = 0;
+      }
 
-            const completion = await Promise.race([
-                this.openai.chat.completions.create(apiParams),
-                new Promise<never>((_, reject) =>
-                    setTimeout(() => reject(new Error('AI analysis timeout (60s)')), 60000),
-                ),
-            ]);
+      const completion = await Promise.race([
+        this.openai.chat.completions.create(apiParams),
+        new Promise<never>((_, reject) =>
+          setTimeout(
+            () => reject(new Error('AI analysis timeout (60s)')),
+            60000,
+          ),
+        ),
+      ]);
 
-            const responseText = completion.choices[0]?.message?.content;
+      const responseText = completion.choices[0]?.message?.content;
 
-            this.logger.debug(
-                `[JobMatch] Raw AI response (first 500): ${(responseText || '').slice(0, 500)}`,
-            );
+      this.logger.debug(
+        `[JobMatch] Raw AI response (first 500): ${(responseText || '').slice(0, 500)}`,
+      );
 
-            if (!responseText) {
-                // Log the full choice object so we can diagnose the root cause
-                const choice = completion.choices[0];
-                this.logger.error(
-                    `Empty AI response — finish_reason=${choice?.finish_reason ?? 'N/A'} ` +
-                    `refusal=${choice?.message?.refusal ?? 'none'} ` +
-                    `model=${completion.model} ` +
-                    `usage=${JSON.stringify(completion.usage ?? {})} ` +
-                    `choices_count=${completion.choices.length}`
-                );
-                // Some reasoning models surface text in reasoning_content instead of content
-                const reasoningFallback = (choice?.message as any)?.reasoning_content;
-                if (reasoningFallback) {
-                    this.logger.warn('Found text in reasoning_content — attempting parse');
-                    return this.parseAnalysisResponse(reasoningFallback);
-                }
-                return this.generateFallbackResult(resumeText, jobTitle, jobDescription);
-            }
-
-            return this.parseAnalysisResponse(responseText);
-        } catch (error) {
-            this.logger.error(`AI analysis error (attempt ${retryCount + 1}): ${error.message}`);
-            
-            // Log full OpenAI error details for debugging
-            if (error?.status !== undefined || error?.error !== undefined) {
-                this.logger.error(
-                    `OpenAI API error details — status=${error.status ?? 'N/A'} ` +
-                    `type=${error.error?.type ?? 'N/A'} ` +
-                    `code=${error.error?.code ?? error.code ?? 'N/A'} ` +
-                    `param=${error.error?.param ?? 'N/A'} ` +
-                    `message=${error.error?.message ?? error.message}`
-                );
-            } else if (error.response) {
-                this.logger.error(`OpenAI API Error: ${JSON.stringify(error.response.data)}`);
-            }
-
-            if (retryCount < MAX_RETRIES && !error.message.includes('timeout')) {
-                await new Promise(resolve => setTimeout(resolve, 1000 * (retryCount + 1)));
-                return this.analyzeJobMatch(resumeText, jobTitle, jobDescription, retryCount + 1);
-            }
-
-            this.logger.warn('All retries exhausted, returning fallback result');
-            return this.generateFallbackResult(resumeText, jobTitle, jobDescription);
-        }
-    }
-
-    private sanitizeText(text: string | null | undefined): string {
-        if (!text) return '';
-        // Remove null bytes and other control characters that break JSON
-        return text.replace(/\0/g, '').replace(/[\x00-\x08\x0B-\x0C\x0E-\x1F\x7F]/g, '');
-    }
-
-    private buildAnalysisPrompt(
-        resumeText: string,
-        jobTitle: string,
-        jobDescription: string,
-    ): string {
-        const sanitizedResume = this.sanitizeText(resumeText);
-        const sanitizedJD = this.sanitizeText(jobDescription);
-
-        // Resume: 6000 chars is typically plenty for a 1-page resume.
-        // JD: use up to 8000 chars — long JDs often put tech stacks (React, TypeScript, Postgres)
-        // in "Nice to Have" sections near the END. Cutting at 3000 truncates those sections.
-        const truncatedResume = sanitizedResume.slice(0, 6000) || 'No resume text available';
-        const truncatedJD = sanitizedJD.slice(0, 8000) || 'No job description available';
-
-        this.logger.debug(
-            `[JobMatch] Prompt sizes — resume=${truncatedResume.length} chars, JD=${truncatedJD.length}/${sanitizedJD.length} chars total`,
+      if (!responseText) {
+        // Log the full choice object so we can diagnose the root cause
+        const choice = completion.choices[0];
+        this.logger.error(
+          `Empty AI response — finish_reason=${choice?.finish_reason ?? 'N/A'} ` +
+            `refusal=${choice?.message?.refusal ?? 'none'} ` +
+            `model=${completion.model} ` +
+            `usage=${JSON.stringify(completion.usage ?? {})} ` +
+            `choices_count=${completion.choices.length}`,
         );
+        // Some reasoning models surface text in reasoning_content instead of content
+        const reasoningFallback = (choice?.message as any)?.reasoning_content;
+        if (reasoningFallback) {
+          this.logger.warn(
+            'Found text in reasoning_content — attempting parse',
+          );
+          return this.parseAnalysisResponse(reasoningFallback);
+        }
+        return this.generateFallbackResult(
+          resumeText,
+          jobTitle,
+          jobDescription,
+        );
+      }
 
-        return `You are a strict, honest resume screener. Your job is to give ACCURATE, REALISTIC match scores — not to encourage the candidate. A weak match must score low (30–55%). Do NOT inflate scores.
+      return this.parseAnalysisResponse(responseText);
+    } catch (error) {
+      this.logger.error(
+        `AI analysis error (attempt ${retryCount + 1}): ${error.message}`,
+      );
+
+      // Log full OpenAI error details for debugging
+      if (error?.status !== undefined || error?.error !== undefined) {
+        this.logger.error(
+          `OpenAI API error details — status=${error.status ?? 'N/A'} ` +
+            `type=${error.error?.type ?? 'N/A'} ` +
+            `code=${error.error?.code ?? error.code ?? 'N/A'} ` +
+            `param=${error.error?.param ?? 'N/A'} ` +
+            `message=${error.error?.message ?? error.message}`,
+        );
+      } else if (error.response) {
+        this.logger.error(
+          `OpenAI API Error: ${JSON.stringify(error.response.data)}`,
+        );
+      }
+
+      if (retryCount < MAX_RETRIES && !error.message.includes('timeout')) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, 1000 * (retryCount + 1)),
+        );
+        return this.analyzeJobMatch(
+          resumeText,
+          jobTitle,
+          jobDescription,
+          retryCount + 1,
+        );
+      }
+
+      this.logger.warn('All retries exhausted, returning fallback result');
+      return this.generateFallbackResult(resumeText, jobTitle, jobDescription);
+    }
+  }
+
+  private sanitizeText(text: string | null | undefined): string {
+    if (!text) return '';
+    // Remove null bytes and other control characters that break JSON
+    return text
+      .replace(/\0/g, '')
+      .replace(/[\x00-\x08\x0B-\x0C\x0E-\x1F\x7F]/g, '');
+  }
+
+  private buildAnalysisPrompt(
+    resumeText: string,
+    jobTitle: string,
+    jobDescription: string,
+  ): string {
+    const sanitizedResume = this.sanitizeText(resumeText);
+    const sanitizedJD = this.sanitizeText(jobDescription);
+
+    // Resume: 6000 chars is typically plenty for a 1-page resume.
+    // JD: use up to 8000 chars — long JDs often put tech stacks (React, TypeScript, Postgres)
+    // in "Nice to Have" sections near the END. Cutting at 3000 truncates those sections.
+    const truncatedResume =
+      sanitizedResume.slice(0, 6000) || 'No resume text available';
+    const truncatedJD =
+      sanitizedJD.slice(0, 8000) || 'No job description available';
+
+    this.logger.debug(
+      `[JobMatch] Prompt sizes — resume=${truncatedResume.length} chars, JD=${truncatedJD.length}/${sanitizedJD.length} chars total`,
+    );
+
+    return `You are a strict, honest resume screener. Your job is to give ACCURATE, REALISTIC match scores — not to encourage the candidate. A weak match must score low (30–55%). Do NOT inflate scores.
 
 ROLE: ${jobTitle}
 
@@ -250,92 +280,116 @@ Return ONLY this JSON object — no markdown, no explanation:
     "wellCovered": <true if skillMatchScore >= 75, else false>
   }
 }`;
+  }
+
+  private parseAnalysisResponse(responseText: string): JobMatchAnalysisResult {
+    try {
+      const cleaned = responseText
+        .replace(/```json\s*/g, '')
+        .replace(/```\s*/g, '')
+        .trim();
+
+      const parsed = JSON.parse(cleaned);
+
+      const result: JobMatchAnalysisResult = {
+        overallMatchScore: Math.min(
+          100,
+          Math.max(0, parseInt(parsed.overallMatchScore) || 0),
+        ),
+        skillMatchScore: Math.min(
+          100,
+          Math.max(0, parseInt(parsed.skillMatchScore) || 0),
+        ),
+        experienceMatchScore: Math.min(
+          100,
+          Math.max(0, parseInt(parsed.experienceMatchScore) || 0),
+        ),
+        keywordMatchScore: Math.min(
+          100,
+          Math.max(0, parseInt(parsed.keywordMatchScore) || 0),
+        ),
+        matchQualityLabel: parsed.matchQualityLabel || 'Average Fit',
+        matchedSkills: Array.isArray(parsed.matchedSkills)
+          ? parsed.matchedSkills.slice(0, 20)
+          : [],
+        missingSkills: Array.isArray(parsed.missingSkills)
+          ? parsed.missingSkills.slice(0, 10)
+          : [],
+        optimizationAdvice: Array.isArray(parsed.optimizationAdvice)
+          ? parsed.optimizationAdvice.slice(0, 5)
+          : [],
+        skillInventoryAnalysis: {
+          matched: Array.isArray(parsed.skillInventoryAnalysis?.matched)
+            ? parsed.skillInventoryAnalysis.matched.slice(0, 20)
+            : Array.isArray(parsed.matchedSkills)
+              ? parsed.matchedSkills.slice(0, 20)
+              : [],
+          missing: Array.isArray(parsed.skillInventoryAnalysis?.missing)
+            ? parsed.skillInventoryAnalysis.missing.slice(0, 10)
+            : Array.isArray(parsed.missingSkills)
+              ? parsed.missingSkills.slice(0, 10)
+              : [],
+          wellCovered: Boolean(parsed.skillInventoryAnalysis?.wellCovered),
+        },
+      };
+
+      this.logger.log(
+        `[JobMatch] Parsed scores — overall=${result.overallMatchScore}% ` +
+          `skill=${result.skillMatchScore}% exp=${result.experienceMatchScore}% kw=${result.keywordMatchScore}% ` +
+          `label="${result.matchQualityLabel}"`,
+      );
+      this.logger.log(
+        `[JobMatch] Skills — matched(${result.matchedSkills.length}): [${result.matchedSkills.join(', ')}]`,
+      );
+      this.logger.log(
+        `[JobMatch] Skills — missing(${result.missingSkills.length}): [${result.missingSkills.join(', ')}]`,
+      );
+      this.logger.log(
+        `[JobMatch] Advice(${result.optimizationAdvice.length}): ${result.optimizationAdvice.map((a, i) => `${i + 1}. ${a}`).join(' | ')}`,
+      );
+
+      return result;
+    } catch (error) {
+      this.logger.error(`Failed to parse AI response: ${error.message}`);
+      this.logger.error(
+        `[JobMatch] Unparseable response: ${responseText?.slice(0, 300)}`,
+      );
+      return this.generateFallbackResult('', 'this role', '');
     }
+  }
 
-    private parseAnalysisResponse(responseText: string): JobMatchAnalysisResult {
-        try {
-            const cleaned = responseText
-                .replace(/```json\s*/g, '')
-                .replace(/```\s*/g, '')
-                .trim();
+  private generateFallbackResult(
+    _resumeText: string,
+    jobTitle: string,
+    _jobDescription: string,
+  ): JobMatchAnalysisResult {
+    this.logger.log('Generating fallback job match result');
 
-            const parsed = JSON.parse(cleaned);
+    return {
+      overallMatchScore: 0,
+      skillMatchScore: 0,
+      experienceMatchScore: 0,
+      keywordMatchScore: 0,
+      matchQualityLabel: 'Needs Improvement',
+      matchedSkills: [],
+      missingSkills: [],
+      optimizationAdvice: [
+        `Tailor your resume to specifically mention the ${jobTitle} role`,
+        'Add the required skills and technologies listed in the job description to your resume',
+        'Quantify your achievements with metrics and numbers where possible',
+      ],
+      skillInventoryAnalysis: {
+        matched: [],
+        missing: [],
+        wellCovered: false,
+      },
+    };
+  }
 
-            const result: JobMatchAnalysisResult = {
-                overallMatchScore: Math.min(100, Math.max(0, parseInt(parsed.overallMatchScore) || 0)),
-                skillMatchScore: Math.min(100, Math.max(0, parseInt(parsed.skillMatchScore) || 0)),
-                experienceMatchScore: Math.min(100, Math.max(0, parseInt(parsed.experienceMatchScore) || 0)),
-                keywordMatchScore: Math.min(100, Math.max(0, parseInt(parsed.keywordMatchScore) || 0)),
-                matchQualityLabel: parsed.matchQualityLabel || 'Average Fit',
-                matchedSkills: Array.isArray(parsed.matchedSkills) ? parsed.matchedSkills.slice(0, 20) : [],
-                missingSkills: Array.isArray(parsed.missingSkills) ? parsed.missingSkills.slice(0, 10) : [],
-                optimizationAdvice: Array.isArray(parsed.optimizationAdvice) ? parsed.optimizationAdvice.slice(0, 5) : [],
-                skillInventoryAnalysis: {
-                    matched: Array.isArray(parsed.skillInventoryAnalysis?.matched)
-                        ? parsed.skillInventoryAnalysis.matched.slice(0, 20)
-                        : (Array.isArray(parsed.matchedSkills) ? parsed.matchedSkills.slice(0, 20) : []),
-                    missing: Array.isArray(parsed.skillInventoryAnalysis?.missing)
-                        ? parsed.skillInventoryAnalysis.missing.slice(0, 10)
-                        : (Array.isArray(parsed.missingSkills) ? parsed.missingSkills.slice(0, 10) : []),
-                    wellCovered: Boolean(parsed.skillInventoryAnalysis?.wellCovered),
-                },
-            };
-
-            this.logger.log(
-                `[JobMatch] Parsed scores — overall=${result.overallMatchScore}% ` +
-                `skill=${result.skillMatchScore}% exp=${result.experienceMatchScore}% kw=${result.keywordMatchScore}% ` +
-                `label="${result.matchQualityLabel}"`,
-            );
-            this.logger.log(
-                `[JobMatch] Skills — matched(${result.matchedSkills.length}): [${result.matchedSkills.join(', ')}]`,
-            );
-            this.logger.log(
-                `[JobMatch] Skills — missing(${result.missingSkills.length}): [${result.missingSkills.join(', ')}]`,
-            );
-            this.logger.log(
-                `[JobMatch] Advice(${result.optimizationAdvice.length}): ${result.optimizationAdvice.map((a, i) => `${i + 1}. ${a}`).join(' | ')}`,
-            );
-
-            return result;
-        } catch (error) {
-            this.logger.error(`Failed to parse AI response: ${error.message}`);
-            this.logger.error(`[JobMatch] Unparseable response: ${responseText?.slice(0, 300)}`);
-            return this.generateFallbackResult('', 'this role', '');
-        }
-    }
-
-    private generateFallbackResult(
-        _resumeText: string,
-        jobTitle: string,
-        _jobDescription: string,
-    ): JobMatchAnalysisResult {
-        this.logger.log('Generating fallback job match result');
-
-        return {
-            overallMatchScore: 0,
-            skillMatchScore: 0,
-            experienceMatchScore: 0,
-            keywordMatchScore: 0,
-            matchQualityLabel: 'Needs Improvement',
-            matchedSkills: [],
-            missingSkills: [],
-            optimizationAdvice: [
-                `Tailor your resume to specifically mention the ${jobTitle} role`,
-                'Add the required skills and technologies listed in the job description to your resume',
-                'Quantify your achievements with metrics and numbers where possible',
-            ],
-            skillInventoryAnalysis: {
-                matched: [],
-                missing: [],
-                wellCovered: false,
-            },
-        };
-    }
-
-    getMatchQualityLabel(score: number): string {
-        if (score >= 80) return 'Excellent Fit';
-        if (score >= 65) return 'Good Fit';
-        if (score >= 50) return 'Average Fit';
-        return 'Needs Improvement';
-    }
+  getMatchQualityLabel(score: number): string {
+    if (score >= 80) return 'Excellent Fit';
+    if (score >= 65) return 'Good Fit';
+    if (score >= 50) return 'Average Fit';
+    return 'Needs Improvement';
+  }
 }

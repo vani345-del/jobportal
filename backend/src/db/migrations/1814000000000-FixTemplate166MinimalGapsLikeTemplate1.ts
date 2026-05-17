@@ -1,24 +1,26 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class FixTemplate166MinimalGapsLikeTemplate11814000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('🔧 Fixing Template 166 with minimal gaps like Template 1...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log('🔧 Fixing Template 166 with minimal gaps like Template 1...');
 
-        // Get the current template
-        const result = await queryRunner.query(
-            `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`
-        );
+    // Get the current template
+    const result = await queryRunner.query(
+      `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('⚠️  Template "Modern US Tech" not found, skipping migration');
-            return;
-        }
+    if (!result || result.length === 0) {
+      console.log(
+        '⚠️  Template "Modern US Tech" not found, skipping migration',
+      );
+      return;
+    }
 
-        const templateId = result[0].id;
-        console.log(`✅ Found template ID: ${templateId}`);
+    const templateId = result[0].id;
+    console.log(`✅ Found template ID: ${templateId}`);
 
-        // Fixed HTML with SAME spacing as Template 1 but with section borders
-        const fixedHTML = `
+    // Fixed HTML with SAME spacing as Template 1 but with section borders
+    const fixedHTML = `
 <!DOCTYPE html>
 <html>
 <head>
@@ -93,22 +95,30 @@ export class FixTemplate166MinimalGapsLikeTemplate11814000000000 implements Migr
 </html>
     `.trim();
 
-        // Update the template HTML
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [fixedHTML, templateId]
-        );
+    // Update the template HTML
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [fixedHTML, templateId],
+    );
 
-        console.log('✅ Successfully fixed Template 166 with minimal gaps like Template 1');
-        console.log('   Spacing:');
-        console.log('   - Header: margin-bottom: 12px, padding-bottom: 8px (like Template 1)');
-        console.log('   - Section: margin-top: 12px, padding-bottom: 4px (minimal gap)');
-        console.log('   - Headline: padding-bottom: 2px, margin: 0 0 8px 0 (SAME as Template 1)');
-        console.log('   - Section borders added with minimal padding');
-    }
+    console.log(
+      '✅ Successfully fixed Template 166 with minimal gaps like Template 1',
+    );
+    console.log('   Spacing:');
+    console.log(
+      '   - Header: margin-bottom: 12px, padding-bottom: 8px (like Template 1)',
+    );
+    console.log(
+      '   - Section: margin-top: 12px, padding-bottom: 4px (minimal gap)',
+    );
+    console.log(
+      '   - Headline: padding-bottom: 2px, margin: 0 0 8px 0 (SAME as Template 1)',
+    );
+    console.log('   - Section borders added with minimal padding');
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('⏪ Reverting Template 166 spacing changes...');
-        // No rollback needed - this is a data fix
-    }
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log('⏪ Reverting Template 166 spacing changes...');
+    // No rollback needed - this is a data fix
+  }
 }

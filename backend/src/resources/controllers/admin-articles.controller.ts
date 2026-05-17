@@ -26,8 +26,13 @@ export class AdminArticlesController {
     private readonly usersService: UsersService,
   ) {}
 
-  private resolveStatusFilter(status?: string, reviewStatus?: string): string | undefined {
-    const raw = String(status || reviewStatus || '').trim().toLowerCase();
+  private resolveStatusFilter(
+    status?: string,
+    reviewStatus?: string,
+  ): string | undefined {
+    const raw = String(status || reviewStatus || '')
+      .trim()
+      .toLowerCase();
     if (!raw || raw === 'all') return undefined;
     if (raw === 'in_review') return 'pending';
     if (raw === 'approved') return 'published';
@@ -74,9 +79,12 @@ export class AdminArticlesController {
 
       return { success: true, ...result };
     } catch (error) {
-      console.error('[AdminArticlesController] Failed to load article review queue:', error);
+      console.error(
+        '[AdminArticlesController] Failed to load article review queue:',
+        error,
+      );
       if (error instanceof HttpException) throw error;
-      const anyError = error as any;
+      const anyError = error;
       throw new HttpException(
         {
           success: false,
@@ -107,7 +115,10 @@ export class AdminArticlesController {
   async approveArticle(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
     try {
       const adminUser = await this.resolveAdminUser(req);
-      const article = await this.postService.approveArticleByAdmin(adminUser.id, id);
+      const article = await this.postService.approveArticleByAdmin(
+        adminUser.id,
+        id,
+      );
       return { success: true, data: article };
     } catch (error) {
       if (error instanceof HttpException) throw error;

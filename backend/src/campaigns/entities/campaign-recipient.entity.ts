@@ -27,7 +27,7 @@ export enum RecipientStatus {
 
 /**
  * CampaignRecipient entity
- * 
+ *
  * Tracks individual recipients for a campaign and their delivery status.
  * Each record represents one email to be sent as part of a campaign.
  */
@@ -106,7 +106,9 @@ export class CampaignRecipient {
    * Check if the recipient has been processed (sent or failed)
    */
   get isProcessed(): boolean {
-    return ![RecipientStatus.PENDING, RecipientStatus.QUEUED].includes(this.status);
+    return ![RecipientStatus.PENDING, RecipientStatus.QUEUED].includes(
+      this.status,
+    );
   }
 
   /**
@@ -125,6 +127,8 @@ export class CampaignRecipient {
    * Check if the recipient delivery failed
    */
   get isFailed(): boolean {
-    return [RecipientStatus.FAILED, RecipientStatus.BOUNCED].includes(this.status);
+    return [RecipientStatus.FAILED, RecipientStatus.BOUNCED].includes(
+      this.status,
+    );
   }
 }

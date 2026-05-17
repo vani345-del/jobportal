@@ -66,7 +66,12 @@ import { SelfMarketingRequest } from '../self-marketing/entities/self-marketing-
 import { AgentProfile } from '../self-marketing/entities/agent-profile.entity';
 import { AgentAssignment } from '../self-marketing/entities/agent-assignment.entity';
 import { ReferralRequest } from '../referrals/entities/referral-request.entity';
-import { Campaign, CampaignRecipient, CampaignFailedDelivery, CampaignAuditLog } from '../campaigns/entities';
+import {
+  Campaign,
+  CampaignRecipient,
+  CampaignFailedDelivery,
+  CampaignAuditLog,
+} from '../campaigns/entities';
 import { CareerJob } from '../careers/entities/career-job.entity';
 import { JobApplication } from '../careers/entities/job-application.entity';
 
@@ -233,20 +238,20 @@ async function seed() {
     {
       name: 'free',
       price: 0,
-      duration_days: 15,  // Free plan lasts 15 days only
+      duration_days: 15, // Free plan lasts 15 days only
       is_trial: false,
       trial_duration_days: 0,
       features: [
         'Basic Resume Builder',
         '3 Job Applications/month',
         'ATS Score Check (1/week)',
-        'Community Support'
+        'Community Support',
       ],
     },
     {
       name: 'basic',
       price: 9.99,
-      duration_days: 30,  // Basic plan lasts 30 days
+      duration_days: 30, // Basic plan lasts 30 days
       is_trial: false,
       trial_duration_days: 0,
       features: [
@@ -255,13 +260,13 @@ async function seed() {
         'Unlimited ATS Checks',
         'Cover Letter Generator',
         'Priority Support',
-        'Interview Prep Tools'
+        'Interview Prep Tools',
       ],
     },
     {
       name: 'premium',
       price: 19.99,
-      duration_days: 30,  // Premium plan lasts 30 days
+      duration_days: 30, // Premium plan lasts 30 days
       is_trial: false,
       trial_duration_days: 0,
       features: [
@@ -271,7 +276,7 @@ async function seed() {
         'Salary Negotiation Guide',
         'Referral Network Access',
         'Tax Filing Assistance',
-        'Dedicated Account Manager'
+        'Dedicated Account Manager',
       ],
     },
   ];

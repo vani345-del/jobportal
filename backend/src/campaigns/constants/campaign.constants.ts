@@ -1,6 +1,6 @@
 /**
  * Campaign Module Constants
- * 
+ *
  * Defines queue names, job names, and default configuration values
  * for the campaign processing system.
  */

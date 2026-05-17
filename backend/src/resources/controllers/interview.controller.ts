@@ -1,6 +1,17 @@
 import {
-  Controller, Get, Post, Delete, Body, Param, Query,
-  UseGuards, Req, Res, HttpException, HttpStatus, ParseIntPipe,
+  Controller,
+  Get,
+  Post,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  Req,
+  Res,
+  HttpException,
+  HttpStatus,
+  ParseIntPipe,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createClerkClient } from '@clerk/clerk-sdk-node';
@@ -34,7 +45,10 @@ export class InterviewController {
       const result = await this.interviewService.getPublicInterviews(query);
       return { success: true, ...result };
     } catch (e) {
-      throw new HttpException({ success: false, message: e.message }, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 
@@ -50,7 +64,10 @@ export class InterviewController {
       res.end(pdf);
     } catch (e) {
       if (e instanceof HttpException) throw e;
-      throw new HttpException({ success: false, message: e.message }, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 
@@ -84,13 +101,24 @@ export class InterviewController {
   ) {
     try {
       const viewer = await this.tryGetUser(req);
-      const { post, access } = await this.postService.getPostBySlugForViewer(slug, 'interview', viewer);
-      const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip || 'unknown';
+      const { post, access } = await this.postService.getPostBySlugForViewer(
+        slug,
+        'interview',
+        viewer,
+      );
+      const ip =
+        (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+        req.ip ||
+        'unknown';
       await this.postService.incrementViewCount(post.id, ip).catch(() => {});
 
       const viewerId = viewer?.id ?? null;
-      const liked = viewerId ? await this.postService.getUserLike(viewerId, post.id) : false;
-      const following = viewerId ? await this.postService.isFollowing(viewerId, post.authorId) : false;
+      const liked = viewerId
+        ? await this.postService.getUserLike(viewerId, post.id)
+        : false;
+      const following = viewerId
+        ? await this.postService.isFollowing(viewerId, post.authorId)
+        : false;
 
       let comments: any[] = [];
       if (access.mode === 'full') {
@@ -101,7 +129,9 @@ export class InterviewController {
         }
       }
 
-      const followersCount = await this.postService.getFollowersCount(post.authorId);
+      const followersCount = await this.postService.getFollowersCount(
+        post.authorId,
+      );
 
       if (access.mode !== 'full') {
         res.setHeader('X-Robots-Tag', 'noindex, noarchive, nosnippet');
@@ -112,7 +142,8 @@ export class InterviewController {
         data: {
           post,
           access,
-          userSubscription: access.viewerPlan === 'guest' ? null : access.viewerPlan,
+          userSubscription:
+            access.viewerPlan === 'guest' ? null : access.viewerPlan,
           comments,
           liked,
           following,
@@ -121,7 +152,10 @@ export class InterviewController {
       };
     } catch (e) {
       if (e instanceof HttpException) throw e;
-      throw new HttpException({ success: false, message: e.message }, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 
@@ -130,26 +164,44 @@ export class InterviewController {
   async toggleLike(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
     try {
       const user = await this.usersService.findByClerkId(req.user?.sub);
-      if (!user) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
+      if (!user)
+        throw new HttpException(
+          { success: false, message: 'User not found' },
+          HttpStatus.NOT_FOUND,
+        );
       const result = await this.postService.toggleLike(user.id, id);
       return { success: true, data: result };
     } catch (e) {
       if (e instanceof HttpException) throw e;
-      throw new HttpException({ success: false, message: e.message }, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 
   @Post(':id/comment')
   @UseGuards(ClerkAuthGuard)
-  async addComment(@Param('id', ParseIntPipe) id: number, @Body() dto: CreateCommentDto, @Req() req: any) {
+  async addComment(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: CreateCommentDto,
+    @Req() req: any,
+  ) {
     try {
       const user = await this.usersService.findByClerkId(req.user?.sub);
-      if (!user) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
+      if (!user)
+        throw new HttpException(
+          { success: false, message: 'User not found' },
+          HttpStatus.NOT_FOUND,
+        );
       const comment = await this.postService.addComment(user.id, id, dto);
       return { success: true, data: comment };
     } catch (e) {
       if (e instanceof HttpException) throw e;
-      throw new HttpException({ success: false, message: e.message }, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 }

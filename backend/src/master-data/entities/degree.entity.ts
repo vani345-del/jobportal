@@ -9,7 +9,7 @@ import { FieldOfStudy } from './field-of-study.entity';
 
 /**
  * Degree entity
- * 
+ *
  * Represents academic degree types (Bachelor's, Master's, PhD, etc.)
  * Used as master data for user profiles and job postings
  */

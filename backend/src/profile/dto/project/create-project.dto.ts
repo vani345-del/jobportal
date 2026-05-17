@@ -1,4 +1,13 @@
-import { IsString, IsOptional, IsNumber, IsArray, IsDateString, IsUrl, ValidateIf, IsInt } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsNumber,
+  IsArray,
+  IsDateString,
+  IsUrl,
+  ValidateIf,
+  IsInt,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class CreateProjectDto {
@@ -11,12 +20,12 @@ export class CreateProjectDto {
   description?: string;
 
   @IsOptional()
-  @ValidateIf(o => o.project_url && o.project_url !== '')
+  @ValidateIf((o) => o.project_url && o.project_url !== '')
   @IsUrl()
   project_url?: string;
 
   @IsOptional()
-  @ValidateIf(o => o.pdf_url && o.pdf_url !== '')
+  @ValidateIf((o) => o.pdf_url && o.pdf_url !== '')
   @IsUrl()
   pdf_url?: string;
 

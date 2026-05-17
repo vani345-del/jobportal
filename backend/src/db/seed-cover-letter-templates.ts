@@ -16,10 +16,18 @@ export async function seedCoverLetterTemplates(dataSource: DataSource) {
       { name: 'company_name', label: 'Company Name', type: 'text' },
       { name: 'hiring_manager', label: 'Hiring Manager', type: 'text' },
       { name: 'job_title', label: 'Job Title', type: 'text' },
-      { name: 'opening_paragraph', label: 'Opening Paragraph', type: 'textarea' },
+      {
+        name: 'opening_paragraph',
+        label: 'Opening Paragraph',
+        type: 'textarea',
+      },
       { name: 'body_paragraph_1', label: 'Body Paragraph 1', type: 'textarea' },
       { name: 'body_paragraph_2', label: 'Body Paragraph 2', type: 'textarea' },
-      { name: 'closing_paragraph', label: 'Closing Paragraph', type: 'textarea' },
+      {
+        name: 'closing_paragraph',
+        label: 'Closing Paragraph',
+        type: 'textarea',
+      },
     ];
 
     // Professional Template
@@ -158,7 +166,7 @@ export async function seedCoverLetterTemplates(dataSource: DataSource) {
 
     // Delete existing cover letter templates to ensure they are updated with the new simple designs
     await queryRunner.query(
-      `DELETE FROM md.templates WHERE template_name IN ('Professional Cover Letter', 'Modern Cover Letter', 'Creative Cover Letter') AND template_type_id = 2`
+      `DELETE FROM md.templates WHERE template_name IN ('Professional Cover Letter', 'Modern Cover Letter', 'Creative Cover Letter') AND template_type_id = 2`,
     );
 
     console.log('Inserting new simple cover letter templates...');
@@ -175,7 +183,7 @@ export async function seedCoverLetterTemplates(dataSource: DataSource) {
         'formal',
         'corporate',
         2, // template_type_id = 2 for cover letters
-      ]
+      ],
     );
 
     // Insert Modern template
@@ -190,7 +198,7 @@ export async function seedCoverLetterTemplates(dataSource: DataSource) {
         'modern',
         'tech',
         2, // template_type_id = 2 for cover letters
-      ]
+      ],
     );
 
     // Insert Creative template
@@ -205,7 +213,7 @@ export async function seedCoverLetterTemplates(dataSource: DataSource) {
         'creative',
         'design',
         2, // template_type_id = 2 for cover letters
-      ]
+      ],
     );
 
     console.log('✓ Successfully seeded 3 cover letter templates');

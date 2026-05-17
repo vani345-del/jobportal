@@ -61,7 +61,7 @@ export class PostService {
     private dataSource: DataSource,
     private notificationService: NotificationService,
     private readonly emailNotificationService: EmailNotificationService,
-  ) { }
+  ) {}
 
   // ── Utility ──────────────────────────────────────────────────────────────
 
@@ -79,22 +79,31 @@ export class PostService {
   private calcReadTime(html: string): number {
     const wordsPerMinute = 238;
     // Strip code blocks first (they inflate word count unfairly)
-    const noCode = html.replace(/<pre[^>]*>.*?<\/pre>/gis, '')
+    const noCode = html
+      .replace(/<pre[^>]*>.*?<\/pre>/gis, '')
       .replace(/<code[^>]*>.*?<\/code>/gis, '');
     const text = noCode.replace(/<[^>]+>/g, ' ');
     const words = text.split(/\s+/).filter(Boolean).length;
     return Math.max(1, Math.ceil(words / wordsPerMinute));
   }
 
-  private normalizeSubscriptionPlan(plan?: string | null): PostSubscriptionPlan {
-    const normalized = String(plan ?? '').trim().toLowerCase();
+  private normalizeSubscriptionPlan(
+    plan?: string | null,
+  ): PostSubscriptionPlan {
+    const normalized = String(plan ?? '')
+      .trim()
+      .toLowerCase();
     if (normalized === 'basic') return 'basic';
     if (normalized === 'pro' || normalized === 'premium') return 'pro';
     return 'free';
   }
 
   private isArticlePostType(postType?: string | null): boolean {
-    return String(postType ?? '').trim().toLowerCase() === 'article';
+    return (
+      String(postType ?? '')
+        .trim()
+        .toLowerCase() === 'article'
+    );
   }
 
   private clonePost(post: Post): Post {
@@ -103,7 +112,9 @@ export class PostService {
 
   private normalizePostRecord(post: Post): Post {
     const normalized = this.clonePost(post);
-    normalized.subscriptionPlan = this.normalizeSubscriptionPlan(post.subscriptionPlan);
+    normalized.subscriptionPlan = this.normalizeSubscriptionPlan(
+      post.subscriptionPlan,
+    );
     return normalized;
   }
 
@@ -130,7 +141,11 @@ export class PostService {
     return totalLength;
   }
 
-  private cloneUntilTextLimit(sourceParent: Node, targetParent: Node, remaining: { value: number }): void {
+  private cloneUntilTextLimit(
+    sourceParent: Node,
+    targetParent: Node,
+    remaining: { value: number },
+  ): void {
     for (const child of Array.from(sourceParent.childNodes)) {
       if (remaining.value <= 0) break;
 
@@ -141,7 +156,8 @@ export class PostService {
         const slice = text.slice(0, remaining.value);
         if (!slice) continue;
 
-        const ownerDocument = targetParent.ownerDocument ?? sourceParent.ownerDocument;
+        const ownerDocument =
+          targetParent.ownerDocument ?? sourceParent.ownerDocument;
         if (!ownerDocument) continue;
 
         targetParent.appendChild(ownerDocument.createTextNode(slice));
@@ -191,9 +207,16 @@ export class PostService {
 
     const previewDom = new JSDOM('<body></body>');
     const remaining = {
-      value: Math.max(1, Math.min(this.articlePreviewTextLimit, Math.ceil(totalTextLength / 2))),
+      value: Math.max(
+        1,
+        Math.min(this.articlePreviewTextLimit, Math.ceil(totalTextLength / 2)),
+      ),
     };
-    this.cloneUntilTextLimit(sourceBody, previewDom.window.document.body, remaining);
+    this.cloneUntilTextLimit(
+      sourceBody,
+      previewDom.window.document.body,
+      remaining,
+    );
 
     return previewDom.window.document.body.innerHTML.trim();
   }
@@ -208,12 +231,21 @@ export class PostService {
         if (!subscription.end_date) return true;
         return new Date(subscription.end_date).getTime() >= now;
       })
-      .sort((left, right) => new Date(right.start_date).getTime() - new Date(left.start_date).getTime())[0];
+      .sort(
+        (left, right) =>
+          new Date(right.start_date).getTime() -
+          new Date(left.start_date).getTime(),
+      )[0];
 
-    return this.normalizeSubscriptionPlan(activeSubscription?.subscription?.name);
+    return this.normalizeSubscriptionPlan(
+      activeSubscription?.subscription?.name,
+    );
   }
 
-  private getPrivilegeFlags(post: Post, user?: User | null): { isAuthor: boolean; isAdmin: boolean } {
+  private getPrivilegeFlags(
+    post: Post,
+    user?: User | null,
+  ): { isAuthor: boolean; isAdmin: boolean } {
     const roleName = user?.role?.name?.trim().toLowerCase();
 
     return {
@@ -222,7 +254,10 @@ export class PostService {
     };
   }
 
-  private buildArticleAccess(post: Post, user?: User | null): ArticleAccessState {
+  private buildArticleAccess(
+    post: Post,
+    user?: User | null,
+  ): ArticleAccessState {
     const articlePlan = this.normalizeSubscriptionPlan(post.subscriptionPlan);
     const viewerPlan = this.getActiveViewerPlan(user);
     const { isAuthor, isAdmin } = this.getPrivilegeFlags(post, user);
@@ -282,7 +317,10 @@ export class PostService {
     return redacted;
   }
 
-  private async ensureUniqueSlug(base: string, excludeId?: number): Promise<string> {
+  private async ensureUniqueSlug(
+    base: string,
+    excludeId?: number,
+  ): Promise<string> {
     let slug = base;
     let counter = 1;
     while (true) {
@@ -293,15 +331,27 @@ export class PostService {
     return slug;
   }
 
-  private async getOrCreateTerm(slug: string, taxonomyCode: string): Promise<Term> {
+  private async getOrCreateTerm(
+    slug: string,
+    taxonomyCode: string,
+  ): Promise<Term> {
     const existing = await this.termRepo.findOne({ where: { slug } });
     if (existing) return existing;
-    let taxonomy = await this.taxonomyRepo.findOne({ where: { code: taxonomyCode } });
+    let taxonomy = await this.taxonomyRepo.findOne({
+      where: { code: taxonomyCode },
+    });
     if (!taxonomy) {
-      taxonomy = await this.taxonomyRepo.save(this.taxonomyRepo.create({ code: taxonomyCode }));
+      taxonomy = await this.taxonomyRepo.save(
+        this.taxonomyRepo.create({ code: taxonomyCode }),
+      );
     }
-    const name = slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-    return this.termRepo.save(this.termRepo.create({ slug, name, taxonomyId: taxonomy.id }));
+    const name = slug
+      .split('-')
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
+    return this.termRepo.save(
+      this.termRepo.create({ slug, name, taxonomyId: taxonomy.id }),
+    );
   }
 
   private async syncPostTerms(
@@ -314,11 +364,17 @@ export class PostService {
     const seen = new Set<number>();
     for (const slug of categorySlugs) {
       const term = await this.getOrCreateTerm(slug, 'category');
-      if (!seen.has(term.id)) { seen.add(term.id); rows.push({ postId, termId: term.id }); }
+      if (!seen.has(term.id)) {
+        seen.add(term.id);
+        rows.push({ postId, termId: term.id });
+      }
     }
     for (const slug of tagSlugs) {
       const term = await this.getOrCreateTerm(slug, 'tag');
-      if (!seen.has(term.id)) { seen.add(term.id); rows.push({ postId, termId: term.id }); }
+      if (!seen.has(term.id)) {
+        seen.add(term.id);
+        rows.push({ postId, termId: term.id });
+      }
     }
     if (rows.length > 0) {
       await this.postTermRepo.insert(rows);
@@ -340,7 +396,9 @@ export class PostService {
       .filter((id) => Number.isFinite(id) && id > 0);
   }
 
-  private async notifyAdminsArticleSubmitted(post: Pick<Post, 'id' | 'title' | 'authorId'>): Promise<void> {
+  private async notifyAdminsArticleSubmitted(
+    post: Pick<Post, 'id' | 'title' | 'authorId'>,
+  ): Promise<void> {
     try {
       const reviewerIds = await this.getAdminReviewerIds();
       if (reviewerIds.length === 0) return;
@@ -368,7 +426,10 @@ export class PostService {
         featureFlagKey: 'EMAIL_FEATURE_RESOURCES_ENABLED',
       });
     } catch (error) {
-      this.logger.error('Failed to notify admins about article submission', error?.stack ?? error);
+      this.logger.error(
+        'Failed to notify admins about article submission',
+        error?.stack ?? error,
+      );
     }
   }
 
@@ -418,7 +479,10 @@ export class PostService {
         featureFlagKey: 'EMAIL_FEATURE_RESOURCES_ENABLED',
       });
     } catch (error) {
-      this.logger.error('Failed to notify article author about moderation decision', error?.stack ?? error);
+      this.logger.error(
+        'Failed to notify article author about moderation decision',
+        error?.stack ?? error,
+      );
     }
   }
 
@@ -438,7 +502,11 @@ export class PostService {
 
       this.postColumnsCache = new Set(
         rows
-          .map((row) => String(row.column_name || '').trim().toLowerCase())
+          .map((row) =>
+            String(row.column_name || '')
+              .trim()
+              .toLowerCase(),
+          )
           .filter((name) => !!name),
       );
       return this.postColumnsCache;
@@ -448,7 +516,11 @@ export class PostService {
       );
       this.postColumnsCache = new Set(
         this.postRepo.metadata.columns
-          .map((column) => String(column.databaseName || '').trim().toLowerCase())
+          .map((column) =>
+            String(column.databaseName || '')
+              .trim()
+              .toLowerCase(),
+          )
           .filter((name) => !!name),
       );
       return this.postColumnsCache;
@@ -520,15 +592,24 @@ export class PostService {
       status: finalStatus,
       enableComments: dto.enableComments ?? true,
       subscriptionPlan: this.normalizeSubscriptionPlan(dto.subscriptionPlan),
-      readTimeMinutes: dto.contentHtml ? this.calcReadTime(dto.contentHtml) : (dto.readTimeMinutes ?? null),
+      readTimeMinutes: dto.contentHtml
+        ? this.calcReadTime(dto.contentHtml)
+        : (dto.readTimeMinutes ?? null),
       publishedAt: finalStatus === 'published' ? now : null,
       pdfUrl: dto.pdfUrl ?? null,
       pdfLabel: dto.pdfLabel ?? null,
     });
     const saved = await this.postRepo.save(post);
 
-    if ((dto.categorySlugs?.length ?? 0) > 0 || (dto.tagSlugs?.length ?? 0) > 0) {
-      await this.syncPostTerms(saved.id, dto.categorySlugs ?? [], dto.tagSlugs ?? []);
+    if (
+      (dto.categorySlugs?.length ?? 0) > 0 ||
+      (dto.tagSlugs?.length ?? 0) > 0
+    ) {
+      await this.syncPostTerms(
+        saved.id,
+        dto.categorySlugs ?? [],
+        dto.tagSlugs ?? [],
+      );
     }
 
     // Notify admins if article submitted for review
@@ -539,11 +620,15 @@ export class PostService {
     return this.getPostById(saved.id);
   }
 
-  async getAuthorPosts(authorId: number, query: PostQueryDto): Promise<{ data: Post[]; total: number }> {
+  async getAuthorPosts(
+    authorId: number,
+    query: PostQueryDto,
+  ): Promise<{ data: Post[]; total: number }> {
     const { page = 1, limit = 20, postType, status, search } = query;
     const skip = (page - 1) * limit;
 
-    const qb = this.postRepo.createQueryBuilder('p')
+    const qb = this.postRepo
+      .createQueryBuilder('p')
       .leftJoinAndSelect('p.postTerms', 'pt')
       .leftJoinAndSelect('pt.term', 't')
       .leftJoinAndSelect('t.taxonomy', 'tx')
@@ -559,9 +644,7 @@ export class PostService {
       qb.andWhere('p.title ILIKE :search', { search: `%${search}%` });
     }
 
-    qb.orderBy('p.createdOn', 'DESC')
-      .skip(skip)
-      .take(limit);
+    qb.orderBy('p.createdOn', 'DESC').skip(skip).take(limit);
 
     const [data, total] = await qb.getManyAndCount();
     return { data: data.map((post) => this.normalizePostRecord(post)), total };
@@ -570,7 +653,12 @@ export class PostService {
   async getPostById(id: number): Promise<Post> {
     const post = await this.postRepo.findOne({
       where: { id },
-      relations: ['postTerms', 'postTerms.term', 'postTerms.term.taxonomy', 'author'],
+      relations: [
+        'postTerms',
+        'postTerms.term',
+        'postTerms.term.taxonomy',
+        'author',
+      ],
     });
     if (!post) throw new NotFoundException(`Post #${id} not found`);
     return this.normalizePostRecord(post);
@@ -579,9 +667,15 @@ export class PostService {
   async getPostBySlug(slug: string): Promise<Post> {
     const post = await this.postRepo.findOne({
       where: { slug },
-      relations: ['postTerms', 'postTerms.term', 'postTerms.term.taxonomy', 'author'],
+      relations: [
+        'postTerms',
+        'postTerms.term',
+        'postTerms.term.taxonomy',
+        'author',
+      ],
     });
-    if (!post) throw new NotFoundException(`Post with slug "${slug}" not found`);
+    if (!post)
+      throw new NotFoundException(`Post with slug "${slug}" not found`);
     return this.normalizePostRecord(post);
   }
 
@@ -619,20 +713,30 @@ export class PostService {
     };
   }
 
-  async getArticleBySlugForViewer(slug: string, viewer?: User | null): Promise<ArticleReadResult> {
+  async getArticleBySlugForViewer(
+    slug: string,
+    viewer?: User | null,
+  ): Promise<ArticleReadResult> {
     return this.getPostBySlugForViewer(slug, 'article', viewer);
   }
 
-  async updatePost(authorId: number, id: number, dto: UpdatePostDto): Promise<Post> {
+  async updatePost(
+    authorId: number,
+    id: number,
+    dto: UpdatePostDto,
+  ): Promise<Post> {
     const post = await this.getPostById(id);
-    if (Number(post.authorId) !== authorId) throw new ForbiddenException('Not your post');
+    if (Number(post.authorId) !== authorId)
+      throw new ForbiddenException('Not your post');
 
     const isArticle = this.isArticlePostType(post.postType);
     const currentStatus = post.status?.toLowerCase();
 
     // Don't allow editing if article is pending admin review
     if (isArticle && currentStatus === 'pending') {
-      throw new ForbiddenException('Cannot edit article while it is pending admin review');
+      throw new ForbiddenException(
+        'Cannot edit article while it is pending admin review',
+      );
     }
 
     if (dto.slug && dto.slug !== post.slug) {
@@ -643,7 +747,9 @@ export class PostService {
       await this.syncPostTerms(id, dto.categorySlugs ?? [], dto.tagSlugs ?? []);
     }
 
-    const readTimeMinutes = dto.contentHtml ? this.calcReadTime(dto.contentHtml) : post.readTimeMinutes;
+    const readTimeMinutes = dto.contentHtml
+      ? this.calcReadTime(dto.contentHtml)
+      : post.readTimeMinutes;
     const now = new Date();
 
     const incomingStatus = dto.status?.toLowerCase();
@@ -654,7 +760,11 @@ export class PostService {
     if (isArticle && incomingStatus === 'published') {
       finalStatus = 'pending';
       publishedAtToPersist = null; // Clear published date until admin approves
-    } else if (!isArticle && incomingStatus === 'published' && currentStatus !== 'published') {
+    } else if (
+      !isArticle &&
+      incomingStatus === 'published' &&
+      currentStatus !== 'published'
+    ) {
       // For non-articles, allow direct publish
       publishedAtToPersist = now;
     }
@@ -668,13 +778,15 @@ export class PostService {
       thumbnailUrl: dto.thumbnailUrl ?? post.thumbnailUrl,
       status: finalStatus,
       enableComments: dto.enableComments ?? post.enableComments,
-      subscriptionPlan: dto.subscriptionPlan !== undefined
-        ? this.normalizeSubscriptionPlan(dto.subscriptionPlan)
-        : this.normalizeSubscriptionPlan(post.subscriptionPlan),
+      subscriptionPlan:
+        dto.subscriptionPlan !== undefined
+          ? this.normalizeSubscriptionPlan(dto.subscriptionPlan)
+          : this.normalizeSubscriptionPlan(post.subscriptionPlan),
       readTimeMinutes,
       publishedAt: publishedAtToPersist,
       pdfUrl: dto.pdfUrl !== undefined ? (dto.pdfUrl ?? null) : post.pdfUrl,
-      pdfLabel: dto.pdfLabel !== undefined ? (dto.pdfLabel ?? null) : post.pdfLabel,
+      pdfLabel:
+        dto.pdfLabel !== undefined ? (dto.pdfLabel ?? null) : post.pdfLabel,
     } as any);
 
     // Notify admins if article submitted for review
@@ -687,13 +799,19 @@ export class PostService {
 
   async deletePost(authorId: number, id: number): Promise<void> {
     const post = await this.getPostById(id);
-    if (Number(post.authorId) !== authorId) throw new ForbiddenException('Not your post');
+    if (Number(post.authorId) !== authorId)
+      throw new ForbiddenException('Not your post');
     await this.postRepo.remove(post);
   }
 
   // ── Admin Review Methods ──────────────────────────────────────────────────
 
-  async getAdminArticleReviewQueue(query: { page?: number; limit?: number; status?: string; search?: string }): Promise<{ data: Post[]; total: number }> {
+  async getAdminArticleReviewQueue(query: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    search?: string;
+  }): Promise<{ data: Post[]; total: number }> {
     const { page = 1, limit = 20, status, search } = query;
     const safePage = Math.max(1, Number(page) || 1);
     const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));
@@ -724,9 +842,7 @@ export class PostService {
       .filter(([, columnName]) => postColumns.has(columnName))
       .map(([property]) => `p.${property}`);
 
-    const qb = this.postRepo
-      .createQueryBuilder('p')
-      .leftJoin('p.author', 'a');
+    const qb = this.postRepo.createQueryBuilder('p').leftJoin('p.author', 'a');
 
     if (selectColumns.length > 0) {
       qb.select(selectColumns);
@@ -742,13 +858,17 @@ export class PostService {
 
     // Filter by status if provided
     if (hasStatus && status && status.toLowerCase() !== 'all') {
-      qb.andWhere('LOWER(p.status) = :status', { status: status.toLowerCase() });
+      qb.andWhere('LOWER(p.status) = :status', {
+        status: status.toLowerCase(),
+      });
     }
 
     if (search) {
       const searchValue = `%${search}%`;
       if (hasTitle && hasExcerpt) {
-        qb.andWhere('(p.title ILIKE :search OR p.excerpt ILIKE :search)', { search: searchValue });
+        qb.andWhere('(p.title ILIKE :search OR p.excerpt ILIKE :search)', {
+          search: searchValue,
+        });
       } else if (hasTitle) {
         qb.andWhere('p.title ILIKE :search', { search: searchValue });
       } else if (hasExcerpt) {
@@ -778,7 +898,7 @@ export class PostService {
 
   async approveArticleByAdmin(adminUserId: number, id: number): Promise<Post> {
     const post = await this.getPostById(id);
-    
+
     if (!this.isArticlePostType(post.postType)) {
       throw new NotFoundException(`Article #${id} not found`);
     }
@@ -816,15 +936,22 @@ export class PostService {
         featureFlagKey: 'EMAIL_FEATURE_RESOURCES_ENABLED',
       });
     } catch (error) {
-      this.logger.error('Failed to notify author about article approval', error?.stack ?? error);
+      this.logger.error(
+        'Failed to notify author about article approval',
+        error?.stack ?? error,
+      );
     }
 
     return this.getPostById(id);
   }
 
-  async rejectArticleByAdmin(adminUserId: number, id: number, reason?: string): Promise<Post> {
+  async rejectArticleByAdmin(
+    adminUserId: number,
+    id: number,
+    reason?: string,
+  ): Promise<Post> {
     const post = await this.getPostById(id);
-    
+
     if (!this.isArticlePostType(post.postType)) {
       throw new NotFoundException(`Article #${id} not found`);
     }
@@ -864,7 +991,10 @@ export class PostService {
         featureFlagKey: 'EMAIL_FEATURE_RESOURCES_ENABLED',
       });
     } catch (error) {
-      this.logger.error('Failed to notify author about article rejection', error?.stack ?? error);
+      this.logger.error(
+        'Failed to notify author about article rejection',
+        error?.stack ?? error,
+      );
     }
 
     return this.getPostById(id);
@@ -872,8 +1002,19 @@ export class PostService {
 
   // ── Public Reads ──────────────────────────────────────────────────────────
 
-  async getPublicPosts(query: PostQueryDto): Promise<{ data: Post[]; total: number }> {
-    const { page = 1, limit = 12, postType, search, tag, categoryId, sortBy, authorId } = query;
+  async getPublicPosts(
+    query: PostQueryDto,
+  ): Promise<{ data: Post[]; total: number }> {
+    const {
+      page = 1,
+      limit = 12,
+      postType,
+      search,
+      tag,
+      categoryId,
+      sortBy,
+      authorId,
+    } = query;
     const skip = (page - 1) * limit;
 
     const postColumns = await this.getPostColumns();
@@ -883,7 +1024,8 @@ export class PostService {
     const hasViewCount = postColumns.has('view_count');
     const selectColumns = this.buildPublicPostSelectColumns(postColumns);
 
-    const qb = this.postRepo.createQueryBuilder('p')
+    const qb = this.postRepo
+      .createQueryBuilder('p')
       .select(selectColumns.length > 0 ? selectColumns : ['p.id'])
       .leftJoinAndSelect('p.postTerms', 'pt')
       .leftJoinAndSelect('pt.term', 't')
@@ -927,34 +1069,51 @@ export class PostService {
     }
 
     if (postType) qb.andWhere('p.postType = :postType', { postType });
-    if (search) qb.andWhere('(p.title ILIKE :search OR p.excerpt ILIKE :search)', { search: `%${search}%` });
+    if (search)
+      qb.andWhere('(p.title ILIKE :search OR p.excerpt ILIKE :search)', {
+        search: `%${search}%`,
+      });
     if (tag) qb.andWhere('t.slug = :tag', { tag });
     if (categoryId) qb.andWhere('pt.termId = :categoryId', { categoryId });
     if (authorId) qb.andWhere('p.authorId = :authorId', { authorId });
 
     const [data, total] = await qb.getManyAndCount();
-    return { data: data.map((post) => this.stripPostBodyForListing(post)), total };
+    return {
+      data: data.map((post) => this.stripPostBodyForListing(post)),
+      total,
+    };
   }
 
   // ── Public Terms ────────────────────────────────────────────────────────
 
-  async getPublicTerms(postType?: string): Promise<{ id: number; name: string; slug: string; taxonomyCode: string }[]> {
+  async getPublicTerms(
+    postType?: string,
+  ): Promise<
+    { id: number; name: string; slug: string; taxonomyCode: string }[]
+  > {
     if (postType) {
       // Return only terms actually used on published posts of this type
-      const rows: { id: number; name: string; slug: string; taxonomyCode: string }[] =
-        await this.postTermRepo.query(
-          `SELECT DISTINCT t.id, t.name, t.slug, tx.code AS "taxonomyCode"
+      const rows: {
+        id: number;
+        name: string;
+        slug: string;
+        taxonomyCode: string;
+      }[] = await this.postTermRepo.query(
+        `SELECT DISTINCT t.id, t.name, t.slug, tx.code AS "taxonomyCode"
            FROM cp.post_terms pt
            JOIN cp.terms t ON t.id = pt.term_id
            JOIN cp.taxonomies tx ON tx.id = t.taxonomy_id
            JOIN cp.posts p ON p.id = pt.post_id
            WHERE LOWER(p.post_type) = LOWER($1)
            ORDER BY t.name`,
-          [postType],
-        );
+        [postType],
+      );
       return rows;
     }
-    const terms = await this.termRepo.find({ relations: ['taxonomy'], order: { name: 'ASC' } });
+    const terms = await this.termRepo.find({
+      relations: ['taxonomy'],
+      order: { name: 'ASC' },
+    });
     return terms.map((t) => ({
       id: t.id,
       name: t.name,
@@ -971,10 +1130,18 @@ export class PostService {
   private isBot(ua?: string): boolean {
     if (!ua) return false;
     const botPatterns = [
-      /bot/i, /spider/i, /crawl/i, /slurp/i, /lighthouse/i, /mediapartners/i,
-      /adsbot/i, /headless/i, /pingdom/i, /monitoring/i
+      /bot/i,
+      /spider/i,
+      /crawl/i,
+      /slurp/i,
+      /lighthouse/i,
+      /mediapartners/i,
+      /adsbot/i,
+      /headless/i,
+      /pingdom/i,
+      /monitoring/i,
     ];
-    return botPatterns.some(p => p.test(ua));
+    return botPatterns.some((p) => p.test(ua));
   }
 
   async incrementViewCount(postId: number, visitorIp?: string): Promise<void> {
@@ -996,7 +1163,10 @@ export class PostService {
 
   // ── Likes ─────────────────────────────────────────────────────────────────
 
-  async toggleLike(userId: number, postId: number): Promise<{ liked: boolean; likeCount: number }> {
+  async toggleLike(
+    userId: number,
+    postId: number,
+  ): Promise<{ liked: boolean; likeCount: number }> {
     const post = await this.postRepo.findOneOrFail({ where: { id: postId } });
     const existing = await this.likeRepo.findOne({ where: { userId, postId } });
 
@@ -1020,9 +1190,14 @@ export class PostService {
 
   // ── Comments ──────────────────────────────────────────────────────────────
 
-  async addComment(userId: number, postId: number, dto: CreateCommentDto): Promise<Comment> {
+  async addComment(
+    userId: number,
+    postId: number,
+    dto: CreateCommentDto,
+  ): Promise<Comment> {
     const post = await this.postRepo.findOneOrFail({ where: { id: postId } });
-    if (!post.enableComments) throw new ForbiddenException('Comments are disabled on this post');
+    if (!post.enableComments)
+      throw new ForbiddenException('Comments are disabled on this post');
 
     const comment = this.commentRepo.create({
       userId,
@@ -1030,11 +1205,14 @@ export class PostService {
       content: dto.content,
       parentId: dto.parentId ?? null,
     });
-    const saved = await this.commentRepo.save(comment) as Comment;
+    const saved = await this.commentRepo.save(comment);
     // keep commentCount in sync
     const count = await this.commentRepo.count({ where: { postId } });
     await this.postRepo.update(postId, { commentCount: count });
-    return this.commentRepo.findOne({ where: { id: saved.id }, relations: ['user'] }) as Promise<Comment>;
+    return this.commentRepo.findOne({
+      where: { id: saved.id },
+      relations: ['user'],
+    }) as Promise<Comment>;
   }
 
   async getComments(postId: number): Promise<Comment[]> {
@@ -1055,29 +1233,46 @@ export class PostService {
   }
 
   async deleteComment(userId: number, commentId: number): Promise<void> {
-    const comment = await this.commentRepo.findOne({ where: { id: commentId } });
+    const comment = await this.commentRepo.findOne({
+      where: { id: commentId },
+    });
     if (!comment) throw new NotFoundException('Comment not found');
-    if (comment.userId !== userId) throw new ForbiddenException('Not your comment');
+    if (comment.userId !== userId)
+      throw new ForbiddenException('Not your comment');
     await this.commentRepo.remove(comment);
   }
 
   // ── Followers ─────────────────────────────────────────────────────────────
 
-  async toggleFollow(followerId: number, followingId: number): Promise<{ following: boolean; followersCount: number }> {
-    if (followerId === followingId) throw new ForbiddenException('Cannot follow yourself');
-    const existing = await this.followerRepo.findOne({ where: { followerId, followingId } });
+  async toggleFollow(
+    followerId: number,
+    followingId: number,
+  ): Promise<{ following: boolean; followersCount: number }> {
+    if (followerId === followingId)
+      throw new ForbiddenException('Cannot follow yourself');
+    const existing = await this.followerRepo.findOne({
+      where: { followerId, followingId },
+    });
     if (existing) {
       await this.followerRepo.remove(existing);
-      const followersCount = await this.followerRepo.count({ where: { followingId } });
+      const followersCount = await this.followerRepo.count({
+        where: { followingId },
+      });
       return { following: false, followersCount };
     }
-    await this.followerRepo.save(this.followerRepo.create({ followerId, followingId }));
-    const followersCount = await this.followerRepo.count({ where: { followingId } });
+    await this.followerRepo.save(
+      this.followerRepo.create({ followerId, followingId }),
+    );
+    const followersCount = await this.followerRepo.count({
+      where: { followingId },
+    });
     return { following: true, followersCount };
   }
 
   async isFollowing(followerId: number, followingId: number): Promise<boolean> {
-    const f = await this.followerRepo.findOne({ where: { followerId, followingId } });
+    const f = await this.followerRepo.findOne({
+      where: { followerId, followingId },
+    });
     return !!f;
   }
 

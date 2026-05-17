@@ -1,5 +1,13 @@
 import {
-  Controller, Get, Post, Param, UseGuards, Req, HttpException, HttpStatus, ParseIntPipe,
+  Controller,
+  Get,
+  Post,
+  Param,
+  UseGuards,
+  Req,
+  HttpException,
+  HttpStatus,
+  ParseIntPipe,
 } from '@nestjs/common';
 import { ClerkAuthGuard } from '../../auth/guards/clerk-auth.guard';
 import { PostService } from '../services/post.service';
@@ -13,10 +21,17 @@ export class ResourcesAuthorController {
   ) {}
 
   @Get(':authorId')
-  async getPublicAuthorProfile(@Param('authorId', ParseIntPipe) authorId: number, @Req() req: any) {
+  async getPublicAuthorProfile(
+    @Param('authorId', ParseIntPipe) authorId: number,
+    @Req() req: any,
+  ) {
     try {
       const user = await this.usersService.findById(authorId);
-      if (!user) throw new HttpException({ success: false, message: 'Author not found' }, HttpStatus.NOT_FOUND);
+      if (!user)
+        throw new HttpException(
+          { success: false, message: 'Author not found' },
+          HttpStatus.NOT_FOUND,
+        );
 
       const [postsResult, followersCount, followingCount] = await Promise.all([
         this.postService.getPublicPosts({ authorId, limit: 50 }),
@@ -29,9 +44,12 @@ export class ResourcesAuthorController {
         const clerkId = req?.user?.sub;
         if (clerkId) {
           const viewer = await this.usersService.findByClerkId(clerkId);
-          if (viewer) following = await this.postService.isFollowing(viewer.id, authorId);
+          if (viewer)
+            following = await this.postService.isFollowing(viewer.id, authorId);
         }
-      } catch { /* optional auth */ }
+      } catch {
+        /* optional auth */
+      }
 
       return {
         success: true,
@@ -53,22 +71,35 @@ export class ResourcesAuthorController {
       };
     } catch (e) {
       if (e instanceof HttpException) throw e;
-      throw new HttpException({ success: false, message: e.message }, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 
   @Post(':authorId/follow')
   @UseGuards(ClerkAuthGuard)
-  async followAuthor(@Param('authorId', ParseIntPipe) authorId: number, @Req() req: any) {
+  async followAuthor(
+    @Param('authorId', ParseIntPipe) authorId: number,
+    @Req() req: any,
+  ) {
     try {
       const clerkId = req.user?.sub;
       const user = await this.usersService.findByClerkId(clerkId);
-      if (!user) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
+      if (!user)
+        throw new HttpException(
+          { success: false, message: 'User not found' },
+          HttpStatus.NOT_FOUND,
+        );
       const result = await this.postService.toggleFollow(user.id, authorId);
       return { success: true, data: result };
     } catch (e) {
       if (e instanceof HttpException) throw e;
-      throw new HttpException({ success: false, message: e.message }, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 }

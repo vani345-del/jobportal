@@ -58,12 +58,7 @@ import { EmailModule } from '../email/email.module';
     AnalyticsController,
     ResourcesAuthorController,
   ],
-  providers: [
-    PostService,
-    RankingService,
-    InterviewService,
-    AnalyticsService,
-  ],
+  providers: [PostService, RankingService, InterviewService, AnalyticsService],
   exports: [PostService, RankingService, InterviewService, AnalyticsService],
 })
 export class ResourcesModule {}

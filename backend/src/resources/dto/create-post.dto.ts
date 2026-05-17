@@ -1,6 +1,13 @@
 import {
-  IsString, IsOptional, IsIn, IsBoolean, IsInt, IsUrl,
-  IsArray, MaxLength, IsObject,
+  IsString,
+  IsOptional,
+  IsIn,
+  IsBoolean,
+  IsInt,
+  IsUrl,
+  IsArray,
+  MaxLength,
+  IsObject,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 

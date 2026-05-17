@@ -28,7 +28,7 @@ export class ConsultantApplicationService {
     @InjectRepository(ConsultantProfile)
     private consultantProfileRepo: Repository<ConsultantProfile>,
     private dataSource: DataSource,
-  ) { }
+  ) {}
 
   async submitApplication(userId: number, dto: CreateConsultantApplicationDto) {
     // Check if user already has a pending application

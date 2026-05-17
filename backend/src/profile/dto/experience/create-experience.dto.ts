@@ -1,4 +1,12 @@
-import { IsString, IsOptional, IsNumber, IsBoolean, IsArray, IsDateString, IsInt } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsNumber,
+  IsBoolean,
+  IsArray,
+  IsDateString,
+  IsInt,
+} from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 
 export class CreateExperienceDto {

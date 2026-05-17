@@ -37,7 +37,9 @@ export class SendGridWebhookService {
     }
 
     if (!signatureHeader || !timestampHeader) {
-      throw new UnauthorizedException('Missing SendGrid webhook signature headers');
+      throw new UnauthorizedException(
+        'Missing SendGrid webhook signature headers',
+      );
     }
 
     const verifier = createVerify('sha256');
@@ -59,7 +61,9 @@ export class SendGridWebhookService {
   processEventsAsync(payload: unknown): void {
     setImmediate(() => {
       this.processEvents(payload).catch((error) => {
-        this.logger.error(`Failed processing SendGrid webhook events: ${error?.message || error}`);
+        this.logger.error(
+          `Failed processing SendGrid webhook events: ${error?.message || error}`,
+        );
       });
     });
   }
@@ -70,11 +74,15 @@ export class SendGridWebhookService {
     for (const eventRaw of events) {
       const event = (eventRaw || {}) as SendGridWebhookEvent;
       const eventName = String(event.event || '').toLowerCase();
-      const recipientEmail = String(event.email || '').trim().toLowerCase();
+      const recipientEmail = String(event.email || '')
+        .trim()
+        .toLowerCase();
       const customArgs = this.extractCustomArgs(event);
       const customTag = String(customArgs.custom_tag || '');
       const userId = customArgs.user_id ? Number(customArgs.user_id) : null;
-      const entityId = customArgs.entity_id ? String(customArgs.entity_id) : null;
+      const entityId = customArgs.entity_id
+        ? String(customArgs.entity_id)
+        : null;
       const webhookMessageId = String(event.sg_message_id || '');
 
       this.logger.log(
@@ -105,8 +113,10 @@ export class SendGridWebhookService {
     }
   }
 
-  private extractCustomArgs(event: SendGridWebhookEvent): Record<string, string> {
-    const args = (event.custom_args || {}) as Record<string, unknown>;
+  private extractCustomArgs(
+    event: SendGridWebhookEvent,
+  ): Record<string, string> {
+    const args = event.custom_args || {};
 
     return {
       user_id: args.user_id ? String(args.user_id) : '',

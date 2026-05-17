@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { JobApplication } from './entities/job-application.entity';
@@ -15,21 +19,30 @@ export class JobApplicationsService {
     private careerJobRepo: Repository<CareerJob>,
   ) {}
 
-  async create(jobId: number, createDto: CreateJobApplicationDto): Promise<JobApplication> {
+  async create(
+    jobId: number,
+    createDto: CreateJobApplicationDto,
+  ): Promise<JobApplication> {
     // Verify job exists and is active
     const job = await this.careerJobRepo.findOne({ where: { id: jobId } });
-    
+
     if (!job) {
       throw new NotFoundException(`Job with ID ${jobId} not found`);
     }
-    
+
     if (!job.is_active) {
       throw new BadRequestException('This job posting is no longer active');
     }
 
     // Validate at least one of resume or cover letter is provided
-    if (!createDto.resumeUrl && !createDto.coverLetterUrl && !createDto.coverLetterText) {
-      throw new BadRequestException('Please provide either a resume or cover letter');
+    if (
+      !createDto.resumeUrl &&
+      !createDto.coverLetterUrl &&
+      !createDto.coverLetterText
+    ) {
+      throw new BadRequestException(
+        'Please provide either a resume or cover letter',
+      );
     }
 
     const application = this.jobApplicationRepo.create({
@@ -41,7 +54,10 @@ export class JobApplicationsService {
     return await this.jobApplicationRepo.save(application);
   }
 
-  async findAllByJob(jobId: number, status?: string): Promise<JobApplication[]> {
+  async findAllByJob(
+    jobId: number,
+    status?: string,
+  ): Promise<JobApplication[]> {
     const query = this.jobApplicationRepo
       .createQueryBuilder('application')
       .leftJoinAndSelect('application.job', 'job')
@@ -79,7 +95,7 @@ export class JobApplicationsService {
   async getApplicationStats(jobId: number): Promise<ApplicationStatsDto> {
     // Verify job exists
     const job = await this.careerJobRepo.findOne({ where: { id: jobId } });
-    
+
     if (!job) {
       throw new NotFoundException(`Job with ID ${jobId} not found`);
     }
@@ -88,7 +104,8 @@ export class JobApplicationsService {
 
     const statusCounts = {
       pending: applications.filter((app) => app.status === 'pending').length,
-      shortlisted: applications.filter((app) => app.status === 'shortlisted').length,
+      shortlisted: applications.filter((app) => app.status === 'shortlisted')
+        .length,
       rejected: applications.filter((app) => app.status === 'rejected').length,
     };
 

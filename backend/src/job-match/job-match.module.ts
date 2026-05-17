@@ -17,16 +17,16 @@ import { NotificationModule } from '../notifications/notification.module';
 import { EmailModule } from '../email/email.module';
 
 @Module({
-    imports: [
-        TypeOrmModule.forFeature([JobMatchResult, Resume, Job, AgentAssignment]),
-        ConfigModule,
-        UsersModule,
-        SubscriptionsModule,
-        NotificationModule,
-        EmailModule,
-    ],
-    controllers: [JobMatchController],
-    providers: [JobMatchService, JobMatchAiService],
-    exports: [JobMatchService],
+  imports: [
+    TypeOrmModule.forFeature([JobMatchResult, Resume, Job, AgentAssignment]),
+    ConfigModule,
+    UsersModule,
+    SubscriptionsModule,
+    NotificationModule,
+    EmailModule,
+  ],
+  controllers: [JobMatchController],
+  providers: [JobMatchService, JobMatchAiService],
+  exports: [JobMatchService],
 })
-export class JobMatchModule { }
+export class JobMatchModule {}

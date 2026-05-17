@@ -75,13 +75,17 @@ export class SendGridSuppressionService {
     // Check cache
     const cached = this.cache.get(campaignId);
     if (cached && cached.expiresAt > Date.now()) {
-      this.logger.debug(`Returning cached suppression data for campaign ${campaignId}`);
+      this.logger.debug(
+        `Returning cached suppression data for campaign ${campaignId}`,
+      );
       return cached.data;
     }
 
     const apiKey = await this.getApiKey();
     if (!apiKey) {
-      this.logger.warn('SENDGRID_API_KEY not configured — cannot query suppression lists');
+      this.logger.warn(
+        'SENDGRID_API_KEY not configured — cannot query suppression lists',
+      );
       return [];
     }
 
@@ -94,9 +98,24 @@ export class SendGridSuppressionService {
 
     // Fetch bounces, blocks, and spam reports in parallel
     const [bounces, blocks, spamReports] = await Promise.allSettled([
-      this.fetchSuppressions(apiKey, '/v3/suppression/bounces', startUnix, endUnix),
-      this.fetchSuppressions(apiKey, '/v3/suppression/blocks', startUnix, endUnix),
-      this.fetchSuppressions(apiKey, '/v3/suppression/spam_reports', startUnix, endUnix),
+      this.fetchSuppressions(
+        apiKey,
+        '/v3/suppression/bounces',
+        startUnix,
+        endUnix,
+      ),
+      this.fetchSuppressions(
+        apiKey,
+        '/v3/suppression/blocks',
+        startUnix,
+        endUnix,
+      ),
+      this.fetchSuppressions(
+        apiKey,
+        '/v3/suppression/spam_reports',
+        startUnix,
+        endUnix,
+      ),
     ]);
 
     if (bounces.status === 'fulfilled') {
@@ -120,7 +139,9 @@ export class SendGridSuppressionService {
         results.push(this.mapToDto(entry, 'spam'));
       }
     } else {
-      this.logger.warn(`Failed to fetch spam reports: ${spamReports.reason?.message}`);
+      this.logger.warn(
+        `Failed to fetch spam reports: ${spamReports.reason?.message}`,
+      );
     }
 
     // Deduplicate by email (keep first occurrence)
@@ -236,9 +257,12 @@ export class SendGridSuppressionService {
    */
   private getDefaultReason(type: 'bounce' | 'block' | 'spam'): string {
     switch (type) {
-      case 'bounce': return 'Email bounced';
-      case 'block': return 'Email blocked by recipient server';
-      case 'spam': return 'Recipient marked email as spam';
+      case 'bounce':
+        return 'Email bounced';
+      case 'block':
+        return 'Email blocked by recipient server';
+      case 'spam':
+        return 'Recipient marked email as spam';
     }
   }
 

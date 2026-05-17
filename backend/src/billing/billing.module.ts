@@ -7,8 +7,12 @@ import { UsersModule } from '../users/users.module';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([UserSubscription]), UsersModule, SubscriptionsModule],
+  imports: [
+    TypeOrmModule.forFeature([UserSubscription]),
+    UsersModule,
+    SubscriptionsModule,
+  ],
   controllers: [BillingController],
   providers: [BillingService],
 })
-export class BillingModule { }
+export class BillingModule {}

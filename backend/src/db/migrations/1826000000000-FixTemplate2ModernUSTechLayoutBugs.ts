@@ -221,29 +221,31 @@ const NEW_HTML = `<!DOCTYPE html>
 </html>`;
 
 export class FixTemplate2ModernUSTechLayoutBugs1826000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('Template 2 (Modern US Tech): fixing layout bugs — section spacing, header flex, item margins, colors...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      'Template 2 (Modern US Tech): fixing layout bugs — section spacing, header flex, item margins, colors...',
+    );
 
-        const result = await queryRunner.query(
-            `SELECT id FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
-        );
+    const result = await queryRunner.query(
+      `SELECT id FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('Template "Modern US Tech" not found, skipping');
-            return;
-        }
-
-        const templateId = result[0].id;
-
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [NEW_HTML, templateId],
-        );
-
-        console.log(`Template 2 (id=${templateId}): layout bugs fixed`);
+    if (!result || result.length === 0) {
+      console.log('Template "Modern US Tech" not found, skipping');
+      return;
     }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('No down migration for template 2 layout bug fix');
-    }
+    const templateId = result[0].id;
+
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [NEW_HTML, templateId],
+    );
+
+    console.log(`Template 2 (id=${templateId}): layout bugs fixed`);
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log('No down migration for template 2 layout bug fix');
+  }
 }

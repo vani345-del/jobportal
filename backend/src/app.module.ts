@@ -18,8 +18,14 @@ if (result.error) {
   console.error('[ENV DEBUG] Error loading .env:', result.error);
 } else {
   console.log('[ENV DEBUG] .env loaded successfully');
-  console.log('[ENV DEBUG] OPENAI_API_KEY exists:', !!process.env.OPENAI_API_KEY);
-  console.log('[ENV DEBUG] OPENAI_API_KEY length:', process.env.OPENAI_API_KEY?.length || 0);
+  console.log(
+    '[ENV DEBUG] OPENAI_API_KEY exists:',
+    !!process.env.OPENAI_API_KEY,
+  );
+  console.log(
+    '[ENV DEBUG] OPENAI_API_KEY length:',
+    process.env.OPENAI_API_KEY?.length || 0,
+  );
 }
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -61,7 +67,8 @@ const isJobQueueEnabled =
   process.env.ENABLE_SCHEDULER === 'true' &&
   process.env.JOB_FETCH_ENABLED === 'true';
 const isEmailQueueEnabled = process.env.EMAIL_QUEUE_ENABLED === 'true';
-const isReminderQueueEnabled = process.env.CONSULTATION_REMINDERS_ENABLED === 'true';
+const isReminderQueueEnabled =
+  process.env.CONSULTATION_REMINDERS_ENABLED === 'true';
 // Enable Bull only when at least one queue-backed feature is explicitly enabled.
 const isBullEnabled =
   isJobQueueEnabled || isEmailQueueEnabled || isReminderQueueEnabled;
@@ -73,18 +80,20 @@ const isBullEnabled =
     }),
     EventEmitterModule.forRoot({ wildcard: false, global: true }),
     TypeOrmModule.forRoot(connectionSource.options),
-    ThrottlerModule.forRoot([{
-      ttl: 60000, // 1 minute
-      limit: 1000, // 1000 requests per minute
-    }]),
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60000, // 1 minute
+        limit: 1000, // 1000 requests per minute
+      },
+    ]),
     ...(isBullEnabled
       ? [
-        BullModule.forRootAsync({
-          imports: [ConfigModule],
-          inject: [ConfigService],
-          useFactory: getBullConfig,
-        }),
-      ]
+          BullModule.forRootAsync({
+            imports: [ConfigModule],
+            inject: [ConfigService],
+            useFactory: getBullConfig,
+          }),
+        ]
       : []),
     UsersModule,
     AuthModule,
@@ -115,4 +124,4 @@ const isBullEnabled =
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule { }
+export class AppModule {}

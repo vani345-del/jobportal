@@ -17,10 +17,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
-import {
-  Campaign,
-  CampaignStatus,
-} from '../entities';
+import { Campaign, CampaignStatus } from '../entities';
 import { CampaignMetrics, DashboardMetrics } from '../interfaces';
 import { CAMPAIGN_QUEUE_NAME } from '../constants/campaign.constants';
 
@@ -99,7 +96,9 @@ export class CampaignMetricsService {
    *
    * @requirements 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7
    */
-  async updateMetricsFromWebhook(event: SendGridWebhookEvent): Promise<boolean> {
+  async updateMetricsFromWebhook(
+    event: SendGridWebhookEvent,
+  ): Promise<boolean> {
     try {
       // Extract campaign ID from custom args
       const campaignId = this.extractCampaignId(event);
@@ -186,7 +185,10 @@ export class CampaignMetricsService {
    * Uses Redis SETNX via the Bull queue client when available,
    * falls back to an in-memory Set.
    */
-  private async handleOpenEvent(campaignId: number, email: string): Promise<void> {
+  private async handleOpenEvent(
+    campaignId: number,
+    email: string,
+  ): Promise<void> {
     const dedupKey = `campaign:${campaignId}:opens:${email}`;
     const isNew = await this.deduplicate(dedupKey);
     if (!isNew) {
@@ -203,7 +205,10 @@ export class CampaignMetricsService {
   /**
    * Handle click event - increment clicked_count with deduplication
    */
-  private async handleClickEvent(campaignId: number, email: string): Promise<void> {
+  private async handleClickEvent(
+    campaignId: number,
+    email: string,
+  ): Promise<void> {
     const dedupKey = `campaign:${campaignId}:clicks:${email}`;
     const isNew = await this.deduplicate(dedupKey);
     if (!isNew) {
@@ -258,9 +263,7 @@ export class CampaignMetricsService {
         : 0;
 
     const failureRate =
-      sentCount > 0
-        ? Math.round((failedCount / sentCount) * 10000) / 100
-        : 0;
+      sentCount > 0 ? Math.round((failedCount / sentCount) * 10000) / 100 : 0;
 
     const openRate =
       deliveredCount > 0
@@ -462,7 +465,12 @@ export class CampaignMetricsService {
    */
   private async incrementCampaignCount(
     campaignId: number,
-    field: 'sent_count' | 'delivered_count' | 'failed_count' | 'opened_count' | 'clicked_count',
+    field:
+      | 'sent_count'
+      | 'delivered_count'
+      | 'failed_count'
+      | 'opened_count'
+      | 'clicked_count',
   ): Promise<void> {
     await this.campaignRepo
       .createQueryBuilder()

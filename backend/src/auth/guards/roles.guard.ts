@@ -42,10 +42,11 @@ export class RolesGuard implements CanActivate {
     );
 
     if (roleName === 'consultant' && consultantRoleRequired) {
-      const consultantAccountEnabled = await this.usersService.isConsultantAccountEnabled(
-        user.id,
-        user.role?.name,
-      );
+      const consultantAccountEnabled =
+        await this.usersService.isConsultantAccountEnabled(
+          user.id,
+          user.role?.name,
+        );
 
       if (!consultantAccountEnabled) {
         throw new ForbiddenException(

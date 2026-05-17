@@ -7,18 +7,8 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, ILike } from 'typeorm';
-import {
-  Degree,
-  FieldOfStudy,
-  Industry,
-  JobRole,
-  Skill,
-} from '../entities';
-import {
-  ListQueryDto,
-  CreateMasterDataDto,
-  UpdateMasterDataDto,
-} from '../dto';
+import { Degree, FieldOfStudy, Industry, JobRole, Skill } from '../entities';
+import { ListQueryDto, CreateMasterDataDto, UpdateMasterDataDto } from '../dto';
 import {
   PaginatedResponse,
   MasterDataDto,
@@ -29,7 +19,12 @@ import {
 /**
  * Table name type for type safety
  */
-export type TableName = 'degrees' | 'fields-of-study' | 'industries' | 'job-roles' | 'skills';
+export type TableName =
+  | 'degrees'
+  | 'fields-of-study'
+  | 'industries'
+  | 'job-roles'
+  | 'skills';
 
 /**
  * MasterDataService
@@ -58,7 +53,7 @@ export class MasterDataService {
     @InjectRepository(Skill)
     private readonly skillRepo: Repository<Skill>,
     private readonly dataSource: DataSource,
-  ) { }
+  ) {}
 
   // ============================================================================
   // Repository Selection Helper
@@ -393,9 +388,7 @@ export class MasterDataService {
     // Delete record
     await repository.delete(id);
 
-    this.logger.log(
-      `${table} record ${id} deleted by admin ${adminUserId}`,
-    );
+    this.logger.log(`${table} record ${id} deleted by admin ${adminUserId}`);
   }
 
   /**

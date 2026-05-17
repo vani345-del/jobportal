@@ -195,27 +195,33 @@ const NEW_HTML = `<!DOCTYPE html>
 </html>`.trim();
 
 export class FixTemplate2BorderSpacingAndTypography1829000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('Template 2 (Modern US Tech): thicker borders, section spacing, h2 font fix, "at" separator, double bullet gap...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      'Template 2 (Modern US Tech): thicker borders, section spacing, h2 font fix, "at" separator, double bullet gap...',
+    );
 
-        const result = await queryRunner.query(
-            `SELECT id FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
-        );
+    const result = await queryRunner.query(
+      `SELECT id FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.warn('Template "Modern US Tech" (type_id=1) not found — skipping.');
-            return;
-        }
-
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
-            [NEW_HTML],
-        );
-
-        console.log('Template 2 updated successfully.');
+    if (!result || result.length === 0) {
+      console.warn(
+        'Template "Modern US Tech" (type_id=1) not found — skipping.',
+      );
+      return;
     }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('FixTemplate2BorderSpacingAndTypography: down() — no rollback, manual restore required.');
-    }
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
+      [NEW_HTML],
+    );
+
+    console.log('Template 2 updated successfully.');
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      'FixTemplate2BorderSpacingAndTypography: down() — no rollback, manual restore required.',
+    );
+  }
 }

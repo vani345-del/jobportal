@@ -27,7 +27,9 @@ export class EmailDeliveryService {
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
-  async processTemplatedEmail(payload: TemplatedEmailDeliveryPayload): Promise<void> {
+  async processTemplatedEmail(
+    payload: TemplatedEmailDeliveryPayload,
+  ): Promise<void> {
     const recipientEmail = this.normalizeEmail(payload.recipientEmail);
     if (!recipientEmail) {
       this.markFailure(payload, 'Invalid recipient email address', null, false);
@@ -51,13 +53,24 @@ export class EmailDeliveryService {
 
     const normalizedSender = this.normalizeEmail(senderEmail);
     if (!normalizedSender) {
-      this.markFailure(payload, 'Missing or invalid SENDGRID_SENDER_EMAIL', null, false);
+      this.markFailure(
+        payload,
+        'Missing or invalid SENDGRID_SENDER_EMAIL',
+        null,
+        false,
+      );
       return;
     }
 
     const variables = payload.variables || {};
-    const subject = this.emailRendererService.renderSubject(template.subject, variables);
-    const renderedHtml = this.emailRendererService.renderTemplate(template.html, variables);
+    const subject = this.emailRendererService.renderSubject(
+      template.subject,
+      variables,
+    );
+    const renderedHtml = this.emailRendererService.renderTemplate(
+      template.html,
+      variables,
+    );
 
     try {
       await this.ensureApiKeyConfigured();
@@ -100,26 +113,39 @@ export class EmailDeliveryService {
       // Debug: log full SendGrid error details
       const sgBody = error?.response?.body || error?.response?.data || null;
       if (sgBody) {
-        this.logger.error(
-          `SendGrid error details: ${JSON.stringify(sgBody)}`,
-        );
+        this.logger.error(`SendGrid error details: ${JSON.stringify(sgBody)}`);
       }
-      this.markFailure(payload, error?.message || 'SendGrid delivery failure', error, shouldRetry);
+      this.markFailure(
+        payload,
+        error?.message || 'SendGrid delivery failure',
+        error,
+        shouldRetry,
+      );
       if (shouldRetry) {
         throw error;
       }
     }
   }
 
-  async queryActivityByRecipient(recipientEmail: string, limit = 50): Promise<unknown> {
+  async queryActivityByRecipient(
+    recipientEmail: string,
+    limit = 50,
+  ): Promise<unknown> {
     return this.queryActivity({ recipientEmail, limit });
   }
 
-  async queryActivityByCustomTag(customTag: string, limit = 50): Promise<unknown> {
+  async queryActivityByCustomTag(
+    customTag: string,
+    limit = 50,
+  ): Promise<unknown> {
     return this.queryActivity({ customTag, limit });
   }
 
-  async queryActivityByDateRange(fromDate: Date, toDate: Date, limit = 50): Promise<unknown> {
+  async queryActivityByDateRange(
+    fromDate: Date,
+    toDate: Date,
+    limit = 50,
+  ): Promise<unknown> {
     return this.queryActivity({ fromDate, toDate, limit });
   }
 
@@ -128,16 +154,24 @@ export class EmailDeliveryService {
 
     const queryParts: string[] = [];
     if (filters.recipientEmail) {
-      queryParts.push(`to_email=\"${this.normalizeEmail(filters.recipientEmail) || ''}\"`);
+      queryParts.push(
+        `to_email=\"${this.normalizeEmail(filters.recipientEmail) || ''}\"`,
+      );
     }
     if (filters.customTag) {
-      queryParts.push(`custom_args.custom_tag=\"${String(filters.customTag).trim()}\"`);
+      queryParts.push(
+        `custom_args.custom_tag=\"${String(filters.customTag).trim()}\"`,
+      );
     }
     if (filters.fromDate) {
-      queryParts.push(`last_event_time>=TIMESTAMP \"${filters.fromDate.toISOString()}\"`);
+      queryParts.push(
+        `last_event_time>=TIMESTAMP \"${filters.fromDate.toISOString()}\"`,
+      );
     }
     if (filters.toDate) {
-      queryParts.push(`last_event_time<=TIMESTAMP \"${filters.toDate.toISOString()}\"`);
+      queryParts.push(
+        `last_event_time<=TIMESTAMP \"${filters.toDate.toISOString()}\"`,
+      );
     }
 
     const request = {
@@ -149,7 +183,9 @@ export class EmailDeliveryService {
       },
     };
 
-    const [response, body] = await (sendgridMail as any).client.request(request);
+    const [response, body] = await (sendgridMail as any).client.request(
+      request,
+    );
 
     return {
       statusCode: response?.statusCode || null,
@@ -158,8 +194,11 @@ export class EmailDeliveryService {
   }
 
   private async ensureApiKeyConfigured(): Promise<void> {
-    const apiKey = await this.emailConfigService.getValue(EMAIL_CONFIG_KEYS.apiKey, null);
-    
+    const apiKey = await this.emailConfigService.getValue(
+      EMAIL_CONFIG_KEYS.apiKey,
+      null,
+    );
+
     // Debug: log key info (first 10 chars only for security)
     const keyPreview = apiKey ? `${apiKey.substring(0, 10)}...` : 'NULL';
     const keyLength = apiKey ? apiKey.length : 0;
@@ -179,7 +218,9 @@ export class EmailDeliveryService {
   }
 
   private normalizeEmail(email: string | null | undefined): string | null {
-    const normalized = String(email || '').trim().toLowerCase();
+    const normalized = String(email || '')
+      .trim()
+      .toLowerCase();
     if (!normalized) {
       return null;
     }
@@ -191,7 +232,9 @@ export class EmailDeliveryService {
     return normalized;
   }
 
-  private extractMessageId(headers: Record<string, any> | undefined): string | null {
+  private extractMessageId(
+    headers: Record<string, any> | undefined,
+  ): string | null {
     if (!headers) return null;
 
     const headerValue =

@@ -1,6 +1,6 @@
 /**
  * Consultation Reminders Module
- * 
+ *
  * Provides scheduled email and in-app notifications for consultation bookings,
  * including multi-stage reminders, consultation start notifications, daily
  * consultant summaries, and subscription plan expiry reminders.
@@ -38,17 +38,18 @@ import { ConsultationEventListener } from './listeners/consultation-event.listen
 import { EmailModule } from '../email/email.module';
 import { NotificationModule } from '../notifications/notification.module';
 
-const isReminderQueueEnabled = process.env.CONSULTATION_REMINDERS_ENABLED === 'true';
+const isReminderQueueEnabled =
+  process.env.CONSULTATION_REMINDERS_ENABLED === 'true';
 
 @Module({
   imports: [
     // Schedule module for cron jobs
     ScheduleModule.forRoot(),
-    
+
     // Email and notification modules
     EmailModule,
     NotificationModule,
-    
+
     // TypeORM entities
     TypeOrmModule.forFeature([
       User,
@@ -58,7 +59,7 @@ const isReminderQueueEnabled = process.env.CONSULTATION_REMINDERS_ENABLED === 't
       UserSubscription,
       MasterConsultationService,
     ]),
-    
+
     ...(isReminderQueueEnabled
       ? [
           BullModule.registerQueue({
@@ -74,15 +75,12 @@ const isReminderQueueEnabled = process.env.CONSULTATION_REMINDERS_ENABLED === 't
     ReminderSchedulerService,
     ReminderRecoveryService,
     ReminderCronService,
-    
+
     ...(isReminderQueueEnabled ? [ReminderQueueProcessor] : []),
-    
+
     // Event listeners
     ConsultationEventListener,
   ],
-  exports: [
-    ReminderSchedulerService,
-    ReminderTimeZoneService,
-  ],
+  exports: [ReminderSchedulerService, ReminderTimeZoneService],
 })
 export class ConsultationReminderModule {}

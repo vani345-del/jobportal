@@ -37,4 +37,3 @@ export class CreateConsultantServiceDto {
   @IsNumber()
   commision_percentage: number;
 }
-

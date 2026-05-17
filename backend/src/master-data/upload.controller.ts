@@ -103,7 +103,7 @@ const multerOptions = {
 export class UploadController {
   private readonly logger = new Logger(UploadController.name);
 
-  constructor(private readonly uploadService: UploadService) { }
+  constructor(private readonly uploadService: UploadService) {}
 
   // ============================================================================
   // Upload Endpoints
@@ -132,7 +132,9 @@ export class UploadController {
     try {
       this.validateTableName(table);
 
-      const csvContent = this.uploadService.generateTemplate(table as TableName);
+      const csvContent = this.uploadService.generateTemplate(
+        table as TableName,
+      );
 
       // Set headers for CSV download
       response.setHeader('Content-Type', 'text/csv');
@@ -143,7 +145,10 @@ export class UploadController {
 
       response.send(csvContent);
     } catch (error) {
-      this.logger.error(`Error generating template: ${error.message}`, error.stack);
+      this.logger.error(
+        `Error generating template: ${error.message}`,
+        error.stack,
+      );
       throw this.handleError(error);
     }
   }
@@ -153,14 +158,14 @@ export class UploadController {
    *
    * POST /admin/master/:table/upload/validate
    *
-  * Performs server-side validation on uploaded file:
-  * 1. Resolves parent names to IDs for child tables
-  * 2. Detects duplicate names within the upload (errors)
-  * 3. Detects name duplicates in the database (errors)
-  * 4. Auto-generates slugs for empty slug fields
-  * 5. Validates slug uniqueness against database (errors on duplicates)
-  * 6. Stores validated data in session cache with 10-minute TTL
-  * 7. Returns validation result with errors, warnings, preview, and session token
+   * Performs server-side validation on uploaded file:
+   * 1. Resolves parent names to IDs for child tables
+   * 2. Detects duplicate names within the upload (errors)
+   * 3. Detects name duplicates in the database (errors)
+   * 4. Auto-generates slugs for empty slug fields
+   * 5. Validates slug uniqueness against database (errors on duplicates)
+   * 6. Stores validated data in session cache with 10-minute TTL
+   * 7. Returns validation result with errors, warnings, preview, and session token
    *
    * @param table - Table name
    * @param file - Uploaded CSV or XLSX file
@@ -198,7 +203,9 @@ export class UploadController {
         const sampleRows = rows.slice(0, 5);
         sampleRows.forEach((row, idx) => {
           const slugInfo = row.slug
-            ? `slug="${row.slug}" (chars: ${Array.from(row.slug).map(c => c.charCodeAt(0)).join(',')})`
+            ? `slug="${row.slug}" (chars: ${Array.from(row.slug)
+                .map((c) => c.charCodeAt(0))
+                .join(',')})`
             : 'slug=<empty>';
           this.logger.debug(
             `Row ${idx + 1}: name="${row.name}" ${slugInfo} category="${row.category || ''}"`,
@@ -296,7 +303,9 @@ export class UploadController {
       this.logger.log(`Confirming insert for session: ${dto.sessionToken}`);
 
       // Retrieve validated data from session
-      const validatedRows = await this.uploadService.getSession(dto.sessionToken);
+      const validatedRows = await this.uploadService.getSession(
+        dto.sessionToken,
+      );
 
       if (!validatedRows) {
         throw new GoneException({
@@ -333,7 +342,10 @@ export class UploadController {
         message,
       };
     } catch (error) {
-      this.logger.error(`Error confirming insert: ${error.message}`, error.stack);
+      this.logger.error(
+        `Error confirming insert: ${error.message}`,
+        error.stack,
+      );
       throw this.handleError(error);
     }
   }
@@ -475,7 +487,10 @@ export class UploadController {
   private async parseFile(file: Multer.File): Promise<ParsedRow[]> {
     const Papa = require('papaparse');
 
-    if (file.mimetype === 'text/csv' || file.mimetype === 'application/vnd.ms-excel') {
+    if (
+      file.mimetype === 'text/csv' ||
+      file.mimetype === 'application/vnd.ms-excel'
+    ) {
       // Parse CSV
       const csvContent = file.buffer.toString('utf-8');
       const parseResult = Papa.parse(csvContent, {

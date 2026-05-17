@@ -63,16 +63,27 @@ export class AnalyticsService {
     try {
       const posts = await this.postRepo.find({ where: { authorId } });
 
-      const totalViews = posts.reduce((s, p) => s + Number(p.viewCount ?? 0), 0);
-      const totalLikes = await this.dataSource.query(
-        `SELECT COUNT(*) AS cnt FROM cp.likes WHERE post_id = ANY($1)`,
-        [posts.map((p) => p.id)]
-      ).then((r: any[]) => parseInt(r[0]?.cnt ?? '0', 10)).catch(() => 0);
-      const totalComments = posts.reduce((s, p) => s + Number(p.commentCount ?? 0), 0);
-      const followersCount = await this.dataSource.query(
-        `SELECT COUNT(*)::int AS cnt FROM cp.followers WHERE following_id = $1`,
-        [authorId],
-      ).then((r: any[]) => parseInt(r[0]?.cnt ?? '0', 10)).catch(() => 0);
+      const totalViews = posts.reduce(
+        (s, p) => s + Number(p.viewCount ?? 0),
+        0,
+      );
+      const totalLikes = await this.dataSource
+        .query(`SELECT COUNT(*) AS cnt FROM cp.likes WHERE post_id = ANY($1)`, [
+          posts.map((p) => p.id),
+        ])
+        .then((r: any[]) => parseInt(r[0]?.cnt ?? '0', 10))
+        .catch(() => 0);
+      const totalComments = posts.reduce(
+        (s, p) => s + Number(p.commentCount ?? 0),
+        0,
+      );
+      const followersCount = await this.dataSource
+        .query(
+          `SELECT COUNT(*)::int AS cnt FROM cp.followers WHERE following_id = $1`,
+          [authorId],
+        )
+        .then((r: any[]) => parseInt(r[0]?.cnt ?? '0', 10))
+        .catch(() => 0);
 
       return {
         totalPosts: posts.length,
@@ -106,36 +117,50 @@ export class AnalyticsService {
   async getAuthorPostViewStats(
     authorId: number,
     days?: number,
-  ): Promise<{
-    id: number;
-    title: string;
-    postType: string;
-    viewCount: number;
-    slug: string;
-    status: string;
-    createdOn: Date;
-    updatedOn: Date;
-    publishedAt: Date | null;
-  }[]> {
+  ): Promise<
+    {
+      id: number;
+      title: string;
+      postType: string;
+      viewCount: number;
+      slug: string;
+      status: string;
+      createdOn: Date;
+      updatedOn: Date;
+      publishedAt: Date | null;
+    }[]
+  > {
     try {
       const posts = await this.postRepo.find({
         where: { authorId },
-        select: ['id', 'title', 'postType', 'viewCount', 'slug', 'status', 'createdOn', 'updatedOn', 'publishedAt'],
+        select: [
+          'id',
+          'title',
+          'postType',
+          'viewCount',
+          'slug',
+          'status',
+          'createdOn',
+          'updatedOn',
+          'publishedAt',
+        ],
         order: { viewCount: 'DESC' },
       });
 
       const normalizedDays = Number(days);
-      const sinceEpoch = Number.isFinite(normalizedDays) && normalizedDays > 0
-        ? Date.now() - normalizedDays * 24 * 60 * 60 * 1000
-        : null;
+      const sinceEpoch =
+        Number.isFinite(normalizedDays) && normalizedDays > 0
+          ? Date.now() - normalizedDays * 24 * 60 * 60 * 1000
+          : null;
 
-      const filteredPosts = sinceEpoch === null
-        ? posts
-        : posts.filter((p) => {
-            const referenceDate = p.publishedAt ?? p.updatedOn ?? p.createdOn;
-            if (!referenceDate) return false;
-            return new Date(referenceDate).getTime() >= sinceEpoch;
-          });
+      const filteredPosts =
+        sinceEpoch === null
+          ? posts
+          : posts.filter((p) => {
+              const referenceDate = p.publishedAt ?? p.updatedOn ?? p.createdOn;
+              if (!referenceDate) return false;
+              return new Date(referenceDate).getTime() >= sinceEpoch;
+            });
 
       return filteredPosts.map((p) => ({
         id: p.id,
@@ -176,11 +201,20 @@ export class AnalyticsService {
       };
     } catch (error) {
       this.logger.error('Error fetching student hub metrics', error);
-      return { activeStudents: 0, totalApplications: 0, totalInterviews: 0, offersReceived: 0, activeInterviews: 0 };
+      return {
+        activeStudents: 0,
+        totalApplications: 0,
+        totalInterviews: 0,
+        offersReceived: 0,
+        activeInterviews: 0,
+      };
     }
   }
 
-  async getStudentPages(page = 1, limit = 10): Promise<{ data: StudentEntry[]; total: number }> {
+  async getStudentPages(
+    page = 1,
+    limit = 10,
+  ): Promise<{ data: StudentEntry[]; total: number }> {
     const skip = (page - 1) * limit;
     try {
       const totalResult = await this.dataSource.query(
@@ -225,7 +259,10 @@ export class AnalyticsService {
     }
   }
 
-  async getApplicationHistory(page = 1, limit = 10): Promise<{ data: ApplicationHistoryEntry[]; total: number }> {
+  async getApplicationHistory(
+    page = 1,
+    limit = 10,
+  ): Promise<{ data: ApplicationHistoryEntry[]; total: number }> {
     const skip = (page - 1) * limit;
     try {
       const totalResult = await this.dataSource.query(
@@ -258,7 +295,8 @@ export class AnalyticsService {
       );
 
       const data: ApplicationHistoryEntry[] = rows.map((r: any) => {
-        let status: 'applied' | 'interviewed' | 'offered' | 'rejected' = 'applied';
+        let status: 'applied' | 'interviewed' | 'offered' | 'rejected' =
+          'applied';
         if (r.rejected) status = 'rejected';
         else if (r.offered) status = 'offered';
         else if (r.interviewed) status = 'interviewed';

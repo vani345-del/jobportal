@@ -7,11 +7,11 @@ import {
 
 /**
  * Skill entity
- * 
+ *
  * Represents professional skills (JavaScript, Project Management, etc.)
  * Includes optional category for grouping (Programming Language, Soft Skill, etc.)
  * Used as master data for user profiles and job postings
- * 
+ *
  * Note: Skills table does NOT have a description column
  */
 @Entity({ name: 'skills', schema: 'md' })

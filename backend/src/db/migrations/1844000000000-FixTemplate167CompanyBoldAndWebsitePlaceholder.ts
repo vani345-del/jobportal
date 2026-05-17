@@ -17,94 +17,100 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 //     globe icon, matching the treatment of the other contact fields.
 
 export class FixTemplate167CompanyBoldAndWebsitePlaceholder1844000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('Template 167: company name bold + website placeholder...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log('Template 167: company name bold + website placeholder...');
 
-        const result = await queryRunner.query(
-            `SELECT id, html_code FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
-        );
+    const result = await queryRunner.query(
+      `SELECT id, html_code FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('Template "Full Stack Portfolio" not found, skipping');
-            return;
-        }
+    if (!result || result.length === 0) {
+      console.log('Template "Full Stack Portfolio" not found, skipping');
+      return;
+    }
 
-        const { id: templateId } = result[0];
-        let html: string = result[0].html_code;
+    const { id: templateId } = result[0];
+    let html: string = result[0].html_code;
 
-        // ── 1. Company name: normal !important → bold !important ─────────────
-        html = html.replace(
-            `    .experience-header .company {
+    // ── 1. Company name: normal !important → bold !important ─────────────
+    html = html.replace(
+      `    .experience-header .company {
       display: inline !important;
       font-weight: normal !important;
       font-size: 10.5pt !important;
       color: #000 !important;
     }`,
-            `    .experience-header .company {
+      `    .experience-header .company {
       display: inline !important;
       font-weight: bold !important;
       font-size: 10.5pt !important;
       color: #000 !important;
     }`,
-        );
+    );
 
-        // ── 2. Add {{website}} to header-contact ─────────────────────────────
-        html = html.replace(
-            `<span class="ci">{{email}}</span><span class="ci">{{phone}}</span><span class="ci">{{linkedin}}</span><span class="ci">{{github}}</span>`,
-            `<span class="ci">{{email}}</span><span class="ci">{{phone}}</span><span class="ci">{{linkedin}}</span><span class="ci">{{github}}</span><span class="ci">{{website}}</span>`,
-        );
+    // ── 2. Add {{website}} to header-contact ─────────────────────────────
+    html = html.replace(
+      `<span class="ci">{{email}}</span><span class="ci">{{phone}}</span><span class="ci">{{linkedin}}</span><span class="ci">{{github}}</span>`,
+      `<span class="ci">{{email}}</span><span class="ci">{{phone}}</span><span class="ci">{{linkedin}}</span><span class="ci">{{github}}</span><span class="ci">{{website}}</span>`,
+    );
 
-        if (!html.includes('font-weight: bold !important;')) {
-            console.log('WARNING: company font-weight bold replacement may not have applied');
-        }
-        if (!html.includes('<span class="ci">{{website}}</span>')) {
-            console.log('WARNING: website placeholder may not have been added');
-        }
-
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [html, templateId],
-        );
-
-        console.log(`Template 167 (id=${templateId}): company bold + website placeholder applied`);
+    if (!html.includes('font-weight: bold !important;')) {
+      console.log(
+        'WARNING: company font-weight bold replacement may not have applied',
+      );
+    }
+    if (!html.includes('<span class="ci">{{website}}</span>')) {
+      console.log('WARNING: website placeholder may not have been added');
     }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        const result = await queryRunner.query(
-            `SELECT id, html_code FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
-        );
-        if (!result || result.length === 0) return;
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [html, templateId],
+    );
 
-        const { id: templateId } = result[0];
-        let html: string = result[0].html_code;
+    console.log(
+      `Template 167 (id=${templateId}): company bold + website placeholder applied`,
+    );
+  }
 
-        // Revert company bold → normal
-        html = html.replace(
-            `    .experience-header .company {
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    const result = await queryRunner.query(
+      `SELECT id, html_code FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
+    );
+    if (!result || result.length === 0) return;
+
+    const { id: templateId } = result[0];
+    let html: string = result[0].html_code;
+
+    // Revert company bold → normal
+    html = html.replace(
+      `    .experience-header .company {
       display: inline !important;
       font-weight: bold !important;
       font-size: 10.5pt !important;
       color: #000 !important;
     }`,
-            `    .experience-header .company {
+      `    .experience-header .company {
       display: inline !important;
       font-weight: normal !important;
       font-size: 10.5pt !important;
       color: #000 !important;
     }`,
-        );
+    );
 
-        // Remove {{website}} span
-        html = html.replace(
-            `<span class="ci">{{email}}</span><span class="ci">{{phone}}</span><span class="ci">{{linkedin}}</span><span class="ci">{{github}}</span><span class="ci">{{website}}</span>`,
-            `<span class="ci">{{email}}</span><span class="ci">{{phone}}</span><span class="ci">{{linkedin}}</span><span class="ci">{{github}}</span>`,
-        );
+    // Remove {{website}} span
+    html = html.replace(
+      `<span class="ci">{{email}}</span><span class="ci">{{phone}}</span><span class="ci">{{linkedin}}</span><span class="ci">{{github}}</span><span class="ci">{{website}}</span>`,
+      `<span class="ci">{{email}}</span><span class="ci">{{phone}}</span><span class="ci">{{linkedin}}</span><span class="ci">{{github}}</span>`,
+    );
 
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [html, templateId],
-        );
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [html, templateId],
+    );
 
-        console.log(`Template 167 (id=${templateId}): reverted company normal + removed website placeholder`);
-    }
+    console.log(
+      `Template 167 (id=${templateId}): reverted company normal + removed website placeholder`,
+    );
+  }
 }

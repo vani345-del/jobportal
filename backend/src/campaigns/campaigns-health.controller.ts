@@ -7,12 +7,7 @@
  * @requirements 17.4
  */
 
-import {
-  Controller,
-  Get,
-  Logger,
-  Optional,
-} from '@nestjs/common';
+import { Controller, Get, Logger, Optional } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
 import { InjectRepository } from '@nestjs/typeorm';

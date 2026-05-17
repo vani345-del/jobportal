@@ -66,7 +66,12 @@ import { SelfMarketingRequest } from '../self-marketing/entities/self-marketing-
 import { AgentProfile } from '../self-marketing/entities/agent-profile.entity';
 import { AgentAssignment } from '../self-marketing/entities/agent-assignment.entity';
 import { ReferralRequest } from '../referrals/entities/referral-request.entity';
-import { Campaign, CampaignRecipient, CampaignFailedDelivery, CampaignAuditLog } from '../campaigns/entities';
+import {
+  Campaign,
+  CampaignRecipient,
+  CampaignFailedDelivery,
+  CampaignAuditLog,
+} from '../campaigns/entities';
 import { CareerJob } from '../careers/entities/career-job.entity';
 import { JobApplication } from '../careers/entities/job-application.entity';
 

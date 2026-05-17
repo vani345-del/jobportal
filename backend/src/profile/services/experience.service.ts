@@ -14,7 +14,7 @@ export class ExperienceService {
     private experiencesRepository: Repository<Experience>,
     @InjectRepository(Skill)
     private skillsRepository: Repository<Skill>,
-  ) { }
+  ) {}
 
   async create(
     resumeId: number,

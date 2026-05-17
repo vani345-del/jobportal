@@ -224,31 +224,37 @@ const NEW_HTML = `<!DOCTYPE html>
 </html>`;
 
 export class FixTemplate167CompactMorganStanleyStyle1840000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('Template 167 (Full Stack Portfolio): compact Morgan Stanley-style typography...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      'Template 167 (Full Stack Portfolio): compact Morgan Stanley-style typography...',
+    );
 
-        const result = await queryRunner.query(
-            `SELECT id FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
-        );
+    const result = await queryRunner.query(
+      `SELECT id FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('Template "Full Stack Portfolio" not found, skipping');
-            return;
-        }
-
-        const { id: templateId } = result[0];
-
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [NEW_HTML, templateId],
-        );
-
-        console.log(`Template 167 (id=${templateId}): compact style applied (10.5pt body, 16px/28px padding, tighter spacing)`);
+    if (!result || result.length === 0) {
+      console.log('Template "Full Stack Portfolio" not found, skipping');
+      return;
     }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('Migration 1840 down: restoring template 167 to pre-compact state');
-        // Restore to migration 1832 state by re-running that migration's logic
-        // (not implemented here — re-run migration 1832 manually if needed)
-    }
+    const { id: templateId } = result[0];
+
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [NEW_HTML, templateId],
+    );
+
+    console.log(
+      `Template 167 (id=${templateId}): compact style applied (10.5pt body, 16px/28px padding, tighter spacing)`,
+    );
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      'Migration 1840 down: restoring template 167 to pre-compact state',
+    );
+    // Restore to migration 1832 state by re-running that migration's logic
+    // (not implemented here — re-run migration 1832 manually if needed)
+  }
 }

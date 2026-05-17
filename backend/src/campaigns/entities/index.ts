@@ -1,6 +1,6 @@
 /**
  * Campaign Entities Barrel Export
- * 
+ *
  * Exports all campaign-related entities and enums for easy importing.
  */
 
@@ -26,7 +26,4 @@ export {
 } from './campaign-failed-delivery.entity';
 
 // Campaign audit log entity and enums
-export {
-  CampaignAuditLog,
-  AuditAction,
-} from './campaign-audit-log.entity';
+export { CampaignAuditLog, AuditAction } from './campaign-audit-log.entity';

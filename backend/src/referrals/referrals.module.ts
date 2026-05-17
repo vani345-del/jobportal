@@ -21,6 +21,6 @@ import { EmailModule } from '../email/email.module';
   ],
   controllers: [ReferralsController, ReferralsAdminController],
   providers: [ReferralsService, CommissionService],
-  exports: [ReferralsService, CommissionService]
+  exports: [ReferralsService, CommissionService],
 })
-export class ReferralsModule { }
+export class ReferralsModule {}

@@ -30,7 +30,9 @@ export class EmailRendererService {
   }
 
   renderSubject(content: string, variables: Record<string, unknown>): string {
-    const rendered = this.renderTemplate(content || '', variables).replace(/\s+/g, ' ').trim();
+    const rendered = this.renderTemplate(content || '', variables)
+      .replace(/\s+/g, ' ')
+      .trim();
     return rendered.slice(0, 255);
   }
 
@@ -39,7 +41,11 @@ export class EmailRendererService {
     let current: unknown = source;
 
     for (const part of parts) {
-      if (!current || typeof current !== 'object' || !(part in (current as Record<string, unknown>))) {
+      if (
+        !current ||
+        typeof current !== 'object' ||
+        !(part in (current as Record<string, unknown>))
+      ) {
         return null;
       }
 

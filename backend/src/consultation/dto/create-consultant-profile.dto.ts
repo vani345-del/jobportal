@@ -13,4 +13,3 @@ export class CreateConsultantProfileDto {
   @IsBoolean()
   journey_through_resume?: boolean;
 }
-

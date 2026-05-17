@@ -1,11 +1,4 @@
-import {
-  IsOptional,
-  IsInt,
-  Min,
-  Max,
-  IsEnum,
-  IsString,
-} from 'class-validator';
+import { IsOptional, IsInt, Min, Max, IsEnum, IsString } from 'class-validator';
 import { Type } from 'class-transformer';
 import { CampaignStatus } from '../entities';
 
@@ -34,7 +27,8 @@ export class ListCampaignsQueryDto {
 
   @IsOptional()
   @IsEnum(CampaignStatus, {
-    message: 'Status must be one of: draft, scheduled, in_progress, paused, completed, failed, cancelled',
+    message:
+      'Status must be one of: draft, scheduled, in_progress, paused, completed, failed, cancelled',
   })
   status?: CampaignStatus;
 

@@ -28,7 +28,7 @@ export enum AuditAction {
 
 /**
  * CampaignAuditLog entity
- * 
+ *
  * Records all actions taken on campaigns for accountability
  * and debugging purposes.
  */
@@ -89,7 +89,7 @@ export class CampaignAuditLog {
   static createForCreation(
     campaignId: number,
     adminUserId: number,
-    details?: Record<string, unknown>
+    details?: Record<string, unknown>,
   ): Partial<CampaignAuditLog> {
     return {
       campaign_id: campaignId,
@@ -110,7 +110,7 @@ export class CampaignAuditLog {
     action: AuditAction,
     previousStatus: CampaignStatus | null,
     newStatus: CampaignStatus,
-    details?: Record<string, unknown>
+    details?: Record<string, unknown>,
   ): Partial<CampaignAuditLog> {
     return {
       campaign_id: campaignId,
@@ -129,7 +129,7 @@ export class CampaignAuditLog {
     campaignId: number,
     adminUserId: number,
     changedFields: string[],
-    details?: Record<string, unknown>
+    details?: Record<string, unknown>,
   ): Partial<CampaignAuditLog> {
     return {
       campaign_id: campaignId,
@@ -154,7 +154,7 @@ export class CampaignAuditLog {
     previousStatus: CampaignStatus | null,
     newStatus: CampaignStatus,
     reason: string,
-    details?: Record<string, unknown>
+    details?: Record<string, unknown>,
   ): Partial<CampaignAuditLog> {
     return {
       campaign_id: campaignId,

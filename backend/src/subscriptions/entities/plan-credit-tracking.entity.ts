@@ -13,10 +13,10 @@ import { UserSubscription } from '../../users/entities/user-subscription.entity'
 
 /**
  * Plan Credit Tracking Entity
- * 
+ *
  * Tracks every credit/limit usage from active subscriptions.
  * Provides complete audit trail of subscription benefit consumption.
- * 
+ *
  * Credit Types:
  * - resume_download: User downloaded a resume
  * - resume_build: User created a new resume
@@ -75,4 +75,3 @@ export class PlanCreditTracking {
   @Column({ type: 'bigint', nullable: true })
   updated_by: number | null;
 }
-

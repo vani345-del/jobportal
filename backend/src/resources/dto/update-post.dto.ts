@@ -1,6 +1,12 @@
 import {
-  IsString, IsOptional, IsIn, IsBoolean, IsInt, IsArray,
-  MaxLength, IsObject,
+  IsString,
+  IsOptional,
+  IsIn,
+  IsBoolean,
+  IsInt,
+  IsArray,
+  MaxLength,
+  IsObject,
 } from 'class-validator';
 
 export class UpdatePostDto {

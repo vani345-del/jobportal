@@ -1,4 +1,12 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
 import { ConsultantProfile } from './consultant-profile.entity';
 import { ServiceCategory } from './service-category.entity';
 import { ConsultationService } from './consultation-service.entity';
@@ -24,7 +32,10 @@ export class ConsultantService {
   @Column({ type: 'bigint' })
   category_id: number;
 
-  @ManyToOne(() => ConsultationService, (service) => service.consultant_services)
+  @ManyToOne(
+    () => ConsultationService,
+    (service) => service.consultant_services,
+  )
   @JoinColumn({ name: 'service_id' })
   service: ConsultationService;
 
@@ -67,4 +78,3 @@ export class ConsultantService {
   @UpdateDateColumn()
   updated_on: Date;
 }
-

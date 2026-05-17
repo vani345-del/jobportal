@@ -83,7 +83,9 @@ export class AdminController {
   private normalizeCommissionType(
     value: unknown,
   ): ConsultantCommissionType | null {
-    const normalized = String(value || '').trim().toLowerCase();
+    const normalized = String(value || '')
+      .trim()
+      .toLowerCase();
     if (normalized === 'service') {
       return 'service';
     }
@@ -133,7 +135,11 @@ export class AdminController {
     );
 
     const columns = new Set(
-      rows.map((row) => String(row?.column_name || '').trim().toLowerCase()),
+      rows.map((row) =>
+        String(row?.column_name || '')
+          .trim()
+          .toLowerCase(),
+      ),
     );
 
     this.consultantProfileCommissionColumnsReady =
@@ -146,7 +152,8 @@ export class AdminController {
   private async assertConsultantProfileCommissionColumns(
     executor: SqlExecutor,
   ): Promise<void> {
-    const hasColumns = await this.hasConsultantProfileCommissionColumns(executor);
+    const hasColumns =
+      await this.hasConsultantProfileCommissionColumns(executor);
     if (!hasColumns) {
       throw new BadRequestException(
         'Consultant commission configuration columns are missing. Run the latest backend migrations.',
@@ -172,7 +179,11 @@ export class AdminController {
 
     this.consultantCommissionHistoryColumnsCache = new Set(
       rows
-        .map((row) => String(row?.column_name || '').trim().toLowerCase())
+        .map((row) =>
+          String(row?.column_name || '')
+            .trim()
+            .toLowerCase(),
+        )
         .filter(Boolean),
     );
 
@@ -202,7 +213,9 @@ export class AdminController {
     return `"${identifier}"`;
   }
 
-  private resolveHistoryColumns(columns: Set<string>): CommissionHistoryColumns {
+  private resolveHistoryColumns(
+    columns: Set<string>,
+  ): CommissionHistoryColumns {
     return {
       historyId: this.pickHistoryColumn(columns, ['id']),
       consultantId: this.pickHistoryColumn(columns, [
@@ -270,9 +283,13 @@ export class AdminController {
     executor: SqlExecutor,
     request: any,
   ): Promise<number> {
-    const clerkUserId = String(request?.user?.sub || request?.user?.id || '').trim();
+    const clerkUserId = String(
+      request?.user?.sub || request?.user?.id || '',
+    ).trim();
     if (!clerkUserId) {
-      throw new BadRequestException('Unable to identify authenticated admin user.');
+      throw new BadRequestException(
+        'Unable to identify authenticated admin user.',
+      );
     }
 
     const rows = await executor.query(
@@ -281,7 +298,9 @@ export class AdminController {
     );
 
     if (!rows.length) {
-      throw new NotFoundException('Authenticated admin user was not found in cp.users.');
+      throw new NotFoundException(
+        'Authenticated admin user was not found in cp.users.',
+      );
     }
 
     return Number(rows[0].id);
@@ -480,9 +499,13 @@ export class AdminController {
           const start = new Date(row.current_company_start_date);
           if (!isNaN(start.getTime())) {
             const diffMs = Date.now() - start.getTime();
-            experienceYears = Math.floor(diffMs / (1000 * 60 * 60 * 24 * 365.25));
+            experienceYears = Math.floor(
+              diffMs / (1000 * 60 * 60 * 24 * 365.25),
+            );
           }
-        } catch { /* ignore */ }
+        } catch {
+          /* ignore */
+        }
       }
 
       const locationDisplay =
@@ -501,7 +524,12 @@ export class AdminController {
         visa_status: row.visa_status || null,
         referral_count: Number(row.referral_count || 0),
         experience_years: experienceYears,
-        status: row.is_active === false ? 'Inactive' : (row.onboarding_completed ? 'Active' : 'Pending'),
+        status:
+          row.is_active === false
+            ? 'Inactive'
+            : row.onboarding_completed
+              ? 'Active'
+              : 'Pending',
         is_active: row.is_active !== false,
         created_at: row.created_at,
       };
@@ -523,7 +551,8 @@ export class AdminController {
   async getUserStats(@Query('tab') tab = 'all') {
     if (tab === 'consultation') {
       // Consultation-specific stats
-      const rows = await this.dataSource.query(`
+      const rows = await this.dataSource.query(
+        `
         SELECT
           (SELECT COUNT(*)::int FROM cp.users u JOIN md.roles r ON r.id = u.role_id WHERE r.name = 'consultant') AS active_consultants,
           (SELECT COALESCE(SUM(t.payment_amount), 0)::float FROM cp.transactions t WHERE t.service_type = 'consultation') AS total_revenue,
@@ -537,24 +566,41 @@ export class AdminController {
             SELECT COUNT(*)::int FROM cp.user_consultations
             WHERE created_on >= date_trunc('month', NOW())
           ) AS sessions_this_month
-      `, [ConsultationStatus.COMPLETED]);
+      `,
+        [ConsultationStatus.COMPLETED],
+      );
       const s = rows[0] || {};
       const sessLast = Number(s.sessions_last_month || 1);
       const sessThis = Number(s.sessions_this_month || 0);
-      const sessionTrend = sessLast > 0
-        ? `+ ${((sessThis - sessLast) / sessLast * 100).toFixed(1)}%`
-        : null;
+      const sessionTrend =
+        sessLast > 0
+          ? `+ ${(((sessThis - sessLast) / sessLast) * 100).toFixed(1)}%`
+          : null;
 
       return [
-        { title: 'Total Revenue', value: `$${Number(s.total_revenue || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, trend: null },
-        { title: 'Completed Sessions', value: String(Number(s.completed_sessions || 0)), trend: sessionTrend },
-        { title: 'Active Consultants', value: String(Number(s.active_consultants || 0)), trend: null },
+        {
+          title: 'Total Revenue',
+          value: `$${Number(s.total_revenue || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          trend: null,
+        },
+        {
+          title: 'Completed Sessions',
+          value: String(Number(s.completed_sessions || 0)),
+          trend: sessionTrend,
+        },
+        {
+          title: 'Active Consultants',
+          value: String(Number(s.active_consultants || 0)),
+          trend: null,
+        },
         { title: 'Client Satisfaction', value: '94.8%', trend: null },
       ];
     }
 
     // Default: All Users tab stats — pulled from cp.jobs tracking table
-    const jobRows = await this.dataSource.query(`
+    const jobRows = await this.dataSource
+      .query(
+        `
       SELECT
         COUNT(*) FILTER (WHERE applied = true)::int     AS total_applied,
         COUNT(*) FILTER (WHERE interviewed = true)::int AS interviewed,
@@ -570,7 +616,9 @@ export class AdminController {
             AND applied_date >= date_trunc('month', NOW())
         )::int AS applied_this_month
       FROM cp.jobs
-    `).catch(() => [{}]);
+    `,
+      )
+      .catch(() => [{}]);
 
     const jb = jobRows[0] || {};
     const appliedThis = Number(jb.applied_this_month || 0);
@@ -581,10 +629,27 @@ export class AdminController {
     }
 
     return [
-      { title: 'Job Applied', value: String(Number(jb.total_applied || 0)), trend: appliedTrend },
-      { title: 'Interviewed', value: String(Number(jb.interviewed || 0)), trend: null },
-      { title: 'Offer Made', value: String(Number(jb.offer_made || 0)), trend: null },
-      { title: 'Rejected People', value: String(Number(jb.rejected || 0)), trend: null, isNegative: true },
+      {
+        title: 'Job Applied',
+        value: String(Number(jb.total_applied || 0)),
+        trend: appliedTrend,
+      },
+      {
+        title: 'Interviewed',
+        value: String(Number(jb.interviewed || 0)),
+        trend: null,
+      },
+      {
+        title: 'Offer Made',
+        value: String(Number(jb.offer_made || 0)),
+        trend: null,
+      },
+      {
+        title: 'Rejected People',
+        value: String(Number(jb.rejected || 0)),
+        trend: null,
+        isNegative: true,
+      },
     ];
   }
 
@@ -594,7 +659,10 @@ export class AdminController {
     // 1. Find or create the 'agent' role
     let agentRole = await this.roleRepo.findOne({ where: { name: 'agent' } });
     if (!agentRole) {
-      agentRole = this.roleRepo.create({ name: 'agent', description: 'CareerPanda agent — assists job seekers' });
+      agentRole = this.roleRepo.create({
+        name: 'agent',
+        description: 'CareerPanda agent — assists job seekers',
+      });
       agentRole = await this.roleRepo.save(agentRole);
     }
 
@@ -625,11 +693,19 @@ export class AdminController {
     @Param('id', ParseIntPipe) userId: number,
     @Body('role') roleName: string,
   ) {
-    const ALLOWED_ROLES = ['author', 'recruiter', 'consultant', 'agent', 'job seeker'];
+    const ALLOWED_ROLES = [
+      'author',
+      'recruiter',
+      'consultant',
+      'agent',
+      'job seeker',
+    ];
     const normalized = (roleName || '').trim().toLowerCase();
 
     if (!ALLOWED_ROLES.includes(normalized)) {
-      throw new BadRequestException(`Role "${roleName}" is not assignable. Allowed: ${ALLOWED_ROLES.join(', ')}`);
+      throw new BadRequestException(
+        `Role "${roleName}" is not assignable. Allowed: ${ALLOWED_ROLES.join(', ')}`,
+      );
     }
 
     // "job seeker" is the default role — always use role_id = 1 to avoid creating duplicates
@@ -641,13 +717,18 @@ export class AdminController {
         role = await this.roleRepo.findOne({ where: { name: 'job seeker' } });
       }
       if (!role) {
-        throw new BadRequestException('Default "job seeker" role (id=1) not found in database');
+        throw new BadRequestException(
+          'Default "job seeker" role (id=1) not found in database',
+        );
       }
     } else {
       // Find or create the role
       role = await this.roleRepo.findOne({ where: { name: normalized } });
       if (!role) {
-        role = this.roleRepo.create({ name: normalized, description: `${normalized} role` });
+        role = this.roleRepo.create({
+          name: normalized,
+          description: `${normalized} role`,
+        });
         role = await this.roleRepo.save(role);
       }
     }
@@ -659,7 +740,9 @@ export class AdminController {
           WHERE table_schema = 'cp' AND table_name = 'users'
             AND column_name IN ('is_consultant', 'is_agent')`,
       );
-      const hasIsConsultant = flagCols.some((r) => r.column_name === 'is_consultant');
+      const hasIsConsultant = flagCols.some(
+        (r) => r.column_name === 'is_consultant',
+      );
       const hasIsAgent = flagCols.some((r) => r.column_name === 'is_agent');
 
       // Build the SET clause dynamically so we only touch columns that exist
@@ -670,15 +753,15 @@ export class AdminController {
       const params: any[] = [role.id];
 
       if (hasIsAgent) {
-        params.push(normalized === 'agent');          // $2
+        params.push(normalized === 'agent'); // $2
         setClauses.push(`is_agent = $${params.length}`);
       }
       if (hasIsConsultant) {
-        params.push(normalized === 'consultant');     // $3 or $2
+        params.push(normalized === 'consultant'); // $3 or $2
         setClauses.push(`is_consultant = $${params.length}`);
       }
 
-      params.push(userId);                            // last param = WHERE id
+      params.push(userId); // last param = WHERE id
       const updated = await manager.query<{ id: number }[]>(
         `UPDATE cp.users SET ${setClauses.join(', ')} WHERE id = $${params.length} RETURNING id`,
         params,
@@ -742,7 +825,11 @@ export class AdminController {
       }
     });
 
-    return { success: true, message: `User role updated to ${normalized}`, role: normalized };
+    return {
+      success: true,
+      message: `User role updated to ${normalized}`,
+      role: normalized,
+    };
   }
 
   @Patch('users/:id/toggle-status')
@@ -756,7 +843,9 @@ export class AdminController {
     }
 
     // Prevent deactivating admin/super admin users
-    const userRows = await this.dataSource.query<{ id: number; role_name: string }[]>(
+    const userRows = await this.dataSource.query<
+      { id: number; role_name: string }[]
+    >(
       `SELECT u.id, r.name AS role_name FROM cp.users u LEFT JOIN md.roles r ON r.id = u.role_id WHERE u.id = $1`,
       [userId],
     );
@@ -1013,7 +1102,9 @@ export class AdminController {
       body?.consultantProfileCommissionPercentage !== null &&
       String(body?.consultantProfileCommissionPercentage).trim() !== '';
 
-    const parsedCommissionType = this.normalizeCommissionType(body?.commissionType);
+    const parsedCommissionType = this.normalizeCommissionType(
+      body?.commissionType,
+    );
     if (body?.commissionType !== undefined && !parsedCommissionType) {
       throw new BadRequestException(
         'commissionType must be either service or consultant_profile.',
@@ -1102,10 +1193,9 @@ export class AdminController {
         previousCommissionType =
           this.normalizeCommissionType(existing.commission_type) || 'service';
 
-        previousCustomCommissionPercentage =
-          this.normalizeCommissionPercentage(
-            existing.consultant_profile_commission_percentage,
-          );
+        previousCustomCommissionPercentage = this.normalizeCommissionPercentage(
+          existing.consultant_profile_commission_percentage,
+        );
 
         updatedRows = await manager.query(
           `
@@ -1117,11 +1207,7 @@ export class AdminController {
           WHERE id = $1
           RETURNING id, consultant_id, commission_type, consultant_profile_commission_percentage
           `,
-          [
-            profileId,
-            commissionType,
-            consultantProfileCommissionPercentage,
-          ],
+          [profileId, commissionType, consultantProfileCommissionPercentage],
         );
       } else {
         updatedRows = await manager.query(
@@ -1141,11 +1227,7 @@ export class AdminController {
           VALUES ($1, NULL, NULL, FALSE, TRUE, 0, $2, $3, NOW(), NOW())
           RETURNING id, consultant_id, commission_type, consultant_profile_commission_percentage
           `,
-          [
-            id,
-            commissionType,
-            consultantProfileCommissionPercentage,
-          ],
+          [id, commissionType, consultantProfileCommissionPercentage],
         );
 
         profileId = Number(updatedRows[0].id);
@@ -1153,7 +1235,8 @@ export class AdminController {
 
       const updated = updatedRows[0];
       const nextCommissionType =
-        this.normalizeCommissionType(updated?.commission_type) || commissionType;
+        this.normalizeCommissionType(updated?.commission_type) ||
+        commissionType;
 
       // Prefer the validated input value over the RETURNING result to compute the
       // commission amounts. If RETURNING is unexpectedly empty/null, falling back to
@@ -1170,7 +1253,8 @@ export class AdminController {
         );
       // Prefer the DB-returned value for the response; fall back to the input value.
       const nextCustomCommissionPercentage =
-        nextCustomCommissionPercentageFromDb ?? nextResolvedCommissionPercentage;
+        nextCustomCommissionPercentageFromDb ??
+        nextResolvedCommissionPercentage;
 
       const serviceCommissionPercentage =
         await this.resolveServiceCommissionForProfile(manager, profileId);
@@ -1187,11 +1271,12 @@ export class AdminController {
           ? (consultantProfileCommissionPercentage ?? 20)
           : serviceCommissionPercentage;
 
-      const previousEffectiveCommissionPercentage = this.resolveEffectiveCommission(
-        previousCommissionType,
-        previousCustomCommissionPercentage,
-        serviceCommissionPercentage,
-      );
+      const previousEffectiveCommissionPercentage =
+        this.resolveEffectiveCommission(
+          previousCommissionType,
+          previousCustomCommissionPercentage,
+          serviceCommissionPercentage,
+        );
       const nextEffectiveCommissionPercentage = this.resolveEffectiveCommission(
         nextCommissionType,
         nextCustomCommissionPercentage,
@@ -1310,9 +1395,10 @@ export class AdminController {
       const newCommissionType =
         this.normalizeCommissionType(row?.new_commission_type) || 'service';
 
-      const changedByName = `${row?.changed_by_first_name || ''} ${row?.changed_by_last_name || ''
-        }`
-        .trim() || String(row?.changed_by_email || 'Admin');
+      const changedByName =
+        `${row?.changed_by_first_name || ''} ${
+          row?.changed_by_last_name || ''
+        }`.trim() || String(row?.changed_by_email || 'Admin');
 
       return {
         id: String(row?.history_id || `${index + 1}`),
@@ -1454,9 +1540,7 @@ export class AdminController {
 
   @Post('consultation-services')
   @Roles('admin', 'super admin')
-  async createConsultationService(
-    @Body() dto: CreateConsultationServiceDto,
-  ) {
+  async createConsultationService(@Body() dto: CreateConsultationServiceDto) {
     const categoryRows = await this.dataSource.query(
       `SELECT id FROM md.service_categories WHERE id = $1 LIMIT 1`,
       [dto.category_id],
@@ -1559,7 +1643,9 @@ export class AdminController {
       default_price: Number(row.default_price || 0),
       default_duration_minutes: Number(row.default_duration_minutes || 0),
       default_buffer_time: Number(row.default_buffer_time || 0),
-      default_commision_percentage: Number(row.default_commision_percentage || 0),
+      default_commision_percentage: Number(
+        row.default_commision_percentage || 0,
+      ),
       is_popular: Boolean(row.is_popular),
       status: Boolean(row.status),
       icon: row.icon,
@@ -1619,15 +1705,23 @@ export class AdminController {
     }
 
     const nextService = dto.service ?? existing.service;
-    const nextDescription = dto.description !== undefined ? dto.description : existing.description;
-    const nextDefaultPrice = dto.default_price ?? Number(existing.default_price || 0);
-    const nextDefaultDuration = dto.default_duration_minutes ?? Number(existing.default_duration_minutes || 0);
-    const nextDefaultBuffer = dto.default_buffer_time ?? Number(existing.default_buffer_time || 0);
-    const nextCommission = dto.default_commision_percentage ?? Number(existing.default_commision_percentage || 0);
+    const nextDescription =
+      dto.description !== undefined ? dto.description : existing.description;
+    const nextDefaultPrice =
+      dto.default_price ?? Number(existing.default_price || 0);
+    const nextDefaultDuration =
+      dto.default_duration_minutes ??
+      Number(existing.default_duration_minutes || 0);
+    const nextDefaultBuffer =
+      dto.default_buffer_time ?? Number(existing.default_buffer_time || 0);
+    const nextCommission =
+      dto.default_commision_percentage ??
+      Number(existing.default_commision_percentage || 0);
     const nextIsPopular = dto.is_popular ?? Boolean(existing.is_popular);
     const nextStatus = dto.status ?? Boolean(existing.status);
     const nextIcon = dto.icon !== undefined ? dto.icon || null : existing.icon;
-    const nextImage = dto.image !== undefined ? dto.image || null : existing.image;
+    const nextImage =
+      dto.image !== undefined ? dto.image || null : existing.image;
 
     const updatedRows = await this.dataSource.query(
       `
@@ -1685,7 +1779,9 @@ export class AdminController {
       default_price: Number(row.default_price || 0),
       default_duration_minutes: Number(row.default_duration_minutes || 0),
       default_buffer_time: Number(row.default_buffer_time || 0),
-      default_commision_percentage: Number(row.default_commision_percentage || 0),
+      default_commision_percentage: Number(
+        row.default_commision_percentage || 0,
+      ),
       is_popular: Boolean(row.is_popular),
       status: Boolean(row.status),
       icon: row.icon,
@@ -1848,15 +1944,15 @@ export class AdminController {
       updated_at: app.updated_at,
       user: app.user
         ? {
-          id: app.user.id,
-          first_name: app.user.first_name,
-          last_name: app.user.last_name,
-          email: app.user.email,
-          avatar: app.user.avatar,
-          linkedin_url: app.user.linkedin_url,
-          current_position: app.user.current_position,
-          current_company: app.user.current_company,
-        }
+            id: app.user.id,
+            first_name: app.user.first_name,
+            last_name: app.user.last_name,
+            email: app.user.email,
+            avatar: app.user.avatar,
+            linkedin_url: app.user.linkedin_url,
+            current_position: app.user.current_position,
+            current_company: app.user.current_company,
+          }
         : null,
     }));
   }
@@ -1878,9 +1974,7 @@ export class AdminController {
       where: { name: roleName },
     });
     if (!targetRole) {
-      throw new NotFoundException(
-        `${roleName} role not found in md.roles`,
-      );
+      throw new NotFoundException(`${roleName} role not found in md.roles`);
     }
 
     const targetUserId = Number(app.user?.id ?? app.user_id);
@@ -2023,7 +2117,8 @@ export class AdminController {
           senderId: targetUserId, // System notification
           type: NotificationTypeId.CONSULTANT_PROFILE_APPROVED,
           subject: 'Consultant Profile Approved',
-          message: 'Congratulations! Your consultant profile has been approved. You can now start offering consultation services on CareerPanda.',
+          message:
+            'Congratulations! Your consultant profile has been approved. You can now start offering consultation services on CareerPanda.',
         });
       } catch {
         // Non-blocking: approval should succeed even if notification fails.
@@ -2106,22 +2201,28 @@ export class AdminController {
     try {
       // Revoke any existing pending invitations for this email so re-inviting works
       try {
-        const existingInvitations = await this.clerkClient.invitations.getInvitationList({
-          status: 'pending',
-        });
+        const existingInvitations =
+          await this.clerkClient.invitations.getInvitationList({
+            status: 'pending',
+          });
         const invList: any[] = Array.isArray(existingInvitations)
           ? existingInvitations
           : (existingInvitations?.data ?? []);
         const duplicates = invList.filter(
           (inv: any) => inv.emailAddress?.toLowerCase() === email.toLowerCase(),
         );
-        console.log(`[AdminController] Found ${duplicates.length} existing pending invitation(s) for ${email} — revoking`);
+        console.log(
+          `[AdminController] Found ${duplicates.length} existing pending invitation(s) for ${email} — revoking`,
+        );
         for (const inv of duplicates) {
           await this.clerkClient.invitations.revokeInvitation(inv.id);
           console.log(`[AdminController] Revoked invitation ${inv.id}`);
         }
       } catch (revokeErr) {
-        console.warn('[AdminController] Could not revoke existing invitations:', revokeErr);
+        console.warn(
+          '[AdminController] Could not revoke existing invitations:',
+          revokeErr,
+        );
       }
 
       // Create Clerk invitation — in DEV mode Clerk does NOT send real emails.
@@ -2142,8 +2243,8 @@ export class AdminController {
 
       console.log(`[AdminController] Invitation created:`, {
         id: invitation.id,
-        email: (invitation as any).emailAddress,
-        status: (invitation as any).status,
+        email: invitation.emailAddress,
+        status: invitation.status,
       });
 
       // NOTE: In Clerk DEV mode emails are NOT sent to real inboxes.
@@ -2155,7 +2256,8 @@ export class AdminController {
         success: true,
         inviteLink,
         invitationId: invitation.id,
-        devNote: 'In development mode Clerk does not send real emails. Share the inviteLink manually.',
+        devNote:
+          'In development mode Clerk does not send real emails. Share the inviteLink manually.',
       };
     } catch (err: any) {
       const msg =
@@ -2265,7 +2367,9 @@ export class AdminController {
           trial_duration_days: Number(row.trial_duration_days || 0),
           is_addon: Boolean(row.is_addon),
           max_resumes_download: Number(row.max_resumes_download || 0),
-          max_cover_letters_download: Number(row.max_cover_letters_download || 0),
+          max_cover_letters_download: Number(
+            row.max_cover_letters_download || 0,
+          ),
           max_jobs_apply: Number(row.max_jobs_apply || 0),
           max_jobs_tailor: Number(row.max_jobs_tailor || 0),
           max_ats_checks: Number(row.max_ats_checks || 0),
@@ -2404,9 +2508,10 @@ export class AdminController {
       max_job_match: Number(row.max_job_match || 0),
       max_resumes_build: Number(row.max_resumes_build || 0),
       max_free_consultant: Number(row.max_free_consult || 0),
-      consultant_category_id: row.consult_category_ids && row.consult_category_ids.length > 0
-        ? Number(row.consult_category_ids[0])
-        : null,
+      consultant_category_id:
+        row.consult_category_ids && row.consult_category_ids.length > 0
+          ? Number(row.consult_category_ids[0])
+          : null,
       consultant_category_details: consultCategoryDetails,
       consult_services_ids: parsedServiceIds,
       consult_service_details: consultServiceDetails,
@@ -2528,7 +2633,9 @@ export class AdminController {
       trial_duration_days: Number(row.trial_duration_days || 0),
       is_addon: Boolean(row.is_addon),
       max_free_consultant: Number(row.max_free_consult || 0),
-      consultant_category_id: row.consultant_category_id ? Number(row.consultant_category_id) : null,
+      consultant_category_id: row.consultant_category_id
+        ? Number(row.consultant_category_id)
+        : null,
       consultant_category_name: consultantCategoryName,
       consult_services_ids: row.consult_services_ids || null,
       consult_service_names: consultServiceNames,
@@ -2595,7 +2702,9 @@ export class AdminController {
       id: Number(row.id),
       name: row.name,
       max_free_consultant: Number(row.max_free_consult || 0),
-      consultant_category_id: row.consultant_category_id ? Number(row.consultant_category_id) : null,
+      consultant_category_id: row.consultant_category_id
+        ? Number(row.consultant_category_id)
+        : null,
       consult_services_ids: row.consult_services_ids || null,
       max_discount: Number(row.max_discount || 0),
       updated_at: new Date().toISOString(),
@@ -2641,7 +2750,8 @@ export class AdminController {
 
       await this.validateConsultationBenefits(
         dto.max_discount ?? existing.max_discount_consult,
-        dto.consultant_category_id ?? (existing.consult_category_ids?.[0] || null),
+        dto.consultant_category_id ??
+          (existing.consult_category_ids?.[0] || null),
         dto.consult_services_ids ?? existingServiceIds,
       );
     }
@@ -2649,7 +2759,11 @@ export class AdminController {
     // Convert consult_services_ids array to comma-separated string for DB storage
     let consultServicesIdsStr: string | null | undefined = undefined;
     if (dto.consult_services_ids !== undefined) {
-      if (dto.consult_services_ids === null || (Array.isArray(dto.consult_services_ids) && dto.consult_services_ids.length === 0)) {
+      if (
+        dto.consult_services_ids === null ||
+        (Array.isArray(dto.consult_services_ids) &&
+          dto.consult_services_ids.length === 0)
+      ) {
         consultServicesIdsStr = null;
       } else if (Array.isArray(dto.consult_services_ids)) {
         consultServicesIdsStr = dto.consult_services_ids.join(',');
@@ -2667,9 +2781,16 @@ export class AdminController {
     }
 
     // Map frontend field names to database column names
-    const durationDays = dto.duration !== undefined ? dto.duration : dto.duration_days;
-    const maxFreeConsult = dto.max_free_consultant !== undefined ? dto.max_free_consultant : dto.max_free_consult;
-    const maxDiscountConsult = dto.max_discount !== undefined ? dto.max_discount : dto.max_discount_consult;
+    const durationDays =
+      dto.duration !== undefined ? dto.duration : dto.duration_days;
+    const maxFreeConsult =
+      dto.max_free_consultant !== undefined
+        ? dto.max_free_consultant
+        : dto.max_free_consult;
+    const maxDiscountConsult =
+      dto.max_discount !== undefined
+        ? dto.max_discount
+        : dto.max_discount_consult;
 
     // Build dynamic SET clauses based on what's being updated
     const setClauses: string[] = [];
@@ -2684,28 +2805,53 @@ export class AdminController {
 
     // Standard fields
     if (dto.name !== undefined) setClauses.push(`name = ${addParam(dto.name)}`);
-    if (dto.description !== undefined) setClauses.push(`description = ${addParam(dto.description)}`);
-    if (dto.price !== undefined) setClauses.push(`price = ${addParam(dto.price)}`);
-    if (durationDays !== undefined) setClauses.push(`duration_days = ${addParam(durationDays)}`);
-    if (dto.is_trial !== undefined) setClauses.push(`is_trial = ${addParam(dto.is_trial)}`);
-    if (dto.trial_duration_days !== undefined) setClauses.push(`trial_duration_days = ${addParam(dto.trial_duration_days)}`);
-    if (dto.is_addon !== undefined) setClauses.push(`is_addon = ${addParam(dto.is_addon)}`);
-    if (dto.max_resumes_download !== undefined) setClauses.push(`max_resumes_download = ${addParam(dto.max_resumes_download)}`);
-    if (dto.max_cover_letters_download !== undefined) setClauses.push(`max_cover_letters_download = ${addParam(dto.max_cover_letters_download)}`);
-    if (dto.max_jobs_apply !== undefined) setClauses.push(`max_jobs_apply = ${addParam(dto.max_jobs_apply)}`);
-    if (dto.max_jobs_tailor !== undefined) setClauses.push(`max_jobs_tailor = ${addParam(dto.max_jobs_tailor)}`);
-    if (dto.max_ats_checks !== undefined) setClauses.push(`max_ats_checks = ${addParam(dto.max_ats_checks)}`);
-    if (dto.max_job_match !== undefined) setClauses.push(`max_job_match = ${addParam(dto.max_job_match)}`);
-    if (dto.max_resumes_build !== undefined) setClauses.push(`max_resumes_build = ${addParam(dto.max_resumes_build)}`);
-    if (maxFreeConsult !== undefined) setClauses.push(`max_free_consult = ${addParam(maxFreeConsult)}`);
-    if (maxDiscountConsult !== undefined) setClauses.push(`max_discount_consult = ${addParam(maxDiscountConsult)}`);
+    if (dto.description !== undefined)
+      setClauses.push(`description = ${addParam(dto.description)}`);
+    if (dto.price !== undefined)
+      setClauses.push(`price = ${addParam(dto.price)}`);
+    if (durationDays !== undefined)
+      setClauses.push(`duration_days = ${addParam(durationDays)}`);
+    if (dto.is_trial !== undefined)
+      setClauses.push(`is_trial = ${addParam(dto.is_trial)}`);
+    if (dto.trial_duration_days !== undefined)
+      setClauses.push(
+        `trial_duration_days = ${addParam(dto.trial_duration_days)}`,
+      );
+    if (dto.is_addon !== undefined)
+      setClauses.push(`is_addon = ${addParam(dto.is_addon)}`);
+    if (dto.max_resumes_download !== undefined)
+      setClauses.push(
+        `max_resumes_download = ${addParam(dto.max_resumes_download)}`,
+      );
+    if (dto.max_cover_letters_download !== undefined)
+      setClauses.push(
+        `max_cover_letters_download = ${addParam(dto.max_cover_letters_download)}`,
+      );
+    if (dto.max_jobs_apply !== undefined)
+      setClauses.push(`max_jobs_apply = ${addParam(dto.max_jobs_apply)}`);
+    if (dto.max_jobs_tailor !== undefined)
+      setClauses.push(`max_jobs_tailor = ${addParam(dto.max_jobs_tailor)}`);
+    if (dto.max_ats_checks !== undefined)
+      setClauses.push(`max_ats_checks = ${addParam(dto.max_ats_checks)}`);
+    if (dto.max_job_match !== undefined)
+      setClauses.push(`max_job_match = ${addParam(dto.max_job_match)}`);
+    if (dto.max_resumes_build !== undefined)
+      setClauses.push(`max_resumes_build = ${addParam(dto.max_resumes_build)}`);
+    if (maxFreeConsult !== undefined)
+      setClauses.push(`max_free_consult = ${addParam(maxFreeConsult)}`);
+    if (maxDiscountConsult !== undefined)
+      setClauses.push(`max_discount_consult = ${addParam(maxDiscountConsult)}`);
 
     // Array fields - handle specially
     if (consultCategoryIdsArr !== undefined) {
-      setClauses.push(`consult_category_ids = ${addParam(consultCategoryIdsArr)}::integer[]`);
+      setClauses.push(
+        `consult_category_ids = ${addParam(consultCategoryIdsArr)}::integer[]`,
+      );
     }
     if (consultServicesIdsStr !== undefined) {
-      setClauses.push(`consult_service_ids = ${addParam(consultServicesIdsStr)}`);
+      setClauses.push(
+        `consult_service_ids = ${addParam(consultServicesIdsStr)}`,
+      );
     }
     if (dto.features !== undefined) {
       const featuresArray = dto.features ? dto.features : null;
@@ -2745,9 +2891,10 @@ export class AdminController {
         max_job_match: Number(row.max_job_match || 0),
         max_resumes_build: Number(row.max_resumes_build || 0),
         max_free_consultant: Number(row.max_free_consult || 0),
-        consultant_category_id: row.consult_category_ids && row.consult_category_ids.length > 0
-          ? Number(row.consult_category_ids[0])
-          : null,
+        consultant_category_id:
+          row.consult_category_ids && row.consult_category_ids.length > 0
+            ? Number(row.consult_category_ids[0])
+            : null,
         consult_services_ids: parsedServiceIds,
         max_discount: Number(row.max_discount_consult || 0),
         features: row.features || [],
@@ -2793,9 +2940,10 @@ export class AdminController {
       max_job_match: Number(row.max_job_match || 0),
       max_resumes_build: Number(row.max_resumes_build || 0),
       max_free_consultant: Number(row.max_free_consult || 0),
-      consultant_category_id: row.consult_category_ids && row.consult_category_ids.length > 0
-        ? Number(row.consult_category_ids[0])
-        : null,
+      consultant_category_id:
+        row.consult_category_ids && row.consult_category_ids.length > 0
+          ? Number(row.consult_category_ids[0])
+          : null,
       consult_services_ids: parsedServiceIds,
       max_discount: Number(row.max_discount_consult || 0),
       features: row.features || [],
@@ -2832,10 +2980,9 @@ export class AdminController {
       );
     }
 
-    await this.dataSource.query(
-      `DELETE FROM md.subscriptions WHERE id = $1`,
-      [id],
-    );
+    await this.dataSource.query(`DELETE FROM md.subscriptions WHERE id = $1`, [
+      id,
+    ]);
 
     return { success: true, id };
   }
@@ -2923,7 +3070,9 @@ export class AdminController {
     user.is_active = true;
     await this.userRepo.save(user);
 
-    console.log(`[Admin] User activated - ID: ${user.id}, Email: ${user.email}`);
+    console.log(
+      `[Admin] User activated - ID: ${user.id}, Email: ${user.email}`,
+    );
 
     return {
       success: true,
@@ -3039,7 +3188,9 @@ export class AdminController {
     @Body() body: { userIds: number[]; is_active: boolean; reason?: string },
   ) {
     if (!body.userIds || body.userIds.length === 0) {
-      throw new BadRequestException('userIds array is required and cannot be empty');
+      throw new BadRequestException(
+        'userIds array is required and cannot be empty',
+      );
     }
 
     if (typeof body.is_active !== 'boolean') {
@@ -3052,7 +3203,11 @@ export class AdminController {
       throw new NotFoundException('No users found with the provided IDs');
     }
 
-    const updatedUsers: Array<{ id: number; email: string; is_active: boolean }> = [];
+    const updatedUsers: Array<{
+      id: number;
+      email: string;
+      is_active: boolean;
+    }> = [];
     for (const user of users) {
       user.is_active = body.is_active;
       await this.userRepo.save(user);
@@ -3078,4 +3233,3 @@ export class AdminController {
     };
   }
 }
-

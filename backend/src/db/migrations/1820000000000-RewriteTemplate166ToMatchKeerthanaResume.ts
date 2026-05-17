@@ -22,22 +22,26 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * continue to use their original styling.
  */
 export class RewriteTemplate166ToMatchKeerthanaResume1820000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('🔧 Rewriting Template 166 (Modern US Tech) to match Keerthana reference PDF...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      '🔧 Rewriting Template 166 (Modern US Tech) to match Keerthana reference PDF...',
+    );
 
-        const result = await queryRunner.query(
-            `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`
-        );
+    const result = await queryRunner.query(
+      `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('⚠️  Template "Modern US Tech" not found, skipping migration');
-            return;
-        }
+    if (!result || result.length === 0) {
+      console.log(
+        '⚠️  Template "Modern US Tech" not found, skipping migration',
+      );
+      return;
+    }
 
-        const templateId = result[0].id;
-        console.log(`✅ Found template ID: ${templateId}`);
+    const templateId = result[0].id;
+    console.log(`✅ Found template ID: ${templateId}`);
 
-        const newHTML = `
+    const newHTML = `
 <!DOCTYPE html>
 <html>
 <head>
@@ -489,17 +493,21 @@ export class RewriteTemplate166ToMatchKeerthanaResume1820000000000 implements Mi
 </html>
         `.trim();
 
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [newHTML, templateId]
-        );
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [newHTML, templateId],
+    );
 
-        console.log(`✅ Template 166 (id=${templateId}) HTML rewritten to match Keerthana reference PDF.`);
-    }
+    console.log(
+      `✅ Template 166 (id=${templateId}) HTML rewritten to match Keerthana reference PDF.`,
+    );
+  }
 
-    public async down(_queryRunner: QueryRunner): Promise<void> {
-        // Pure data fix — no automated rollback. The previous HTML can be
-        // restored by re-running an earlier Template 166 migration (1819).
-        console.log('⏪ Rollback for RewriteTemplate166ToMatchKeerthanaResume is a no-op.');
-    }
+  public async down(_queryRunner: QueryRunner): Promise<void> {
+    // Pure data fix — no automated rollback. The previous HTML can be
+    // restored by re-running an earlier Template 166 migration (1819).
+    console.log(
+      '⏪ Rollback for RewriteTemplate166ToMatchKeerthanaResume is a no-op.',
+    );
+  }
 }

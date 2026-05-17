@@ -25,7 +25,7 @@ export enum FailureCategory {
 
 /**
  * CampaignFailedDelivery entity
- * 
+ *
  * Records detailed information about failed email deliveries
  * for debugging and reporting purposes.
  */
@@ -77,7 +77,10 @@ export class CampaignFailedDelivery {
   /**
    * Map SendGrid error code to failure category
    */
-  static categorizeError(errorCode: string | number | null, errorMessage?: string): FailureCategory {
+  static categorizeError(
+    errorCode: string | number | null,
+    errorMessage?: string,
+  ): FailureCategory {
     const code = String(errorCode || '').toLowerCase();
     const message = (errorMessage || '').toLowerCase();
 
@@ -155,7 +158,7 @@ export class CampaignFailedDelivery {
   static categorizeWebhookEvent(
     event: string,
     bounceType?: string,
-    reason?: string
+    reason?: string,
   ): FailureCategory {
     const eventLower = event.toLowerCase();
     const typeLower = (bounceType || '').toLowerCase();

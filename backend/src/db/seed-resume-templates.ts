@@ -3,7 +3,10 @@ import { DataSource } from 'typeorm';
 /**
  * Fills template HTML with sample data for preview
  */
-function fillTemplateWithSampleData(htmlCode: string, sampleData: Record<string, string>): string {
+function fillTemplateWithSampleData(
+  htmlCode: string,
+  sampleData: Record<string, string>,
+): string {
   let filledHtml = htmlCode;
 
   // Replace all placeholders with data
@@ -1182,7 +1185,6 @@ export async function seedResumeTemplates(dataSource: DataSource) {
 
 </html>`.trim();
 
-    
     // ---------------------------------------------------------
     // Template 5: Charlotte
     // Section Order: Summary, Experience, Education, Skills, Projects, Certifications, Publications
@@ -1349,32 +1351,33 @@ export async function seedResumeTemplates(dataSource: DataSource) {
         name: 'Classic Enterprise',
         html: template1HTML,
         desc: 'Based on the Infra Resume layout. Clean corporate feel, names centered, thin dividers.',
-        type: 'classic'
+        type: 'classic',
       },
       {
         name: 'Modern US Tech',
         html: template2HTML,
         desc: 'Single column clean layout with name large left and contact info right.',
-        type: 'modern'
+        type: 'modern',
       },
       {
         name: 'Full Stack Portfolio',
         html: template3HTML,
         desc: 'Centered text, projects emphasized, narrative summary with subtle underlines.',
-        type: 'professional'
+        type: 'professional',
       },
       {
         name: 'Executive Elegance',
         html: template4HTML,
         desc: 'Elegant serif headers (EB Garamond), sophisticated typography, centered layout with right-aligned dates.',
-        type: 'executive'
-      }
+        type: 'executive',
+      },
     ];
 
-
-    
     const templateCharlotteName = 'Charlotte';
-    const charlotteExisting = await queryRunner.query(`SELECT id FROM md.templates WHERE template_name = $1 LIMIT 1`, [templateCharlotteName]);
+    const charlotteExisting = await queryRunner.query(
+      `SELECT id FROM md.templates WHERE template_name = $1 LIMIT 1`,
+      [templateCharlotteName],
+    );
     if (!charlotteExisting || charlotteExisting.length === 0) {
       console.log(`  Inserting new template: ${templateCharlotteName}`);
       await queryRunner.query(
@@ -1384,10 +1387,12 @@ export async function seedResumeTemplates(dataSource: DataSource) {
           'A modern, sophisticated layout with strong typography (Playfair Display and Source Serif 4). Features subtle borders and a distinct, easily readable grid for skills and certifications.',
           template5HTML,
           'modern',
-        ]
+        ],
       );
     } else {
-      console.log(`  Template '${templateCharlotteName}' exists — updating HTML and metadata.`);
+      console.log(
+        `  Template '${templateCharlotteName}' exists — updating HTML and metadata.`,
+      );
       await queryRunner.query(
         `UPDATE md.templates SET description = $1, html_code = $2, template_type = $3, updated_on = NOW() WHERE template_name = $4`,
         [
@@ -1395,7 +1400,7 @@ export async function seedResumeTemplates(dataSource: DataSource) {
           template5HTML,
           'modern',
           templateCharlotteName,
-        ]
+        ],
       );
     }
 

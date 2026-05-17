@@ -1,6 +1,12 @@
 import {
-  IsString, IsOptional, IsBoolean, IsNumber, IsIn, IsArray,
-  ValidateNested, IsObject,
+  IsString,
+  IsOptional,
+  IsBoolean,
+  IsNumber,
+  IsIn,
+  IsArray,
+  ValidateNested,
+  IsObject,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -8,43 +14,58 @@ export class CreateRankingDto {
   @IsString()
   title: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   slug?: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   excerpt?: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   contentHtml?: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   thumbnailUrl?: string;
 
-  @IsOptional() @IsIn(['draft', 'published', 'archived'])
+  @IsOptional()
+  @IsIn(['draft', 'published', 'archived'])
   status?: 'draft' | 'published' | 'archived';
 
-  @IsOptional() @IsBoolean()
+  @IsOptional()
+  @IsBoolean()
   enableComments?: boolean;
 
-  @IsOptional() @IsIn(['free', 'basic', 'pro'])
+  @IsOptional()
+  @IsIn(['free', 'basic', 'pro'])
   subscriptionPlan?: 'free' | 'basic' | 'pro';
 
-  @IsOptional() @IsNumber()
+  @IsOptional()
+  @IsNumber()
   listYear?: number;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   scope?: string;
 
-  @IsOptional() @IsArray() @IsString({ each: true })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
   categorySlugs?: string[];
 
-  @IsOptional() @IsArray() @IsString({ each: true })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
   tagSlugs?: string[];
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   pdfUrl?: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   pdfLabel?: string;
 }
 
@@ -52,25 +73,32 @@ export class CreateRankingItemDto {
   @IsNumber()
   position: number;
 
-  @IsOptional() @IsNumber()
+  @IsOptional()
+  @IsNumber()
   companyId?: number;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   label?: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   subtitle?: string;
 
-  @IsOptional() @IsString()
+  @IsOptional()
+  @IsString()
   url?: string;
 
-  @IsOptional() @IsObject()
+  @IsOptional()
+  @IsObject()
   snapshot?: Record<string, any>;
 
-  @IsOptional() @IsObject()
+  @IsOptional()
+  @IsObject()
   metrics?: Record<string, any>;
 
-  @IsOptional() @IsNumber()
+  @IsOptional()
+  @IsNumber()
   jobId?: number;
 }
 

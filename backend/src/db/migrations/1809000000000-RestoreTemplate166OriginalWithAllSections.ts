@@ -1,24 +1,28 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class RestoreTemplate166OriginalWithAllSections1809000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('🔧 Restoring Template 166 (Modern US Tech) to ORIGINAL with ALL 7 sections...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      '🔧 Restoring Template 166 (Modern US Tech) to ORIGINAL with ALL 7 sections...',
+    );
 
-        // Get the current template
-        const result = await queryRunner.query(
-            `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`
-        );
+    // Get the current template
+    const result = await queryRunner.query(
+      `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('⚠️  Template "Modern US Tech" not found, skipping migration');
-            return;
-        }
+    if (!result || result.length === 0) {
+      console.log(
+        '⚠️  Template "Modern US Tech" not found, skipping migration',
+      );
+      return;
+    }
 
-        const templateId = result[0].id;
-        console.log(`✅ Found template ID: ${templateId}`);
+    const templateId = result[0].id;
+    console.log(`✅ Found template ID: ${templateId}`);
 
-        // ORIGINAL HTML with ALL 7 sections: Summary, Education, Skills, Work Experience, Projects, Certifications, Publications
-        const originalHTML = `
+    // ORIGINAL HTML with ALL 7 sections: Summary, Education, Skills, Work Experience, Projects, Certifications, Publications
+    const originalHTML = `
 <!DOCTYPE html>
 <html>
 <head>
@@ -109,19 +113,21 @@ export class RestoreTemplate166OriginalWithAllSections1809000000000 implements M
 </html>
     `.trim();
 
-        // Update the template HTML
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [originalHTML, templateId]
-        );
+    // Update the template HTML
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [originalHTML, templateId],
+    );
 
-        console.log('✅ Successfully restored Template 166 to ORIGINAL structure');
-        console.log('   Sections: Summary → Education → Skills → Work Experience → Projects → Certifications → Publications');
-        console.log('   All 7 sections restored as in the original seed file');
-    }
+    console.log('✅ Successfully restored Template 166 to ORIGINAL structure');
+    console.log(
+      '   Sections: Summary → Education → Skills → Work Experience → Projects → Certifications → Publications',
+    );
+    console.log('   All 7 sections restored as in the original seed file');
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('⏪ Reverting Template 166 restoration...');
-        // No rollback needed - this is a data fix
-    }
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log('⏪ Reverting Template 166 restoration...');
+    // No rollback needed - this is a data fix
+  }
 }

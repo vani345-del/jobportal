@@ -1,24 +1,28 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class RestoreTemplate166OriginalStyling1808000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('🔧 Restoring Template 166 (Modern US Tech) original styling with only 3 sections...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      '🔧 Restoring Template 166 (Modern US Tech) original styling with only 3 sections...',
+    );
 
-        // Get the current template
-        const result = await queryRunner.query(
-            `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`
-        );
+    // Get the current template
+    const result = await queryRunner.query(
+      `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('⚠️  Template "Modern US Tech" not found, skipping migration');
-            return;
-        }
+    if (!result || result.length === 0) {
+      console.log(
+        '⚠️  Template "Modern US Tech" not found, skipping migration',
+      );
+      return;
+    }
 
-        const templateId = result[0].id;
-        console.log(`✅ Found template ID: ${templateId}`);
+    const templateId = result[0].id;
+    console.log(`✅ Found template ID: ${templateId}`);
 
-        // Restored HTML with ORIGINAL styling but ONLY 3 sections: Education, Skills, Work Experience
-        const updatedHTML = `
+    // Restored HTML with ORIGINAL styling but ONLY 3 sections: Education, Skills, Work Experience
+    const updatedHTML = `
 <!DOCTYPE html>
 <html>
 <head>
@@ -89,19 +93,21 @@ export class RestoreTemplate166OriginalStyling1808000000000 implements Migration
 </html>
     `.trim();
 
-        // Update the template HTML
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [updatedHTML, templateId]
-        );
+    // Update the template HTML
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [updatedHTML, templateId],
+    );
 
-        console.log('✅ Successfully restored Template 166 original styling with only 3 sections');
-        console.log('   Sections: Education → Skills → Work Experience');
-        console.log('   Styling: Original Modern US Tech design preserved');
-    }
+    console.log(
+      '✅ Successfully restored Template 166 original styling with only 3 sections',
+    );
+    console.log('   Sections: Education → Skills → Work Experience');
+    console.log('   Styling: Original Modern US Tech design preserved');
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('⏪ Reverting Template 166 styling changes...');
-        // No rollback needed - this is a data fix
-    }
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log('⏪ Reverting Template 166 styling changes...');
+    // No rollback needed - this is a data fix
+  }
 }

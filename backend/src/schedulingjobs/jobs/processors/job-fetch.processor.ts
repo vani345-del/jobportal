@@ -14,7 +14,7 @@ export interface JobFetchData {
 export class JobFetchProcessor {
   private readonly logger = new Logger(JobFetchProcessor.name);
 
-  constructor(private readonly jobsService: JobsService) { }
+  constructor(private readonly jobsService: JobsService) {}
 
   @Process('fetch-jobs')
   async handleFetchJobs(job: Job<JobFetchData>) {

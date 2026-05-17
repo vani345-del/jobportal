@@ -1,4 +1,11 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDateColumn } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+  CreateDateColumn,
+} from 'typeorm';
 import { ListPost } from './list-post.entity';
 
 // DB table: cp.list_items — columns: id, post_id, position, company_id, label, subtitle, url, snapshot, metrics, created_on, job_id

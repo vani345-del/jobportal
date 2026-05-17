@@ -22,24 +22,26 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 //     (Sample data fix is in sampleResumes.ts, not here.)
 
 export class FixTemplate167H2GapEducationGrid1841000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('Template 167: h2 gap below border + education grid !important...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      'Template 167: h2 gap below border + education grid !important...',
+    );
 
-        const result = await queryRunner.query(
-            `SELECT id, html_code FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
-        );
+    const result = await queryRunner.query(
+      `SELECT id, html_code FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('Template "Full Stack Portfolio" not found, skipping');
-            return;
-        }
+    if (!result || result.length === 0) {
+      console.log('Template "Full Stack Portfolio" not found, skipping');
+      return;
+    }
 
-        const { id: templateId } = result[0];
-        let html: string = result[0].html_code;
+    const { id: templateId } = result[0];
+    let html: string = result[0].html_code;
 
-        // ── 1. h2 margin-bottom: add 6pt gap below the border-bottom ──────────
-        html = html.replace(
-            `    section[data-section] > h2 {
+    // ── 1. h2 margin-bottom: add 6pt gap below the border-bottom ──────────
+    html = html.replace(
+      `    section[data-section] > h2 {
       font-size: 13pt !important;
       font-weight: bold !important;
       color: #000 !important;
@@ -52,7 +54,7 @@ export class FixTemplate167H2GapEducationGrid1841000000000 implements MigrationI
     section[data-section] > h2 + * {
       margin-top: 4pt !important;
     }`,
-            `    section[data-section] > h2 {
+      `    section[data-section] > h2 {
       font-size: 13pt !important;
       font-weight: bold !important;
       color: #000 !important;
@@ -62,11 +64,11 @@ export class FixTemplate167H2GapEducationGrid1841000000000 implements MigrationI
       border-bottom: 1pt solid #333;
       line-height: 1.15 !important;
     }`,
-        );
+    );
 
-        // ── 2. Education grid: add !important so display: grid is guaranteed ──
-        html = html.replace(
-            `    .education-item {
+    // ── 2. Education grid: add !important so display: grid is guaranteed ──
+    html = html.replace(
+      `    .education-item {
       display: grid;
       grid-template-columns: 1fr auto;
       grid-template-areas: "eduinst edudates" "eduhead edugpa" "edudesc edudesc";
@@ -74,7 +76,7 @@ export class FixTemplate167H2GapEducationGrid1841000000000 implements MigrationI
       column-gap: 12px;
       page-break-inside: avoid;
     }`,
-            `    .education-item {
+      `    .education-item {
       display: grid !important;
       grid-template-columns: 1fr auto;
       grid-template-areas: "eduinst edudates" "eduhead edugpa" "edudesc edudesc";
@@ -82,34 +84,38 @@ export class FixTemplate167H2GapEducationGrid1841000000000 implements MigrationI
       column-gap: 12px;
       page-break-inside: avoid;
     }`,
-        );
+    );
 
-        if (!html.includes('margin: 0 0 6pt 0 !important;')) {
-            console.log('WARNING: h2 margin-bottom replacement may not have applied');
-        }
-        if (!html.includes('display: grid !important;')) {
-            console.log('WARNING: education-item grid !important may not have applied');
-        }
-
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [html, templateId],
-        );
-
-        console.log(`Template 167 (id=${templateId}): h2 gap + education grid !important applied`);
+    if (!html.includes('margin: 0 0 6pt 0 !important;')) {
+      console.log('WARNING: h2 margin-bottom replacement may not have applied');
+    }
+    if (!html.includes('display: grid !important;')) {
+      console.log(
+        'WARNING: education-item grid !important may not have applied',
+      );
     }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        const result = await queryRunner.query(
-            `SELECT id, html_code FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
-        );
-        if (!result || result.length === 0) return;
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [html, templateId],
+    );
 
-        const { id: templateId } = result[0];
-        let html: string = result[0].html_code;
+    console.log(
+      `Template 167 (id=${templateId}): h2 gap + education grid !important applied`,
+    );
+  }
 
-        html = html.replace(
-            `    section[data-section] > h2 {
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    const result = await queryRunner.query(
+      `SELECT id, html_code FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
+    );
+    if (!result || result.length === 0) return;
+
+    const { id: templateId } = result[0];
+    let html: string = result[0].html_code;
+
+    html = html.replace(
+      `    section[data-section] > h2 {
       font-size: 13pt !important;
       font-weight: bold !important;
       color: #000 !important;
@@ -119,7 +125,7 @@ export class FixTemplate167H2GapEducationGrid1841000000000 implements MigrationI
       border-bottom: 1pt solid #333;
       line-height: 1.15 !important;
     }`,
-            `    section[data-section] > h2 {
+      `    section[data-section] > h2 {
       font-size: 13pt !important;
       font-weight: bold !important;
       color: #000 !important;
@@ -132,20 +138,22 @@ export class FixTemplate167H2GapEducationGrid1841000000000 implements MigrationI
     section[data-section] > h2 + * {
       margin-top: 4pt !important;
     }`,
-        );
+    );
 
-        html = html.replace(
-            `    .education-item {
+    html = html.replace(
+      `    .education-item {
       display: grid !important;`,
-            `    .education-item {
+      `    .education-item {
       display: grid;`,
-        );
+    );
 
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [html, templateId],
-        );
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [html, templateId],
+    );
 
-        console.log(`Template 167 (id=${templateId}): h2 gap + education grid !important reverted`);
-    }
+    console.log(
+      `Template 167 (id=${templateId}): h2 gap + education grid !important reverted`,
+    );
+  }
 }

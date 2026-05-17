@@ -47,12 +47,16 @@ export class GoogleCalendarController {
       // Fall back to request-derived callback URL.
     }
 
-    const forwardedProto = (req.headers['x-forwarded-proto'] as string | undefined)
+    const forwardedProto = (
+      req.headers['x-forwarded-proto'] as string | undefined
+    )
       ?.split(',')[0]
       ?.trim();
     const protocol = forwardedProto || req.protocol || 'http';
 
-    const forwardedHost = (req.headers['x-forwarded-host'] as string | undefined)
+    const forwardedHost = (
+      req.headers['x-forwarded-host'] as string | undefined
+    )
       ?.split(',')[0]
       ?.trim();
     const host = forwardedHost || req.get?.('host') || req.headers.host;
@@ -81,10 +85,11 @@ export class GoogleCalendarController {
 
     try {
       const callbackUrl = await this.resolveGoogleCallbackUrl(req);
-      const url = await this.googleCalendarService.getConsultantAuthorizationUrl(
-        user.id,
-        callbackUrl,
-      );
+      const url =
+        await this.googleCalendarService.getConsultantAuthorizationUrl(
+          user.id,
+          callbackUrl,
+        );
       return { url };
     } catch (err) {
       this.logger.error('Failed to generate Google auth URL', err);
@@ -111,10 +116,11 @@ export class GoogleCalendarController {
 
     try {
       const callbackUrl = await this.resolveGoogleCallbackUrl(req);
-      const url = await this.googleCalendarService.getConsultantAuthorizationUrl(
-        user.id,
-        callbackUrl,
-      );
+      const url =
+        await this.googleCalendarService.getConsultantAuthorizationUrl(
+          user.id,
+          callbackUrl,
+        );
       return res.redirect(url);
     } catch (err) {
       this.logger.error('Failed to generate Google auth URL', err);
@@ -218,7 +224,9 @@ export class GoogleCalendarController {
       : `${frontendUrl}/consultant/profile/settings`;
 
     if (error) {
-      this.logger.warn(`Google OAuth denied/error for state=${state}: ${error}`);
+      this.logger.warn(
+        `Google OAuth denied/error for state=${state}: ${error}`,
+      );
       return res.redirect(
         `${settingsUrl}?google_calendar=error&reason=${encodeURIComponent(error)}`,
       );
@@ -282,7 +290,9 @@ export class GoogleCalendarController {
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
 
-    const connected = await this.googleCalendarService.isGoogleConnected(user.id);
+    const connected = await this.googleCalendarService.isGoogleConnected(
+      user.id,
+    );
     return { connected };
   }
 

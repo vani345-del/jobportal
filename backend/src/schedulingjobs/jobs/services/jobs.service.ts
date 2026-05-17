@@ -21,10 +21,14 @@ export class JobsService {
   private readonly logger = new Logger(JobsService.name);
 
   private normalizeCompanyName(name?: string | null): string {
-    return String(name || '').trim().toLowerCase();
+    return String(name || '')
+      .trim()
+      .toLowerCase();
   }
 
-  private async getCompanyLogoMapByNames(names: string[]): Promise<Map<string, string>> {
+  private async getCompanyLogoMapByNames(
+    names: string[],
+  ): Promise<Map<string, string>> {
     const cleaned = Array.from(
       new Set(
         names
@@ -58,7 +62,9 @@ export class JobsService {
     return map;
   }
 
-  private async getCompanyLogoMapByIds(ids: number[]): Promise<Map<number, string>> {
+  private async getCompanyLogoMapByIds(
+    ids: number[],
+  ): Promise<Map<number, string>> {
     const cleanedIds = Array.from(
       new Set(ids.filter((id) => Number.isFinite(id) && id > 0)),
     );
@@ -115,10 +121,18 @@ export class JobsService {
       }
     }
 
-    if (missingLogoCompanyNames.length === 0 && missingLogoCompanyIds.length === 0) return;
+    if (
+      missingLogoCompanyNames.length === 0 &&
+      missingLogoCompanyIds.length === 0
+    )
+      return;
 
-    const logoMapById = await this.getCompanyLogoMapByIds(missingLogoCompanyIds);
-    const logoMap = await this.getCompanyLogoMapByNames(missingLogoCompanyNames);
+    const logoMapById = await this.getCompanyLogoMapByIds(
+      missingLogoCompanyIds,
+    );
+    const logoMap = await this.getCompanyLogoMapByNames(
+      missingLogoCompanyNames,
+    );
     if (logoMapById.size === 0 && logoMap.size === 0) return;
 
     for (const job of jobs) {
@@ -146,18 +160,22 @@ export class JobsService {
    * Enrich job search results with optimizedResumeId and coverLetterId
    * by looking up the user's tracked jobs (cp.jobs) and their linked resumes/cover letters.
    */
-  private async enrichJobsWithArtifactIds(jobs: any[], userId: number): Promise<void> {
+  private async enrichJobsWithArtifactIds(
+    jobs: any[],
+    userId: number,
+  ): Promise<void> {
     try {
       // Collect all api_job_ids from the search results
       const apiJobIds = jobs
-        .map(j => j.apiJobId)
+        .map((j) => j.apiJobId)
         .filter((id): id is string => !!id);
 
       if (apiJobIds.length === 0) return;
 
       // Single query: get tracked job IDs + latest resume ID + latest cover letter ID
       // for each api_job_id belonging to this user
-      const rows = await this.dataSource.query(`
+      const rows = await this.dataSource.query(
+        `
         SELECT
           tj.api_job_id,
           tj.id AS tracked_job_id,
@@ -174,29 +192,43 @@ export class JobsService {
         FROM cp.jobs tj
         WHERE tj.user_id = $1
           AND tj.api_job_id = ANY($2)
-      `, [userId, apiJobIds]);
+      `,
+        [userId, apiJobIds],
+      );
 
       if (!rows?.length) return;
 
       // Build lookup map: api_job_id → { optimizedResumeId, coverLetterId }
-      const artifactMap = new Map<string, { optimizedResumeId: number | null; coverLetterId: number | null }>();
+      const artifactMap = new Map<
+        string,
+        { optimizedResumeId: number | null; coverLetterId: number | null }
+      >();
       for (const row of rows) {
         if (row.api_job_id && !artifactMap.has(row.api_job_id)) {
           artifactMap.set(row.api_job_id, {
-            optimizedResumeId: row.optimized_resume_id ? Number(row.optimized_resume_id) : null,
-            coverLetterId: row.cover_letter_id ? Number(row.cover_letter_id) : null,
+            optimizedResumeId: row.optimized_resume_id
+              ? Number(row.optimized_resume_id)
+              : null,
+            coverLetterId: row.cover_letter_id
+              ? Number(row.cover_letter_id)
+              : null,
           });
         }
       }
 
       // Attach to jobs
       for (const job of jobs) {
-        const artifacts = job.apiJobId ? artifactMap.get(job.apiJobId) : undefined;
+        const artifacts = job.apiJobId
+          ? artifactMap.get(job.apiJobId)
+          : undefined;
         job.optimizedResumeId = artifacts?.optimizedResumeId || null;
         job.coverLetterId = artifacts?.coverLetterId || null;
       }
     } catch (error) {
-      this.logger.warn('Failed to enrich jobs with artifact IDs:', error.message);
+      this.logger.warn(
+        'Failed to enrich jobs with artifact IDs:',
+        error.message,
+      );
       // Non-critical — don't break the search results
     }
   }
@@ -209,8 +241,7 @@ export class JobsService {
     private apifyService: ApifyService,
     private transformerService: JobTransformerService,
     private dataSource: DataSource,
-
-  ) { }
+  ) {}
 
   /**
    * Main method to fetch and store jobs from Apify
@@ -448,7 +479,9 @@ export class JobsService {
       skip: offset,
     });
 
-    this.logger.log(`Found ${jobs.length} raw jobs for company ID: ${companyId}`);
+    this.logger.log(
+      `Found ${jobs.length} raw jobs for company ID: ${companyId}`,
+    );
 
     // Deduplicate based on title and location
     const uniqueJobsResult: RawJob[] = [];
@@ -456,7 +489,9 @@ export class JobsService {
 
     for (const job of jobs) {
       // Create a unique key for the job
-      const location = [job.city, job.state, job.country].filter(Boolean).join(', ');
+      const location = [job.city, job.state, job.country]
+        .filter(Boolean)
+        .join(', ');
       const key = `${job.job_title?.toLowerCase().trim()}|${location?.toLowerCase().trim()}`;
 
       if (!seen.has(key)) {
@@ -467,26 +502,33 @@ export class JobsService {
       if (uniqueJobsResult.length >= limit) break;
     }
 
-    this.logger.log(`Returning ${uniqueJobsResult.length} unique jobs after deduplication`);
+    this.logger.log(
+      `Returning ${uniqueJobsResult.length} unique jobs after deduplication`,
+    );
 
     // Transform to frontend EntityCard format
-    return uniqueJobsResult.map(job => ({
+    return uniqueJobsResult.map((job) => ({
       id: job.id,
       role: job.job_title,
       job_title: job.job_title,
       job_link: job.job_link,
       company: job.company?.company_name || 'Unknown Company',
       logo: job.company?.logo_url || '',
-      location: [job.city, job.state, job.country].filter(Boolean).join(', ') || 'Remote',
+      location:
+        [job.city, job.state, job.country].filter(Boolean).join(', ') ||
+        'Remote',
       type: job.job_work_mode || 'Full Time',
-      salary: job.salary_min && job.salary_max
-        ? `$${job.salary_min.toLocaleString()} - $${job.salary_max.toLocaleString()}`
-        : 'Salary not specified',
-      experience: job.experience_years ? `${job.experience_years} Yrs Exp` : 'Exp. not specified',
+      salary:
+        job.salary_min && job.salary_max
+          ? `$${job.salary_min.toLocaleString()} - $${job.salary_max.toLocaleString()}`
+          : 'Salary not specified',
+      experience: job.experience_years
+        ? `${job.experience_years} Yrs Exp`
+        : 'Exp. not specified',
       job_description: job.job_description,
       posted: new Date(job.created_on).toLocaleDateString(),
       tags: job.skills || [],
-      featured: false // Default
+      featured: false, // Default
     }));
   }
 
@@ -514,9 +556,16 @@ export class JobsService {
   /**
    * Get optimizedResumeId and coverLetterId for a job by api_job_id and user
    */
-  async getJobArtifactsByApiJobId(userId: number, apiJobId: string): Promise<{ optimizedResumeId: number | null; coverLetterId: number | null }> {
+  async getJobArtifactsByApiJobId(
+    userId: number,
+    apiJobId: string,
+  ): Promise<{
+    optimizedResumeId: number | null;
+    coverLetterId: number | null;
+  }> {
     try {
-      const row = await this.dataSource.query(`
+      const row = await this.dataSource.query(
+        `
         SELECT
           (
             SELECT r.id FROM cp.resumes r
@@ -532,11 +581,17 @@ export class JobsService {
               AND cl.status IN ('draft','saved','completed','downloaded')
             ORDER BY cl.updated_on DESC LIMIT 1
           ) AS cover_letter_id
-      `, [userId, apiJobId]);
+      `,
+        [userId, apiJobId],
+      );
 
       return {
-        optimizedResumeId: row?.[0]?.optimized_resume_id ? Number(row[0].optimized_resume_id) : null,
-        coverLetterId: row?.[0]?.cover_letter_id ? Number(row[0].cover_letter_id) : null,
+        optimizedResumeId: row?.[0]?.optimized_resume_id
+          ? Number(row[0].optimized_resume_id)
+          : null,
+        coverLetterId: row?.[0]?.cover_letter_id
+          ? Number(row[0].cover_letter_id)
+          : null,
       };
     } catch (error) {
       this.logger.warn('Failed to get job artifacts:', error.message);
@@ -554,7 +609,12 @@ export class JobsService {
         relations: ['company'],
       });
 
-      if (job && (!job.company?.logo_url || String(job.company.logo_url).trim() === '') && job.our_company_id) {
+      if (
+        job &&
+        (!job.company?.logo_url ||
+          String(job.company.logo_url).trim() === '') &&
+        job.our_company_id
+      ) {
         try {
           const logoRow = await this.dataSource.query(
             `SELECT logo_url FROM api.companies WHERE id = $1 LIMIT 1`,
@@ -574,16 +634,19 @@ export class JobsService {
       }
 
       if (job) {
-        const wrapped = [{
-          company_name: job.company?.company_name,
-          company: {
-            companyName: job.company?.company_name,
-            logoUrl: job.company?.logo_url,
-            logo_url: job.company?.logo_url,
+        const wrapped = [
+          {
+            company_name: job.company?.company_name,
+            company: {
+              companyName: job.company?.company_name,
+              logoUrl: job.company?.logo_url,
+              logo_url: job.company?.logo_url,
+            },
           },
-        }];
+        ];
         await this.enrichMissingLogosInJobs(wrapped);
-        const enrichedLogo = wrapped[0]?.company?.logoUrl || wrapped[0]?.company?.logo_url;
+        const enrichedLogo =
+          wrapped[0]?.company?.logoUrl || wrapped[0]?.company?.logo_url;
         if (enrichedLogo && job.company && !job.company.logo_url) {
           job.company.logo_url = enrichedLogo;
         }
@@ -680,7 +743,7 @@ export class JobsService {
   /**
    * Call the api.get_jobs stored procedure with all parameters
    * CRITICAL: Parameter order must match the client's stored procedure specification exactly
-   * 
+   *
    * Returns: { rows: any[], totalCount: number, statusId: number, statusRemarks: string }
    */
   async callGetJobsProcedure(
@@ -710,7 +773,12 @@ export class JobsService {
       responsive?: number;
     },
     userId: number,
-  ): Promise<{ rows: any[], totalCount: number, statusId: number, statusRemarks: string }> {
+  ): Promise<{
+    rows: any[];
+    totalCount: number;
+    statusId: number;
+    statusRemarks: string;
+  }> {
     const callQuery = `
       CALL api.get_jobs(
         p_total_count_op     => $1,
@@ -749,40 +817,42 @@ export class JobsService {
     const fetchQuery = `FETCH ALL FROM p_result_io;`;
 
     const callValues = [
-      0,                                // $1  - p_total_count_op (OUT)
-      null,                             // $2  - p_status_id_op (OUT)
-      null,                             // $3  - p_status_remarks_op (OUT)
-      userId,                           // $4  - p_user_id
-      0,                                // $5  - p_client_id
-      params.searchString || '',        // $6  - p_search_string
+      0, // $1  - p_total_count_op (OUT)
+      null, // $2  - p_status_id_op (OUT)
+      null, // $3  - p_status_remarks_op (OUT)
+      userId, // $4  - p_user_id
+      0, // $5  - p_client_id
+      params.searchString || '', // $6  - p_search_string
       params.sortColumn || 'post_date', // $7  - p_sort_column
-      params.sortOrder || 'DESC',       // $8  - p_sort_order
-      params.pageNo ?? 1,               // $9  - p_page_no
-      params.pageSize ?? 20,            // $10 - p_page_size
-      params.jobMode ?? null,           // $11 - p_work_modes
-      params.locations ?? null,         // $12 - p_locations
-      params.salaryMin ?? null,         // $13 - p_salary_min
-      params.salaryMax ?? null,         // $14 - p_salary_max
-      (params.workAuth as string[] | undefined) ?? null,          // $15 - p_work_auth
-      (params.skills as number[] | undefined) ?? null,            // $16 - p_skills
-      (params.industries as number[] | undefined) ?? null,        // $17 - p_industries
-      params.experienceMin ?? null,     // $18 - p_experience_min
-      params.experienceMax ?? null,     // $19 - p_experience_max
-      params.companySizeMin ?? null,    // $20 - p_company_size_min
-      params.companySizeMax ?? null,    // $21 - p_company_size_max
-      (params.jobRoles as number[] | undefined) ?? null,          // $22 - p_job_roles
-      (params.jobLevels as string[] | undefined) ?? null,         // $23 - p_job_levels
-      (params.companies as number[] | undefined) ?? null,         // $24 - p_companies
-      params.postedWithinDays ?? null,  // $25 - p_posted_within_days
-      (params.investmentStage as string[] | undefined) ?? null,   // $26 - p_investment_stage
-      params.remoteCulture ?? null,  // $27 - p_job_mode
-      params.responsive ?? null,  // $28 - p_responsive
-      null,                             // $29 - p_job_category
-      'p_result_io'                     // $30 - p_result_io
+      params.sortOrder || 'DESC', // $8  - p_sort_order
+      params.pageNo ?? 1, // $9  - p_page_no
+      params.pageSize ?? 20, // $10 - p_page_size
+      params.jobMode ?? null, // $11 - p_work_modes
+      params.locations ?? null, // $12 - p_locations
+      params.salaryMin ?? null, // $13 - p_salary_min
+      params.salaryMax ?? null, // $14 - p_salary_max
+      params.workAuth ?? null, // $15 - p_work_auth
+      params.skills ?? null, // $16 - p_skills
+      params.industries ?? null, // $17 - p_industries
+      params.experienceMin ?? null, // $18 - p_experience_min
+      params.experienceMax ?? null, // $19 - p_experience_max
+      params.companySizeMin ?? null, // $20 - p_company_size_min
+      params.companySizeMax ?? null, // $21 - p_company_size_max
+      params.jobRoles ?? null, // $22 - p_job_roles
+      params.jobLevels ?? null, // $23 - p_job_levels
+      params.companies ?? null, // $24 - p_companies
+      params.postedWithinDays ?? null, // $25 - p_posted_within_days
+      params.investmentStage ?? null, // $26 - p_investment_stage
+      params.remoteCulture ?? null, // $27 - p_job_mode
+      params.responsive ?? null, // $28 - p_responsive
+      null, // $29 - p_job_category
+      'p_result_io', // $30 - p_result_io
     ];
 
     try {
-      this.logger.log(`Calling api.get_jobs stored procedure for user ${userId}`);
+      this.logger.log(
+        `Calling api.get_jobs stored procedure for user ${userId}`,
+      );
 
       const queryRunner = this.dataSource.createQueryRunner();
 
@@ -801,15 +871,18 @@ export class JobsService {
 
         // Get total count from OUT parameter (p_total_count_op)
         // Note: For Postgres CALL with OUT params, TypeORM returns an array where the first element contains the OUT params
-        const totalCountFromProcedure = parseInt(callResult[0]?.p_total_count_op) || result?.length || 0;
+        const totalCountFromProcedure =
+          parseInt(callResult[0]?.p_total_count_op) || result?.length || 0;
 
-        this.logger.log(`Stored procedure returned ${result?.length || 0} rows, Total count: ${totalCountFromProcedure}`);
+        this.logger.log(
+          `Stored procedure returned ${result?.length || 0} rows, Total count: ${totalCountFromProcedure}`,
+        );
 
         return {
           rows: result,
           totalCount: totalCountFromProcedure,
           statusId: 0,
-          statusRemarks: 'Success'
+          statusRemarks: 'Success',
         };
       } catch (procedureError) {
         await queryRunner.rollbackTransaction();
@@ -830,7 +903,9 @@ export class JobsService {
    * Fetch a map of industry id → industry name from md.industries
    */
   private async getIndustryMap(): Promise<Map<number, string>> {
-    const rows = await this.dataSource.query(`SELECT id, name FROM md.industries`);
+    const rows = await this.dataSource.query(
+      `SELECT id, name FROM md.industries`,
+    );
     const map = new Map<number, string>();
     for (const r of rows) map.set(Number(r.id), r.name);
     return map;
@@ -840,7 +915,7 @@ export class JobsService {
    * Transform cursor result from stored procedure to JobWithCompany objects
    * Maps snake_case database fields to camelCase TypeScript properties
    * Nests company data within each job object
-   * 
+   *
    * Expected fields from stored procedure cursor:
    * job_id, raw_job_pk, api_job_id, job_link, job_title, company_id, company_name, logo_url, website,
    * company_industry, company_size, featured, city, state, country, post_date, last_date, job_level,
@@ -875,7 +950,7 @@ export class JobsService {
         row.company_logo ||
         null;
 
-      return ({
+      return {
         // Job fields - map snake_case to camelCase
         // Prioritize raw_job_pk (serial ID) or id from the table
         id: row.raw_job_pk || row.id || row.job_id,
@@ -916,7 +991,8 @@ export class JobsService {
           const raw = row.industry ?? row.industry_id ?? '';
           if (industryMap && raw !== '') {
             const asNum = Number(raw);
-            if (!isNaN(asNum) && industryMap.has(asNum)) return industryMap.get(asNum)!;
+            if (!isNaN(asNum) && industryMap.has(asNum))
+              return industryMap.get(asNum)!;
           }
           return String(raw);
         })(),
@@ -935,7 +1011,9 @@ export class JobsService {
 
         // Matching fields
         technical: row.technical,
-        matchScore: row.match_score ? parseFloat(String(row.match_score).replace('%', '')) : null,
+        matchScore: row.match_score
+          ? parseFloat(String(row.match_score).replace('%', ''))
+          : null,
         matchBand: row.match_band,
 
         // Status and timestamps
@@ -957,7 +1035,7 @@ export class JobsService {
           website: row.website,
           description: row.about_company || '',
         },
-      });
+      };
     });
 
     // Calculate pagination metadata
@@ -1024,7 +1102,9 @@ export class JobsService {
     }
 
     try {
-      this.logger.log(`🔍 searchJobs called via SP for user ${userId}, industries: ${params.industries?.join(',') || 'none'}`);
+      this.logger.log(
+        `🔍 searchJobs called via SP for user ${userId}, industries: ${params.industries?.join(',') || 'none'}`,
+      );
 
       const pageNo = params.pageNo || 1;
       const pageSize = params.pageSize || 20;
@@ -1062,19 +1142,13 @@ export class JobsService {
         status: { code: 200, message: 'Success' },
       };
       // ─── END: Stored procedure call ────────────────────────────────────────
-
-
-
     } catch (error) {
       // Re-throw BadRequestException for validation errors
       if (error instanceof BadRequestException) {
         throw error;
       }
 
-      this.logger.error(
-        'Error in searchJobs (SP call):',
-        error.stack || error,
-      );
+      this.logger.error('Error in searchJobs (SP call):', error.stack || error);
 
       return {
         success: false,
@@ -1092,8 +1166,6 @@ export class JobsService {
       };
     }
   }
-
-
 
   /**
    * Get all skills from md.skills table
@@ -1131,7 +1203,9 @@ export class JobsService {
    * Get all job roles from md.job_roles table
    * Returns array of {id, role_name} objects
    */
-  async getJobRoles(industryId?: number): Promise<Array<{ id: number; role_name: string }>> {
+  async getJobRoles(
+    industryId?: number,
+  ): Promise<Array<{ id: number; role_name: string }>> {
     try {
       const result = await this.dataSource.query(
         `SELECT id, name as role_name FROM md.job_roles ORDER BY name ASC`,
@@ -1148,7 +1222,12 @@ export class JobsService {
    * Throws BadRequestException if sort column is invalid
    */
   validateSortColumn(sortColumn: string): string {
-    const ALLOWED_SORT_COLUMNS = ['post_date', 'salary_max', 'experience_years', 'job_title'];
+    const ALLOWED_SORT_COLUMNS = [
+      'post_date',
+      'salary_max',
+      'experience_years',
+      'job_title',
+    ];
     if (!ALLOWED_SORT_COLUMNS.includes(sortColumn)) {
       throw new BadRequestException(
         `Invalid sort column: ${sortColumn}. Allowed columns are: ${ALLOWED_SORT_COLUMNS.join(', ')}`,
@@ -1183,21 +1262,29 @@ export class JobsService {
     },
   ): void {
     if (params.jobMode?.length) {
-      qb.andWhere('job.job_work_mode IN (:...jobModes)', { jobModes: params.jobMode });
+      qb.andWhere('job.job_work_mode IN (:...jobModes)', {
+        jobModes: params.jobMode,
+      });
     }
     if (params.locations?.length) {
       const locConditions = params.locations
         .map((_, i) => `(job.city ILIKE :loc${i} OR job.state ILIKE :loc${i})`)
         .join(' OR ');
       const locParams: Record<string, string> = {};
-      params.locations.forEach((loc, i) => { locParams[`loc${i}`] = `%${loc}%`; });
+      params.locations.forEach((loc, i) => {
+        locParams[`loc${i}`] = `%${loc}%`;
+      });
       qb.andWhere(`(${locConditions})`, locParams);
     }
     if (params.workAuth?.length) {
-      qb.andWhere('job.work_authorization IN (:...workAuth)', { workAuth: params.workAuth });
+      qb.andWhere('job.work_authorization IN (:...workAuth)', {
+        workAuth: params.workAuth,
+      });
     }
     if (params.skills?.length) {
-      qb.andWhere('job.skills && :skills', { skills: params.skills.map(String) });
+      qb.andWhere('job.skills && :skills', {
+        skills: params.skills.map(String),
+      });
     }
     if (params.industries?.length) {
       qb.andWhere(
@@ -1206,34 +1293,54 @@ export class JobsService {
       );
     }
     if (params.companies?.length) {
-      qb.andWhere('job.our_company_id IN (:...companies)', { companies: params.companies });
+      qb.andWhere('job.our_company_id IN (:...companies)', {
+        companies: params.companies,
+      });
     }
     if (params.jobRoles?.length) {
-      qb.andWhere('job.role IN (:...jobRoles)', { jobRoles: params.jobRoles.map(String) });
+      qb.andWhere('job.role IN (:...jobRoles)', {
+        jobRoles: params.jobRoles.map(String),
+      });
     }
     if (params.jobLevels?.length) {
-      qb.andWhere('job.job_level IN (:...jobLevels)', { jobLevels: params.jobLevels });
+      qb.andWhere('job.job_level IN (:...jobLevels)', {
+        jobLevels: params.jobLevels,
+      });
     }
     if (params.investmentStage?.length) {
-      qb.andWhere('company.company_type IN (:...investmentStage)', { investmentStage: params.investmentStage });
+      qb.andWhere('company.company_type IN (:...investmentStage)', {
+        investmentStage: params.investmentStage,
+      });
     }
     if (params.salaryMin != null) {
-      qb.andWhere('job.salary_max >= :salaryMin', { salaryMin: params.salaryMin });
+      qb.andWhere('job.salary_max >= :salaryMin', {
+        salaryMin: params.salaryMin,
+      });
     }
     if (params.salaryMax != null) {
-      qb.andWhere('job.salary_min <= :salaryMax', { salaryMax: params.salaryMax });
+      qb.andWhere('job.salary_min <= :salaryMax', {
+        salaryMax: params.salaryMax,
+      });
     }
     if (params.experienceMin != null) {
-      qb.andWhere('job.experience_years >= :expMin', { expMin: params.experienceMin });
+      qb.andWhere('job.experience_years >= :expMin', {
+        expMin: params.experienceMin,
+      });
     }
     if (params.experienceMax != null) {
-      qb.andWhere('job.experience_years <= :expMax', { expMax: params.experienceMax });
+      qb.andWhere('job.experience_years <= :expMax', {
+        expMax: params.experienceMax,
+      });
     }
     if (params.companySizeMin != null) {
-      qb.andWhere('company.company_size >= :sizeMin', { sizeMin: params.companySizeMin });
+      qb.andWhere('company.company_size >= :sizeMin', {
+        sizeMin: params.companySizeMin,
+      });
     }
     if (params.companySizeMax != null) {
-      qb.andWhere('company.company_size <= :sizeMax', { sizeMax: params.companySizeMax });
+      qb.andWhere('company.company_size <= :sizeMax', {
+        sizeMax: params.companySizeMax,
+      });
     }
     if (params.postedWithinDays != null) {
       const cutoffDate = new Date();
@@ -1247,5 +1354,4 @@ export class JobsService {
       );
     }
   }
-
 }

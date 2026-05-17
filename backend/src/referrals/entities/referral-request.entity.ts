@@ -118,7 +118,12 @@ export class ReferralRequest {
   @Column({ type: 'text', name: 'rejection_reason', nullable: true })
   rejection_reason!: string | null;
 
-  @Column({ type: 'smallint', name: 'referral_attempt_number', nullable: true, default: 1 })
+  @Column({
+    type: 'smallint',
+    name: 'referral_attempt_number',
+    nullable: true,
+    default: 1,
+  })
   referral_attempt_number!: number | null;
 
   @Column({

@@ -60,10 +60,7 @@ export class NotificationController {
    * Marks a single notification as read (ownership-checked inside service).
    */
   @Patch(':id/read')
-  async markRead(
-    @Req() req: any,
-    @Param('id', ParseIntPipe) id: number,
-  ) {
+  async markRead(@Req() req: any, @Param('id', ParseIntPipe) id: number) {
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new NotFoundException('User not found');
     await this.notificationService.markRead(id, user.id);

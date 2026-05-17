@@ -1,10 +1,10 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class AddMissingColumnsToJobs1778000000000 implements MigrationInterface {
-    name = 'AddMissingColumnsToJobs1778000000000';
+  name = 'AddMissingColumnsToJobs1778000000000';
 
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`
             ALTER TABLE "cp"."jobs"
                 ADD COLUMN IF NOT EXISTS "job_mode" varchar(50) NULL,
                 ADD COLUMN IF NOT EXISTS "company_logo_url" text NULL,
@@ -15,10 +15,10 @@ export class AddMissingColumnsToJobs1778000000000 implements MigrationInterface 
                 ADD COLUMN IF NOT EXISTS "viewed" boolean DEFAULT false NULL,
                 ADD COLUMN IF NOT EXISTS "last_viewed_date" timestamp NULL
         `);
-    }
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`
             ALTER TABLE "cp"."jobs"
                 DROP COLUMN IF EXISTS "job_mode",
                 DROP COLUMN IF EXISTS "company_logo_url",
@@ -29,5 +29,5 @@ export class AddMissingColumnsToJobs1778000000000 implements MigrationInterface 
                 DROP COLUMN IF EXISTS "viewed",
                 DROP COLUMN IF EXISTS "last_viewed_date"
         `);
-    }
+  }
 }

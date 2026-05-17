@@ -1,24 +1,28 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class FixTemplate166HeadlineUnderlineLength1816000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('🔧 Fixing Template 166 headline underline to match text length only...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      '🔧 Fixing Template 166 headline underline to match text length only...',
+    );
 
-        // Get the current template
-        const result = await queryRunner.query(
-            `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`
-        );
+    // Get the current template
+    const result = await queryRunner.query(
+      `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('⚠️  Template "Modern US Tech" not found, skipping migration');
-            return;
-        }
+    if (!result || result.length === 0) {
+      console.log(
+        '⚠️  Template "Modern US Tech" not found, skipping migration',
+      );
+      return;
+    }
 
-        const templateId = result[0].id;
-        console.log(`✅ Found template ID: ${templateId}`);
+    const templateId = result[0].id;
+    console.log(`✅ Found template ID: ${templateId}`);
 
-        // Fixed HTML: headline underline only as long as the text
-        const fixedHTML = `
+    // Fixed HTML: headline underline only as long as the text
+    const fixedHTML = `
 <!DOCTYPE html>
 <html>
 <head>
@@ -93,19 +97,21 @@ export class FixTemplate166HeadlineUnderlineLength1816000000000 implements Migra
 </html>
     `.trim();
 
-        // Update the template HTML
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [fixedHTML, templateId]
-        );
+    // Update the template HTML
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [fixedHTML, templateId],
+    );
 
-        console.log('✅ Successfully fixed Template 166 headline underline length');
-        console.log('   Change: Removed width: 100% from h2');
-        console.log('   Result: Underline now only as long as headline text (EDUCATION, SKILLS, WORK EXPERIENCE)');
-    }
+    console.log('✅ Successfully fixed Template 166 headline underline length');
+    console.log('   Change: Removed width: 100% from h2');
+    console.log(
+      '   Result: Underline now only as long as headline text (EDUCATION, SKILLS, WORK EXPERIENCE)',
+    );
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('⏪ Reverting Template 166 headline underline changes...');
-        // No rollback needed - this is a data fix
-    }
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log('⏪ Reverting Template 166 headline underline changes...');
+    // No rollback needed - this is a data fix
+  }
 }

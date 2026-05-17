@@ -1,4 +1,12 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { ServiceCategory } from './service-category.entity';
 import { ConsultantService } from './consultant-service.entity';
 
@@ -20,7 +28,12 @@ export class ConsultationService {
   @Column({ type: 'text', nullable: true })
   description: string;
 
-  @Column('decimal', { precision: 10, scale: 2, name: 'default_price', nullable: true })
+  @Column('decimal', {
+    precision: 10,
+    scale: 2,
+    name: 'default_price',
+    nullable: true,
+  })
   default_price: number;
 
   @Column({ type: 'int', default: 50 })
@@ -50,4 +63,3 @@ export class ConsultationService {
   @OneToMany(() => ConsultantService, (cs) => cs.service)
   consultant_services: ConsultantService[];
 }
-

@@ -1,6 +1,6 @@
 /**
  * Reminder Scheduler Service
- * 
+ *
  * Core service responsible for scheduling, cancelling, and managing
  * consultation reminder jobs in the BullMQ queue.
  */
@@ -14,7 +14,10 @@ import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
 // Entities
-import { UserConsultation, ConsultationStatus } from '../../consultation/entities/user-consultation.entity';
+import {
+  UserConsultation,
+  ConsultationStatus,
+} from '../../consultation/entities/user-consultation.entity';
 import { ConsultantProfile } from '../../consultation/entities/consultant-profile.entity';
 import { User } from '../../users/entities/user.entity';
 import { UserSubscription } from '../../users/entities/user-subscription.entity';
@@ -135,12 +138,16 @@ export class ReminderSchedulerService {
 
     const consultation = await this.getConsultationDetails(consultationId);
     if (!consultation) {
-      this.logger.warn(`Consultation ${consultationId} not found, skipping reminder scheduling`);
+      this.logger.warn(
+        `Consultation ${consultationId} not found, skipping reminder scheduling`,
+      );
       return;
     }
 
     if (consultation.status !== ConsultationStatus.ACCEPTED) {
-      this.logger.debug(`Consultation ${consultationId} status is not ACCEPTED, skipping`);
+      this.logger.debug(
+        `Consultation ${consultationId} status is not ACCEPTED, skipping`,
+      );
       return;
     }
 
@@ -166,33 +173,42 @@ export class ReminderSchedulerService {
       }
 
       // Schedule student reminder
-      await this.scheduleReminderJob({
-        consultationId,
-        scheduledAt: scheduledAt.toISOString(),
-        reminderType: interval,
-        recipientType: 'student',
-        recipientUserId: consultation.studentUserId,
-      }, delay);
+      await this.scheduleReminderJob(
+        {
+          consultationId,
+          scheduledAt: scheduledAt.toISOString(),
+          reminderType: interval,
+          recipientType: 'student',
+          recipientUserId: consultation.studentUserId,
+        },
+        delay,
+      );
 
       // Schedule consultant reminder
-      await this.scheduleReminderJob({
-        consultationId,
-        scheduledAt: scheduledAt.toISOString(),
-        reminderType: interval,
-        recipientType: 'consultant',
-        recipientUserId: consultation.consultantUserId,
-      }, delay);
+      await this.scheduleReminderJob(
+        {
+          consultationId,
+          scheduledAt: scheduledAt.toISOString(),
+          reminderType: interval,
+          recipientType: 'consultant',
+          recipientUserId: consultation.consultantUserId,
+        },
+        delay,
+      );
     }
 
     // Schedule "consultation started" notification at exact scheduled time
     const startedDelay = scheduledAt.getTime() - now;
     if (startedDelay > 0) {
-      await this.scheduleStartedJob({
-        consultationId,
-        scheduledAt: scheduledAt.toISOString(),
-        studentUserId: consultation.studentUserId,
-        consultantUserId: consultation.consultantUserId,
-      }, startedDelay);
+      await this.scheduleStartedJob(
+        {
+          consultationId,
+          scheduledAt: scheduledAt.toISOString(),
+          studentUserId: consultation.studentUserId,
+          consultantUserId: consultation.consultantUserId,
+        },
+        startedDelay,
+      );
     }
 
     this.logger.log(`Scheduled reminders for consultation ${consultationId}`);
@@ -219,15 +235,11 @@ export class ReminderSchedulerService {
         return;
       }
 
-      await queue.add(
-        ReminderJobType.CONSULTATION_REMINDER,
-        payload,
-        {
-          jobId,
-          delay,
-          removeOnComplete: true,
-        },
-      );
+      await queue.add(ReminderJobType.CONSULTATION_REMINDER, payload, {
+        jobId,
+        delay,
+        removeOnComplete: true,
+      });
 
       this.eventEmitter.emit(REMINDER_EVENTS.SCHEDULED, {
         consultationId: payload.consultationId,
@@ -238,7 +250,7 @@ export class ReminderSchedulerService {
 
       this.logger.debug(
         `Scheduled ${payload.reminderType} reminder for ${payload.recipientType} ` +
-        `(consultation ${payload.consultationId}) in ${Math.round(delay / 60000)} minutes`,
+          `(consultation ${payload.consultationId}) in ${Math.round(delay / 60000)} minutes`,
       );
     } catch (error) {
       this.logger.error(
@@ -255,8 +267,14 @@ export class ReminderSchedulerService {
     delay: number,
   ): Promise<void> {
     const queue = this.reminderQueue!;
-    const studentJobId = generateStartedIdempotencyKey(payload.consultationId, 'student');
-    const consultantJobId = generateStartedIdempotencyKey(payload.consultationId, 'consultant');
+    const studentJobId = generateStartedIdempotencyKey(
+      payload.consultationId,
+      'student',
+    );
+    const consultantJobId = generateStartedIdempotencyKey(
+      payload.consultationId,
+      'consultant',
+    );
 
     try {
       const existingStudentJob = await queue.getJob(studentJobId);
@@ -304,8 +322,16 @@ export class ReminderSchedulerService {
       const jobIds: string[] = [];
 
       for (const interval of ALL_REMINDER_INTERVALS) {
-        jobIds.push(generateReminderIdempotencyKey(consultationId, interval, 'student'));
-        jobIds.push(generateReminderIdempotencyKey(consultationId, interval, 'consultant'));
+        jobIds.push(
+          generateReminderIdempotencyKey(consultationId, interval, 'student'),
+        );
+        jobIds.push(
+          generateReminderIdempotencyKey(
+            consultationId,
+            interval,
+            'consultant',
+          ),
+        );
       }
       jobIds.push(generateStartedIdempotencyKey(consultationId, 'student'));
       jobIds.push(generateStartedIdempotencyKey(consultationId, 'consultant'));
@@ -377,18 +403,22 @@ export class ReminderSchedulerService {
       let processedCount = 0;
 
       for (const consultant of consultants) {
-        const timeZone = this.timeZoneService.normalizeTimeZone(consultant.time_zone) || 'UTC';
-        const currentHour = this.timeZoneService.getCurrentHourInTimeZone(timeZone);
+        const timeZone =
+          this.timeZoneService.normalizeTimeZone(consultant.time_zone) || 'UTC';
+        const currentHour =
+          this.timeZoneService.getCurrentHourInTimeZone(timeZone);
 
         // Only process if it's the target hour in the consultant's time zone
         if (currentHour !== targetHour) {
           continue;
         }
 
-        const targetDate = this.timeZoneService.getCurrentDateInTimeZone(timeZone);
+        const targetDate =
+          this.timeZoneService.getCurrentDateInTimeZone(timeZone);
 
         // Check if consultant has consultations today
-        const { startOfDay, endOfDay } = this.timeZoneService.getTodayBoundsInTimeZone(timeZone);
+        const { startOfDay, endOfDay } =
+          this.timeZoneService.getTodayBoundsInTimeZone(timeZone);
 
         const consultationsToday = await this.consultationRepo.count({
           where: {
@@ -415,11 +445,10 @@ export class ReminderSchedulerService {
         try {
           const existingJob = await queue.getJob(jobId);
           if (!existingJob) {
-            await queue.add(
-              ReminderJobType.DAILY_SUMMARY,
-              payload,
-              { jobId, removeOnComplete: true },
-            );
+            await queue.add(ReminderJobType.DAILY_SUMMARY, payload, {
+              jobId,
+              removeOnComplete: true,
+            });
             processedCount++;
           }
         } catch (error) {
@@ -438,7 +467,9 @@ export class ReminderSchedulerService {
         this.logger.log(`Scheduled ${processedCount} daily summary emails`);
       }
     } catch (error) {
-      this.logger.error(`Failed to schedule daily summaries: ${error?.message || error}`);
+      this.logger.error(
+        `Failed to schedule daily summaries: ${error?.message || error}`,
+      );
     }
   }
 
@@ -459,15 +490,16 @@ export class ReminderSchedulerService {
         // Calculate the target date range
         const targetDate = new Date(now);
         targetDate.setDate(targetDate.getDate() + days);
-        
+
         const startOfDay = new Date(targetDate);
         startOfDay.setUTCHours(0, 0, 0, 0);
-        
+
         const endOfDay = new Date(targetDate);
         endOfDay.setUTCHours(23, 59, 59, 999);
 
         // Find subscriptions expiring on this day
-        const expiringSubscriptions = await this.subscriptionRepo.query(`
+        const expiringSubscriptions = await this.subscriptionRepo.query(
+          `
           SELECT 
             us.id as subscription_id,
             us.user_id,
@@ -478,7 +510,9 @@ export class ReminderSchedulerService {
           WHERE us.status = 'active'
             AND us.end_date >= $1
             AND us.end_date <= $2
-        `, [startOfDay.toISOString(), endOfDay.toISOString()]);
+        `,
+          [startOfDay.toISOString(), endOfDay.toISOString()],
+        );
 
         for (const subscription of expiringSubscriptions) {
           const payload: PlanExpiryPayload = {
@@ -488,16 +522,18 @@ export class ReminderSchedulerService {
             expiryDate: subscription.end_date,
           };
 
-          const jobId = generatePlanExpiryIdempotencyKey(subscription.subscription_id, days);
+          const jobId = generatePlanExpiryIdempotencyKey(
+            subscription.subscription_id,
+            days,
+          );
 
           try {
             const existingJob = await queue.getJob(jobId);
             if (!existingJob) {
-              await queue.add(
-                ReminderJobType.PLAN_EXPIRY,
-                payload,
-                { jobId, removeOnComplete: true },
-              );
+              await queue.add(ReminderJobType.PLAN_EXPIRY, payload, {
+                jobId,
+                removeOnComplete: true,
+              });
             }
           } catch (error) {
             this.logger.error(
@@ -531,7 +567,8 @@ export class ReminderSchedulerService {
     status: ConsultationStatus;
   } | null> {
     try {
-      const rows = await this.consultationRepo.query(`
+      const rows = await this.consultationRepo.query(
+        `
         SELECT 
           uc.id as consultation_id,
           uc.user_id as student_user_id,
@@ -543,7 +580,9 @@ export class ReminderSchedulerService {
         JOIN cp.consultant_profiles cp ON cp.id = uc.consultant_id
         WHERE uc.id = $1
         LIMIT 1
-      `, [consultationId]);
+      `,
+        [consultationId],
+      );
 
       if (!rows?.length) {
         return null;
@@ -591,7 +630,9 @@ export class ReminderSchedulerService {
 
       return { waiting, active, completed, failed, delayed };
     } catch (error) {
-      this.logger.error(`Failed to get queue status: ${error?.message || error}`);
+      this.logger.error(
+        `Failed to get queue status: ${error?.message || error}`,
+      );
       return { waiting: 0, active: 0, completed: 0, failed: 0, delayed: 0 };
     }
   }

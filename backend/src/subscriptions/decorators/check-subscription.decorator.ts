@@ -53,7 +53,11 @@ export const CheckSubscription = createParamDecorator(
       throw new BadRequestException('User ID not found in request');
     }
 
-    if (!['resume', 'cover_letter', 'ats', 'match', 'apply'].includes(featureAction)) {
+    if (
+      !['resume', 'cover_letter', 'ats', 'match', 'apply'].includes(
+        featureAction,
+      )
+    ) {
       throw new BadRequestException('Invalid feature action');
     }
 
@@ -63,15 +67,23 @@ export const CheckSubscription = createParamDecorator(
     }
 
     // Check subscription validity
-    const restriction = await subscriptionsService.enforceTrialRestrictions(userId);
+    const restriction =
+      await subscriptionsService.enforceTrialRestrictions(userId);
     if (!restriction.allowed) {
-      throw new BadRequestException(restriction.message || 'Subscription restriction');
+      throw new BadRequestException(
+        restriction.message || 'Subscription restriction',
+      );
     }
 
     // Check feature usage
-    const canPerform = await subscriptionsService.canPerformAction(userId, featureAction as any);
+    const canPerform = await subscriptionsService.canPerformAction(
+      userId,
+      featureAction as any,
+    );
     if (!canPerform.allowed) {
-      throw new BadRequestException(canPerform.message || `Cannot perform ${featureAction}`);
+      throw new BadRequestException(
+        canPerform.message || `Cannot perform ${featureAction}`,
+      );
     }
 
     return { success: true, message: 'Subscription check passed' };
@@ -105,7 +117,8 @@ export class RequirePaidPlanGuard implements CanActivate {
       this.usersService,
     );
 
-    const activeSub = await this.subscriptionsService.getMainSubscription(userId);
+    const activeSub =
+      await this.subscriptionsService.getMainSubscription(userId);
     if (!activeSub) {
       throw new BadRequestException('No active subscription found');
     }
@@ -140,7 +153,8 @@ export class RequireValidTrialGuard implements CanActivate {
       this.usersService,
     );
 
-    const restriction = await this.subscriptionsService.enforceTrialRestrictions(userId);
+    const restriction =
+      await this.subscriptionsService.enforceTrialRestrictions(userId);
     if (!restriction.allowed) {
       throw new BadRequestException(restriction.message);
     }

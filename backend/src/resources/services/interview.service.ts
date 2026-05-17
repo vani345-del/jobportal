@@ -1,4 +1,9 @@
-import { Injectable, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Post, PostSubscriptionPlan } from '../entities/post.entity';
@@ -18,7 +23,7 @@ export class InterviewService {
     @InjectRepository(Post) private postRepo: Repository<Post>,
     @InjectRepository(PostTerm) private postTermRepo: Repository<PostTerm>,
     @InjectRepository(Term) private termRepo: Repository<Term>,
-  ) { }
+  ) {}
 
   private generateSlug(title: string): string {
     if (!title) return `post-${Date.now()}`;
@@ -34,21 +39,29 @@ export class InterviewService {
   private calcReadTime(html: string): number {
     const wordsPerMinute = 238;
     // Strip code blocks first (they inflate word count unfairly)
-    const noCode = html.replace(/<pre[^>]*>.*?<\/pre>/gis, '')
+    const noCode = html
+      .replace(/<pre[^>]*>.*?<\/pre>/gis, '')
       .replace(/<code[^>]*>.*?<\/code>/gis, '');
     const text = noCode.replace(/<[^>]+>/g, ' ');
     const words = text.split(/\s+/).filter(Boolean).length;
     return Math.max(1, Math.ceil(words / wordsPerMinute));
   }
 
-  private normalizeSubscriptionPlan(plan?: string | null): PostSubscriptionPlan {
-    const normalized = String(plan ?? '').trim().toLowerCase();
+  private normalizeSubscriptionPlan(
+    plan?: string | null,
+  ): PostSubscriptionPlan {
+    const normalized = String(plan ?? '')
+      .trim()
+      .toLowerCase();
     if (normalized === 'basic') return 'basic';
     if (normalized === 'pro' || normalized === 'premium') return 'pro';
     return 'free';
   }
 
-  private async ensureUniqueSlug(base: string, excludeId?: number): Promise<string> {
+  private async ensureUniqueSlug(
+    base: string,
+    excludeId?: number,
+  ): Promise<string> {
     let slug = base;
     let counter = 1;
     while (true) {
@@ -64,7 +77,9 @@ export class InterviewService {
     for (const slug of tagSlugs) {
       const term = await this.termRepo.findOne({ where: { slug } });
       if (!term) continue; // skip unknown tags — taxonomy_id is NOT NULL so we can't auto-create
-      await this.postTermRepo.save(this.postTermRepo.create({ postId, termId: term.id }));
+      await this.postTermRepo.save(
+        this.postTermRepo.create({ postId, termId: term.id }),
+      );
     }
   }
 
@@ -85,7 +100,9 @@ export class InterviewService {
         status: dto.status ?? 'draft',
         enableComments: dto.enableComments ?? true,
         subscriptionPlan: this.normalizeSubscriptionPlan(dto.subscriptionPlan),
-        readTimeMinutes: dto.contentHtml ? this.calcReadTime(dto.contentHtml) : null,
+        readTimeMinutes: dto.contentHtml
+          ? this.calcReadTime(dto.contentHtml)
+          : null,
         publishedAt: dto.status === 'published' ? new Date() : null,
         pdfUrl: (dto as any).pdfUrl ?? null,
         pdfLabel: (dto as any).pdfLabel ?? null,
@@ -96,14 +113,20 @@ export class InterviewService {
       await this.syncTags(post.id, dto.tagSlugs);
     }
 
-    return this.postRepo.findOne({ where: { id: post.id }, relations: ['postTerms', 'postTerms.term', 'author'] }) as Promise<Post>;
+    return this.postRepo.findOne({
+      where: { id: post.id },
+      relations: ['postTerms', 'postTerms.term', 'author'],
+    }) as Promise<Post>;
   }
 
-  async getPublicInterviews(query: PostQueryDto): Promise<{ data: Post[]; total: number }> {
+  async getPublicInterviews(
+    query: PostQueryDto,
+  ): Promise<{ data: Post[]; total: number }> {
     const { page = 1, limit = 12, search, tag, sortBy } = query;
     const skip = (page - 1) * limit;
 
-    const qb = this.postRepo.createQueryBuilder('p')
+    const qb = this.postRepo
+      .createQueryBuilder('p')
       .leftJoinAndSelect('p.author', 'a')
       .leftJoinAndSelect('p.postTerms', 'pt')
       .leftJoinAndSelect('pt.term', 't')
@@ -130,15 +153,22 @@ export class InterviewService {
       where: { slug, postType: 'interview', status: 'published' },
       relations: ['author', 'postTerms', 'postTerms.term'],
     });
-    if (!post) throw new NotFoundException(`Interview guide with slug "${slug}" not found`);
+    if (!post)
+      throw new NotFoundException(
+        `Interview guide with slug "${slug}" not found`,
+      );
     return post;
   }
 
-  async getAuthorInterviews(authorId: number, query: PostQueryDto): Promise<{ data: Post[]; total: number }> {
+  async getAuthorInterviews(
+    authorId: number,
+    query: PostQueryDto,
+  ): Promise<{ data: Post[]; total: number }> {
     const { page = 1, limit = 20, status, search } = query;
     const skip = (page - 1) * limit;
 
-    const qb = this.postRepo.createQueryBuilder('p')
+    const qb = this.postRepo
+      .createQueryBuilder('p')
       .leftJoinAndSelect('p.postTerms', 'pt')
       .leftJoinAndSelect('pt.term', 't')
       .where('p.authorId = :authorId', { authorId })
@@ -154,10 +184,15 @@ export class InterviewService {
     return { data, total };
   }
 
-  async updateInterview(authorId: number, id: number, dto: UpdatePostDto): Promise<Post> {
+  async updateInterview(
+    authorId: number,
+    id: number,
+    dto: UpdatePostDto,
+  ): Promise<Post> {
     const post = await this.postRepo.findOne({ where: { id } });
     if (!post) throw new NotFoundException('Interview guide not found');
-    if (Number(post.authorId) !== authorId) throw new ForbiddenException('Not your content');
+    if (Number(post.authorId) !== authorId)
+      throw new ForbiddenException('Not your content');
 
     if (dto.status === 'published' && post.status !== 'published') {
       (post as any).publishedAt = new Date();
@@ -179,15 +214,25 @@ export class InterviewService {
       thumbnailUrl: dto.thumbnailUrl ?? post.thumbnailUrl,
       status: dto.status ?? post.status,
       enableComments: dto.enableComments ?? post.enableComments,
-      subscriptionPlan: dto.subscriptionPlan !== undefined
-        ? this.normalizeSubscriptionPlan(dto.subscriptionPlan)
-        : this.normalizeSubscriptionPlan(post.subscriptionPlan),
-      pdfUrl: (dto as any).pdfUrl !== undefined ? ((dto as any).pdfUrl ?? null) : (post as any).pdfUrl,
-      pdfLabel: (dto as any).pdfLabel !== undefined ? ((dto as any).pdfLabel ?? null) : (post as any).pdfLabel,
+      subscriptionPlan:
+        dto.subscriptionPlan !== undefined
+          ? this.normalizeSubscriptionPlan(dto.subscriptionPlan)
+          : this.normalizeSubscriptionPlan(post.subscriptionPlan),
+      pdfUrl:
+        (dto as any).pdfUrl !== undefined
+          ? ((dto as any).pdfUrl ?? null)
+          : (post as any).pdfUrl,
+      pdfLabel:
+        (dto as any).pdfLabel !== undefined
+          ? ((dto as any).pdfLabel ?? null)
+          : (post as any).pdfLabel,
     });
 
     await this.postRepo.save(post);
-    return this.postRepo.findOne({ where: { id }, relations: ['postTerms', 'postTerms.term', 'author'] }) as Promise<Post>;
+    return this.postRepo.findOne({
+      where: { id },
+      relations: ['postTerms', 'postTerms.term', 'author'],
+    }) as Promise<Post>;
   }
 
   // ── PDF generation ──────────────────────────────────────────────────────
@@ -196,16 +241,28 @@ export class InterviewService {
       where: { slug, postType: 'interview' },
       relations: ['author'],
     });
-    if (!post) throw new NotFoundException(`Interview guide with slug "${slug}" not found`);
+    if (!post)
+      throw new NotFoundException(
+        `Interview guide with slug "${slug}" not found`,
+      );
 
     const chapters: any[] = (post.contentJson as any)?.chapters ?? [];
-    const html = this.buildInterviewPdfHtml(post.title, post.excerpt, chapters, post['publishedAt']);
+    const html = this.buildInterviewPdfHtml(
+      post.title,
+      post.excerpt,
+      chapters,
+      post['publishedAt'],
+    );
 
     const execPath = process.env.PUPPETEER_EXECUTABLE_PATH;
     const browser = await (puppeteer.default ?? puppeteer).launch({
       headless: true,
       executablePath: execPath || undefined,
-      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-dev-shm-usage',
+      ],
     });
     try {
       const page = await browser.newPage();
@@ -229,58 +286,93 @@ export class InterviewService {
   ): string {
     const DOMPurify = (createDOMPurify as any).default ?? createDOMPurify;
     const esc = (s: string) =>
-      (s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      (s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
 
     const date = publishedAt
-      ? new Date(publishedAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+      ? new Date(publishedAt).toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        })
       : new Date().getFullYear().toString();
 
     // ── Table of Contents ────────────────────────────────────────────────
     const tocHtml = chapters.length
       ? `<div class="toc">
           <h2 class="section-heading">Table of Contents</h2>
-          ${chapters.map((ch, i) =>
-        `<div class="toc-row">
+          ${chapters
+            .map(
+              (ch, i) =>
+                `<div class="toc-row">
                <span class="toc-num">${i + 1}.</span>
                <span class="toc-title">${esc(ch.title ?? 'Untitled')}</span>
-             </div>`
-      ).join('')}
+             </div>`,
+            )
+            .join('')}
         </div>`
       : '';
 
     // ── Chapters ─────────────────────────────────────────────────────────
-    const chaptersHtml = chapters.map((ch, ci) => {
-      const questionsHtml = (ch.topics ?? []).map((t: any, qi: number) => {
-        const blocks = (t.blocks ?? [])
-          .filter((b: any) => b.type !== 'image')
-          .map((b: any) => {
-            if (b.type === 'text') {
-              const clean = DOMPurify.sanitize(b.html ?? '', { ALLOWED_TAGS: ['p', 'b', 'strong', 'i', 'em', 'ul', 'ol', 'li', 'h3', 'h4', 'br', 'span', 'blockquote', 'a', 'code', 'pre'], ALLOWED_ATTR: ['class'] });
-              return `<div class="answer-html">${clean}</div>`;
-            }
-            if (b.type === 'code') {
-              return `<pre class="code-block"><code>${esc(b.code ?? '')}</code></pre>`;
-            }
-            return '';
-          }).join('');
+    const chaptersHtml = chapters
+      .map((ch, ci) => {
+        const questionsHtml = (ch.topics ?? [])
+          .map((t: any, qi: number) => {
+            const blocks = (t.blocks ?? [])
+              .filter((b: any) => b.type !== 'image')
+              .map((b: any) => {
+                if (b.type === 'text') {
+                  const clean = DOMPurify.sanitize(b.html ?? '', {
+                    ALLOWED_TAGS: [
+                      'p',
+                      'b',
+                      'strong',
+                      'i',
+                      'em',
+                      'ul',
+                      'ol',
+                      'li',
+                      'h3',
+                      'h4',
+                      'br',
+                      'span',
+                      'blockquote',
+                      'a',
+                      'code',
+                      'pre',
+                    ],
+                    ALLOWED_ATTR: ['class'],
+                  });
+                  return `<div class="answer-html">${clean}</div>`;
+                }
+                if (b.type === 'code') {
+                  return `<pre class="code-block"><code>${esc(b.code ?? '')}</code></pre>`;
+                }
+                return '';
+              })
+              .join('');
 
-        return `<div class="question-block">
+            return `<div class="question-block">
           <div class="q-header">
             <span class="q-badge">Q${qi + 1}</span>
             <h3 class="q-title">${esc(t.title ?? 'Untitled')}</h3>
           </div>
           <div class="q-body">${blocks || '<p class="no-content">No answer provided.</p>'}</div>
         </div>`;
-      }).join('');
+          })
+          .join('');
 
-      return `<div class="chapter${ci > 0 ? ' page-break' : ''}">
+        return `<div class="chapter${ci > 0 ? ' page-break' : ''}">
         <div class="chapter-head">
           <span class="ch-label">Chapter ${ci + 1}</span>
           <h2 class="ch-title">${esc(ch.title ?? 'Untitled')}</h2>
         </div>
         ${questionsHtml || '<p class="no-content">No questions in this chapter.</p>'}
       </div>`;
-    }).join('');
+      })
+      .join('');
 
     return `<!DOCTYPE html>
 <html lang="en">

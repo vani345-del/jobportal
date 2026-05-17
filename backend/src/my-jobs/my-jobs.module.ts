@@ -12,13 +12,20 @@ import { UsersModule } from '../users/users.module';
 import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
 
 @Module({
-    imports: [
-        TypeOrmModule.forFeature([Job, RawJob, Company, Resume, CoverLetter, AgentAssignment]),
-        UsersModule,
-        SubscriptionsModule,
-    ],
-    controllers: [MyJobsController],
-    providers: [MyJobsService],
-    exports: [MyJobsService],
+  imports: [
+    TypeOrmModule.forFeature([
+      Job,
+      RawJob,
+      Company,
+      Resume,
+      CoverLetter,
+      AgentAssignment,
+    ]),
+    UsersModule,
+    SubscriptionsModule,
+  ],
+  controllers: [MyJobsController],
+  providers: [MyJobsService],
+  exports: [MyJobsService],
 })
-export class MyJobsModule { }
+export class MyJobsModule {}

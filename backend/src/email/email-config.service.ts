@@ -14,7 +14,10 @@ export class EmailConfigService {
 
   constructor(private readonly dataSource: DataSource) {}
 
-  async getValue(key: string, fallback: string | null = null): Promise<string | null> {
+  async getValue(
+    key: string,
+    fallback: string | null = null,
+  ): Promise<string | null> {
     const now = Date.now();
     const cached = this.cache.get(key);
     if (cached && cached.expiresAt > now) {
@@ -30,7 +33,9 @@ export class EmailConfigService {
       );
       value = rows?.[0]?.value?.trim?.() || rows?.[0]?.value || null;
     } catch (error) {
-      this.logger.warn(`Failed to read config key ${key} from md.config_keys: ${error?.message || error}`);
+      this.logger.warn(
+        `Failed to read config key ${key} from md.config_keys: ${error?.message || error}`,
+      );
     }
 
     if (!value) {

@@ -1,14 +1,14 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class UpdateResumeTemplatesSectionOrder1803000000000 implements MigrationInterface {
-    name = 'UpdateResumeTemplatesSectionOrder1803000000000';
+  name = 'UpdateResumeTemplatesSectionOrder1803000000000';
 
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('🔄 Updating resume templates with correct section order...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log('🔄 Updating resume templates with correct section order...');
 
-        // Template 3: Full Stack Developer Portfolio Layout
-        // Correct Section Order: Summary, Skills, Work Experience, Projects, Education, Certifications, Publications
-        const template3HTML = `
+    // Template 3: Full Stack Developer Portfolio Layout
+    // Correct Section Order: Summary, Skills, Work Experience, Projects, Education, Certifications, Publications
+    const template3HTML = `
 <!DOCTYPE html>
 <html>
 <head>
@@ -97,23 +97,29 @@ export class UpdateResumeTemplatesSectionOrder1803000000000 implements Migration
 </html>
         `.trim();
 
-        // Update template 3 (Full Stack Portfolio) - typically ID 167
-        // Find the template by name to be safe
-        await queryRunner.query(
-            `UPDATE md.templates 
+    // Update template 3 (Full Stack Portfolio) - typically ID 167
+    // Find the template by name to be safe
+    await queryRunner.query(
+      `UPDATE md.templates 
              SET html_code = $1 
              WHERE template_name = 'Full Stack Portfolio' 
              AND template_type_id = 1`,
-            [template3HTML]
-        );
+      [template3HTML],
+    );
 
-        console.log('✅ Successfully updated Full Stack Portfolio template with correct section order');
-        console.log('   Section order: Summary → Skills → Experiences → Projects → Education → Certifications → Publications');
-    }
+    console.log(
+      '✅ Successfully updated Full Stack Portfolio template with correct section order',
+    );
+    console.log(
+      '   Section order: Summary → Skills → Experiences → Projects → Education → Certifications → Publications',
+    );
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('⚠️  Reverting resume template section order changes...');
-        console.log('   Note: This will not restore the old template HTML');
-        console.log('   Manual intervention required if you need to restore the previous version');
-    }
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log('⚠️  Reverting resume template section order changes...');
+    console.log('   Note: This will not restore the old template HTML');
+    console.log(
+      '   Manual intervention required if you need to restore the previous version',
+    );
+  }
 }

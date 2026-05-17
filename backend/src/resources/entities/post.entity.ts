@@ -15,7 +15,14 @@ import { Comment } from './comment.entity';
 import { ListPost } from './list-post.entity';
 
 export type PostType = 'article' | 'ranking' | 'interview';
-export type PostStatus = 'draft' | 'pending' | 'published' | 'archived' | 'Draft' | 'Published' | 'Pending';
+export type PostStatus =
+  | 'draft'
+  | 'pending'
+  | 'published'
+  | 'archived'
+  | 'Draft'
+  | 'Published'
+  | 'Pending';
 export type PostSubscriptionPlan = 'free' | 'basic' | 'pro';
 
 @Entity('posts', { schema: 'cp' })
@@ -49,17 +56,33 @@ export class Post {
   @Column({ name: 'content_json', type: 'jsonb', nullable: true })
   contentJson: Record<string, any> | null;
 
-  @Column({ name: 'post_type', type: 'varchar', length: 30, nullable: true, default: 'article' })
+  @Column({
+    name: 'post_type',
+    type: 'varchar',
+    length: 30,
+    nullable: true,
+    default: 'article',
+  })
   postType: string;
 
   @Column({ name: 'status', type: 'varchar', length: 20, default: 'Draft' })
   status: string;
 
   // DB column is allow_comments — kept as enableComments in TS for API compatibility
-  @Column({ name: 'allow_comments', type: 'boolean', default: true, nullable: true })
+  @Column({
+    name: 'allow_comments',
+    type: 'boolean',
+    default: true,
+    nullable: true,
+  })
   enableComments: boolean;
 
-  @Column({ name: 'is_featured', type: 'boolean', default: false, nullable: true })
+  @Column({
+    name: 'is_featured',
+    type: 'boolean',
+    default: false,
+    nullable: true,
+  })
   isFeatured: boolean;
 
   @Column({ name: 'pin_weight', type: 'integer', default: 0, nullable: true })
@@ -68,7 +91,13 @@ export class Post {
   @Column({ name: 'share_count', type: 'bigint', default: 0, nullable: true })
   shareCount: number;
 
-  @Column({ name: 'subscription_plan', type: 'varchar', length: 20, nullable: true, default: 'free' })
+  @Column({
+    name: 'subscription_plan',
+    type: 'varchar',
+    length: 20,
+    nullable: true,
+    default: 'free',
+  })
   subscriptionPlan: PostSubscriptionPlan | null;
 
   @Column({ name: 'access_level_id', type: 'integer', nullable: true })

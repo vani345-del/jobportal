@@ -18,9 +18,23 @@ import { Role } from '../users/entities/role.entity';
 import { EmailModule } from '../email/email.module';
 
 @Module({
-  imports: [ConfigModule, UsersModule, EmailModule, TypeOrmModule.forFeature([WorkAuthorizationType, UserWorkAuthorization, UserWorkAuthSummary, UserTargetRole, UserTargetCompany, ProfileRequest, User, Role])],
+  imports: [
+    ConfigModule,
+    UsersModule,
+    EmailModule,
+    TypeOrmModule.forFeature([
+      WorkAuthorizationType,
+      UserWorkAuthorization,
+      UserWorkAuthSummary,
+      UserTargetRole,
+      UserTargetCompany,
+      ProfileRequest,
+      User,
+      Role,
+    ]),
+  ],
   providers: [ClerkAuthGuard, RolesGuard, SubscriptionGuard, IsActiveGuard],
   controllers: [AuthController],
   exports: [ClerkAuthGuard, RolesGuard, SubscriptionGuard, IsActiveGuard],
 })
-export class AuthModule { }
+export class AuthModule {}

@@ -240,27 +240,29 @@ const NEW_HTML = `<!DOCTYPE html>
 </html>`;
 
 export class FixTemplate167AllIssues1832000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('Template 167 (Full Stack Portfolio): comprehensive fix — header gaps, padding, date overflow, publication bold, company bold, font...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      'Template 167 (Full Stack Portfolio): comprehensive fix — header gaps, padding, date overflow, publication bold, company bold, font...',
+    );
 
-        const result = await queryRunner.query(
-            `SELECT id FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
-        );
+    const result = await queryRunner.query(
+      `SELECT id FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.warn('Template "Full Stack Portfolio" not found, skipping');
-            return;
-        }
-
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
-            [NEW_HTML],
-        );
-
-        console.log(`Template 167: all issues fixed`);
+    if (!result || result.length === 0) {
+      console.warn('Template "Full Stack Portfolio" not found, skipping');
+      return;
     }
 
-    public async down(_queryRunner: QueryRunner): Promise<void> {
-        console.log('No down migration');
-    }
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
+      [NEW_HTML],
+    );
+
+    console.log(`Template 167: all issues fixed`);
+  }
+
+  public async down(_queryRunner: QueryRunner): Promise<void> {
+    console.log('No down migration');
+  }
 }

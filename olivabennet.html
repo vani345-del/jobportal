@@ -19,7 +19,7 @@
         /* ── Base (scoped to .t201 / body.t201) ──────────────── */
         body.t201 {
             font-family: 'Source Sans 3', sans-serif;
-            font-size: 9.2pt;
+            font-size: 10.2pt;
             line-height: 1.45;
             color: #1c1c1c;
             background: #fff;
@@ -54,7 +54,7 @@
         }
 
         .t201 .r-contact {
-            font-size: 8.4pt;
+            font-size: 9.4pt;
             color: #444;
             margin-top: 5px;
             display: flex;
@@ -76,8 +76,8 @@
             margin-top: 9px;
         }
 
-        .t201 .r-section-title {
-            font-size: 9pt;
+        .t201 h2.r-section-title {
+            font-size: 10pt;
             font-weight: 700;
             letter-spacing: .6px;
             text-transform: uppercase;
@@ -85,11 +85,12 @@
             border-bottom: 1.5px solid #1a3a5c;
             padding-bottom: 2px;
             margin-bottom: 6px;
+            display: block;
         }
 
         /* ── Summary ─────────────────────────────────────────── */
         .t201 .r-summary {
-            font-size: 8.8pt;
+            font-size: 9.8pt;
             color: #1c1c1c;
         }
 
@@ -105,11 +106,11 @@
             align-items: baseline;
             flex-wrap: wrap;
             gap: 2px 8px;
-            font-size: 8.8pt;
+            font-size: 9.8pt;
         }
 
         .t201 .r-exp-left {
-            font-size: 8.8pt;
+            font-size: 9.8pt;
             flex: 1;
             min-width: 0;
         }
@@ -124,7 +125,7 @@
         }
 
         .t201 .r-exp-right {
-            font-size: 8.4pt;
+            font-size: 9.4pt;
             color: #444;
             white-space: nowrap;
             text-align: right;
@@ -132,7 +133,7 @@
         }
 
         .t201 .experience-description {
-            font-size: 8.6pt;
+            font-size: 9.6pt;
             margin-top: 3px;
             line-height: 1.4;
         }
@@ -144,7 +145,7 @@
         }
 
         .t201 .experience-description li {
-            font-size: 8.6pt;
+            font-size: 9.6pt;
             margin-bottom: 2px;
         }
 
@@ -157,11 +158,11 @@
             gap: 1px 8px;
             margin-bottom: 3px;
             page-break-inside: avoid;
-            font-size: 8.8pt;
+            font-size: 9.8pt;
         }
 
         .t201 .r-edu-left {
-            font-size: 8.8pt;
+            font-size: 9.8pt;
             flex: 1;
             min-width: 0;
         }
@@ -176,7 +177,7 @@
         }
 
         .t201 .education-dates {
-            font-size: 8.4pt;
+            font-size: 9.4pt;
             color: #444;
             white-space: nowrap;
             text-align: right;
@@ -191,7 +192,7 @@
         }
 
         .t201 .r-skills-grid .skill-item {
-            font-size: 8.6pt;
+            font-size: 9.6pt;
             display: flex;
             align-items: flex-start;
             gap: 5px;
@@ -211,7 +212,7 @@
         }
 
         .t201 .r-cert-grid .cert-item {
-            font-size: 8.6pt;
+            font-size: 9.6pt;
             display: flex;
             align-items: flex-start;
             gap: 5px;
@@ -234,24 +235,24 @@
         }
 
         .t201 .publication-header strong {
-            font-size: 8.8pt;
+            font-size: 9.8pt;
             font-weight: 700;
         }
 
         .t201 .publication-publisher,
         .t201 .publication-date {
-            font-size: 8.4pt;
+            font-size: 9.4pt;
             color: #444;
         }
 
         .t201 .publication-link {
-            font-size: 8.4pt;
+            font-size: 9.4pt;
             color: #1a3a5c;
             text-decoration: none;
         }
 
         .t201 .publication-description {
-            font-size: 8.4pt;
+            font-size: 9.4pt;
             margin-top: 2px;
         }
 
@@ -286,49 +287,49 @@
 
     <section data-section="summary">
         <div class="r-section">
-            <div class="r-section-title">Summary</div>
+            <h2 class="r-section-title">Summary</h2>
             <div class="r-summary">{{summary}}</div>
         </div>
     </section>
 
     <section data-section="experiences">
         <div class="r-section">
-            <div class="r-section-title">Professional Experience</div>
+            <h2 class="r-section-title">Professional Experience</h2>
             {{experiences}}
         </div>
     </section>
 
     <section data-section="educations">
         <div class="r-section">
-            <div class="r-section-title">Education</div>
+            <h2 class="r-section-title">Education</h2>
             {{educations}}
         </div>
     </section>
 
     <section data-section="skills">
         <div class="r-section">
-            <div class="r-section-title">Skills</div>
+            <h2 class="r-section-title">Skills</h2>
             <div class="r-skills-grid">{{skills}}</div>
         </div>
     </section>
 
     <section data-section="certifications">
         <div class="r-section">
-            <div class="r-section-title">Certifications</div>
+            <h2 class="r-section-title">Certifications</h2>
             <div class="r-cert-grid">{{certifications}}</div>
         </div>
     </section>
 
     <section data-section="projects">
         <div class="r-section">
-            <div class="r-section-title">Projects</div>
+            <h2 class="r-section-title">Projects</h2>
             {{projects}}
         </div>
     </section>
 
     <section data-section="publications">
         <div class="r-section">
-            <div class="r-section-title">Publications</div>
+            <h2 class="r-section-title">Publications</h2>
             {{publications}}
         </div>
     </section>

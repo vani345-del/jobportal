@@ -1,6 +1,6 @@
 /**
  * Reminder Cron Service
- * 
+ *
  * Handles scheduled tasks for:
  * - Daily summary emails (hourly check for 7 AM in each consultant's time zone)
  * - Plan expiry reminders (daily at 9 AM UTC)
@@ -50,7 +50,7 @@ export class ReminderCronService {
   /**
    * Daily Summary Cron Job
    * Runs every hour to check for consultants in 7 AM local time
-   * 
+   *
    * Schedule: Every hour at minute 0
    */
   @Cron(CronExpression.EVERY_HOUR)
@@ -61,19 +61,21 @@ export class ReminderCronService {
     }
 
     this.logger.log('Running daily summary cron job...');
-    
+
     try {
       await this.reminderSchedulerService.scheduleDailySummary();
       this.logger.log('Daily summary cron job completed');
     } catch (error) {
-      this.logger.error(`Daily summary cron job failed: ${error?.message || error}`);
+      this.logger.error(
+        `Daily summary cron job failed: ${error?.message || error}`,
+      );
     }
   }
 
   /**
    * Plan Expiry Cron Job
    * Runs daily at 9 AM UTC to check for expiring subscriptions
-   * 
+   *
    * Schedule: 9:00 AM UTC every day
    */
   @Cron('0 9 * * *', {
@@ -86,12 +88,14 @@ export class ReminderCronService {
     }
 
     this.logger.log('Running plan expiry cron job...');
-    
+
     try {
       await this.reminderSchedulerService.processExpiringSubscriptions();
       this.logger.log('Plan expiry cron job completed');
     } catch (error) {
-      this.logger.error(`Plan expiry cron job failed: ${error?.message || error}`);
+      this.logger.error(
+        `Plan expiry cron job failed: ${error?.message || error}`,
+      );
     }
   }
 

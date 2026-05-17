@@ -9,7 +9,7 @@ import { JobRole } from './job-role.entity';
 
 /**
  * Industry entity
- * 
+ *
  * Represents industry sectors (Technology, Healthcare, Finance, etc.)
  * Used as master data for company profiles and job postings
  */

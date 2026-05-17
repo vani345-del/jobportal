@@ -244,7 +244,10 @@ export class SelfMarketingController {
   @Get('agent/users/:userId/profile')
   @UseGuards(ClerkAuthGuard, DelegationGuard)
   @RequireScope('profile.read')
-  async getUserProfile(@Param('userId', ParseIntPipe) _userId: number, @Req() req: any) {
+  async getUserProfile(
+    @Param('userId', ParseIntPipe) _userId: number,
+    @Req() req: any,
+  ) {
     return this.smService.getSafeUserProfile(req.delegation.userId);
   }
 

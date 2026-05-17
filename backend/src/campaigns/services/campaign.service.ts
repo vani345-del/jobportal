@@ -8,18 +8,15 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, Not, In, ILike } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import {
-  Campaign,
-  CampaignStatus,
-  CampaignStatusNumeric,
-} from '../entities';
+import { Campaign, CampaignStatus, CampaignStatusNumeric } from '../entities';
 import { AuditLogEntryDto } from '../dto';
 import {
   CreateCampaignDto,
   UpdateCampaignDto,
   ListCampaignsQueryDto,
   AudienceFilterDto,
-} from '../dto';import {
+} from '../dto';
+import {
   CampaignMetrics,
   DashboardMetrics,
   ValidationResult,
@@ -83,7 +80,9 @@ export class CampaignService {
 
     const savedCampaign = await this.campaignRepo.save(campaign);
 
-    this.logger.log(`Campaign ${savedCampaign.id} created by admin ${adminUserId}`);
+    this.logger.log(
+      `Campaign ${savedCampaign.id} created by admin ${adminUserId}`,
+    );
 
     return savedCampaign;
   }
@@ -109,7 +108,9 @@ export class CampaignService {
 
     // Validate status allows updates
     const currentStatus = this.getCampaignStatus(campaign);
-    if (![CampaignStatus.DRAFT, CampaignStatus.SCHEDULED].includes(currentStatus)) {
+    if (
+      ![CampaignStatus.DRAFT, CampaignStatus.SCHEDULED].includes(currentStatus)
+    ) {
       throw new BadRequestException(
         `Cannot update campaign in ${currentStatus} status. Only draft or scheduled campaigns can be updated.`,
       );
@@ -151,7 +152,9 @@ export class CampaignService {
 
     const updatedCampaign = await this.campaignRepo.save(campaign);
 
-    this.logger.log(`Campaign ${id} updated by admin ${adminUserId}: ${changedFields.join(', ')}`);
+    this.logger.log(
+      `Campaign ${id} updated by admin ${adminUserId}: ${changedFields.join(', ')}`,
+    );
 
     return updatedCampaign;
   }
@@ -179,7 +182,9 @@ export class CampaignService {
    *
    * @requirements 1.1, 1.5, 1.6, 14.3
    */
-  async findAll(query: ListCampaignsQueryDto): Promise<PaginatedResult<Campaign>> {
+  async findAll(
+    query: ListCampaignsQueryDto,
+  ): Promise<PaginatedResult<Campaign>> {
     const { page = 1, limit = 10, status, search } = query;
     const skip = (page - 1) * limit;
 
@@ -268,7 +273,9 @@ export class CampaignService {
     // Emit event for processor to start
     this.eventEmitter.emit('campaign.launch', { campaignId: id });
 
-    this.logger.log(`Campaign ${id} launched by admin ${adminUserId} with ${recipientCount} recipients`);
+    this.logger.log(
+      `Campaign ${id} launched by admin ${adminUserId} with ${recipientCount} recipients`,
+    );
 
     return updatedCampaign;
   }
@@ -320,9 +327,14 @@ export class CampaignService {
     const updatedCampaign = await this.campaignRepo.save(campaign);
 
     // Emit event for scheduler
-    this.eventEmitter.emit('campaign.schedule', { campaignId: id, scheduledAt });
+    this.eventEmitter.emit('campaign.schedule', {
+      campaignId: id,
+      scheduledAt,
+    });
 
-    this.logger.log(`Campaign ${id} scheduled by admin ${adminUserId} for ${scheduledAt.toISOString()}`);
+    this.logger.log(
+      `Campaign ${id} scheduled by admin ${adminUserId} for ${scheduledAt.toISOString()}`,
+    );
 
     return updatedCampaign;
   }
@@ -466,11 +478,17 @@ export class CampaignService {
    *
    * @requirements 5.7
    */
-  async validateCampaignForLaunch(campaign: Campaign): Promise<ValidationResult> {
+  async validateCampaignForLaunch(
+    campaign: Campaign,
+  ): Promise<ValidationResult> {
     const errors: string[] = [];
 
     // Validate name
-    if (!campaign.name || campaign.name.length < 3 || campaign.name.length > 100) {
+    if (
+      !campaign.name ||
+      campaign.name.length < 3 ||
+      campaign.name.length > 100
+    ) {
       errors.push('Campaign name is required and must be 3-100 characters');
     }
 
@@ -480,7 +498,11 @@ export class CampaignService {
     }
 
     // Validate subject
-    if (!campaign.subject || campaign.subject.length < 5 || campaign.subject.length > 150) {
+    if (
+      !campaign.subject ||
+      campaign.subject.length < 5 ||
+      campaign.subject.length > 150
+    ) {
       errors.push('Subject is required and must be 5-150 characters');
     }
 
@@ -540,21 +562,23 @@ export class CampaignService {
     const clickedCount = campaign.clicked_count || 0;
 
     // Calculate rates with proper handling of division by zero
-    const deliveryRate = sentCount > 0
-      ? Math.round((deliveredCount / sentCount) * 10000) / 100
-      : 0;
+    const deliveryRate =
+      sentCount > 0
+        ? Math.round((deliveredCount / sentCount) * 10000) / 100
+        : 0;
 
-    const failureRate = sentCount > 0
-      ? Math.round((failedCount / sentCount) * 10000) / 100
-      : 0;
+    const failureRate =
+      sentCount > 0 ? Math.round((failedCount / sentCount) * 10000) / 100 : 0;
 
-    const openRate = deliveredCount > 0
-      ? Math.round((openedCount / deliveredCount) * 10000) / 100
-      : 0;
+    const openRate =
+      deliveredCount > 0
+        ? Math.round((openedCount / deliveredCount) * 10000) / 100
+        : 0;
 
-    const clickRate = openedCount > 0
-      ? Math.round((clickedCount / openedCount) * 10000) / 100
-      : 0;
+    const clickRate =
+      openedCount > 0
+        ? Math.round((clickedCount / openedCount) * 10000) / 100
+        : 0;
 
     return {
       deliveryRate,
@@ -585,10 +609,10 @@ export class CampaignService {
 
     // Count total campaigns
     const totalCampaigns = await this.campaignRepo.count();
-    
+
     // Count active campaigns (filter in memory to avoid type issues)
     const allCampaigns = await this.campaignRepo.find();
-    const activeCampaigns = allCampaigns.filter(c => {
+    const activeCampaigns = allCampaigns.filter((c) => {
       return c.status === CampaignStatusNumeric.IN_PROGRESS;
     }).length;
 
@@ -608,13 +632,15 @@ export class CampaignService {
     const totalOpened = parseInt(result?.totalOpened || '0', 10);
 
     // Calculate average rates
-    const averageDeliveryRate = totalSent > 0
-      ? Math.round((totalDelivered / totalSent) * 10000) / 100
-      : 0;
+    const averageDeliveryRate =
+      totalSent > 0
+        ? Math.round((totalDelivered / totalSent) * 10000) / 100
+        : 0;
 
-    const averageOpenRate = totalDelivered > 0
-      ? Math.round((totalOpened / totalDelivered) * 10000) / 100
-      : 0;
+    const averageOpenRate =
+      totalDelivered > 0
+        ? Math.round((totalOpened / totalDelivered) * 10000) / 100
+        : 0;
 
     return {
       totalCampaigns,
@@ -785,15 +811,16 @@ export class CampaignService {
    */
   private getCampaignStatus(campaign: Campaign): CampaignStatus {
     const status = campaign.status;
-    
+
     // Handle null status
     if (status === null || status === undefined) {
       return CampaignStatus.DRAFT;
     }
-    
+
     // Convert to number if it's a string (PostgreSQL bigint returns as string)
-    const numericStatus = typeof status === 'string' ? parseInt(status, 10) : status;
-    
+    const numericStatus =
+      typeof status === 'string' ? parseInt(status, 10) : status;
+
     // Map numeric values to enum
     switch (numericStatus) {
       case CampaignStatusNumeric.DRAFT:
@@ -812,11 +839,10 @@ export class CampaignService {
         return CampaignStatus.CANCELLED;
       default:
         // Handle string enum values for backwards compatibility (e.g., 'draft')
-        if (typeof status === 'string' && isNaN(numericStatus as number)) {
-          return status as CampaignStatus;
+        if (typeof status === 'string' && isNaN(numericStatus)) {
+          return status;
         }
         return CampaignStatus.DRAFT;
     }
   }
-
 }

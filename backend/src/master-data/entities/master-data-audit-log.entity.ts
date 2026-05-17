@@ -22,7 +22,7 @@ export enum AuditLogAction {
 
 /**
  * Master Data Audit Log entity
- * 
+ *
  * Tracks all create, update, delete, and bulk operations
  * performed by administrators on master data tables
  * Provides accountability and troubleshooting capabilities

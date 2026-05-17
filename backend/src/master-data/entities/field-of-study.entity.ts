@@ -10,7 +10,7 @@ import { Degree } from './degree.entity';
 
 /**
  * Field of Study entity
- * 
+ *
  * Represents academic fields/majors (Computer Science, Engineering, etc.)
  * Child of Degree - each field of study belongs to a degree type
  * Used as master data for user profiles and job postings

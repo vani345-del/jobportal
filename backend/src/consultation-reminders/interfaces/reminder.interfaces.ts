@@ -1,6 +1,6 @@
 /**
  * Reminder Interfaces and Types
- * 
+ *
  * Defines all payload interfaces and enums for the consultation reminder system.
  */
 
@@ -163,9 +163,9 @@ export interface ResourcesSubmittedEvent {
  * Formatted date/time result from time zone service
  */
 export interface FormattedDateTime {
-  date: string;    // "DD MMM YYYY" format (e.g., "15 Apr 2026")
-  time: string;    // "hh:mm A" format (e.g., "02:30 PM")
-  zone: string;    // IANA time zone (e.g., "Asia/Kolkata")
+  date: string; // "DD MMM YYYY" format (e.g., "15 Apr 2026")
+  time: string; // "hh:mm A" format (e.g., "02:30 PM")
+  zone: string; // IANA time zone (e.g., "Asia/Kolkata")
   dateUtc: string; // UTC date for reference
   timeUtc: string; // UTC time for reference
 }

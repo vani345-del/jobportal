@@ -14,11 +14,17 @@ import { CompanySalary } from '../company/entities/company-salary.entity';
 // Actually, let's keep entities where they are unless user asked to move them too. "create a seperate folder for company... contollerd,services"
 
 @Module({
-    imports: [
-        TypeOrmModule.forFeature([Company, RawJob, CompanyReview, BenefitsSubmission, CompanySalary]), // Importing entities needed by service
-    ],
-    controllers: [CompaniesController],
-    providers: [CompaniesService],
-    exports: [CompaniesService],
+  imports: [
+    TypeOrmModule.forFeature([
+      Company,
+      RawJob,
+      CompanyReview,
+      BenefitsSubmission,
+      CompanySalary,
+    ]), // Importing entities needed by service
+  ],
+  controllers: [CompaniesController],
+  providers: [CompaniesService],
+  exports: [CompaniesService],
 })
-export class CompanyModule { }
+export class CompanyModule {}

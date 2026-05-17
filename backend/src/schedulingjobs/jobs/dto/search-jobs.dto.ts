@@ -1,11 +1,11 @@
 import {
-    IsString,
-    IsNumber,
-    IsArray,
-    IsOptional,
-    IsIn,
-    Min,
-    Max,
+  IsString,
+  IsNumber,
+  IsArray,
+  IsOptional,
+  IsIn,
+  Min,
+  Max,
 } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 
@@ -14,224 +14,253 @@ import { Type, Transform } from 'class-transformer';
  * Maps to the api.get_jobs() stored procedure parameters
  */
 export class SearchJobsDto {
-    @IsOptional()
-    @IsString()
-    searchString?: string;
+  @IsOptional()
+  @IsString()
+  searchString?: string;
 
-    @IsOptional()
-    @Transform(({ value }) => {
-        if (typeof value === 'string') return value.split(',').filter(v => v.trim() !== '');
-        return Array.isArray(value) ? value : [value];
-    })
-    @IsArray()
-    @IsString({ each: true })
-    jobMode?: string[];
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string')
+      return value.split(',').filter((v) => v.trim() !== '');
+    return Array.isArray(value) ? value : [value];
+  })
+  @IsArray()
+  @IsString({ each: true })
+  jobMode?: string[];
 
-    @IsOptional()
-    @Transform(({ value }) => {
-        if (typeof value === 'string') return value.split(',').filter(v => v.trim() !== '');
-        return Array.isArray(value) ? value : [value];
-    })
-    @IsArray()
-    @IsString({ each: true })
-    locations?: string[];
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string')
+      return value.split(',').filter((v) => v.trim() !== '');
+    return Array.isArray(value) ? value : [value];
+  })
+  @IsArray()
+  @IsString({ each: true })
+  locations?: string[];
 
-    @IsOptional()
-    @IsNumber()
-    @Min(0)
-    @Type(() => Number)
-    salaryMin?: number;
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Type(() => Number)
+  salaryMin?: number;
 
-    @IsOptional()
-    @IsNumber()
-    @Min(0)
-    @Type(() => Number)
-    salaryMax?: number;
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Type(() => Number)
+  salaryMax?: number;
 
-    @IsOptional()
-    @Transform(({ value }) => {
-        if (typeof value === 'string') return value.split(',').filter(v => v.trim() !== '');
-        return Array.isArray(value) ? value : [value];
-    })
-    @IsArray()
-    @IsString({ each: true })
-    workAuth?: string[];
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string')
+      return value.split(',').filter((v) => v.trim() !== '');
+    return Array.isArray(value) ? value : [value];
+  })
+  @IsArray()
+  @IsString({ each: true })
+  workAuth?: string[];
 
-    @IsOptional()
-    @Transform(({ value }) => {
-        if (typeof value === 'string') return value.split(',').map(v => parseInt(v.trim(), 10)).filter(v => !isNaN(v));
-        return Array.isArray(value) ? value.map(v => parseInt(v, 10)) : [parseInt(value, 10)];
-    })
-    @IsArray()
-    @IsNumber({}, { each: true })
-    skills?: number[];
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string')
+      return value
+        .split(',')
+        .map((v) => parseInt(v.trim(), 10))
+        .filter((v) => !isNaN(v));
+    return Array.isArray(value)
+      ? value.map((v) => parseInt(v, 10))
+      : [parseInt(value, 10)];
+  })
+  @IsArray()
+  @IsNumber({}, { each: true })
+  skills?: number[];
 
-    @IsOptional()
-    @Transform(({ value }) => {
-        if (typeof value === 'string') return value.split(',').map(v => parseInt(v.trim(), 10)).filter(v => !isNaN(v));
-        return Array.isArray(value) ? value.map(v => parseInt(v, 10)) : [parseInt(value, 10)];
-    })
-    @IsArray()
-    @IsNumber({}, { each: true })
-    industries?: number[];
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string')
+      return value
+        .split(',')
+        .map((v) => parseInt(v.trim(), 10))
+        .filter((v) => !isNaN(v));
+    return Array.isArray(value)
+      ? value.map((v) => parseInt(v, 10))
+      : [parseInt(value, 10)];
+  })
+  @IsArray()
+  @IsNumber({}, { each: true })
+  industries?: number[];
 
-    @IsOptional()
-    @Transform(({ value }) => {
-        if (typeof value === 'string') return value.split(',').map(v => parseInt(v.trim(), 10)).filter(v => !isNaN(v));
-        return Array.isArray(value) ? value.map(v => parseInt(v, 10)) : [parseInt(value, 10)];
-    })
-    @IsArray()
-    @IsNumber({}, { each: true })
-    companies?: number[];
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string')
+      return value
+        .split(',')
+        .map((v) => parseInt(v.trim(), 10))
+        .filter((v) => !isNaN(v));
+    return Array.isArray(value)
+      ? value.map((v) => parseInt(v, 10))
+      : [parseInt(value, 10)];
+  })
+  @IsArray()
+  @IsNumber({}, { each: true })
+  companies?: number[];
 
-    @IsOptional()
-    @Transform(({ value }) => {
-        if (typeof value === 'string') return value.split(',').map(v => parseInt(v.trim(), 10)).filter(v => !isNaN(v));
-        return Array.isArray(value) ? value.map(v => parseInt(v, 10)) : [parseInt(value, 10)];
-    })
-    @IsArray()
-    @IsNumber({}, { each: true })
-    jobRoles?: number[];
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string')
+      return value
+        .split(',')
+        .map((v) => parseInt(v.trim(), 10))
+        .filter((v) => !isNaN(v));
+    return Array.isArray(value)
+      ? value.map((v) => parseInt(v, 10))
+      : [parseInt(value, 10)];
+  })
+  @IsArray()
+  @IsNumber({}, { each: true })
+  jobRoles?: number[];
 
-    @IsOptional()
-    @Transform(({ value }) => {
-        if (typeof value === 'string') return value.split(',').filter(v => v.trim() !== '');
-        return Array.isArray(value) ? value : [value];
-    })
-    @IsArray()
-    @IsString({ each: true })
-    jobLevels?: string[];
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string')
+      return value.split(',').filter((v) => v.trim() !== '');
+    return Array.isArray(value) ? value : [value];
+  })
+  @IsArray()
+  @IsString({ each: true })
+  jobLevels?: string[];
 
-    @IsOptional()
-    @IsNumber()
-    @Min(0)
-    @Type(() => Number)
-    experienceMin?: number;
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Type(() => Number)
+  experienceMin?: number;
 
-    @IsOptional()
-    @IsNumber()
-    @Min(0)
-    @Type(() => Number)
-    experienceMax?: number;
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Type(() => Number)
+  experienceMax?: number;
 
-    @IsOptional()
-    @IsNumber()
-    @Min(0)
-    @Type(() => Number)
-    companySizeMin?: number;
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Type(() => Number)
+  companySizeMin?: number;
 
-    @IsOptional()
-    @IsNumber()
-    @Min(0)
-    @Type(() => Number)
-    companySizeMax?: number;
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Type(() => Number)
+  companySizeMax?: number;
 
-    @IsOptional()
-    @IsNumber()
-    @Min(0)
-    @Type(() => Number)
-    postedWithinDays?: number;
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Type(() => Number)
+  postedWithinDays?: number;
 
-    @IsOptional()
-    @Transform(({ value }) => {
-        if (typeof value === 'string') return value.split(',').filter(v => v.trim() !== '');
-        return Array.isArray(value) ? value : [value];
-    })
-    @IsArray()
-    @IsString({ each: true })
-    investmentStage?: string[];
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string')
+      return value.split(',').filter((v) => v.trim() !== '');
+    return Array.isArray(value) ? value : [value];
+  })
+  @IsArray()
+  @IsString({ each: true })
+  investmentStage?: string[];
 
-    @IsOptional()
-    @IsNumber()
-    @IsIn([0, 1])
-    @Type(() => Number)
-    remoteCulture?: number;
+  @IsOptional()
+  @IsNumber()
+  @IsIn([0, 1])
+  @Type(() => Number)
+  remoteCulture?: number;
 
-    @IsOptional()
-    @IsNumber()
-    @IsIn([0, 1])
-    @Type(() => Number)
-    responsive?: number;
+  @IsOptional()
+  @IsNumber()
+  @IsIn([0, 1])
+  @Type(() => Number)
+  responsive?: number;
 
-    @IsOptional()
-    @IsString()
-    @IsIn(['post_date', 'salary_max', 'experience_years', 'job_title'])
-    sortColumn?: string = 'post_date';
+  @IsOptional()
+  @IsString()
+  @IsIn(['post_date', 'salary_max', 'experience_years', 'job_title'])
+  sortColumn?: string = 'post_date';
 
-    @IsOptional()
-    @IsString()
-    @IsIn(['ASC', 'DESC'])
-    sortOrder?: string = 'DESC';
+  @IsOptional()
+  @IsString()
+  @IsIn(['ASC', 'DESC'])
+  sortOrder?: string = 'DESC';
 
-    @IsOptional()
-    @IsNumber()
-    @Min(1)
-    @Type(() => Number)
-    pageNo?: number = 1;
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Type(() => Number)
+  pageNo?: number = 1;
 
-    @IsOptional()
-    @IsNumber()
-    @Min(1)
-    @Max(100)
-    @Type(() => Number)
-    pageSize?: number = 20;
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(100)
+  @Type(() => Number)
+  pageSize?: number = 20;
 }
 
 /**
  * Interface for job data with nested company information
  */
 export interface JobWithCompany {
-    // Job fields
-    id: number;
-    apiJobId: string;
-    jobLink: string;
-    jobTitle: string;
-    jobDescription: string;
-    experienceYears: number;
-    postDate: Date;
-    city: string;
-    state: string;
-    country: string;
-    salaryMin: number;
-    salaryMax: number;
-    salaryCurrency: string;
-    skills: string[];
-    jobWorkMode: string;
-    jobLevel: string;
-    workAuthorization: string;
-    easyApply: boolean;
-    jobBenefits: string;
-    requirements: string;
-    responsibilities: string;
-    role: string;
-    industry: string;
+  // Job fields
+  id: number;
+  apiJobId: string;
+  jobLink: string;
+  jobTitle: string;
+  jobDescription: string;
+  experienceYears: number;
+  postDate: Date;
+  city: string;
+  state: string;
+  country: string;
+  salaryMin: number;
+  salaryMax: number;
+  salaryCurrency: string;
+  skills: string[];
+  jobWorkMode: string;
+  jobLevel: string;
+  workAuthorization: string;
+  easyApply: boolean;
+  jobBenefits: string;
+  requirements: string;
+  responsibilities: string;
+  role: string;
+  industry: string;
 
-    // Nested company object
-    company: {
-        id: number;
-        companyName: string;
-        logoUrl: string;
-        companySize: string;
-        companyIndustry: string;
-        website: string;
-        description: string;
-    };
+  // Nested company object
+  company: {
+    id: number;
+    companyName: string;
+    logoUrl: string;
+    companySize: string;
+    companyIndustry: string;
+    website: string;
+    description: string;
+  };
 }
 
 /**
  * Response interface for job search endpoint
  */
 export interface SearchJobsResponse {
-    success: boolean;
-    jobs: JobWithCompany[];
-    pagination: {
-        page: number;
-        pageSize: number;
-        total: number;
-        totalPages: number;
-    };
-    status: {
-        code: number;
-        message: string;
-    };
+  success: boolean;
+  jobs: JobWithCompany[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+  status: {
+    code: number;
+    message: string;
+  };
 }

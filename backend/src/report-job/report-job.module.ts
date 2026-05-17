@@ -8,11 +8,8 @@ import { RawJob } from '../schedulingjobs/jobs/entities/raw-job.entity';
 import { Job } from '../my-jobs/entities/job.entity';
 
 @Module({
-    imports: [
-        TypeOrmModule.forFeature([ReportJob, RawJob, Job]),
-        UsersModule,
-    ],
-    controllers: [ReportJobController],
-    providers: [ReportJobService],
+  imports: [TypeOrmModule.forFeature([ReportJob, RawJob, Job]), UsersModule],
+  controllers: [ReportJobController],
+  providers: [ReportJobService],
 })
 export class ReportJobModule {}

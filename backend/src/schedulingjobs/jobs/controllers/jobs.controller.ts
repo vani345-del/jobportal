@@ -51,7 +51,9 @@ export class JobsController {
     try {
       // Optionally resolve DB user ID from auth token (search still works for anonymous users).
       // If delegation header is provided, auth + scope checks are enforced strictly.
-      const hasDelegationHeader = Boolean(request.headers['x-acting-as-user-id']);
+      const hasDelegationHeader = Boolean(
+        request.headers['x-acting-as-user-id'],
+      );
       let userId = 0;
       try {
         const authHeader = request.headers.authorization;
@@ -91,7 +93,10 @@ export class JobsController {
           throw new HttpException(
             {
               success: false,
-              message: error instanceof Error ? error.message : 'Delegation validation failed',
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'Delegation validation failed',
             },
             HttpStatus.FORBIDDEN,
           );
@@ -105,11 +110,12 @@ export class JobsController {
 
       // Return SearchJobsResponse with proper HTTP status codes
       if (!result.success) {
-        const statusCode = result.status.code === 503
-          ? HttpStatus.SERVICE_UNAVAILABLE
-          : result.status.code < 100
-            ? HttpStatus.BAD_REQUEST
-            : HttpStatus.INTERNAL_SERVER_ERROR;
+        const statusCode =
+          result.status.code === 503
+            ? HttpStatus.SERVICE_UNAVAILABLE
+            : result.status.code < 100
+              ? HttpStatus.BAD_REQUEST
+              : HttpStatus.INTERNAL_SERVER_ERROR;
 
         throw new HttpException(
           {
@@ -306,7 +312,10 @@ export class JobsController {
         }
       }
 
-      const jobRoles = await this.masterDataService.getJobRoles(industryId, companyId);
+      const jobRoles = await this.masterDataService.getJobRoles(
+        industryId,
+        companyId,
+      );
       return {
         success: true,
         data: jobRoles,
@@ -559,11 +568,18 @@ export class JobsController {
   async getJobByIdRoute(@Param('id') id: string, @Req() request: any) {
     const numericId = parseInt(id, 10);
     if (isNaN(numericId) || numericId <= 0) {
-      throw new HttpException({ success: false, message: 'Invalid job ID format' }, HttpStatus.BAD_REQUEST);
+      throw new HttpException(
+        { success: false, message: 'Invalid job ID format' },
+        HttpStatus.BAD_REQUEST,
+      );
     }
 
     const job = await this.jobsService.getJobById(numericId);
-    if (!job) throw new HttpException({ success: false, message: 'Job not found' }, HttpStatus.NOT_FOUND);
+    if (!job)
+      throw new HttpException(
+        { success: false, message: 'Job not found' },
+        HttpStatus.NOT_FOUND,
+      );
 
     // Try to enrich with artifact IDs if user is authenticated
     let optimizedResumeId: number | null = null;
@@ -577,7 +593,10 @@ export class JobsController {
         if (clerkUserId) {
           const user = await this.usersService.findByClerkId(clerkUserId);
           if (user) {
-            const artifacts = await this.jobsService.getJobArtifactsByApiJobId(user.id, job.api_job_id);
+            const artifacts = await this.jobsService.getJobArtifactsByApiJobId(
+              user.id,
+              job.api_job_id,
+            );
             optimizedResumeId = artifacts.optimizedResumeId;
             coverLetterId = artifacts.coverLetterId;
           }

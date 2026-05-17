@@ -12,7 +12,9 @@ export class EmailProcessor {
   constructor(private readonly emailDeliveryService: EmailDeliveryService) {}
 
   @Process(EMAIL_QUEUE_JOB_NAME)
-  async processEmailJob(job: Job<TemplatedEmailDeliveryPayload>): Promise<void> {
+  async processEmailJob(
+    job: Job<TemplatedEmailDeliveryPayload>,
+  ): Promise<void> {
     this.logger.debug(
       `Processing email job ${job.id} for ${job.data?.customTag} to ${job.data?.recipientEmail}`,
     );

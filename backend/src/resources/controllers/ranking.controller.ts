@@ -1,5 +1,15 @@
 import {
-  Controller, Get, Post, Param, Query, Req, Res, HttpException, HttpStatus, ParseIntPipe, UseGuards,
+  Controller,
+  Get,
+  Post,
+  Param,
+  Query,
+  Req,
+  Res,
+  HttpException,
+  HttpStatus,
+  ParseIntPipe,
+  UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createClerkClient } from '@clerk/clerk-sdk-node';
@@ -54,7 +64,10 @@ export class RankingController {
       const result = await this.rankingService.getPublicRankings(query);
       return { success: true, ...result };
     } catch (e) {
-      throw new HttpException({ success: false, message: e.message }, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 
@@ -66,19 +79,31 @@ export class RankingController {
   ) {
     try {
       const viewer = await this.tryGetUser(req);
-      const { post, access } = await this.postService.getPostBySlugForViewer(slug, 'ranking', viewer);
+      const { post, access } = await this.postService.getPostBySlugForViewer(
+        slug,
+        'ranking',
+        viewer,
+      );
       const result = await this.rankingService.getRankingWithItems(post.id);
-      const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip || 'unknown';
+      const ip =
+        (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+        req.ip ||
+        'unknown';
       await this.postService.incrementViewCount(post.id, ip).catch(() => {});
 
       const viewerId = viewer?.id ?? null;
-      const liked = viewerId ? await this.postService.getUserLike(viewerId, post.id) : false;
-      const following = viewerId ? await this.postService.isFollowing(viewerId, post.authorId) : false;
-      const followersCount = await this.postService.getFollowersCount(post.authorId);
+      const liked = viewerId
+        ? await this.postService.getUserLike(viewerId, post.id)
+        : false;
+      const following = viewerId
+        ? await this.postService.isFollowing(viewerId, post.authorId)
+        : false;
+      const followersCount = await this.postService.getFollowersCount(
+        post.authorId,
+      );
 
-      const items = access.mode === 'full'
-        ? result.items
-        : result.items.slice(0, 2);
+      const items =
+        access.mode === 'full' ? result.items : result.items.slice(0, 2);
 
       if (access.mode !== 'full') {
         res.setHeader('X-Robots-Tag', 'noindex, noarchive, nosnippet');
@@ -90,7 +115,8 @@ export class RankingController {
           post,
           items,
           access,
-          userSubscription: access.viewerPlan === 'guest' ? null : access.viewerPlan,
+          userSubscription:
+            access.viewerPlan === 'guest' ? null : access.viewerPlan,
           liked,
           following,
           followersCount,
@@ -98,7 +124,10 @@ export class RankingController {
       };
     } catch (e) {
       if (e instanceof HttpException) throw e;
-      throw new HttpException({ success: false, message: e.message }, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 
@@ -108,12 +137,19 @@ export class RankingController {
     try {
       const clerkId = req.user?.sub;
       const user = await this.usersService.findByClerkId(clerkId);
-      if (!user) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
+      if (!user)
+        throw new HttpException(
+          { success: false, message: 'User not found' },
+          HttpStatus.NOT_FOUND,
+        );
       const result = await this.postService.toggleLike(user.id, id);
       return { success: true, data: result };
     } catch (e) {
       if (e instanceof HttpException) throw e;
-      throw new HttpException({ success: false, message: e.message }, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 }

@@ -23,13 +23,19 @@ const isSchedulerEnabled =
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Company, RawJob, Industry, JobRole, AgentAssignment]),
+    TypeOrmModule.forFeature([
+      Company,
+      RawJob,
+      Industry,
+      JobRole,
+      AgentAssignment,
+    ]),
     ...(isSchedulerEnabled
       ? [
-        BullModule.registerQueue({
-          name: 'job-fetch-queue',
-        }),
-      ]
+          BullModule.registerQueue({
+            name: 'job-fetch-queue',
+          }),
+        ]
       : []),
     SchedulerModule,
     CompanyModule,
@@ -46,4 +52,4 @@ const isSchedulerEnabled =
   ],
   exports: [JobsService, MasterDataService],
 })
-export class JobsModule { }
+export class JobsModule {}

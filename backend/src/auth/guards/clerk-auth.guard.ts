@@ -21,8 +21,8 @@ export class ClerkAuthGuard implements CanActivate {
     const fallbackClockSkewInSeconds = 300;
     const safeClockSkewInSeconds =
       Number.isFinite(configuredClockSkewInSeconds) &&
-        configuredClockSkewInSeconds >= 0 &&
-        configuredClockSkewInSeconds <= 900
+      configuredClockSkewInSeconds >= 0 &&
+      configuredClockSkewInSeconds <= 900
         ? configuredClockSkewInSeconds
         : fallbackClockSkewInSeconds;
     this.clockSkewInMs = safeClockSkewInSeconds * 1000;

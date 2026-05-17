@@ -72,4 +72,3 @@ export class RefundRequest {
   @UpdateDateColumn()
   updated_on: Date;
 }
-

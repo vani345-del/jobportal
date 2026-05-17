@@ -1,10 +1,10 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class CreateJobMatchResultsTable1773000000000 implements MigrationInterface {
-    name = 'CreateJobMatchResultsTable1773000000000';
+  name = 'CreateJobMatchResultsTable1773000000000';
 
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`
             CREATE TABLE IF NOT EXISTS "cp"."job_match_results" (
                 "id" bigserial NOT NULL,
                 "user_id" bigint NOT NULL,
@@ -30,15 +30,15 @@ export class CreateJobMatchResultsTable1773000000000 implements MigrationInterfa
             )
         `);
 
-        await queryRunner.query(
-            `CREATE INDEX IF NOT EXISTS "IDX_job_match_results_user_id" ON "cp"."job_match_results" ("user_id")`,
-        );
-        await queryRunner.query(
-            `CREATE INDEX IF NOT EXISTS "IDX_job_match_results_user_created" ON "cp"."job_match_results" ("user_id", "created_on" DESC)`,
-        );
-    }
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_job_match_results_user_id" ON "cp"."job_match_results" ("user_id")`,
+    );
+    await queryRunner.query(
+      `CREATE INDEX IF NOT EXISTS "IDX_job_match_results_user_created" ON "cp"."job_match_results" ("user_id", "created_on" DESC)`,
+    );
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(`DROP TABLE IF EXISTS "cp"."job_match_results"`);
-    }
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`DROP TABLE IF EXISTS "cp"."job_match_results"`);
+  }
 }

@@ -27,7 +27,7 @@ export class JobApplicationsController {
     private readonly jobApplicationsService: JobApplicationsService,
     private readonly usersService: UsersService,
     private readonly subscriptionsService: SubscriptionsService,
-  ) { }
+  ) {}
 
   // Authenticated endpoint - Submit job application (requires subscription limit)
   @Post('public/:jobId/apply')
@@ -51,7 +51,8 @@ export class JobApplicationsController {
 
     if (!limitCheck.allowed) {
       throw new UnauthorizedException(
-        limitCheck.message || 'You have reached your job application limit. Please upgrade your plan.',
+        limitCheck.message ||
+          'You have reached your job application limit. Please upgrade your plan.',
       );
     }
 

@@ -1,4 +1,9 @@
-import { Injectable, BadRequestException, Logger, OnModuleDestroy } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  Logger,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, ILike } from 'typeorm';
 import { randomUUID } from 'crypto';
@@ -10,13 +15,7 @@ import {
   ValidationResult,
   InsertResult,
 } from '../interfaces';
-import {
-  Degree,
-  FieldOfStudy,
-  Industry,
-  JobRole,
-  Skill,
-} from '../entities';
+import { Degree, FieldOfStudy, Industry, JobRole, Skill } from '../entities';
 
 /**
  * Parsed row interface from CSV/Excel
@@ -73,7 +72,7 @@ export class UploadService implements OnModuleDestroy {
    * In-memory session storage
    * Key: session token (UUID v4)
    * Value: session data with validated rows and expiration
-   * 
+   *
    * Note: For production with multiple instances, replace with Redis
    */
   private readonly sessionStore = new Map<string, SessionData>();
@@ -163,9 +162,7 @@ export class UploadService implements OnModuleDestroy {
    */
   validateColumnHeaders(headers: string[], table: TableName): string[] {
     const requiredColumns = this.getRequiredColumns(table);
-    const normalizedHeaders = headers.map((h) =>
-      h.toLowerCase().trim(),
-    );
+    const normalizedHeaders = headers.map((h) => h.toLowerCase().trim());
 
     const missingColumns: string[] = [];
 
@@ -189,14 +186,11 @@ export class UploadService implements OnModuleDestroy {
    */
   getUnknownColumns(headers: string[], table: TableName): string[] {
     const expectedColumns = this.getExpectedColumns(table);
-    const normalizedHeaders = headers.map((h) =>
-      h.toLowerCase().trim(),
-    );
+    const normalizedHeaders = headers.map((h) => h.toLowerCase().trim());
     const normalizedExpected = expectedColumns.map((c) => c.toLowerCase());
 
     return headers.filter(
-      (header, index) =>
-        !normalizedExpected.includes(normalizedHeaders[index]),
+      (header, index) => !normalizedExpected.includes(normalizedHeaders[index]),
     );
   }
 
@@ -215,11 +209,7 @@ export class UploadService implements OnModuleDestroy {
    *
    * @requirements 9.9
    */
-  validateRow(
-    row: ParsedRow,
-    rowNumber: number,
-    table: TableName,
-  ): RowError[] {
+  validateRow(row: ParsedRow, rowNumber: number, table: TableName): RowError[] {
     const errors: RowError[] = [];
 
     // Validate name (required, 2-200 characters)
@@ -435,14 +425,14 @@ export class UploadService implements OnModuleDestroy {
   }
 
   /**
-  * Server-side validation with database checks
-  *
-  * Performs comprehensive server-side validation:
-  * 1. Resolves parent names to IDs for child tables
-  * 2. Detects duplicate names within the upload (errors)
-  * 3. Detects name duplicates in the database (errors)
-  * 4. Uses provided slug or auto-generates from name
-  * 5. Validates slug uniqueness (errors on duplicates)
+   * Server-side validation with database checks
+   *
+   * Performs comprehensive server-side validation:
+   * 1. Resolves parent names to IDs for child tables
+   * 2. Detects duplicate names within the upload (errors)
+   * 3. Detects name duplicates in the database (errors)
+   * 4. Uses provided slug or auto-generates from name
+   * 5. Validates slug uniqueness (errors on duplicates)
    *
    * @param table - Table name
    * @param rows - Array of parsed rows (already passed client validation)
@@ -577,13 +567,22 @@ export class UploadService implements OnModuleDestroy {
         row: rowNumber,
         name: row.name.trim(),
         slug,
-        description: table === 'skills' ? null : (row.description?.trim() || null),
+        description:
+          table === 'skills' ? null : row.description?.trim() || null,
       };
 
       // Add parent ID for child tables
-      if (table === 'fields-of-study' && parentId !== undefined && parentId !== null) {
+      if (
+        table === 'fields-of-study' &&
+        parentId !== undefined &&
+        parentId !== null
+      ) {
         validatedRow.degree_id = parentId;
-      } else if (table === 'job-roles' && parentId !== undefined && parentId !== null) {
+      } else if (
+        table === 'job-roles' &&
+        parentId !== undefined &&
+        parentId !== null
+      ) {
         validatedRow.industry_id = parentId;
       }
 
@@ -910,11 +909,7 @@ export class UploadService implements OnModuleDestroy {
 
       case 'skills':
         columns = ['name', 'slug', 'category'];
-        exampleRow = [
-          'JavaScript',
-          'javascript',
-          'Programming Language',
-        ];
+        exampleRow = ['JavaScript', 'javascript', 'Programming Language'];
         break;
 
       default:
@@ -947,7 +942,11 @@ export class UploadService implements OnModuleDestroy {
     return fields
       .map((field) => {
         // If field contains comma, quote, or newline, wrap in quotes
-        if (field.includes(',') || field.includes('"') || field.includes('\n')) {
+        if (
+          field.includes(',') ||
+          field.includes('"') ||
+          field.includes('\n')
+        ) {
           // Escape quotes by doubling them
           const escaped = field.replace(/"/g, '""');
           return `"${escaped}"`;
@@ -1018,7 +1017,9 @@ export class UploadService implements OnModuleDestroy {
         .createQueryBuilder('entity')
         .select(['entity.slug', 'entity.name'])
         .where('entity.slug IN (:...slugs)', { slugs: normalizedSlugs })
-        .orWhere('LOWER(entity.name) IN (:...names)', { names: normalizedNames })
+        .orWhere('LOWER(entity.name) IN (:...names)', {
+          names: normalizedNames,
+        })
         .getMany();
 
       const existingSlugSet = new Set(
@@ -1088,47 +1089,52 @@ export class UploadService implements OnModuleDestroy {
 
       try {
         // Use transaction for each batch
-        await repository.manager.transaction(async (transactionalEntityManager) => {
-          const entities = uniqueRows.map((row) => {
-            const entity: any = {
-              name: row.name,
-              slug: row.slug,
-            };
+        await repository.manager.transaction(
+          async (transactionalEntityManager) => {
+            const entities = uniqueRows.map((row) => {
+              const entity: any = {
+                name: row.name,
+                slug: row.slug,
+              };
 
-            // Add description for tables that have it (not skills)
-            if (table !== 'skills') {
-              entity.description = row.description;
-            }
+              // Add description for tables that have it (not skills)
+              if (table !== 'skills') {
+                entity.description = row.description;
+              }
 
-            // Add parent ID for child tables
-            if (table === 'fields-of-study' && row.degree_id !== undefined) {
-              entity.degree_id = row.degree_id;
-            } else if (table === 'job-roles' && row.industry_id !== undefined) {
-              entity.industry_id = row.industry_id;
-            }
+              // Add parent ID for child tables
+              if (table === 'fields-of-study' && row.degree_id !== undefined) {
+                entity.degree_id = row.degree_id;
+              } else if (
+                table === 'job-roles' &&
+                row.industry_id !== undefined
+              ) {
+                entity.industry_id = row.industry_id;
+              }
 
-            // Add category for skills table
-            if (table === 'skills' && row.category !== undefined) {
-              entity.category = row.category;
-            }
+              // Add category for skills table
+              if (table === 'skills' && row.category !== undefined) {
+                entity.category = row.category;
+              }
 
-            return entity;
-          });
+              return entity;
+            });
 
-          // Insert all entities in this batch
-          await transactionalEntityManager
-            .createQueryBuilder()
-            .insert()
-            .into(repository.target)
-            .values(entities)
-            .execute();
+            // Insert all entities in this batch
+            await transactionalEntityManager
+              .createQueryBuilder()
+              .insert()
+              .into(repository.target)
+              .values(entities)
+              .execute();
 
-          // If we reach here, the batch succeeded
-          result.inserted += uniqueRows.length;
-          this.logger.log(
-            `Batch ${batchNumber} inserted successfully (${uniqueRows.length} rows)`,
-          );
-        });
+            // If we reach here, the batch succeeded
+            result.inserted += uniqueRows.length;
+            this.logger.log(
+              `Batch ${batchNumber} inserted successfully (${uniqueRows.length} rows)`,
+            );
+          },
+        );
       } catch (error) {
         // Batch failed - rollback is automatic, log and continue
         result.failed += uniqueRows.length;

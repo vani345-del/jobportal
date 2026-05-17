@@ -20,25 +20,28 @@ export class CareersService {
 
   async findAll(activeOnly = false): Promise<CareerJob[]> {
     const query = this.careerJobRepo.createQueryBuilder('job');
-    
+
     if (activeOnly) {
       query.where('job.is_active = :isActive', { isActive: true });
     }
-    
+
     return await query.orderBy('job.created_at', 'DESC').getMany();
   }
 
   async findOne(id: number): Promise<CareerJob> {
     const job = await this.careerJobRepo.findOne({ where: { id } });
-    
+
     if (!job) {
       throw new NotFoundException(`Career job with ID ${id} not found`);
     }
-    
+
     return job;
   }
 
-  async update(id: number, updateCareerJobDto: UpdateCareerJobDto): Promise<CareerJob> {
+  async update(
+    id: number,
+    updateCareerJobDto: UpdateCareerJobDto,
+  ): Promise<CareerJob> {
     const job = await this.findOne(id);
     Object.assign(job, updateCareerJobDto);
     return await this.careerJobRepo.save(job);
@@ -49,9 +52,18 @@ export class CareersService {
     await this.careerJobRepo.remove(job);
   }
 
-  async applyForJob(jobId: number, applyJobDto: ApplyJobDto): Promise<{ success: boolean; message: string; emailTo: string; subject: string; body: string }> {
+  async applyForJob(
+    jobId: number,
+    applyJobDto: ApplyJobDto,
+  ): Promise<{
+    success: boolean;
+    message: string;
+    emailTo: string;
+    subject: string;
+    body: string;
+  }> {
     const job = await this.findOne(jobId);
-    
+
     if (!job.is_active) {
       throw new NotFoundException('This job posting is no longer active');
     }
@@ -61,7 +73,7 @@ export class CareersService {
 
     // Build email subject
     const emailSubject = `Job Application: ${job.title} - ${applyJobDto.name}`;
-    
+
     // Build email body (plain text for mailto link)
     const emailBody = `
 Job Application for: ${job.title}

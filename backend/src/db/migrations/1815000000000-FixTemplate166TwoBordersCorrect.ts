@@ -1,24 +1,28 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class FixTemplate166TwoBordersCorrect1815000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('🔧 Fixing Template 166 - headline underline + section separator border...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      '🔧 Fixing Template 166 - headline underline + section separator border...',
+    );
 
-        // Get the current template
-        const result = await queryRunner.query(
-            `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`
-        );
+    // Get the current template
+    const result = await queryRunner.query(
+      `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('⚠️  Template "Modern US Tech" not found, skipping migration');
-            return;
-        }
+    if (!result || result.length === 0) {
+      console.log(
+        '⚠️  Template "Modern US Tech" not found, skipping migration',
+      );
+      return;
+    }
 
-        const templateId = result[0].id;
-        console.log(`✅ Found template ID: ${templateId}`);
+    const templateId = result[0].id;
+    console.log(`✅ Found template ID: ${templateId}`);
 
-        // Fixed HTML: headline underline (h2) + section separator border (section)
-        const fixedHTML = `
+    // Fixed HTML: headline underline (h2) + section separator border (section)
+    const fixedHTML = `
 <!DOCTYPE html>
 <html>
 <head>
@@ -93,21 +97,25 @@ export class FixTemplate166TwoBordersCorrect1815000000000 implements MigrationIn
 </html>
     `.trim();
 
-        // Update the template HTML
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [fixedHTML, templateId]
-        );
+    // Update the template HTML
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [fixedHTML, templateId],
+    );
 
-        console.log('✅ Successfully fixed Template 166 with two borders');
-        console.log('   Structure:');
-        console.log('   1. Headline UNDERLINE: h2 { border-bottom: 1px solid #000; }');
-        console.log('   2. Section SEPARATOR: section { border-bottom: 1px solid #000; }');
-        console.log('   These are TWO DIFFERENT borders!');
-    }
+    console.log('✅ Successfully fixed Template 166 with two borders');
+    console.log('   Structure:');
+    console.log(
+      '   1. Headline UNDERLINE: h2 { border-bottom: 1px solid #000; }',
+    );
+    console.log(
+      '   2. Section SEPARATOR: section { border-bottom: 1px solid #000; }',
+    );
+    console.log('   These are TWO DIFFERENT borders!');
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('⏪ Reverting Template 166 border changes...');
-        // No rollback needed - this is a data fix
-    }
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log('⏪ Reverting Template 166 border changes...');
+    // No rollback needed - this is a data fix
+  }
 }

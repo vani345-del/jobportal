@@ -32,12 +32,54 @@ import { JobRoleService } from './services/job-role.service';
 import { UsersModule } from '../users/users.module';
 
 @Module({
-    imports: [
-        TypeOrmModule.forFeature([Experience, Project, Education, Certification, Publication, Resume, Skill, ProfileSkill, Industry, Degree, FieldOfStudy, JobRole, WorkAuthorizationType, UserWorkAuthorization, UserWorkAuthSummary, UserTargetRole, UserTargetCompany]),
-        UsersModule,
-    ],
-    controllers: [ProfileController],
-    providers: [ExperienceService, ProjectService, EducationService, CertificationService, PublicationService, SkillsService, IndustryService, DegreeService, FieldOfStudyService, JobRoleService, WorkAuthorizationService],
-    exports: [ExperienceService, ProjectService, EducationService, CertificationService, PublicationService, SkillsService, IndustryService, DegreeService, FieldOfStudyService, JobRoleService, WorkAuthorizationService],
+  imports: [
+    TypeOrmModule.forFeature([
+      Experience,
+      Project,
+      Education,
+      Certification,
+      Publication,
+      Resume,
+      Skill,
+      ProfileSkill,
+      Industry,
+      Degree,
+      FieldOfStudy,
+      JobRole,
+      WorkAuthorizationType,
+      UserWorkAuthorization,
+      UserWorkAuthSummary,
+      UserTargetRole,
+      UserTargetCompany,
+    ]),
+    UsersModule,
+  ],
+  controllers: [ProfileController],
+  providers: [
+    ExperienceService,
+    ProjectService,
+    EducationService,
+    CertificationService,
+    PublicationService,
+    SkillsService,
+    IndustryService,
+    DegreeService,
+    FieldOfStudyService,
+    JobRoleService,
+    WorkAuthorizationService,
+  ],
+  exports: [
+    ExperienceService,
+    ProjectService,
+    EducationService,
+    CertificationService,
+    PublicationService,
+    SkillsService,
+    IndustryService,
+    DegreeService,
+    FieldOfStudyService,
+    JobRoleService,
+    WorkAuthorizationService,
+  ],
 })
-export class ProfileModule { }
+export class ProfileModule {}

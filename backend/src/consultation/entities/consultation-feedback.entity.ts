@@ -55,4 +55,3 @@ export class ConsultationFeedback {
   @UpdateDateColumn()
   updated_on: Date;
 }
-

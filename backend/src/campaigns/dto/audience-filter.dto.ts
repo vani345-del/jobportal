@@ -11,7 +11,8 @@ import { TargetAudience } from '../entities';
 export class AudienceFilterDto {
   @IsOptional()
   @IsEnum(TargetAudience, {
-    message: 'Target audience must be one of: all_users, active_subscribers, inactive_users',
+    message:
+      'Target audience must be one of: all_users, active_subscribers, inactive_users',
   })
   targetAudience?: TargetAudience;
 

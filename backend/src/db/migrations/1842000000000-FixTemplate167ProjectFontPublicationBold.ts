@@ -20,37 +20,39 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 //     context (preview, PDF via Puppeteer, DOCX).
 
 export class FixTemplate167ProjectFontPublicationBold1842000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('Template 167: project-header font-size + publication non-bold (body.t167 prefix)...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      'Template 167: project-header font-size + publication non-bold (body.t167 prefix)...',
+    );
 
-        const result = await queryRunner.query(
-            `SELECT id, html_code FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
-        );
+    const result = await queryRunner.query(
+      `SELECT id, html_code FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('Template "Full Stack Portfolio" not found, skipping');
-            return;
-        }
+    if (!result || result.length === 0) {
+      console.log('Template "Full Stack Portfolio" not found, skipping');
+      return;
+    }
 
-        const { id: templateId } = result[0];
-        let html: string = result[0].html_code;
+    const { id: templateId } = result[0];
+    let html: string = result[0].html_code;
 
-        // ── 1. Project header strong: add explicit font-size + font-weight !important ──
-        html = html.replace(
-            `    .project-header strong { font-weight: bold; color: #000 !important; }`,
-            `    .project-header strong { font-weight: bold !important; font-size: 10.5pt !important; color: #000 !important; }`,
-        );
+    // ── 1. Project header strong: add explicit font-size + font-weight !important ──
+    html = html.replace(
+      `    .project-header strong { font-weight: bold; color: #000 !important; }`,
+      `    .project-header strong { font-weight: bold !important; font-size: 10.5pt !important; color: #000 !important; }`,
+    );
 
-        // ── 2. Publication: add body.t167 prefix for unbeatable specificity (0,4,1) ──
-        html = html.replace(
-            `    /* Publication title NOT bold — only certifications are bold. */
+    // ── 2. Publication: add body.t167 prefix for unbeatable specificity (0,4,1) ──
+    html = html.replace(
+      `    /* Publication title NOT bold — only certifications are bold. */
     .publication-item .publication-header strong {
       font-weight: 400 !important;
       font-style: italic !important;
       font-size: 10.5pt !important;
       color: #000 !important;
     }`,
-            `    /* Publication title NOT bold — body.t167 prefix gives 0,4,1 specificity,
+      `    /* Publication title NOT bold — body.t167 prefix gives 0,4,1 specificity,
        beating any generic rule with !important. Italic matches the Morgan Stanley style. */
     body.t167 .publication-item .publication-header strong {
       font-weight: 400 !important;
@@ -58,39 +60,47 @@ export class FixTemplate167ProjectFontPublicationBold1842000000000 implements Mi
       font-size: 10.5pt !important;
       color: #000 !important;
     }`,
-        );
+    );
 
-        if (!html.includes('font-size: 10.5pt !important; color: #000 !important;')) {
-            console.log('WARNING: project-header strong replacement may not have applied');
-        }
-        if (!html.includes('body.t167 .publication-item .publication-header strong')) {
-            console.log('WARNING: publication body.t167 prefix may not have applied');
-        }
-
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [html, templateId],
-        );
-
-        console.log(`Template 167 (id=${templateId}): project font-size + publication non-bold (body.t167) applied`);
+    if (
+      !html.includes('font-size: 10.5pt !important; color: #000 !important;')
+    ) {
+      console.log(
+        'WARNING: project-header strong replacement may not have applied',
+      );
+    }
+    if (
+      !html.includes('body.t167 .publication-item .publication-header strong')
+    ) {
+      console.log('WARNING: publication body.t167 prefix may not have applied');
     }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        const result = await queryRunner.query(
-            `SELECT id, html_code FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
-        );
-        if (!result || result.length === 0) return;
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [html, templateId],
+    );
 
-        const { id: templateId } = result[0];
-        let html: string = result[0].html_code;
+    console.log(
+      `Template 167 (id=${templateId}): project font-size + publication non-bold (body.t167) applied`,
+    );
+  }
 
-        html = html.replace(
-            `    .project-header strong { font-weight: bold !important; font-size: 10.5pt !important; color: #000 !important; }`,
-            `    .project-header strong { font-weight: bold; color: #000 !important; }`,
-        );
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    const result = await queryRunner.query(
+      `SELECT id, html_code FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
+    );
+    if (!result || result.length === 0) return;
 
-        html = html.replace(
-            `    /* Publication title NOT bold — body.t167 prefix gives 0,4,1 specificity,
+    const { id: templateId } = result[0];
+    let html: string = result[0].html_code;
+
+    html = html.replace(
+      `    .project-header strong { font-weight: bold !important; font-size: 10.5pt !important; color: #000 !important; }`,
+      `    .project-header strong { font-weight: bold; color: #000 !important; }`,
+    );
+
+    html = html.replace(
+      `    /* Publication title NOT bold — body.t167 prefix gives 0,4,1 specificity,
        beating any generic rule with !important. Italic matches the Morgan Stanley style. */
     body.t167 .publication-item .publication-header strong {
       font-weight: 400 !important;
@@ -98,20 +108,22 @@ export class FixTemplate167ProjectFontPublicationBold1842000000000 implements Mi
       font-size: 10.5pt !important;
       color: #000 !important;
     }`,
-            `    /* Publication title NOT bold — only certifications are bold. */
+      `    /* Publication title NOT bold — only certifications are bold. */
     .publication-item .publication-header strong {
       font-weight: 400 !important;
       font-style: italic !important;
       font-size: 10.5pt !important;
       color: #000 !important;
     }`,
-        );
+    );
 
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [html, templateId],
-        );
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [html, templateId],
+    );
 
-        console.log(`Template 167 (id=${templateId}): project font-size + publication non-bold reverted`);
-    }
+    console.log(
+      `Template 167 (id=${templateId}): project font-size + publication non-bold reverted`,
+    );
+  }
 }

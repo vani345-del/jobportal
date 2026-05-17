@@ -70,7 +70,8 @@ export class EventsController {
     @Headers('origin') origin?: string,
   ) {
     const userId = await this.resolveUserId(req);
-    const frontendUrl = origin || process.env.FRONTEND_URL || 'http://localhost:5173';
+    const frontendUrl =
+      origin || process.env.FRONTEND_URL || 'http://localhost:5173';
     return this.eventsService.bookEvent(userId, id, dto, frontendUrl);
   }
 
@@ -78,7 +79,11 @@ export class EventsController {
   @Post('verify-payment')
   async verifyPayment(@Req() req: any, @Body() dto: VerifyEventPaymentDto) {
     const userId = await this.resolveUserId(req);
-    return this.eventsService.verifyEventPayment(userId, dto.eventId, dto.sessionId);
+    return this.eventsService.verifyEventPayment(
+      userId,
+      dto.eventId,
+      dto.sessionId,
+    );
   }
 
   @UseGuards(ClerkAuthGuard, RolesGuard)

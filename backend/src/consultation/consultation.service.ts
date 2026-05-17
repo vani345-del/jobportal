@@ -57,7 +57,6 @@ import { EmailCustomTags } from '../email/email-custom-tags';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CONSULTATION_EVENTS } from '../consultation-reminders/constants';
 
-
 @Injectable()
 export class ConsultationService {
   private readonly logger = new Logger(ConsultationService.name);
@@ -113,7 +112,7 @@ export class ConsultationService {
     private readonly stripeConnectService: StripeConnectService,
     private readonly eventEmitter: EventEmitter2,
     private readonly consultationBenefitService: ConsultationBenefitService,
-  ) { }
+  ) {}
 
   private roundMoney(value: number): number {
     const parsed = Number(value || 0);
@@ -123,7 +122,9 @@ export class ConsultationService {
   private normalizeConsultantCommissionType(
     value: unknown,
   ): 'service' | 'consultant_profile' {
-    const normalized = String(value || '').trim().toLowerCase();
+    const normalized = String(value || '')
+      .trim()
+      .toLowerCase();
     if (normalized === 'consultant_profile') {
       return 'consultant_profile';
     }
@@ -175,7 +176,11 @@ export class ConsultationService {
 
       const columnSet = new Set(
         rows
-          .map((row: any) => String(row?.column_name || '').trim().toLowerCase())
+          .map((row: any) =>
+            String(row?.column_name || '')
+              .trim()
+              .toLowerCase(),
+          )
           .filter(Boolean),
       );
 
@@ -190,7 +195,9 @@ export class ConsultationService {
     }
   }
 
-  private async getConsultantProfileCommissionConfig(consultantProfileId: number): Promise<{
+  private async getConsultantProfileCommissionConfig(
+    consultantProfileId: number,
+  ): Promise<{
     commissionType: 'service' | 'consultant_profile';
     consultantProfileCommissionPercentage: number | null;
   }> {
@@ -370,7 +377,9 @@ export class ConsultationService {
     mode: string | null | undefined,
     fallback: string,
   ): string {
-    const normalized = String(mode || '').trim().toUpperCase();
+    const normalized = String(mode || '')
+      .trim()
+      .toUpperCase();
     return normalized || fallback;
   }
 
@@ -378,7 +387,9 @@ export class ConsultationService {
     refundType: string | null | undefined,
     fallback = ConsultationService.REFUND_TYPE_REFUND,
   ): string {
-    const normalized = String(refundType || '').trim().toUpperCase();
+    const normalized = String(refundType || '')
+      .trim()
+      .toUpperCase();
     if (!normalized) {
       return fallback;
     }
@@ -408,7 +419,9 @@ export class ConsultationService {
     return 'PENDING';
   }
 
-  private mapRefundRequestStatusToCode(status: number | null | undefined): number {
+  private mapRefundRequestStatusToCode(
+    status: number | null | undefined,
+  ): number {
     const normalized = Number(status || 0);
 
     if (normalized === RefundRequestStatus.APPROVED) {
@@ -425,7 +438,9 @@ export class ConsultationService {
   }
 
   private resolveRefundStatusFilters(status?: string): number[] | undefined {
-    const normalized = String(status || '').trim().toUpperCase();
+    const normalized = String(status || '')
+      .trim()
+      .toUpperCase();
     if (!normalized) {
       return undefined;
     }
@@ -438,11 +453,19 @@ export class ConsultationService {
       return [RefundRequestStatus.APPROVED];
     }
 
-    if (normalized === 'REJECTED' || normalized === '2' || normalized === 'DENIED') {
+    if (
+      normalized === 'REJECTED' ||
+      normalized === '2' ||
+      normalized === 'DENIED'
+    ) {
       return [RefundRequestStatus.REJECTED];
     }
 
-    if (normalized === 'RESCHEDULED' || normalized === '3' || normalized === 'RESCHEDULE') {
+    if (
+      normalized === 'RESCHEDULED' ||
+      normalized === '3' ||
+      normalized === 'RESCHEDULE'
+    ) {
       return [RefundRequestStatus.RESCHEDULED];
     }
 
@@ -456,14 +479,17 @@ export class ConsultationService {
     const consultantUser = consultantProfile?.consultant;
     const service = consultation?.service;
 
-    const studentName = `${student?.first_name || ''} ${student?.last_name || ''}`.trim();
-    const consultantName = `${consultantUser?.first_name || ''} ${consultantUser?.last_name || ''}`.trim();
+    const studentName =
+      `${student?.first_name || ''} ${student?.last_name || ''}`.trim();
+    const consultantName =
+      `${consultantUser?.first_name || ''} ${consultantUser?.last_name || ''}`.trim();
     const statusLabel = this.mapRefundRequestStatusToLabel(request.status);
     const cancelledBy = Number(consultation?.cancelled_by || 0);
     const studentId = Number(student?.id || 0);
     const consultantId = Number(consultantUser?.id || 0);
 
-    let cancellationActorRole: 'USER' | 'CONSULTANT' | 'ADMIN' | 'UNKNOWN' = 'UNKNOWN';
+    let cancellationActorRole: 'USER' | 'CONSULTANT' | 'ADMIN' | 'UNKNOWN' =
+      'UNKNOWN';
     let cancellationActorName: string | null = null;
 
     if (cancelledBy > 0 && cancelledBy === studentId) {
@@ -474,7 +500,8 @@ export class ConsultationService {
       cancellationActorName = consultantName || 'Consultant';
     } else if (cancelledBy > 0) {
       const cancelledByUser = consultation?.cancelled_by_user;
-      const cancelledByName = `${cancelledByUser?.first_name || ''} ${cancelledByUser?.last_name || ''}`.trim();
+      const cancelledByName =
+        `${cancelledByUser?.first_name || ''} ${cancelledByUser?.last_name || ''}`.trim();
       cancellationActorRole = 'ADMIN';
       cancellationActorName = cancelledByName || `User #${cancelledBy}`;
     }
@@ -495,7 +522,8 @@ export class ConsultationService {
         key: 'session-created',
         label: 'Session scheduled',
         timestamp: consultation?.scheduled_at || null,
-        description: 'Original consultation slot currently attached to this request.',
+        description:
+          'Original consultation slot currently attached to this request.',
       },
       {
         key: 'last-updated',
@@ -511,7 +539,8 @@ export class ConsultationService {
       status: statusLabel,
       status_code: this.mapRefundRequestStatusToCode(request.status),
       refund_type: this.normalizeRefundType(request.refund_type),
-      refund_reason: request.refund_reason || consultation?.cancelled_reason || '',
+      refund_reason:
+        request.refund_reason || consultation?.cancelled_reason || '',
       requested_on: request.requested_on,
       created_on: request.created_on,
       updated_on: request.updated_on,
@@ -522,20 +551,20 @@ export class ConsultationService {
       refunded_by: request.refunded_by ? Number(request.refunded_by) : null,
       consultation: consultation
         ? {
-          id: Number(consultation.id),
-          scheduled_at: consultation.scheduled_at,
-          duration_min: consultation.duration_min,
-          status: Number(consultation.status),
-          paid_amount: Number(consultation.paid_amount || 0),
-          currency: consultation.currency,
-          cancelled_by: cancelledBy || null,
-          cancelled_reason: consultation.cancelled_reason,
-          rescheduled_reason: consultation.rescheduled_reason,
-          service: {
-            id: Number(service?.id || 0),
-            title: service?.service || 'Consultation',
-          },
-        }
+            id: Number(consultation.id),
+            scheduled_at: consultation.scheduled_at,
+            duration_min: consultation.duration_min,
+            status: Number(consultation.status),
+            paid_amount: Number(consultation.paid_amount || 0),
+            currency: consultation.currency,
+            cancelled_by: cancelledBy || null,
+            cancelled_reason: consultation.cancelled_reason,
+            rescheduled_reason: consultation.rescheduled_reason,
+            service: {
+              id: Number(service?.id || 0),
+              title: service?.service || 'Consultation',
+            },
+          }
         : null,
       student: {
         id: Number(student?.id || 0),
@@ -581,7 +610,8 @@ export class ConsultationService {
       return {
         attempted: false,
         succeeded: false,
-        message: 'Payment is not a Stripe payment intent. Automatic refund skipped.',
+        message:
+          'Payment is not a Stripe payment intent. Automatic refund skipped.',
       };
     }
 
@@ -661,7 +691,10 @@ export class ConsultationService {
     defaultDuration: number | null | undefined,
     fallback = 50,
   ): number {
-    const normalizedDefault = this.getSafeDurationMinutes(defaultDuration, fallback);
+    const normalizedDefault = this.getSafeDurationMinutes(
+      defaultDuration,
+      fallback,
+    );
     if (consultantDuration === null || consultantDuration === undefined) {
       return normalizedDefault;
     }
@@ -680,7 +713,10 @@ export class ConsultationService {
     defaultBuffer: number | null | undefined,
     fallback = 10,
   ): number {
-    const normalizedDefault = this.getSafeBufferMinutes(defaultBuffer, fallback);
+    const normalizedDefault = this.getSafeBufferMinutes(
+      defaultBuffer,
+      fallback,
+    );
     if (consultantBuffer === null || consultantBuffer === undefined) {
       return normalizedDefault;
     }
@@ -740,7 +776,11 @@ export class ConsultationService {
       const startMs = new Date(row.start_time).getTime();
       const endMs = new Date(row.end_time).getTime();
 
-      if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) {
+      if (
+        !Number.isFinite(startMs) ||
+        !Number.isFinite(endMs) ||
+        endMs <= startMs
+      ) {
         continue;
       }
 
@@ -790,7 +830,9 @@ export class ConsultationService {
     });
 
     if (!availabilityRows.length) {
-      throw new BadRequestException('This consultant has no available slots configured.');
+      throw new BadRequestException(
+        'This consultant has no available slots configured.',
+      );
     }
 
     const windows = this.splitAvailabilityWindows(
@@ -811,8 +853,7 @@ export class ConsultationService {
       );
     }
 
-    const scheduledEndMs =
-      scheduledStartMs + safeDuration * 60 * 1000;
+    const scheduledEndMs = scheduledStartMs + safeDuration * 60 * 1000;
 
     if (scheduledEndMs > matchedWindow.end.getTime()) {
       throw new BadRequestException(
@@ -825,10 +866,7 @@ export class ConsultationService {
     booking: Pick<UserConsultation, 'id' | 'status' | 'transaction_id'>,
     excludeBookingId?: number,
   ): boolean {
-    if (
-      excludeBookingId &&
-      Number(booking.id) === Number(excludeBookingId)
-    ) {
+    if (excludeBookingId && Number(booking.id) === Number(excludeBookingId)) {
       return false;
     }
 
@@ -955,7 +993,8 @@ export class ConsultationService {
     return existingBookings.some((booking) => {
       const bookingStart = new Date(booking.scheduled_at).getTime();
       const bookingEnd =
-        bookingStart + this.getSafeDurationMinutes(booking.duration_min, 50) * 60 * 1000;
+        bookingStart +
+        this.getSafeDurationMinutes(booking.duration_min, 50) * 60 * 1000;
 
       return newStart < bookingEnd && newEnd > bookingStart;
     });
@@ -975,9 +1014,8 @@ export class ConsultationService {
       throw new BadRequestException('Invalid booking window');
     }
 
-    const existingBookingsRaw = await this.getPotentiallyBlockingBookingsByUserId(
-      options.userId,
-    );
+    const existingBookingsRaw =
+      await this.getPotentiallyBlockingBookingsByUserId(options.userId);
 
     const existingBookings = existingBookingsRaw.filter((booking) =>
       this.isBookingSlotBlocked(booking, options.excludeBookingId),
@@ -986,7 +1024,8 @@ export class ConsultationService {
     return existingBookings.some((booking) => {
       const bookingStart = new Date(booking.scheduled_at).getTime();
       const bookingEnd =
-        bookingStart + this.getSafeDurationMinutes(booking.duration_min, 50) * 60 * 1000;
+        bookingStart +
+        this.getSafeDurationMinutes(booking.duration_min, 50) * 60 * 1000;
 
       return newStart < bookingEnd && newEnd > bookingStart;
     });
@@ -997,7 +1036,10 @@ export class ConsultationService {
     masterServiceId: number,
   ): Promise<ConsultantService | null> {
     return this.consultantServiceRepo.findOne({
-      where: { consultant_id: consultantProfileId, service_id: masterServiceId },
+      where: {
+        consultant_id: consultantProfileId,
+        service_id: masterServiceId,
+      },
       relations: ['service'],
       order: { updated_on: 'DESC', id: 'DESC' },
     });
@@ -1044,7 +1086,11 @@ export class ConsultationService {
       const startMs = window.start.getTime();
       const endMs = window.end.getTime();
 
-      if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs <= nowMs) {
+      if (
+        !Number.isFinite(startMs) ||
+        !Number.isFinite(endMs) ||
+        startMs <= nowMs
+      ) {
         return false;
       }
 
@@ -1062,7 +1108,8 @@ export class ConsultationService {
       });
     });
 
-    const timeZone = availabilityRows.find((row) => row.time_zone)?.time_zone ?? null;
+    const timeZone =
+      availabilityRows.find((row) => row.time_zone)?.time_zone ?? null;
 
     return {
       slots,
@@ -1288,7 +1335,9 @@ export class ConsultationService {
   private normalizeLockedCommissionSource(
     value: unknown,
   ): 'service' | 'consultant_profile' | null {
-    const normalized = String(value || '').trim().toLowerCase();
+    const normalized = String(value || '')
+      .trim()
+      .toLowerCase();
     if (normalized === 'service' || normalized === 'consultant_profile') {
       return normalized;
     }
@@ -1309,9 +1358,8 @@ export class ConsultationService {
     if (!supportsColumns) {
       // Self-heal in long-running processes where migration may have been applied
       // after this service cached a "false" capability check.
-      supportsColumns = await this.supportsConsultationCommissionLockColumns(
-        true,
-      );
+      supportsColumns =
+        await this.supportsConsultationCommissionLockColumns(true);
     }
 
     if (!supportsColumns) {
@@ -1390,9 +1438,8 @@ export class ConsultationService {
       await this.supportsConsultationCommissionLockColumns();
     if (!supportsColumns) {
       // Force one refresh to recover from stale capability cache in hot services.
-      supportsColumns = await this.supportsConsultationCommissionLockColumns(
-        true,
-      );
+      supportsColumns =
+        await this.supportsConsultationCommissionLockColumns(true);
     }
 
     if (!supportsColumns) {
@@ -1588,18 +1635,22 @@ export class ConsultationService {
 
     if (invoiceId) {
       const invoice = await stripe.invoices.retrieve(invoiceId);
-      const invoiceUrl = invoice.hosted_invoice_url || invoice.invoice_pdf || null;
+      const invoiceUrl =
+        invoice.hosted_invoice_url || invoice.invoice_pdf || null;
       if (invoiceUrl) {
         return invoiceUrl;
       }
     }
 
     if (paymentIntentId) {
-      const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId, {
-        expand: ['latest_charge'],
-      });
+      const paymentIntent = await stripe.paymentIntents.retrieve(
+        paymentIntentId,
+        {
+          expand: ['latest_charge'],
+        },
+      );
 
-      const latestCharge = paymentIntent.latest_charge as Stripe.Charge | string | null;
+      const latestCharge = paymentIntent.latest_charge;
       if (latestCharge && typeof latestCharge !== 'string') {
         const latestChargeAny = latestCharge as any;
         const chargeInvoiceId =
@@ -1659,7 +1710,9 @@ export class ConsultationService {
 
     const paymentIntentId = consultation.transaction?.payment_id || null;
     if (!paymentIntentId) {
-      throw new NotFoundException('Invoice is not available for this consultation yet.');
+      throw new NotFoundException(
+        'Invoice is not available for this consultation yet.',
+      );
     }
 
     const secretKey = await this.getStripeSecretKey();
@@ -1677,7 +1730,9 @@ export class ConsultationService {
     }
 
     if (!invoiceUrl) {
-      throw new NotFoundException('Stripe invoice/receipt is not available yet.');
+      throw new NotFoundException(
+        'Stripe invoice/receipt is not available yet.',
+      );
     }
 
     if (invoiceUrl.length <= 100 && consultation.invoice_url !== invoiceUrl) {
@@ -1738,7 +1793,9 @@ export class ConsultationService {
     };
   }
 
-  private async getCommissionBreakdown(consultation: UserConsultation): Promise<{
+  private async getCommissionBreakdown(
+    consultation: UserConsultation,
+  ): Promise<{
     grossAmount: number;
     commissionSource: 'service' | 'consultant_profile';
     commissionPercentage: number;
@@ -1750,9 +1807,8 @@ export class ConsultationService {
     const consultationId = Number(consultation.id || 0);
 
     if (Number.isFinite(consultationId) && consultationId > 0) {
-      const locked = await this.getLockedCommissionBreakdownIfSupported(
-        consultationId,
-      );
+      const locked =
+        await this.getLockedCommissionBreakdownIfSupported(consultationId);
       if (locked) {
         return {
           grossAmount,
@@ -1807,9 +1863,8 @@ export class ConsultationService {
         commissionLockVersion: 1,
       });
 
-      const lockedBreakdown = await this.getLockedCommissionBreakdownIfSupported(
-        consultation.id,
-      );
+      const lockedBreakdown =
+        await this.getLockedCommissionBreakdownIfSupported(consultation.id);
       if (lockedBreakdown) {
         commissionSource = lockedBreakdown.commissionSource;
         commissionPercentage = lockedBreakdown.commissionPercentage;
@@ -2099,7 +2154,8 @@ export class ConsultationService {
             return diffDays >= 0 && diffDays <= 7;
           });
 
-          if (availability.includes('Available Today') && !hasToday) return false;
+          if (availability.includes('Available Today') && !hasToday)
+            return false;
           if (availability.includes('This Week') && !hasThisWeek) return false;
         }
 
@@ -2141,7 +2197,10 @@ export class ConsultationService {
         },
       };
     } catch (error) {
-      this.logger.error(`Error listing consultants: ${error.message}`, error.stack);
+      this.logger.error(
+        `Error listing consultants: ${error.message}`,
+        error.stack,
+      );
       return { data: [], meta: { total: 0, page: 1, limit: 1, totalPages: 0 } };
     }
   }
@@ -2162,9 +2221,8 @@ export class ConsultationService {
 
     if (!profile) throw new NotFoundException('Consultant not found');
 
-    const allConsultations = await this.getConsultationSessionsByConsultantProfileId(
-      profile.id,
-    );
+    const allConsultations =
+      await this.getConsultationSessionsByConsultantProfileId(profile.id);
 
     const now = new Date();
 
@@ -2316,38 +2374,38 @@ export class ConsultationService {
         row.is_free_consultation === '1',
       user: userId
         ? {
-          id: userId,
-          first_name: row.user_first_name,
-          last_name: row.user_last_name,
-          avatar: row.user_avatar,
-          email: row.user_email,
-        }
+            id: userId,
+            first_name: row.user_first_name,
+            last_name: row.user_last_name,
+            avatar: row.user_avatar,
+            email: row.user_email,
+          }
         : null,
       service:
         row.service_id !== null && row.service_id !== undefined
           ? {
-            id: Number(row.service_id),
-            service: row.service_name,
-            title: row.service_name,
-          }
+              id: Number(row.service_id),
+              service: row.service_name,
+              title: row.service_name,
+            }
           : null,
       consultant: consultantProfileId
         ? {
-          id: consultantProfileId,
-          consultant_id: consultantUserId,
-          avatar: row.consultant_avatar || null,
-          current_position: row.consultant_current_position || null,
-          current_company: row.consultant_current_company || null,
-          consultant: consultantUserId
-            ? {
-              id: consultantUserId,
-              first_name: row.consultant_first_name,
-              last_name: row.consultant_last_name,
-              avatar: row.consultant_avatar,
-              email: row.consultant_email,
-            }
-            : null,
-        }
+            id: consultantProfileId,
+            consultant_id: consultantUserId,
+            avatar: row.consultant_avatar || null,
+            current_position: row.consultant_current_position || null,
+            current_company: row.consultant_current_company || null,
+            consultant: consultantUserId
+              ? {
+                  id: consultantUserId,
+                  first_name: row.consultant_first_name,
+                  last_name: row.consultant_last_name,
+                  avatar: row.consultant_avatar,
+                  email: row.consultant_email,
+                }
+              : null,
+          }
         : null,
     };
   }
@@ -2464,7 +2522,9 @@ export class ConsultationService {
     return this.mapAdminSessionRow(rows[0]);
   }
 
-  private async getConsultationSessionsByUserId(userId: number): Promise<any[]> {
+  private async getConsultationSessionsByUserId(
+    userId: number,
+  ): Promise<any[]> {
     const optionalColumnsSelect =
       (await this.supportsConsultationMessageColumns())
         ? `
@@ -2716,8 +2776,13 @@ export class ConsultationService {
       const startTime = new Date(slot.start_time);
       const endTime = new Date(slot.end_time);
 
-      if (!Number.isFinite(startTime.getTime()) || !Number.isFinite(endTime.getTime())) {
-        throw new BadRequestException('One or more availability slots contain invalid date/time values.');
+      if (
+        !Number.isFinite(startTime.getTime()) ||
+        !Number.isFinite(endTime.getTime())
+      ) {
+        throw new BadRequestException(
+          'One or more availability slots contain invalid date/time values.',
+        );
       }
 
       if (startTime < now) {
@@ -2855,7 +2920,12 @@ export class ConsultationService {
     try {
       const services = await this.consultantServiceRepo.find({
         where: { service_id: serviceId },
-        relations: ['consultant', 'consultant.consultant', 'service', 'category'],
+        relations: [
+          'consultant',
+          'consultant.consultant',
+          'service',
+          'category',
+        ],
         order: { created_on: 'DESC' },
       });
 
@@ -2864,7 +2934,10 @@ export class ConsultationService {
         pricing: Number(s.pricing) || Number(s.service?.default_price) || 0,
       }));
     } catch (error) {
-      this.logger.error(`Error listing consultants for service ${serviceId}: ${error.message}`, error.stack);
+      this.logger.error(
+        `Error listing consultants for service ${serviceId}: ${error.message}`,
+        error.stack,
+      );
       return [];
     }
   }
@@ -2911,13 +2984,17 @@ export class ConsultationService {
     return user;
   }
 
-  private async resolveAdminWalletEmail(adminWalletUserId: number): Promise<string | null> {
+  private async resolveAdminWalletEmail(
+    adminWalletUserId: number,
+  ): Promise<string | null> {
     const adminUser = await this.userRepo.findOne({
       where: { id: adminWalletUserId },
       select: ['id', 'email'],
     });
 
-    const email = String(adminUser?.email || '').trim().toLowerCase();
+    const email = String(adminUser?.email || '')
+      .trim()
+      .toLowerCase();
     return email || null;
   }
 
@@ -2988,10 +3065,11 @@ export class ConsultationService {
     let benefitSubscriptionId: number | undefined;
 
     try {
-      const eligibility = await this.consultationBenefitService.checkEligibility(
-        userId,
-        consultantService.service_id,
-      );
+      const eligibility =
+        await this.consultationBenefitService.checkEligibility(
+          userId,
+          consultantService.service_id,
+        );
 
       if (eligibility.eligible && eligibility.benefitType === 'FREE') {
         // Mark as free consultation (will apply benefit after saving)
@@ -3005,13 +3083,17 @@ export class ConsultationService {
           serviceId: consultantService.service_id,
           subscriptionId: benefitSubscriptionId,
         });
-      } else if (eligibility.eligible && eligibility.benefitType === 'DISCOUNT') {
+      } else if (
+        eligibility.eligible &&
+        eligibility.benefitType === 'DISCOUNT'
+      ) {
         // Apply discount
-        const discountDetails = await this.consultationBenefitService.calculateDiscount(
-          userId,
-          consultantService.service_id,
-          dto.paid_amount,
-        );
+        const discountDetails =
+          await this.consultationBenefitService.calculateDiscount(
+            userId,
+            consultantService.service_id,
+            dto.paid_amount,
+          );
 
         discountApplied = discountDetails.discountPercentage;
         finalPaidAmount = discountDetails.finalPrice;
@@ -3204,10 +3286,11 @@ export class ConsultationService {
     let benefitSubscriptionId: number | undefined;
 
     try {
-      const eligibility = await this.consultationBenefitService.checkEligibility(
-        userId,
-        consultantService.service_id,
-      );
+      const eligibility =
+        await this.consultationBenefitService.checkEligibility(
+          userId,
+          consultantService.service_id,
+        );
 
       if (eligibility.eligible && eligibility.benefitType === 'FREE') {
         // Mark as free consultation - will skip Stripe entirely
@@ -3221,13 +3304,17 @@ export class ConsultationService {
           serviceId: consultantService.service_id,
           subscriptionId: benefitSubscriptionId,
         });
-      } else if (eligibility.eligible && eligibility.benefitType === 'DISCOUNT') {
+      } else if (
+        eligibility.eligible &&
+        eligibility.benefitType === 'DISCOUNT'
+      ) {
         // Apply discount to the payment amount
-        const discountDetails = await this.consultationBenefitService.calculateDiscount(
-          userId,
-          consultantService.service_id,
-          dto.paid_amount,
-        );
+        const discountDetails =
+          await this.consultationBenefitService.calculateDiscount(
+            userId,
+            consultantService.service_id,
+            dto.paid_amount,
+          );
 
         discountApplied = discountDetails.discountPercentage;
         finalPaidAmount = discountDetails.finalPrice;
@@ -3317,28 +3404,36 @@ export class ConsultationService {
         const attendeeEmails: string[] = [];
         if (user.email) attendeeEmails.push(user.email);
         if (consultantUser?.email) attendeeEmails.push(consultantUser.email);
-        const adminWalletEmail = await this.resolveAdminWalletEmail(adminWalletUserId);
+        const adminWalletEmail =
+          await this.resolveAdminWalletEmail(adminWalletUserId);
         if (adminWalletEmail) attendeeEmails.push(adminWalletEmail);
 
-        const meetResult = await this.googleCalendarService.createMeetingForBooking({
-          consultantUserId: consultantService.consultant?.consultant_id,
-          bookingId: savedBooking.id,
-          title: `CareerPanda: ${consultantService.service?.service || consultantService.title || 'Consultation Session'}`,
-          description: [
-            `Free consultation booking #${savedBooking.id} via CareerPanda.`,
-            `Job Seeker: ${user.first_name ?? ''} ${user.last_name ?? ''}`.trim(),
-            savedBooking.notes_from_user ? `Notes from client: ${savedBooking.notes_from_user}` : '',
-          ].filter(Boolean).join('\n'),
-          scheduledAt: savedBooking.scheduled_at,
-          durationMin: savedBooking.duration_min,
-          attendeeEmails,
-          timeZone: savedBooking.time_zone ?? 'UTC',
-        });
+        const meetResult =
+          await this.googleCalendarService.createMeetingForBooking({
+            consultantUserId: consultantService.consultant?.consultant_id,
+            bookingId: savedBooking.id,
+            title: `CareerPanda: ${consultantService.service?.service || consultantService.title || 'Consultation Session'}`,
+            description: [
+              `Free consultation booking #${savedBooking.id} via CareerPanda.`,
+              `Job Seeker: ${user.first_name ?? ''} ${user.last_name ?? ''}`.trim(),
+              savedBooking.notes_from_user
+                ? `Notes from client: ${savedBooking.notes_from_user}`
+                : '',
+            ]
+              .filter(Boolean)
+              .join('\n'),
+            scheduledAt: savedBooking.scheduled_at,
+            durationMin: savedBooking.duration_min,
+            attendeeEmails,
+            timeZone: savedBooking.time_zone ?? 'UTC',
+          });
 
         if (meetResult?.meetLink) {
           savedBooking.meeting_link = meetResult.meetLink;
           await this.userConsultationRepo.save(savedBooking);
-          this.logger.debug(`Google Meet link generated for free booking #${savedBooking.id}: ${meetResult.meetLink}`);
+          this.logger.debug(
+            `Google Meet link generated for free booking #${savedBooking.id}: ${meetResult.meetLink}`,
+          );
         }
       } catch (error) {
         this.logger.warn({
@@ -3373,20 +3468,27 @@ export class ConsultationService {
             consultantUserId,
             type: NotificationTypeId.BOOKING_SUCCESS,
             userSubject: 'Session Confirmed',
-            userMessage: 'Your session has been booked successfully! Check your email for the meeting link.',
+            userMessage:
+              'Your session has been booked successfully! Check your email for the meeting link.',
             consultantSubject: 'New Session Booked',
-            consultantMessage: 'A new session has been booked with you. Please check your schedule.',
+            consultantMessage:
+              'A new session has been booked with you. Please check your schedule.',
             userRedirectUrl: `/consultation/session/${savedBooking.id}`,
             consultantRedirectUrl: '/consultant/profile/calendar',
           });
         }
       } catch (notifErr) {
-        this.logger.error('Failed to send booking notifications', notifErr?.stack ?? notifErr);
+        this.logger.error(
+          'Failed to send booking notifications',
+          notifErr?.stack ?? notifErr,
+        );
       }
 
       // Notify admin about new booking
       try {
-        const adminUserId = await this.resolveAdminWalletUserId().catch(() => null);
+        const adminUserId = await this.resolveAdminWalletUserId().catch(
+          () => null,
+        );
         const consultantUserId = fullBooking?.consultant?.consultant_id
           ? Number(fullBooking.consultant.consultant_id)
           : null;
@@ -3397,11 +3499,16 @@ export class ConsultationService {
             type: NotificationTypeId.BOOKING_SUCCESS,
             subject: 'New Session Booked',
             message: 'A consultation has been booked by a user.',
-            redirectUrl: consultantUserId ? `/admin/users/${consultantUserId}` : '/admin/users',
+            redirectUrl: consultantUserId
+              ? `/admin/users/${consultantUserId}`
+              : '/admin/users',
           });
         }
       } catch (notifErr) {
-        this.logger.error('Failed to send admin booking notification', notifErr?.stack ?? notifErr);
+        this.logger.error(
+          'Failed to send admin booking notification',
+          notifErr?.stack ?? notifErr,
+        );
       }
 
       try {
@@ -3594,7 +3701,11 @@ export class ConsultationService {
     throw lastError;
   }
 
-  private async verifyPaymentInternal(userId: number, bookingId: number, sessionId: string) {
+  private async verifyPaymentInternal(
+    userId: number,
+    bookingId: number,
+    sessionId: string,
+  ) {
     await this.ensureUser(userId);
     const adminWalletUserId = await this.resolveAdminWalletUserId();
 
@@ -3640,7 +3751,9 @@ export class ConsultationService {
         : session.payment_intent?.id;
 
     if (!paymentId) {
-      throw new BadRequestException('Stripe payment intent is missing for this session.');
+      throw new BadRequestException(
+        'Stripe payment intent is missing for this session.',
+      );
     }
 
     if (session.payment_status !== 'paid') {
@@ -3761,12 +3874,11 @@ export class ConsultationService {
       const profile = booking.consultant;
       const consultantUser = profile?.consultant;
 
-
-
       const attendeeEmails: string[] = [];
       if (jobSeeker?.email) attendeeEmails.push(jobSeeker.email);
       if (consultantUser?.email) attendeeEmails.push(consultantUser.email);
-      const adminWalletEmail = await this.resolveAdminWalletEmail(adminWalletUserId);
+      const adminWalletEmail =
+        await this.resolveAdminWalletEmail(adminWalletUserId);
       if (adminWalletEmail) attendeeEmails.push(adminWalletEmail);
 
       const meetResult =
@@ -3826,20 +3938,27 @@ export class ConsultationService {
           consultantUserId,
           type: NotificationTypeId.BOOKING_SUCCESS,
           userSubject: 'Session Confirmed',
-          userMessage: 'Your session has been booked successfully! Check your email for the meeting link.',
+          userMessage:
+            'Your session has been booked successfully! Check your email for the meeting link.',
           consultantSubject: 'New Session Booked',
-          consultantMessage: 'A new session has been booked with you. Please check your schedule.',
+          consultantMessage:
+            'A new session has been booked with you. Please check your schedule.',
           userRedirectUrl: `/consultation/session/${booking.id}`,
           consultantRedirectUrl: '/consultant/profile/calendar',
         });
       }
     } catch (notifErr) {
-      this.logger.error('Failed to send booking notifications', notifErr?.stack ?? notifErr);
+      this.logger.error(
+        'Failed to send booking notifications',
+        notifErr?.stack ?? notifErr,
+      );
     }
 
     // Notify admin about new booking
     try {
-      const adminUserId = await this.resolveAdminWalletUserId().catch(() => null);
+      const adminUserId = await this.resolveAdminWalletUserId().catch(
+        () => null,
+      );
       const consultantUserId = booking.consultant?.consultant_id
         ? Number(booking.consultant.consultant_id)
         : null;
@@ -3850,11 +3969,16 @@ export class ConsultationService {
           type: NotificationTypeId.BOOKING_SUCCESS,
           subject: 'New Session Booked',
           message: 'A consultation has been booked by a user.',
-          redirectUrl: consultantUserId ? `/admin/users/${consultantUserId}` : '/admin/users',
+          redirectUrl: consultantUserId
+            ? `/admin/users/${consultantUserId}`
+            : '/admin/users',
         });
       }
     } catch (notifErr) {
-      this.logger.error('Failed to send admin booking notification', notifErr?.stack ?? notifErr);
+      this.logger.error(
+        'Failed to send admin booking notification',
+        notifErr?.stack ?? notifErr,
+      );
     }
 
     try {
@@ -3941,7 +4065,9 @@ export class ConsultationService {
       const consultantUserId = booking.consultant?.consultant_id
         ? Number(booking.consultant.consultant_id)
         : null;
-      const consultantProfileId = Number(savedBooking.consultant_id || booking.consultant?.id);
+      const consultantProfileId = Number(
+        savedBooking.consultant_id || booking.consultant?.id,
+      );
 
       if (consultantUserId) {
         this.eventEmitter.emit(CONSULTATION_EVENTS.BOOKED, {
@@ -3953,10 +4079,14 @@ export class ConsultationService {
           serviceName: booking.service?.service || 'Consultation',
           meetingLink: savedBooking.meeting_link || undefined,
         });
-        this.logger.debug(`Emitted consultation.booked for consultation ${savedBooking.id}`);
+        this.logger.debug(
+          `Emitted consultation.booked for consultation ${savedBooking.id}`,
+        );
       }
     } catch (eventErr) {
-      this.logger.error(`Failed to emit consultation.booked: ${eventErr?.message || eventErr}`);
+      this.logger.error(
+        `Failed to emit consultation.booked: ${eventErr?.message || eventErr}`,
+      );
     }
 
     return finalBooking;
@@ -3998,11 +4128,15 @@ export class ConsultationService {
 
     const feedbackByConsultationId = new Map<number, ConsultationFeedback>();
     feedbackRows.forEach((feedback) => {
-      feedbackByConsultationId.set(Number(feedback.user_consultation_id), feedback);
+      feedbackByConsultationId.set(
+        Number(feedback.user_consultation_id),
+        feedback,
+      );
     });
 
     return consultations.map((consultation) => {
-      const review = feedbackByConsultationId.get(Number(consultation.id)) || null;
+      const review =
+        feedbackByConsultationId.get(Number(consultation.id)) || null;
       return {
         ...consultation,
         has_feedback: Boolean(review),
@@ -4142,7 +4276,9 @@ export class ConsultationService {
     );
 
     if (existingRows?.length && existingRows[0]?.user_admin_request) {
-      throw new BadRequestException('An admin request has already been submitted for this consultation.');
+      throw new BadRequestException(
+        'An admin request has already been submitted for this consultation.',
+      );
     }
 
     await this.userConsultationRepo.query(
@@ -4165,9 +4301,8 @@ export class ConsultationService {
     });
     if (!profile) throw new NotFoundException('Consultant profile not found');
 
-    const consultations = await this.getConsultationSessionsByConsultantProfileId(
-      profile.id,
-    );
+    const consultations =
+      await this.getConsultationSessionsByConsultantProfileId(profile.id);
 
     return Promise.all(
       consultations.map((consultation) =>
@@ -4185,10 +4320,11 @@ export class ConsultationService {
     });
     if (!profile) throw new NotFoundException('Consultant profile not found');
 
-    const consultation = await this.getConsultationSessionByIdForConsultantProfileId(
-      profile.id,
-      consultationId,
-    );
+    const consultation =
+      await this.getConsultationSessionByIdForConsultantProfileId(
+        profile.id,
+        consultationId,
+      );
 
     if (!consultation) throw new NotFoundException('Consultation not found');
     return this.attachConsultationFinancials(consultation as UserConsultation);
@@ -4217,7 +4353,9 @@ export class ConsultationService {
     } else if (dto.status === ConsultationStatus.REJECTED) {
       consultation.rejected_on = now;
       consultation.cancelled_reason =
-        dto.reason ?? consultation.cancelled_reason ?? 'Consultant rejected the request';
+        dto.reason ??
+        consultation.cancelled_reason ??
+        'Consultant rejected the request';
 
       // If rejecting a reschedule request, the requirement says "amount will be refunded"
       // This implies it should be treated as a cancellation that triggers refund.
@@ -4242,8 +4380,8 @@ export class ConsultationService {
 
       const nextDurationMin = this.getSafeDurationMinutes(
         dto.duration_min ??
-        consultation.duration_min ??
-        consultantServiceForSession?.duration_min,
+          consultation.duration_min ??
+          consultantServiceForSession?.duration_min,
         50,
       );
       const nextBufferMin = this.getEffectiveBufferMinutes(
@@ -4308,12 +4446,17 @@ export class ConsultationService {
           consultantUserId,
           type: NotificationTypeId.SESSION_COMPLETED,
           userSubject: 'Session Completed',
-          userMessage: 'Your consultation session has been marked as completed. Thank you for using CareerPanda!',
+          userMessage:
+            'Your consultation session has been marked as completed. Thank you for using CareerPanda!',
           consultantSubject: 'Session Completed',
-          consultantMessage: 'Your consultation session has been marked as completed. Your earnings will be credited shortly.',
+          consultantMessage:
+            'Your consultation session has been marked as completed. Your earnings will be credited shortly.',
         });
       } catch (notifErr) {
-        this.logger.error('Failed to send session-completed notifications', notifErr?.stack ?? notifErr);
+        this.logger.error(
+          'Failed to send session-completed notifications',
+          notifErr?.stack ?? notifErr,
+        );
       }
 
       try {
@@ -4336,7 +4479,9 @@ export class ConsultationService {
     if (savedConsultation.status === ConsultationStatus.RESCHEDULED) {
       // Update Google Calendar event so attendees receive updated time email
       try {
-        const calendarDetails = await this.getCalendarDetailsForConsultation(savedConsultation.id);
+        const calendarDetails = await this.getCalendarDetailsForConsultation(
+          savedConsultation.id,
+        );
         if (calendarDetails) {
           await this.googleCalendarService.updateCalendarEventForBooking({
             consultantUserId: calendarDetails.consultantUserId,
@@ -4372,7 +4517,9 @@ export class ConsultationService {
             order: { created_on: 'DESC' },
           });
 
-          const latestStatus = Number(latestRefund?.status || 0) as RefundRequestStatus;
+          const latestStatus = Number(
+            latestRefund?.status || 0,
+          ) as RefundRequestStatus;
           const hasOpenRefund =
             latestRefund &&
             [
@@ -4383,8 +4530,9 @@ export class ConsultationService {
 
           if (!hasOpenRefund) {
             const cancelReason =
-              String(dto.reason || savedConsultation.cancelled_reason || '').trim() ||
-              'Consultant cancelled the session';
+              String(
+                dto.reason || savedConsultation.cancelled_reason || '',
+              ).trim() || 'Consultant cancelled the session';
 
             const refundEntry = this.refundRequestRepo.create({
               consultation_booking_id: savedConsultation.id,
@@ -4406,7 +4554,8 @@ export class ConsultationService {
             savedConsultation.status !== ConsultationStatus.REFUND_REQUESTED
           ) {
             savedConsultation.status = ConsultationStatus.REFUND_REQUESTED;
-            savedConsultation = await this.userConsultationRepo.save(savedConsultation);
+            savedConsultation =
+              await this.userConsultationRepo.save(savedConsultation);
           }
         } catch (refundErr: any) {
           this.logger.error(
@@ -4429,7 +4578,10 @@ export class ConsultationService {
           consultantMessage: 'You have cancelled a consultation session.',
         });
       } catch (notifErr) {
-        this.logger.error('Failed to send session-cancelled notifications', notifErr?.stack ?? notifErr);
+        this.logger.error(
+          'Failed to send session-cancelled notifications',
+          notifErr?.stack ?? notifErr,
+        );
       }
 
       try {
@@ -4452,7 +4604,9 @@ export class ConsultationService {
 
       // Delete Google Calendar event so attendees receive cancellation email
       try {
-        const calendarDetails = await this.getCalendarDetailsForConsultation(savedConsultation.id);
+        const calendarDetails = await this.getCalendarDetailsForConsultation(
+          savedConsultation.id,
+        );
         if (calendarDetails) {
           await this.googleCalendarService.deleteCalendarEventForBooking({
             consultantUserId: calendarDetails.consultantUserId,
@@ -4468,14 +4622,17 @@ export class ConsultationService {
       // Notify admin only when there is a pending refund to review.
       if (hasPendingRefundReview) {
         try {
-          const adminUserId = await this.resolveAdminWalletUserId().catch(() => null);
+          const adminUserId = await this.resolveAdminWalletUserId().catch(
+            () => null,
+          );
           if (adminUserId) {
             await this.notificationService.createForUser({
               userId: adminUserId,
               senderId: consultantUserId,
               type: NotificationTypeId.REFUND_REQUESTED,
               subject: 'Consultant Cancelled Session – Refund Required',
-              message: 'A consultant has cancelled a consultation. A refund request is pending your review.',
+              message:
+                'A consultant has cancelled a consultation. A refund request is pending your review.',
             });
 
             await this.emailNotificationService.sendToAdminsByTag({
@@ -4491,7 +4648,10 @@ export class ConsultationService {
             });
           }
         } catch (notifErr) {
-          this.logger.error('Failed to send admin notification after consultant cancellation', notifErr?.stack ?? notifErr);
+          this.logger.error(
+            'Failed to send admin notification after consultant cancellation',
+            notifErr?.stack ?? notifErr,
+          );
         }
       }
     }
@@ -4511,7 +4671,9 @@ export class ConsultationService {
           consultantUserId,
           reason: savedConsultation.cancelled_reason || undefined,
         });
-        this.logger.debug(`Emitted consultation.cancelled for consultation ${savedConsultation.id}`);
+        this.logger.debug(
+          `Emitted consultation.cancelled for consultation ${savedConsultation.id}`,
+        );
       } else if (savedConsultation.status === ConsultationStatus.RESCHEDULED) {
         this.eventEmitter.emit(CONSULTATION_EVENTS.RESCHEDULED, {
           consultationId: Number(savedConsultation.id),
@@ -4523,7 +4685,9 @@ export class ConsultationService {
           serviceName: 'Consultation',
           meetingLink: savedConsultation.meeting_link || undefined,
         });
-        this.logger.debug(`Emitted consultation.rescheduled for consultation ${savedConsultation.id}`);
+        this.logger.debug(
+          `Emitted consultation.rescheduled for consultation ${savedConsultation.id}`,
+        );
       } else if (savedConsultation.status === ConsultationStatus.ACCEPTED) {
         this.eventEmitter.emit(CONSULTATION_EVENTS.BOOKED, {
           consultationId: Number(savedConsultation.id),
@@ -4534,10 +4698,14 @@ export class ConsultationService {
           serviceName: 'Consultation',
           meetingLink: savedConsultation.meeting_link || undefined,
         });
-        this.logger.debug(`Emitted consultation.booked for consultation ${savedConsultation.id}`);
+        this.logger.debug(
+          `Emitted consultation.booked for consultation ${savedConsultation.id}`,
+        );
       }
     } catch (eventErr) {
-      this.logger.error(`Failed to emit consultation event: ${eventErr?.message || eventErr}`);
+      this.logger.error(
+        `Failed to emit consultation event: ${eventErr?.message || eventErr}`,
+      );
     }
 
     return savedConsultation;
@@ -4575,7 +4743,9 @@ export class ConsultationService {
     if (!consultation) throw new NotFoundException('Consultation not found');
 
     if (!scheduled_at) {
-      throw new BadRequestException('scheduled_at is required for rescheduling.');
+      throw new BadRequestException(
+        'scheduled_at is required for rescheduling.',
+      );
     }
 
     const disallowedStatuses = [
@@ -4584,8 +4754,14 @@ export class ConsultationService {
       ConsultationStatus.REJECTED,
     ];
 
-    if (disallowedStatuses.includes(Number(consultation.status) as ConsultationStatus)) {
-      throw new BadRequestException('This consultation can no longer be rescheduled.');
+    if (
+      disallowedStatuses.includes(
+        Number(consultation.status) as ConsultationStatus,
+      )
+    ) {
+      throw new BadRequestException(
+        'This consultation can no longer be rescheduled.',
+      );
     }
 
     const nextScheduledAt = new Date(scheduled_at);
@@ -4621,7 +4797,9 @@ export class ConsultationService {
     });
 
     if (hasOverlap) {
-      throw new BadRequestException('The selected time slot is already booked.');
+      throw new BadRequestException(
+        'The selected time slot is already booked.',
+      );
     }
 
     const userHasOverlap = await this.hasUserOverlappingBooking({
@@ -4645,7 +4823,11 @@ export class ConsultationService {
       order: { created_on: 'DESC' },
     });
 
-    if (pendingRefundRequest && this.normalizeRefundType(pendingRefundRequest.refund_type) === ConsultationService.REFUND_TYPE_REFUND) {
+    if (
+      pendingRefundRequest &&
+      this.normalizeRefundType(pendingRefundRequest.refund_type) ===
+        ConsultationService.REFUND_TYPE_REFUND
+    ) {
       throw new BadRequestException(
         'This consultation has a pending refund request and cannot be rescheduled.',
       );
@@ -4657,11 +4839,14 @@ export class ConsultationService {
     consultation.rescheduled_reason =
       reason?.trim() || 'Session rescheduled by the student';
 
-    const savedConsultation = await this.userConsultationRepo.save(consultation);
+    const savedConsultation =
+      await this.userConsultationRepo.save(consultation);
 
     // Update Google Calendar event so attendees receive updated time email
     try {
-      const calendarDetails = await this.getCalendarDetailsForConsultation(savedConsultation.id);
+      const calendarDetails = await this.getCalendarDetailsForConsultation(
+        savedConsultation.id,
+      );
       if (calendarDetails) {
         await this.googleCalendarService.updateCalendarEventForBooking({
           consultantUserId: calendarDetails.consultantUserId,
@@ -4689,10 +4874,13 @@ export class ConsultationService {
           senderId: userId,
           type: NotificationTypeId.SESSION_RESCHEDULED,
           subject: 'Session Rescheduled by User',
-          message: 'A user has rescheduled their consultation session with you.',
+          message:
+            'A user has rescheduled their consultation session with you.',
         });
       }
-      const adminUserId = await this.resolveAdminWalletUserId().catch(() => null);
+      const adminUserId = await this.resolveAdminWalletUserId().catch(
+        () => null,
+      );
       if (adminUserId) {
         await this.notificationService.createForUser({
           userId: adminUserId,
@@ -4703,7 +4891,10 @@ export class ConsultationService {
         });
       }
     } catch (notifErr) {
-      this.logger.error('Failed to send reschedule notifications', notifErr?.stack ?? notifErr);
+      this.logger.error(
+        'Failed to send reschedule notifications',
+        notifErr?.stack ?? notifErr,
+      );
     }
 
     // Emit consultation.rescheduled event for reminder rescheduling
@@ -4725,9 +4916,13 @@ export class ConsultationService {
         serviceName: 'Consultation',
         meetingLink: savedConsultation.meeting_link || undefined,
       });
-      this.logger.debug(`Emitted consultation.rescheduled for consultation ${savedConsultation.id}`);
+      this.logger.debug(
+        `Emitted consultation.rescheduled for consultation ${savedConsultation.id}`,
+      );
     } catch (eventErr) {
-      this.logger.error(`Failed to emit consultation.rescheduled: ${eventErr?.message || eventErr}`);
+      this.logger.error(
+        `Failed to emit consultation.rescheduled: ${eventErr?.message || eventErr}`,
+      );
     }
 
     return { consultation: savedConsultation };
@@ -4807,9 +5002,11 @@ export class ConsultationService {
           consultantUserId,
           type: NotificationTypeId.SESSION_CANCELLED,
           userSubject: 'Session Cancelled',
-          userMessage: 'Your consultation session has been cancelled successfully.',
+          userMessage:
+            'Your consultation session has been cancelled successfully.',
           consultantSubject: 'Session Cancelled by User',
-          consultantMessage: 'A user has cancelled their consultation session with you.',
+          consultantMessage:
+            'A user has cancelled their consultation session with you.',
         });
       }
 
@@ -4839,13 +5036,18 @@ export class ConsultationService {
         });
       }
     } catch (notifErr) {
-      this.logger.error('Failed to send cancel notifications', notifErr?.stack ?? notifErr);
+      this.logger.error(
+        'Failed to send cancel notifications',
+        notifErr?.stack ?? notifErr,
+      );
     }
 
     // Notify admin only when a new refund request is created from cancellation.
     if (createdRefundRequest) {
       try {
-        const adminUserId = await this.resolveAdminWalletUserId().catch(() => null);
+        const adminUserId = await this.resolveAdminWalletUserId().catch(
+          () => null,
+        );
         if (adminUserId) {
           await this.notificationService.createForUser({
             userId: adminUserId,
@@ -4878,7 +5080,9 @@ export class ConsultationService {
 
     // Delete Google Calendar event so attendees receive cancellation email
     try {
-      const calendarDetails = await this.getCalendarDetailsForConsultation(saved.id);
+      const calendarDetails = await this.getCalendarDetailsForConsultation(
+        saved.id,
+      );
       if (calendarDetails) {
         await this.googleCalendarService.deleteCalendarEventForBooking({
           consultantUserId: calendarDetails.consultantUserId,
@@ -4906,9 +5110,13 @@ export class ConsultationService {
         consultantUserId,
         reason: normalizedReason,
       });
-      this.logger.debug(`Emitted consultation.cancelled for consultation ${saved.id}`);
+      this.logger.debug(
+        `Emitted consultation.cancelled for consultation ${saved.id}`,
+      );
     } catch (eventErr) {
-      this.logger.error(`Failed to emit consultation.cancelled: ${eventErr?.message || eventErr}`);
+      this.logger.error(
+        `Failed to emit consultation.cancelled: ${eventErr?.message || eventErr}`,
+      );
     }
 
     // TASK 10.3: Restore free consultation credit if applicable
@@ -5051,19 +5259,23 @@ export class ConsultationService {
     const result = await this.refundRequestRepo.save(entity);
     consultation.status = ConsultationStatus.REFUND_REQUESTED;
     consultation.cancelled_by = userId;
-    consultation.cancelled_reason = normalizedReason || consultation.cancelled_reason;
+    consultation.cancelled_reason =
+      normalizedReason || consultation.cancelled_reason;
     await this.userConsultationRepo.save(consultation);
 
     // Notify admin that a new refund request needs review
     try {
-      const adminUserId = await this.resolveAdminWalletUserId().catch(() => null);
+      const adminUserId = await this.resolveAdminWalletUserId().catch(
+        () => null,
+      );
       if (adminUserId) {
         await this.notificationService.createForUser({
           userId: adminUserId,
           senderId: userId,
           type: NotificationTypeId.REFUND_REQUESTED,
           subject: 'New Refund Request Submitted',
-          message: 'A user has submitted a refund request for a consultation. Please review it in the Pending Requests section.',
+          message:
+            'A user has submitted a refund request for a consultation. Please review it in the Pending Requests section.',
         });
 
         await this.emailNotificationService.sendToAdminsByTag({
@@ -5079,12 +5291,17 @@ export class ConsultationService {
         });
       }
     } catch (notifErr) {
-      this.logger.error('Failed to send admin refund-requested notification', notifErr?.stack ?? notifErr);
+      this.logger.error(
+        'Failed to send admin refund-requested notification',
+        notifErr?.stack ?? notifErr,
+      );
     }
 
     // Delete Google Calendar event so attendees receive cancellation email
     try {
-      const calendarDetails = await this.getCalendarDetailsForConsultation(consultation.id);
+      const calendarDetails = await this.getCalendarDetailsForConsultation(
+        consultation.id,
+      );
       if (calendarDetails) {
         await this.googleCalendarService.deleteCalendarEventForBooking({
           consultantUserId: calendarDetails.consultantUserId,
@@ -5105,7 +5322,9 @@ export class ConsultationService {
     };
   }
 
-  private async getRefundRequestForAdminById(requestId: number): Promise<RefundRequest> {
+  private async getRefundRequestForAdminById(
+    requestId: number,
+  ): Promise<RefundRequest> {
     const request = await this.refundRequestRepo.findOne({
       where: { id: requestId },
       relations: [
@@ -5158,13 +5377,15 @@ export class ConsultationService {
 
     // Never show RESCHEDULE-type records in the admin approval queues —
     // these are slot changes, not financial requests.
-    queryBuilder.andWhere("rr.refund_type != :rescheduleType", {
+    queryBuilder.andWhere('rr.refund_type != :rescheduleType', {
       rescheduleType: ConsultationService.REFUND_TYPE_RESCHEDULE,
     });
 
     const statusFilters = this.resolveRefundStatusFilters(status);
     if (statusFilters?.length) {
-      queryBuilder.andWhere('rr.status IN (:...statusFilters)', { statusFilters });
+      queryBuilder.andWhere('rr.status IN (:...statusFilters)', {
+        statusFilters,
+      });
     }
 
     if (date) {
@@ -5200,7 +5421,11 @@ export class ConsultationService {
     };
   }
 
-  async approveRefundRequest(adminUserId: number, requestId: number, reason?: string) {
+  async approveRefundRequest(
+    adminUserId: number,
+    requestId: number,
+    reason?: string,
+  ) {
     const refundRequest = await this.getRefundRequestForAdminById(requestId);
 
     if (Number(refundRequest.status) !== RefundRequestStatus.PENDING) {
@@ -5209,7 +5434,9 @@ export class ConsultationService {
 
     const consultation = refundRequest.consultation_booking;
     if (!consultation) {
-      throw new NotFoundException('Consultation booking was not found for this request.');
+      throw new NotFoundException(
+        'Consultation booking was not found for this request.',
+      );
     }
 
     const now = new Date();
@@ -5239,11 +5466,17 @@ export class ConsultationService {
       const txId = refundRequest.transaction_id || consultation.transaction_id;
       if (txId) {
         try {
-          const originalTx = await this.transactionRepo.findOne({ where: { id: txId } });
+          const originalTx = await this.transactionRepo.findOne({
+            where: { id: txId },
+          });
           if (originalTx) {
-            const refundMarker = paymentRefund.stripeRefundId ?? `refund-for-tx:${txId}`;
+            const refundMarker =
+              paymentRefund.stripeRefundId ?? `refund-for-tx:${txId}`;
             const existing = await this.transactionRepo.findOne({
-              where: { payment_id: refundMarker, user_id: refundRequest.requested_by },
+              where: {
+                payment_id: refundMarker,
+                user_id: refundRequest.requested_by,
+              },
             });
             if (!existing) {
               const refundTx = this.transactionRepo.create({
@@ -5278,7 +5511,8 @@ export class ConsultationService {
           senderId: adminUserId,
           type: NotificationTypeId.REFUND_APPROVED,
           subject: 'Refund Approved',
-          message: 'Great news! Your refund request has been approved. The amount will be credited to your original payment method.',
+          message:
+            'Great news! Your refund request has been approved. The amount will be credited to your original payment method.',
         });
 
         await this.emailNotificationService.sendToUserByTag({
@@ -5308,7 +5542,10 @@ export class ConsultationService {
         });
       }
     } catch (notifErr) {
-      this.logger.error('Failed to send refund-approved notification', notifErr?.stack ?? notifErr);
+      this.logger.error(
+        'Failed to send refund-approved notification',
+        notifErr?.stack ?? notifErr,
+      );
     }
 
     return {
@@ -5317,7 +5554,11 @@ export class ConsultationService {
     };
   }
 
-  async denyRefundRequest(adminUserId: number, requestId: number, reason?: string) {
+  async denyRefundRequest(
+    adminUserId: number,
+    requestId: number,
+    reason?: string,
+  ) {
     const refundRequest = await this.getRefundRequestForAdminById(requestId);
 
     if (Number(refundRequest.status) !== RefundRequestStatus.PENDING) {
@@ -5326,7 +5567,9 @@ export class ConsultationService {
 
     const consultation = refundRequest.consultation_booking;
     if (!consultation) {
-      throw new NotFoundException('Consultation booking was not found for this request.');
+      throw new NotFoundException(
+        'Consultation booking was not found for this request.',
+      );
     }
 
     const normalizedReason = String(reason || '').trim();
@@ -5339,7 +5582,8 @@ export class ConsultationService {
 
     if (consultation.status === ConsultationStatus.REFUND_REQUESTED) {
       consultation.status = ConsultationStatus.ACCEPTED;
-      consultation.cancelled_reason = normalizedReason || consultation.cancelled_reason;
+      consultation.cancelled_reason =
+        normalizedReason || consultation.cancelled_reason;
       await this.userConsultationRepo.save(consultation);
     }
 
@@ -5360,7 +5604,10 @@ export class ConsultationService {
         });
       }
     } catch (notifErr) {
-      this.logger.error('Failed to send refund-denied notification', notifErr?.stack ?? notifErr);
+      this.logger.error(
+        'Failed to send refund-denied notification',
+        notifErr?.stack ?? notifErr,
+      );
     }
 
     const saved = await this.getRefundRequestForAdminById(requestId);
@@ -5378,12 +5625,16 @@ export class ConsultationService {
     const refundRequest = await this.getRefundRequestForAdminById(requestId);
 
     if (Number(refundRequest.status) !== RefundRequestStatus.PENDING) {
-      throw new BadRequestException('Only pending requests can be rescheduled.');
+      throw new BadRequestException(
+        'Only pending requests can be rescheduled.',
+      );
     }
 
     const consultation = refundRequest.consultation_booking;
     if (!consultation) {
-      throw new NotFoundException('Consultation booking was not found for this request.');
+      throw new NotFoundException(
+        'Consultation booking was not found for this request.',
+      );
     }
 
     await this.processRescheduleAdmin(consultation.id, {
@@ -5451,7 +5702,14 @@ export class ConsultationService {
     });
   }
 
-  async listAllWithdrawalRequestsForAdmin(query: { search?: string; status?: number; page?: number; limit?: number } = {}) {
+  async listAllWithdrawalRequestsForAdmin(
+    query: {
+      search?: string;
+      status?: number;
+      page?: number;
+      limit?: number;
+    } = {},
+  ) {
     const { search, status, page = 1, limit = 10 } = query;
     const skip = (page - 1) * limit;
 
@@ -5562,7 +5820,7 @@ export class ConsultationService {
     const sessionsToUpdate = overdueSessions.filter((session) => {
       const endTime = new Date(
         new Date(session.scheduled_at).getTime() +
-        session.duration_min * 60 * 1000,
+          session.duration_min * 60 * 1000,
       );
       return endTime < now;
     });
@@ -5573,7 +5831,8 @@ export class ConsultationService {
         session.completed_on = now;
       }
 
-      const savedSessions = await this.userConsultationRepo.save(sessionsToUpdate);
+      const savedSessions =
+        await this.userConsultationRepo.save(sessionsToUpdate);
       for (const session of savedSessions) {
         await this.distributeConsultantPayoutIfEligible(session);
       }
@@ -5582,7 +5841,16 @@ export class ConsultationService {
 
   // ---------- ADMIN CONSOLE: CONSULTATION MANAGE ----------
 
-  async listAllSessionsAdmin(query: { search?: string; status?: number; page?: number; limit?: number; startDate?: string; endDate?: string } = {}) {
+  async listAllSessionsAdmin(
+    query: {
+      search?: string;
+      status?: number;
+      page?: number;
+      limit?: number;
+      startDate?: string;
+      endDate?: string;
+    } = {},
+  ) {
     const { search, status, page = 1, limit = 10, startDate, endDate } = query;
     const skip = (page - 1) * limit;
 
@@ -5618,9 +5886,9 @@ export class ConsultationService {
     const [data, total] = await queryBuilder.getManyAndCount();
 
     return {
-      data: data.map(session => ({
+      data: data.map((session) => ({
         ...session,
-        amount: Number(session.paid_amount) // Mapping paid_amount to amount for frontend compatibility
+        amount: Number(session.paid_amount), // Mapping paid_amount to amount for frontend compatibility
       })),
       meta: {
         total,
@@ -5671,7 +5939,7 @@ export class ConsultationService {
 
     // Pending Approvals (Consultants)
     const pendingApprovals = await this.consultantProfileRepo.count({
-      where: { is_available: false } // Assuming is_available means approved/active profile
+      where: { is_available: false }, // Assuming is_available means approved/active profile
       // Actually I should check ConsultantApplication table if it exists
     });
 
@@ -5690,7 +5958,7 @@ export class ConsultationService {
       totalRevenue,
       totalPendingPayouts,
       pendingApprovals,
-      avgRating
+      avgRating,
     };
   }
 
@@ -5736,15 +6004,16 @@ export class ConsultationService {
     });
     if (!consultation) throw new NotFoundException('Consultation not found');
 
-    const consultantServiceForSession = await this.resolveConsultantServiceForBooking(
-      consultation.consultant_id,
-      consultation.service_id,
-    );
+    const consultantServiceForSession =
+      await this.resolveConsultantServiceForBooking(
+        consultation.consultant_id,
+        consultation.service_id,
+      );
 
     const nextDurationMin = this.getSafeDurationMinutes(
       dto.duration_min ??
-      consultation.duration_min ??
-      consultantServiceForSession?.duration_min,
+        consultation.duration_min ??
+        consultantServiceForSession?.duration_min,
       50,
     );
     const nextBufferMin = this.getEffectiveBufferMinutes(
@@ -5772,7 +6041,9 @@ export class ConsultationService {
       });
 
       if (hasOverlap) {
-        throw new BadRequestException('The selected time slot is already booked.');
+        throw new BadRequestException(
+          'The selected time slot is already booked.',
+        );
       }
 
       const userHasOverlap = await this.hasUserOverlappingBooking({
@@ -5803,7 +6074,9 @@ export class ConsultationService {
     // Update Google Calendar event so attendees receive updated time email
     if (dto.scheduled_at) {
       try {
-        const calendarDetails = await this.getCalendarDetailsForConsultation(saved.id);
+        const calendarDetails = await this.getCalendarDetailsForConsultation(
+          saved.id,
+        );
         if (calendarDetails) {
           await this.googleCalendarService.updateCalendarEventForBooking({
             consultantUserId: calendarDetails.consultantUserId,
@@ -5832,13 +6105,18 @@ export class ConsultationService {
           consultantUserId,
           type: NotificationTypeId.SESSION_RESCHEDULED,
           userSubject: 'Session Rescheduled',
-          userMessage: 'Your consultation session has been rescheduled by admin.',
+          userMessage:
+            'Your consultation session has been rescheduled by admin.',
           consultantSubject: 'Session Rescheduled by Admin',
-          consultantMessage: 'A consultation session has been rescheduled by admin.',
+          consultantMessage:
+            'A consultation session has been rescheduled by admin.',
         });
       }
     } catch (notifErr) {
-      this.logger.error('Failed to send admin reschedule notifications', notifErr?.stack ?? notifErr);
+      this.logger.error(
+        'Failed to send admin reschedule notifications',
+        notifErr?.stack ?? notifErr,
+      );
     }
 
     return saved;
@@ -5873,13 +6151,15 @@ export class ConsultationService {
       where: { consultant_id: userId },
     });
 
-    const sessionsAsStudent = await this.getConsultationSessionsByUserId(userId);
+    const sessionsAsStudent =
+      await this.getConsultationSessionsByUserId(userId);
 
     let sessionsAsConsultant: UserConsultation[] = [];
     if (profile) {
-      sessionsAsConsultant = (await this.getConsultationSessionsByConsultantProfileId(
-        profile.id,
-      )) as UserConsultation[];
+      sessionsAsConsultant =
+        (await this.getConsultationSessionsByConsultantProfileId(
+          profile.id,
+        )) as UserConsultation[];
     }
 
     return {
@@ -5913,7 +6193,7 @@ export class ConsultationService {
       .map((service) =>
         this.normalizeCommissionPercentage(
           service.service?.default_commision_percentage ??
-          service.commision_percentage,
+            service.commision_percentage,
         ),
       )
       .filter((value): value is number => value !== null);
@@ -5923,13 +6203,15 @@ export class ConsultationService {
       (await this.resolveServiceCommissionPercentage(profile.id));
 
     const serviceCommissionVaries =
-      new Set(serviceCommissionValues.map((value) => value.toFixed(2))).size > 1;
+      new Set(serviceCommissionValues.map((value) => value.toFixed(2))).size >
+      1;
 
-    const effectiveCommissionPercentage = this.resolveEffectiveCommissionPercentage(
-      commissionConfig.commissionType,
-      commissionConfig.consultantProfileCommissionPercentage,
-      serviceCommissionPercentage,
-    );
+    const effectiveCommissionPercentage =
+      this.resolveEffectiveCommissionPercentage(
+        commissionConfig.commissionType,
+        commissionConfig.consultantProfileCommissionPercentage,
+        serviceCommissionPercentage,
+      );
 
     return {
       ...baseProfile,
@@ -5946,7 +6228,10 @@ export class ConsultationService {
         id: service.id,
         title: service.title,
         description: service.description,
-        pricing: Number(service.pricing) || Number(service.service?.default_price) || 0,
+        pricing:
+          Number(service.pricing) ||
+          Number(service.service?.default_price) ||
+          0,
         currency: service.currency,
         duration_min: service.duration_min,
         buffer_min: service.buffer_min,
@@ -5970,7 +6255,8 @@ export class ConsultationService {
     userId: number,
     frontendUrl: string,
   ): Promise<{ url: string; onboarding_url: string }> {
-    const accountId = await this.stripeConnectService.createExpressAccount(userId);
+    const accountId =
+      await this.stripeConnectService.createExpressAccount(userId);
     const returnUrl = `${frontendUrl}/consultant/settings?tab=payment&stripe_return=1`;
     const refreshUrl = `${frontendUrl}/consultant/settings?tab=payment&stripe_refresh=1`;
     const url = await this.stripeConnectService.generateOnboardingLink(
@@ -6055,7 +6341,10 @@ export class ConsultationService {
     );
     const paidWithdrawal = Number(paidRows?.[0]?.total || 0);
 
-    const availableBalance = Math.max(totalEarned - pendingWithdrawal - paidWithdrawal, 0);
+    const availableBalance = Math.max(
+      totalEarned - pendingWithdrawal - paidWithdrawal,
+      0,
+    );
 
     return {
       consultation_balance: this.roundMoney(availableBalance),
@@ -6078,10 +6367,14 @@ export class ConsultationService {
 
     // Enforce CASE B / C bank checks
     if (user.stripe_account_status === 'not_connected') {
-      throw new BadRequestException('No bank account connected. Please add a bank account first.');
+      throw new BadRequestException(
+        'No bank account connected. Please add a bank account first.',
+      );
     }
     if (user.stripe_account_status !== 'verified') {
-      throw new BadRequestException('Bank account verification is still underway. Please wait 24–48 hours.');
+      throw new BadRequestException(
+        'Bank account verification is still underway. Please wait 24–48 hours.',
+      );
     }
 
     const { consultation_balance } = await this.getConsultantBalance(userId);
@@ -6125,7 +6418,10 @@ export class ConsultationService {
         message: `Your withdrawal request of $${consultation_balance.toFixed(2)} has been submitted and is pending admin review.`,
       });
     } catch (notifErr) {
-      this.logger.warn('Failed to send withdrawal-requested notification', notifErr);
+      this.logger.warn(
+        'Failed to send withdrawal-requested notification',
+        notifErr,
+      );
     }
 
     try {
@@ -6166,16 +6462,25 @@ export class ConsultationService {
     if (request.status === WithdrawalStatus.PROCESSING) {
       throw new BadRequestException('Payment already in progress');
     }
-    if (request.status !== WithdrawalStatus.PENDING && request.status !== WithdrawalStatus.APPROVED) {
-      throw new BadRequestException(`Cannot release payment with status ${request.status}`);
+    if (
+      request.status !== WithdrawalStatus.PENDING &&
+      request.status !== WithdrawalStatus.APPROVED
+    ) {
+      throw new BadRequestException(
+        `Cannot release payment with status ${request.status}`,
+      );
     }
 
     const user = request.requested_user;
     if (!user?.stripe_account_id) {
-      throw new BadRequestException('Consultant has no Stripe Connect account linked');
+      throw new BadRequestException(
+        'Consultant has no Stripe Connect account linked',
+      );
     }
     if (user.stripe_account_status !== 'verified') {
-      throw new BadRequestException("Consultant's bank account is not verified in Stripe");
+      throw new BadRequestException(
+        "Consultant's bank account is not verified in Stripe",
+      );
     }
 
     // Mark processing first (idempotency guard)
@@ -6188,12 +6493,13 @@ export class ConsultationService {
     const idempotencyKey = `withdrawal-${request.id}`;
 
     try {
-      const transferId = await this.stripeConnectService.transferToConnectedAccount(
-        user.stripe_account_id,
-        amountCents,
-        currency,
-        idempotencyKey,
-      );
+      const transferId =
+        await this.stripeConnectService.transferToConnectedAccount(
+          user.stripe_account_id,
+          amountCents,
+          currency,
+          idempotencyKey,
+        );
 
       request.status = WithdrawalStatus.PAID;
       request.stripe_transfer_id = transferId;
@@ -6221,7 +6527,9 @@ export class ConsultationService {
           subject: 'Payout Completed',
           message: `Your payout of $${Number(request.withdrawal_amount).toFixed(2)} has been sent to your bank account.`,
         });
-      } catch { /* non-fatal */ }
+      } catch {
+        /* non-fatal */
+      }
 
       try {
         await this.emailNotificationService.sendToUserByTag({
@@ -6258,7 +6566,9 @@ export class ConsultationService {
       return { success: true, withdrawal: request, transfer_id: transferId };
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'unknown';
-      this.logger.error(`Stripe payout failed for withdrawal #${withdrawalId}: ${reason}`);
+      this.logger.error(
+        `Stripe payout failed for withdrawal #${withdrawalId}: ${reason}`,
+      );
 
       request.status = WithdrawalStatus.FAILED;
       request.failure_reason = reason;
@@ -6273,7 +6583,9 @@ export class ConsultationService {
           subject: 'Payout Failed',
           message: `Your payout of $${Number(request.withdrawal_amount).toFixed(2)} failed: ${reason}. Please contact support.`,
         });
-      } catch { /* non-fatal */ }
+      } catch {
+        /* non-fatal */
+      }
 
       throw new BadRequestException(`Stripe payout failed: ${reason}`);
     }
@@ -6283,8 +6595,12 @@ export class ConsultationService {
   // ADMIN — BULK RELEASE PAYMENTS
   // ─────────────────────────────────────────────
 
-  async adminBulkReleasePayments(adminUserId: number, dto: BulkReleasePaymentDto) {
-    const results: Array<{ id: number; success: boolean; message?: string }> = [];
+  async adminBulkReleasePayments(
+    adminUserId: number,
+    dto: BulkReleasePaymentDto,
+  ) {
+    const results: Array<{ id: number; success: boolean; message?: string }> =
+      [];
 
     for (const id of dto.withdrawal_ids) {
       try {
@@ -6355,12 +6671,14 @@ export class ConsultationService {
   // ADMIN — PAYMENT PAYOUTS TABLE
   // ─────────────────────────────────────────────
 
-  async getAdminPayoutRows(query: {
-    search?: string;
-    status?: string;
-    page?: number;
-    limit?: number;
-  } = {}) {
+  async getAdminPayoutRows(
+    query: {
+      search?: string;
+      status?: string;
+      page?: number;
+      limit?: number;
+    } = {},
+  ) {
     const { search, status, page = 1, limit = 10 } = query;
     const skip = (page - 1) * limit;
 
@@ -6482,7 +6800,9 @@ export class ConsultationService {
   // ─────────────────────────────────────────────
 
   async getConsultantFinancialHistory(consultantUserId: number) {
-    const user = await this.userRepo.findOne({ where: { id: consultantUserId } });
+    const user = await this.userRepo.findOne({
+      where: { id: consultantUserId },
+    });
     if (!user) throw new NotFoundException('Consultant user not found');
 
     const profile = await this.consultantProfileRepo.findOne({
@@ -6537,7 +6857,8 @@ export class ConsultationService {
     let paymentMethods: any[] = [];
     try {
       if (user.stripe_account_id && user.stripe_account_status === 'verified') {
-        const status = await this.stripeConnectService.syncAccountStatus(consultantUserId);
+        const status =
+          await this.stripeConnectService.syncAccountStatus(consultantUserId);
         if (status.bank_account) {
           paymentMethods = [
             {
@@ -6549,7 +6870,9 @@ export class ConsultationService {
           ];
         }
       }
-    } catch { /* non-fatal */ }
+    } catch {
+      /* non-fatal */
+    }
 
     return {
       consultant: {

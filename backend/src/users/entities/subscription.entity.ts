@@ -60,7 +60,12 @@ export class Subscription {
   @Column({ name: 'max_free_consult', type: 'smallint', default: 0 })
   max_free_consultant: number;
 
-  @Column({ name: 'consult_category_ids', type: 'int', array: true, nullable: true })
+  @Column({
+    name: 'consult_category_ids',
+    type: 'int',
+    array: true,
+    nullable: true,
+  })
   consultant_category_id: number[] | null;
 
   @Column({ name: 'consult_service_ids', type: 'text', nullable: true })

@@ -49,7 +49,8 @@ export class CampaignAudienceService {
    * In-memory cache for location data
    * Cache duration: 5 minutes (300000ms)
    */
-  private locationCache: Map<string, CacheEntry<LocationWithCount[]>> = new Map();
+  private locationCache: Map<string, CacheEntry<LocationWithCount[]>> =
+    new Map();
   private readonly CACHE_DURATION_MS = 5 * 60 * 1000; // 5 minutes
 
   constructor(private readonly dataSource: DataSource) {}
@@ -69,7 +70,10 @@ export class CampaignAudienceService {
       const result = await this.dataSource.query(sql, params);
       return parseInt(result[0]?.count || '0', 10);
     } catch (error) {
-      this.logger.error(`Failed to estimate reach: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to estimate reach: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -94,7 +98,10 @@ export class CampaignAudienceService {
         lastName: row.last_name || null,
       }));
     } catch (error) {
-      this.logger.error(`Failed to get recipients: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to get recipients: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -157,10 +164,15 @@ export class CampaignAudienceService {
         expiresAt: Date.now() + this.CACHE_DURATION_MS,
       });
 
-      this.logger.debug(`Cached ${locations.length} locations for key: ${cacheKey}`);
+      this.logger.debug(
+        `Cached ${locations.length} locations for key: ${cacheKey}`,
+      );
       return locations;
     } catch (error) {
-      this.logger.error(`Failed to get locations: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to get locations: ${error.message}`,
+        error.stack,
+      );
       throw error;
     }
   }
@@ -276,7 +288,9 @@ export class CampaignAudienceService {
         params.push(loc);
         paramIndex++;
 
-        locationConditions.push(`LOWER(TRIM(u.location)) = LOWER($${paramIndex})`);
+        locationConditions.push(
+          `LOWER(TRIM(u.location)) = LOWER($${paramIndex})`,
+        );
         params.push(loc);
         paramIndex++;
       });

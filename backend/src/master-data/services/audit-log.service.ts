@@ -100,15 +100,9 @@ export class AuditLogService {
     recordId: number,
     deletedData: Record<string, any>,
   ): Promise<void> {
-    await this.createLog(
-      adminId,
-      AuditLogAction.DELETE,
-      tableName,
-      recordId,
-      {
-        deleted_data: deletedData,
-      },
-    );
+    await this.createLog(adminId, AuditLogAction.DELETE, tableName, recordId, {
+      deleted_data: deletedData,
+    });
   }
 
   /**
@@ -121,17 +115,11 @@ export class AuditLogService {
     failedCount: number,
     sessionToken: string,
   ): Promise<void> {
-    await this.createLog(
-      adminId,
-      AuditLogAction.BULK_INSERT,
-      tableName,
-      null,
-      {
-        inserted_count: insertedCount,
-        failed_count: failedCount,
-        session_token: sessionToken,
-      },
-    );
+    await this.createLog(adminId, AuditLogAction.BULK_INSERT, tableName, null, {
+      inserted_count: insertedCount,
+      failed_count: failedCount,
+      session_token: sessionToken,
+    });
   }
 
   /**
@@ -144,16 +132,10 @@ export class AuditLogService {
     deletedCount: number,
     failedCount: number,
   ): Promise<void> {
-    await this.createLog(
-      adminId,
-      AuditLogAction.BULK_DELETE,
-      tableName,
-      null,
-      {
-        deleted_ids: deletedIds,
-        deleted_count: deletedCount,
-        failed_count: failedCount,
-      },
-    );
+    await this.createLog(adminId, AuditLogAction.BULK_DELETE, tableName, null, {
+      deleted_ids: deletedIds,
+      deleted_count: deletedCount,
+      failed_count: failedCount,
+    });
   }
 }

@@ -27,9 +27,7 @@ import type { SendGridWebhookEvent } from './services/campaign-metrics.service';
 export class CampaignWebhookController {
   private readonly logger = new Logger(CampaignWebhookController.name);
 
-  constructor(
-    private readonly webhookProcessor: CampaignWebhookProcessor,
-  ) {}
+  constructor(private readonly webhookProcessor: CampaignWebhookProcessor) {}
 
   /**
    * Handle SendGrid webhook events for campaigns

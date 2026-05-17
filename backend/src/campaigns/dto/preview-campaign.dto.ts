@@ -6,7 +6,13 @@
  * @requirements 15.6
  */
 
-import { IsString, IsOptional, IsEmail, MaxLength, MinLength } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  IsEmail,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 /**
  * Request DTO for previewing a campaign email

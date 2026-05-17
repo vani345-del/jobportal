@@ -1,12 +1,12 @@
 /**
  * Preservation Property Tests for Subscription Timing Fix
- * 
+ *
  * **Validates: Requirements 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7**
- * 
+ *
  * These tests verify that fixing the subscription timing bug does NOT break
  * existing subscription functionality. All subscription operations that don't
  * involve cover letter limit checking should continue to work correctly.
- * 
+ *
  * IMPORTANT: These tests should PASS on UNFIXED code (before migration).
  * They verify that existing functionality works correctly and will continue
  * to work after the fix is applied.
@@ -17,7 +17,10 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as fc from 'fast-check';
 import { SubscriptionsService } from './subscriptions.service';
-import { UserSubscription, SubscriptionStatus } from '../users/entities/user-subscription.entity';
+import {
+  UserSubscription,
+  SubscriptionStatus,
+} from '../users/entities/user-subscription.entity';
 import { Subscription } from '../users/entities/subscription.entity';
 import { SubscriptionConfiguration } from '../users/entities/subscription-configuration.entity';
 import { Resume } from '../profile/entities/resume.entity';
@@ -160,9 +163,9 @@ describe('SubscriptionsService - Preservation Properties', () => {
 
   /**
    * Property 1: Subscription Expiration
-   * 
+   *
    * **Validates: Requirement 3.2**
-   * 
+   *
    * For all subscriptions with end_date < CURRENT_TIMESTAMP,
    * the system SHALL correctly identify them as expired.
    */
@@ -176,8 +179,12 @@ describe('SubscriptionsService - Preservation Properties', () => {
           async (userId, subscriptionId, daysInPast) => {
             // Arrange: Create subscription with end_date in the past
             const now = new Date();
-            const pastDate = new Date(now.getTime() - daysInPast * 24 * 60 * 60 * 1000);
-            const startDate = new Date(pastDate.getTime() - 30 * 24 * 60 * 60 * 1000);
+            const pastDate = new Date(
+              now.getTime() - daysInPast * 24 * 60 * 60 * 1000,
+            );
+            const startDate = new Date(
+              pastDate.getTime() - 30 * 24 * 60 * 60 * 1000,
+            );
 
             const mockSubscription: Partial<UserSubscription> = {
               id: 1,
@@ -194,12 +201,13 @@ describe('SubscriptionsService - Preservation Properties', () => {
               } as Subscription,
             };
 
-            jest.spyOn(userSubscriptionRepo, 'findOne').mockResolvedValue(
-              mockSubscription as UserSubscription,
-            );
-            jest.spyOn(userSubscriptionRepo, 'save').mockResolvedValue(
-              { ...mockSubscription, status: SubscriptionStatus.EXPIRED } as UserSubscription,
-            );
+            jest
+              .spyOn(userSubscriptionRepo, 'findOne')
+              .mockResolvedValue(mockSubscription as UserSubscription);
+            jest.spyOn(userSubscriptionRepo, 'save').mockResolvedValue({
+              ...mockSubscription,
+              status: SubscriptionStatus.EXPIRED,
+            } as UserSubscription);
 
             // Act: Get active subscription (should auto-expire)
             const result = await service.getActiveSubscription(userId);
@@ -226,8 +234,12 @@ describe('SubscriptionsService - Preservation Properties', () => {
           async (userId, subscriptionId, daysInFuture) => {
             // Arrange: Create subscription with end_date in the future
             const now = new Date();
-            const futureDate = new Date(now.getTime() + daysInFuture * 24 * 60 * 60 * 1000);
-            const startDate = new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000);
+            const futureDate = new Date(
+              now.getTime() + daysInFuture * 24 * 60 * 60 * 1000,
+            );
+            const startDate = new Date(
+              now.getTime() - 10 * 24 * 60 * 60 * 1000,
+            );
 
             const mockSubscription: Partial<UserSubscription> = {
               id: 1,
@@ -244,9 +256,9 @@ describe('SubscriptionsService - Preservation Properties', () => {
               } as Subscription,
             };
 
-            jest.spyOn(userSubscriptionRepo, 'findOne').mockResolvedValue(
-              mockSubscription as UserSubscription,
-            );
+            jest
+              .spyOn(userSubscriptionRepo, 'findOne')
+              .mockResolvedValue(mockSubscription as UserSubscription);
 
             // Act: Get active subscription
             const result = await service.getActiveSubscription(userId);
@@ -264,12 +276,12 @@ describe('SubscriptionsService - Preservation Properties', () => {
 
   /**
    * Property 2: Upgrade Pricing Calculation
-   * 
+   *
    * **Validates: Requirement 3.3**
-   * 
+   *
    * For all subscription upgrades, the system SHALL correctly calculate
    * prorated amounts based on start_date and end_date.
-   * 
+   *
    * Formula: Need_To_Pay = New_Plan_Price - (Current_Plan_Price - Consumed_Price)
    * Where: Consumed_Price = (Current_Date - Plan_Start_Date) * (Current_Plan_Price / Plan_Duration_Days)
    */
@@ -282,17 +294,27 @@ describe('SubscriptionsService - Preservation Properties', () => {
           fc.double({ min: 50, max: 200, noNaN: true }), // newPlanPrice
           fc.integer({ min: 1, max: 29 }), // daysElapsed
           fc.integer({ min: 30, max: 365 }), // planDurationDays
-          async (userId, currentPlanPrice, newPlanPrice, daysElapsed, planDurationDays) => {
+          async (
+            userId,
+            currentPlanPrice,
+            newPlanPrice,
+            daysElapsed,
+            planDurationDays,
+          ) => {
             // Skip if new plan is cheaper (downgrades not allowed)
             if (newPlanPrice <= currentPlanPrice) return;
-            
+
             // Skip if daysElapsed >= planDurationDays (invalid state)
             if (daysElapsed >= planDurationDays) return;
 
             // Arrange: Create current subscription
             const now = new Date();
-            const startDate = new Date(now.getTime() - daysElapsed * 24 * 60 * 60 * 1000);
-            const endDate = new Date(startDate.getTime() + planDurationDays * 24 * 60 * 60 * 1000);
+            const startDate = new Date(
+              now.getTime() - daysElapsed * 24 * 60 * 60 * 1000,
+            );
+            const endDate = new Date(
+              startDate.getTime() + planDurationDays * 24 * 60 * 60 * 1000,
+            );
 
             const currentSub: Partial<UserSubscription> = {
               id: 1,
@@ -316,12 +338,12 @@ describe('SubscriptionsService - Preservation Properties', () => {
               duration_days: planDurationDays,
             };
 
-            jest.spyOn(userSubscriptionRepo, 'findOne').mockResolvedValue(
-              currentSub as UserSubscription,
-            );
-            jest.spyOn(subscriptionRepo, 'findOne').mockResolvedValue(
-              newPlan as Subscription,
-            );
+            jest
+              .spyOn(userSubscriptionRepo, 'findOne')
+              .mockResolvedValue(currentSub as UserSubscription);
+            jest
+              .spyOn(subscriptionRepo, 'findOne')
+              .mockResolvedValue(newPlan as Subscription);
 
             // Calculate expected upgrade price
             const dailyRate = currentPlanPrice / planDurationDays;
@@ -339,7 +361,9 @@ describe('SubscriptionsService - Preservation Properties', () => {
             };
 
             const paymentGatewayFactory = service['paymentGatewayFactory'];
-            jest.spyOn(paymentGatewayFactory, 'getActiveProvider').mockResolvedValue(mockProvider as any);
+            jest
+              .spyOn(paymentGatewayFactory, 'getActiveProvider')
+              .mockResolvedValue(mockProvider as any);
 
             const result = await service.createOrder(userId, 2);
 
@@ -354,9 +378,9 @@ describe('SubscriptionsService - Preservation Properties', () => {
 
   /**
    * Property 3: Usage Tracking for Non-Cover-Letter Features
-   * 
+   *
    * **Validates: Requirement 3.4**
-   * 
+   *
    * For all subscription usage tracking (resumes, ATS runs, job matches, job applications),
    * the system SHALL accurately count usage from subscription start_date.
    */
@@ -370,7 +394,9 @@ describe('SubscriptionsService - Preservation Properties', () => {
           async (userId, resumeCount, maxResumes) => {
             // Arrange: Create subscription and resumes
             const now = new Date();
-            const startDate = new Date(now.getTime() - 15 * 24 * 60 * 60 * 1000);
+            const startDate = new Date(
+              now.getTime() - 15 * 24 * 60 * 60 * 1000,
+            );
 
             const mockSubscription: Partial<UserSubscription> = {
               id: 1,
@@ -396,12 +422,12 @@ describe('SubscriptionsService - Preservation Properties', () => {
               max_job_applies_per_month: 10,
             };
 
-            jest.spyOn(userSubscriptionRepo, 'findOne').mockResolvedValue(
-              mockSubscription as UserSubscription,
-            );
-            jest.spyOn(configRepo, 'findOne').mockResolvedValue(
-              mockConfig as SubscriptionConfiguration,
-            );
+            jest
+              .spyOn(userSubscriptionRepo, 'findOne')
+              .mockResolvedValue(mockSubscription as UserSubscription);
+            jest
+              .spyOn(configRepo, 'findOne')
+              .mockResolvedValue(mockConfig as SubscriptionConfiguration);
             jest.spyOn(resumeRepo, 'count').mockResolvedValue(resumeCount);
 
             // Act: Check if user can create resume
@@ -429,7 +455,9 @@ describe('SubscriptionsService - Preservation Properties', () => {
           async (userId, atsCount, maxAts) => {
             // Arrange: Create subscription
             const now = new Date();
-            const startDate = new Date(now.getTime() - 15 * 24 * 60 * 60 * 1000);
+            const startDate = new Date(
+              now.getTime() - 15 * 24 * 60 * 60 * 1000,
+            );
 
             const mockSubscription: Partial<UserSubscription> = {
               id: 1,
@@ -455,12 +483,12 @@ describe('SubscriptionsService - Preservation Properties', () => {
               max_job_applies_per_month: 10,
             };
 
-            jest.spyOn(userSubscriptionRepo, 'findOne').mockResolvedValue(
-              mockSubscription as UserSubscription,
-            );
-            jest.spyOn(configRepo, 'findOne').mockResolvedValue(
-              mockConfig as SubscriptionConfiguration,
-            );
+            jest
+              .spyOn(userSubscriptionRepo, 'findOne')
+              .mockResolvedValue(mockSubscription as UserSubscription);
+            jest
+              .spyOn(configRepo, 'findOne')
+              .mockResolvedValue(mockConfig as SubscriptionConfiguration);
             jest.spyOn(resumeRepo, 'count').mockResolvedValue(atsCount);
 
             // Act: Check if user can run ATS
@@ -488,7 +516,9 @@ describe('SubscriptionsService - Preservation Properties', () => {
           async (userId, matchCount, maxMatches) => {
             // Arrange: Create subscription
             const now = new Date();
-            const startDate = new Date(now.getTime() - 15 * 24 * 60 * 60 * 1000);
+            const startDate = new Date(
+              now.getTime() - 15 * 24 * 60 * 60 * 1000,
+            );
 
             const mockSubscription: Partial<UserSubscription> = {
               id: 1,
@@ -514,12 +544,12 @@ describe('SubscriptionsService - Preservation Properties', () => {
               max_job_applies_per_month: 10,
             };
 
-            jest.spyOn(userSubscriptionRepo, 'findOne').mockResolvedValue(
-              mockSubscription as UserSubscription,
-            );
-            jest.spyOn(configRepo, 'findOne').mockResolvedValue(
-              mockConfig as SubscriptionConfiguration,
-            );
+            jest
+              .spyOn(userSubscriptionRepo, 'findOne')
+              .mockResolvedValue(mockSubscription as UserSubscription);
+            jest
+              .spyOn(configRepo, 'findOne')
+              .mockResolvedValue(mockConfig as SubscriptionConfiguration);
             jest.spyOn(jobMatchRepo, 'count').mockResolvedValue(matchCount);
 
             // Act: Check if user can create job match
@@ -547,7 +577,9 @@ describe('SubscriptionsService - Preservation Properties', () => {
           async (userId, applyCount, maxApplies) => {
             // Arrange: Create subscription
             const now = new Date();
-            const startDate = new Date(now.getTime() - 15 * 24 * 60 * 60 * 1000);
+            const startDate = new Date(
+              now.getTime() - 15 * 24 * 60 * 60 * 1000,
+            );
 
             const mockSubscription: Partial<UserSubscription> = {
               id: 1,
@@ -573,12 +605,12 @@ describe('SubscriptionsService - Preservation Properties', () => {
               max_job_applies_per_month: maxApplies,
             };
 
-            jest.spyOn(userSubscriptionRepo, 'findOne').mockResolvedValue(
-              mockSubscription as UserSubscription,
-            );
-            jest.spyOn(configRepo, 'findOne').mockResolvedValue(
-              mockConfig as SubscriptionConfiguration,
-            );
+            jest
+              .spyOn(userSubscriptionRepo, 'findOne')
+              .mockResolvedValue(mockSubscription as UserSubscription);
+            jest
+              .spyOn(configRepo, 'findOne')
+              .mockResolvedValue(mockConfig as SubscriptionConfiguration);
             jest.spyOn(jobRepo, 'count').mockResolvedValue(applyCount);
 
             // Act: Check if user can apply to job
@@ -600,9 +632,9 @@ describe('SubscriptionsService - Preservation Properties', () => {
 
   /**
    * Property 4: Usage Stats Display
-   * 
+   *
    * **Validates: Requirement 3.4**
-   * 
+   *
    * For all subscription usage statistics, the system SHALL display
    * accurate counts for all features (resumes, ATS, job matches, job applications).
    */
@@ -618,7 +650,9 @@ describe('SubscriptionsService - Preservation Properties', () => {
           async (userId, resumeCount, atsCount, matchCount, applyCount) => {
             // Arrange: Create subscription with usage
             const now = new Date();
-            const startDate = new Date(now.getTime() - 15 * 24 * 60 * 60 * 1000);
+            const startDate = new Date(
+              now.getTime() - 15 * 24 * 60 * 60 * 1000,
+            );
 
             const mockSubscription: Partial<UserSubscription> = {
               id: 1,
@@ -644,13 +678,14 @@ describe('SubscriptionsService - Preservation Properties', () => {
               max_job_applies_per_month: 10,
             };
 
-            jest.spyOn(userSubscriptionRepo, 'findOne').mockResolvedValue(
-              mockSubscription as UserSubscription,
-            );
-            jest.spyOn(configRepo, 'findOne').mockResolvedValue(
-              mockConfig as SubscriptionConfiguration,
-            );
-            jest.spyOn(resumeRepo, 'count')
+            jest
+              .spyOn(userSubscriptionRepo, 'findOne')
+              .mockResolvedValue(mockSubscription as UserSubscription);
+            jest
+              .spyOn(configRepo, 'findOne')
+              .mockResolvedValue(mockConfig as SubscriptionConfiguration);
+            jest
+              .spyOn(resumeRepo, 'count')
               .mockResolvedValueOnce(resumeCount) // For resumes
               .mockResolvedValueOnce(atsCount); // For ATS runs
             jest.spyOn(coverLetterRepo, 'count').mockResolvedValue(0);

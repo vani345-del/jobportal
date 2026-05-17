@@ -120,5 +120,4 @@ export class CreateEventDto {
   @ValidateNested({ each: true })
   @Type(() => EventHostDto)
   co_hosts?: EventHostDto[];
-
 }

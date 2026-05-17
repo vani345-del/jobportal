@@ -13,10 +13,10 @@ const isSchedulerEnabled =
     ScheduleModule.forRoot(),
     ...(isSchedulerEnabled
       ? [
-        BullModule.registerQueue({
-          name: 'job-fetch-queue',
-        }),
-      ]
+          BullModule.registerQueue({
+            name: 'job-fetch-queue',
+          }),
+        ]
       : []),
   ],
   providers: [
@@ -26,4 +26,4 @@ const isSchedulerEnabled =
   ],
   exports: [SchedulerService],
 })
-export class SchedulerModule { }
+export class SchedulerModule {}

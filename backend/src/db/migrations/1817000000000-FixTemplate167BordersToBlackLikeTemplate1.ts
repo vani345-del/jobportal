@@ -1,24 +1,26 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class FixTemplate167BordersToBlackLikeTemplate11817000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('🔧 Fixing Template 167 borders to black like Template 1...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log('🔧 Fixing Template 167 borders to black like Template 1...');
 
-        // Get the current template
-        const result = await queryRunner.query(
-            `SELECT id, template_name FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`
-        );
+    // Get the current template
+    const result = await queryRunner.query(
+      `SELECT id, template_name FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('⚠️  Template "Full Stack Portfolio" not found, skipping migration');
-            return;
-        }
+    if (!result || result.length === 0) {
+      console.log(
+        '⚠️  Template "Full Stack Portfolio" not found, skipping migration',
+      );
+      return;
+    }
 
-        const templateId = result[0].id;
-        console.log(`✅ Found template ID: ${templateId}`);
+    const templateId = result[0].id;
+    console.log(`✅ Found template ID: ${templateId}`);
 
-        // Fixed HTML: All borders black, follow Template 1 style (only headline underlines, no section borders)
-        const fixedHTML = `
+    // Fixed HTML: All borders black, follow Template 1 style (only headline underlines, no section borders)
+    const fixedHTML = `
 <!DOCTYPE html>
 <html>
 <head>
@@ -113,23 +115,27 @@ export class FixTemplate167BordersToBlackLikeTemplate11817000000000 implements M
 </html>
     `.trim();
 
-        // Update the template HTML
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [fixedHTML, templateId]
-        );
+    // Update the template HTML
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [fixedHTML, templateId],
+    );
 
-        console.log('✅ Successfully fixed Template 167 borders');
-        console.log('   Changes:');
-        console.log('   - Header border: removed (like Template 1)');
-        console.log('   - Headline underline: BLACK (2px solid #000) - like Template 1');
-        console.log('   - Skill tag border: BLACK (1px solid #000)');
-        console.log('   - Section borders: removed (like Template 1 - only headline underlines)');
-        console.log('   - All blue borders changed to black');
-    }
+    console.log('✅ Successfully fixed Template 167 borders');
+    console.log('   Changes:');
+    console.log('   - Header border: removed (like Template 1)');
+    console.log(
+      '   - Headline underline: BLACK (2px solid #000) - like Template 1',
+    );
+    console.log('   - Skill tag border: BLACK (1px solid #000)');
+    console.log(
+      '   - Section borders: removed (like Template 1 - only headline underlines)',
+    );
+    console.log('   - All blue borders changed to black');
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('⏪ Reverting Template 167 border changes...');
-        // No rollback needed - this is a data fix
-    }
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log('⏪ Reverting Template 167 border changes...');
+    // No rollback needed - this is a data fix
+  }
 }

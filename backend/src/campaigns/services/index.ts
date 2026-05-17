@@ -9,7 +9,10 @@ export { CampaignService } from './campaign.service';
 
 // Audience service
 export { CampaignAudienceService } from './campaign-audience.service';
-export type { RecipientInfo, LocationWithCount } from './campaign-audience.service';
+export type {
+  RecipientInfo,
+  LocationWithCount,
+} from './campaign-audience.service';
 
 // Scheduler service
 export { CampaignSchedulerService } from './campaign-scheduler.service';

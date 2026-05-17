@@ -1,24 +1,28 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class MatchTemplate166SpacingToTemplate11812000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('🔧 Matching Template 166 spacing to Template 1 (Classic Enterprise)...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      '🔧 Matching Template 166 spacing to Template 1 (Classic Enterprise)...',
+    );
 
-        // Get the current template
-        const result = await queryRunner.query(
-            `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`
-        );
+    // Get the current template
+    const result = await queryRunner.query(
+      `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('⚠️  Template "Modern US Tech" not found, skipping migration');
-            return;
-        }
+    if (!result || result.length === 0) {
+      console.log(
+        '⚠️  Template "Modern US Tech" not found, skipping migration',
+      );
+      return;
+    }
 
-        const templateId = result[0].id;
-        console.log(`✅ Found template ID: ${templateId}`);
+    const templateId = result[0].id;
+    console.log(`✅ Found template ID: ${templateId}`);
 
-        // Fixed HTML with SAME spacing as Template 1
-        const fixedHTML = `
+    // Fixed HTML with SAME spacing as Template 1
+    const fixedHTML = `
 <!DOCTYPE html>
 <html>
 <head>
@@ -93,23 +97,25 @@ export class MatchTemplate166SpacingToTemplate11812000000000 implements Migratio
 </html>
     `.trim();
 
-        // Update the template HTML
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [fixedHTML, templateId]
-        );
+    // Update the template HTML
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [fixedHTML, templateId],
+    );
 
-        console.log('✅ Successfully matched Template 166 spacing to Template 1');
-        console.log('   Spacing matched:');
-        console.log('   - Header margin-bottom: 12px (same as Template 1)');
-        console.log('   - Section margin-top: 12px (same as Template 1)');
-        console.log('   - Headline border-bottom: 1px solid #000 (same as Template 1)');
-        console.log('   - Headline padding-bottom: 2px (same as Template 1)');
-        console.log('   - Headline margin: 0 0 8px 0 (same as Template 1)');
-    }
+    console.log('✅ Successfully matched Template 166 spacing to Template 1');
+    console.log('   Spacing matched:');
+    console.log('   - Header margin-bottom: 12px (same as Template 1)');
+    console.log('   - Section margin-top: 12px (same as Template 1)');
+    console.log(
+      '   - Headline border-bottom: 1px solid #000 (same as Template 1)',
+    );
+    console.log('   - Headline padding-bottom: 2px (same as Template 1)');
+    console.log('   - Headline margin: 0 0 8px 0 (same as Template 1)');
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('⏪ Reverting Template 166 spacing changes...');
-        // No rollback needed - this is a data fix
-    }
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log('⏪ Reverting Template 166 spacing changes...');
+    // No rollback needed - this is a data fix
+  }
 }

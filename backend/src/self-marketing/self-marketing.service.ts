@@ -11,10 +11,17 @@ import { AgentProfile } from './entities/agent-profile.entity';
 import { AgentAssignment } from './entities/agent-assignment.entity';
 import { CreateSelfMarketingOrderDto } from './dto/create-self-marketing-order.dto';
 import { AssignAgentDto } from './dto/assign-agent.dto';
-import { DEFAULT_AGENT_SCOPES, filterBlockedScopes, hasBlockedScope } from './scopes.constants';
+import {
+  DEFAULT_AGENT_SCOPES,
+  filterBlockedScopes,
+  hasBlockedScope,
+} from './scopes.constants';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../users/entities/role.entity';
-import { Transaction, TransactionType } from '../billing/entities/transaction.entity';
+import {
+  Transaction,
+  TransactionType,
+} from '../billing/entities/transaction.entity';
 import { PaymentGatewayFactory } from '../subscriptions/payment-gateway.factory';
 import { EmailNotificationService } from '../email/email-notification.service';
 import { EmailCustomTags } from '../email/email-custom-tags';
@@ -47,7 +54,7 @@ export class SelfMarketingService {
     private paymentGatewayFactory: PaymentGatewayFactory,
     private readonly emailNotificationService: EmailNotificationService,
     private dataSource: DataSource,
-  ) { }
+  ) {}
 
   // ─────────────────────────────────────────────────────────────────────────────
   // USER: Create payment order (returns redirect URL / client secret)
@@ -116,11 +123,9 @@ export class SelfMarketingService {
     }
 
     const now = new Date();
-    const todayUtc = new Date(Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCDate(),
-    ));
+    const todayUtc = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
 
     if (normalizedRange === 'all') {
       return {
@@ -168,7 +173,9 @@ export class SelfMarketingService {
     }
 
     if (parsedStart.getTime() > parsedEnd.getTime()) {
-      throw new BadRequestException('startDate must be less than or equal to endDate');
+      throw new BadRequestException(
+        'startDate must be less than or equal to endDate',
+      );
     }
 
     return {
@@ -179,9 +186,10 @@ export class SelfMarketingService {
     };
   }
 
-  private computeServiceWindowMetrics(
-    request: SelfMarketingRequest | null,
-  ): { serviceMomentum: number; daysRemaining: number | null } {
+  private computeServiceWindowMetrics(request: SelfMarketingRequest | null): {
+    serviceMomentum: number;
+    daysRemaining: number | null;
+  } {
     if (!request) {
       return {
         serviceMomentum: 0,
@@ -189,7 +197,10 @@ export class SelfMarketingService {
       };
     }
 
-    const startSource = request.subscription_start_date || request.payment_date || request.created_at;
+    const startSource =
+      request.subscription_start_date ||
+      request.payment_date ||
+      request.created_at;
     if (!startSource) {
       return {
         serviceMomentum: 0,
@@ -214,8 +225,14 @@ export class SelfMarketingService {
     const elapsedMs = Math.max(0, now - start);
 
     return {
-      serviceMomentum: Math.max(0, Math.min(100, Math.round((elapsedMs / totalMs) * 100))),
-      daysRemaining: Math.max(0, Math.ceil((end - now) / (1000 * 60 * 60 * 24))),
+      serviceMomentum: Math.max(
+        0,
+        Math.min(100, Math.round((elapsedMs / totalMs) * 100)),
+      ),
+      daysRemaining: Math.max(
+        0,
+        Math.ceil((end - now) / (1000 * 60 * 60 * 24)),
+      ),
     };
   }
 
@@ -230,7 +247,9 @@ export class SelfMarketingService {
     const provider = await this.paymentGatewayFactory.getActiveProvider();
     let verified = false;
     try {
-      const vr = await provider.verifyPayment({ sessionId: dto.stripe_payment_id });
+      const vr = await provider.verifyPayment({
+        sessionId: dto.stripe_payment_id,
+      });
       verified = vr?.status === 'paid' || vr?.status === 'COMPLETED';
     } catch {
       throw new BadRequestException('Payment verification failed');
@@ -307,12 +326,12 @@ export class SelfMarketingService {
       created_at: req.created_at,
       agent: req.agentUser
         ? {
-          id: req.agentUser.id,
-          first_name: req.agentUser.first_name,
-          last_name: req.agentUser.last_name,
-          avatar: req.agentUser.avatar,
-          specialty: agentProfile?.specialty || null,
-        }
+            id: req.agentUser.id,
+            first_name: req.agentUser.first_name,
+            last_name: req.agentUser.last_name,
+            avatar: req.agentUser.avatar,
+            specialty: agentProfile?.specialty || null,
+          }
         : null,
     };
   }
@@ -350,10 +369,16 @@ export class SelfMarketingService {
     let sentWindowCondition = 'j.applied_date::date = CURRENT_DATE';
 
     if (hasDateFilter) {
-      statsParams.push(dateRange.startDate as string, dateRange.endDate as string);
-      appliedRangeFilter = ' AND j.applied_date::date BETWEEN $2::date AND $3::date';
-      viewedRangeFilter = ' AND j.last_viewed_date::date BETWEEN $2::date AND $3::date';
-      sentWindowCondition = 'j.applied_date::date BETWEEN $2::date AND $3::date';
+      statsParams.push(
+        dateRange.startDate as string,
+        dateRange.endDate as string,
+      );
+      appliedRangeFilter =
+        ' AND j.applied_date::date BETWEEN $2::date AND $3::date';
+      viewedRangeFilter =
+        ' AND j.last_viewed_date::date BETWEEN $2::date AND $3::date';
+      sentWindowCondition =
+        'j.applied_date::date BETWEEN $2::date AND $3::date';
     }
 
     // Pull real stats from cp.jobs (where agent activity is actually tracked)
@@ -371,7 +396,7 @@ export class SelfMarketingService {
 
     const velocityRows = hasDateFilter
       ? await this.dataSource.query(
-        `SELECT
+          `SELECT
              TO_CHAR(j.applied_date::date, 'Mon DD') AS period_label,
              j.applied_date::date AS period_date,
              COUNT(*) AS applied,
@@ -383,10 +408,10 @@ export class SelfMarketingService {
              AND j.applied_date::date BETWEEN $2::date AND $3::date
            GROUP BY j.applied_date::date
            ORDER BY j.applied_date::date ASC`,
-        [userId, dateRange.startDate as string, dateRange.endDate as string],
-      )
+          [userId, dateRange.startDate as string, dateRange.endDate as string],
+        )
       : await this.dataSource.query(
-        `SELECT
+          `SELECT
              TO_CHAR(j.applied_date, 'Mon') AS period_label,
              DATE_TRUNC('month', j.applied_date) AS period_date,
              COUNT(*) AS applied,
@@ -398,8 +423,8 @@ export class SelfMarketingService {
            GROUP BY TO_CHAR(j.applied_date, 'Mon'), DATE_TRUNC('month', j.applied_date)
            ORDER BY DATE_TRUNC('month', j.applied_date) DESC
            LIMIT 6`,
-        [userId],
-      );
+          [userId],
+        );
 
     const normalizedVelocityRows = hasDateFilter
       ? velocityRows
@@ -410,7 +435,7 @@ export class SelfMarketingService {
     if (req.assigned_agent) {
       const generatedContentRows = hasDateFilter
         ? await this.dataSource.query(
-          `SELECT
+            `SELECT
                (SELECT COUNT(*)
                 FROM cp.resumes r
                 WHERE r.user_id = $1
@@ -421,10 +446,15 @@ export class SelfMarketingService {
                 WHERE cl.user_id = $1
                   AND cl.acted_by_agent_id = $2
                   AND cl.created_on::date BETWEEN $3::date AND $4::date) AS cover_letters_created_by_agent`,
-          [userId, req.assigned_agent, dateRange.startDate, dateRange.endDate],
-        )
+            [
+              userId,
+              req.assigned_agent,
+              dateRange.startDate,
+              dateRange.endDate,
+            ],
+          )
         : await this.dataSource.query(
-          `SELECT
+            `SELECT
                (SELECT COUNT(*)
                 FROM cp.resumes r
                 WHERE r.user_id = $1
@@ -433,12 +463,14 @@ export class SelfMarketingService {
                 FROM cp.cover_letters cl
                 WHERE cl.user_id = $1
                   AND cl.acted_by_agent_id = $2) AS cover_letters_created_by_agent`,
-          [userId, req.assigned_agent],
-        );
+            [userId, req.assigned_agent],
+          );
 
       const [generatedCounts] = generatedContentRows;
-      resumesCreatedByAgent = parseInt(generatedCounts?.resumes_created_by_agent) || 0;
-      coverLettersCreatedByAgent = parseInt(generatedCounts?.cover_letters_created_by_agent) || 0;
+      resumesCreatedByAgent =
+        parseInt(generatedCounts?.resumes_created_by_agent) || 0;
+      coverLettersCreatedByAgent =
+        parseInt(generatedCounts?.cover_letters_created_by_agent) || 0;
     }
 
     // Top matches from job_match_results
@@ -500,12 +532,12 @@ export class SelfMarketingService {
       })),
       agent: req.agentUser
         ? {
-          id: req.agentUser.id,
-          name: `${req.agentUser.first_name} ${req.agentUser.last_name}`.trim(),
-          avatar: req.agentUser.avatar,
-          specialty: agentProfile?.specialty || null,
-          linkedin_url: req.agentUser.linkedin_url || null,
-        }
+            id: req.agentUser.id,
+            name: `${req.agentUser.first_name} ${req.agentUser.last_name}`.trim(),
+            avatar: req.agentUser.avatar,
+            specialty: agentProfile?.specialty || null,
+            linkedin_url: req.agentUser.linkedin_url || null,
+          }
         : null,
       service_momentum: serviceMomentum,
       days_remaining: daysRemaining,
@@ -532,20 +564,32 @@ export class SelfMarketingService {
     endDate?: string,
   ) {
     // Whitelist status values to prevent injection
-    const ALLOWED = ['applied', 'interview', 'interview_scheduled', 'offer', 'rejected', ''];
+    const ALLOWED = [
+      'applied',
+      'interview',
+      'interview_scheduled',
+      'offer',
+      'rejected',
+      '',
+    ];
     const safeStatus = ALLOWED.includes(status ?? '') ? (status ?? '') : '';
 
     let statusFilter: string;
     if (safeStatus === 'applied') {
-      statusFilter = 'j.applied = true AND (j.interviewed IS NOT TRUE) AND (j.offered IS NOT TRUE) AND (j.rejected IS NOT TRUE)';
-    } else if (safeStatus === 'interview' || safeStatus === 'interview_scheduled') {
+      statusFilter =
+        'j.applied = true AND (j.interviewed IS NOT TRUE) AND (j.offered IS NOT TRUE) AND (j.rejected IS NOT TRUE)';
+    } else if (
+      safeStatus === 'interview' ||
+      safeStatus === 'interview_scheduled'
+    ) {
       statusFilter = 'j.interviewed = true';
     } else if (safeStatus === 'offer') {
       statusFilter = 'j.offered = true';
     } else if (safeStatus === 'rejected') {
       statusFilter = 'j.rejected = true';
     } else {
-      statusFilter = '(j.applied = true OR j.interviewed = true OR j.offered = true OR j.rejected = true)';
+      statusFilter =
+        '(j.applied = true OR j.interviewed = true OR j.offered = true OR j.rejected = true)';
     }
 
     const dateRange = this.resolveAnalyticsDateRange(range, startDate, endDate);
@@ -554,8 +598,13 @@ export class SelfMarketingService {
     let nextParam = 2;
 
     if (dateRange.isFiltered) {
-      whereParts.push(`j.applied_date::date BETWEEN $${nextParam}::date AND $${nextParam + 1}::date`);
-      baseParams.push(dateRange.startDate as string, dateRange.endDate as string);
+      whereParts.push(
+        `j.applied_date::date BETWEEN $${nextParam}::date AND $${nextParam + 1}::date`,
+      );
+      baseParams.push(
+        dateRange.startDate as string,
+        dateRange.endDate as string,
+      );
       nextParam += 2;
     }
 
@@ -623,7 +672,9 @@ export class SelfMarketingService {
         job_url: j.job_link || null,
         application_status: mapStatus(j),
         notes: null,
-        acted_by_agent_id: j.acted_by_agent_id ? Number(j.acted_by_agent_id) : null,
+        acted_by_agent_id: j.acted_by_agent_id
+          ? Number(j.acted_by_agent_id)
+          : null,
         applied_at: j.applied_date || new Date().toISOString(),
         match_score: j.match_score ? parseInt(j.match_score) : null,
         match_label: j.match_label || null,
@@ -638,11 +689,7 @@ export class SelfMarketingService {
   // ─────────────────────────────────────────────────────────────────────────────
   // ADMIN: Get pending/assigned queue
   // ─────────────────────────────────────────────────────────────────────────────
-  async getAdminQueue(
-    statusFilter?: string,
-    page = 1,
-    limit = 15,
-  ) {
+  async getAdminQueue(statusFilter?: string, page = 1, limit = 15) {
     const statuses = statusFilter
       ? [statusFilter]
       : ['pending_assignment', 'assigned'];
@@ -658,9 +705,9 @@ export class SelfMarketingService {
     const requestIds = items.map((r) => r.id);
     const assignments = requestIds.length
       ? await this.assignmentRepo.find({
-        where: { request_id: In(requestIds), status: 'active' },
-        select: ['request_id', 'created_at'],
-      })
+          where: { request_id: In(requestIds), status: 'active' },
+          select: ['request_id', 'created_at'],
+        })
       : [];
     const assignedAtByRequestId = new Map<number, Date>();
     for (const a of assignments) {
@@ -668,7 +715,9 @@ export class SelfMarketingService {
     }
 
     return {
-      items: items.map((r) => this.mapRequestToAdminView(r, assignedAtByRequestId.get(r.id))),
+      items: items.map((r) =>
+        this.mapRequestToAdminView(r, assignedAtByRequestId.get(r.id)),
+      ),
       total,
       page,
       limit,
@@ -692,21 +741,21 @@ export class SelfMarketingService {
       assigned_at: assignedAt || null,
       user: r.user
         ? {
-          id: r.user.id,
-          first_name: r.user.first_name,
-          last_name: r.user.last_name,
-          email: r.user.email,
-          avatar: r.user.avatar,
-          current_position: r.user.current_position,
-        }
+            id: r.user.id,
+            first_name: r.user.first_name,
+            last_name: r.user.last_name,
+            email: r.user.email,
+            avatar: r.user.avatar,
+            current_position: r.user.current_position,
+          }
         : null,
       assigned_agent: r.agentUser
         ? {
-          id: r.agentUser.id,
-          first_name: r.agentUser.first_name,
-          last_name: r.agentUser.last_name,
-          avatar: r.agentUser.avatar,
-        }
+            id: r.agentUser.id,
+            first_name: r.agentUser.first_name,
+            last_name: r.agentUser.last_name,
+            avatar: r.agentUser.avatar,
+          }
         : null,
     };
   }
@@ -758,7 +807,10 @@ export class SelfMarketingService {
     return result.filter(Boolean);
   }
 
-  private async getActiveAssignmentForAgentUser(agentId: number, userId: number) {
+  private async getActiveAssignmentForAgentUser(
+    agentId: number,
+    userId: number,
+  ) {
     const assignment = await this.assignmentRepo.findOne({
       where: {
         agent_id: agentId,
@@ -769,7 +821,9 @@ export class SelfMarketingService {
     });
 
     if (!assignment) {
-      throw new NotFoundException('No active assignment found for this agent and user');
+      throw new NotFoundException(
+        'No active assignment found for this agent and user',
+      );
     }
 
     if (assignment.expires_at && assignment.expires_at < new Date()) {
@@ -804,7 +858,10 @@ export class SelfMarketingService {
     startDate?: string,
     endDate?: string,
   ) {
-    const assignment = await this.getActiveAssignmentForAgentUser(agentId, userId);
+    const assignment = await this.getActiveAssignmentForAgentUser(
+      agentId,
+      userId,
+    );
     return this.getAgentUserMetrics(
       userId,
       agentId,
@@ -844,8 +901,11 @@ export class SelfMarketingService {
       where: { id: dto.request_id },
       relations: ['user'],
     });
-    if (!smRequest) throw new NotFoundException('Self-marketing request not found');
-    if (!['pending_assignment', 'assigned'].includes(smRequest.request_status)) {
+    if (!smRequest)
+      throw new NotFoundException('Self-marketing request not found');
+    if (
+      !['pending_assignment', 'assigned'].includes(smRequest.request_status)
+    ) {
       throw new BadRequestException(
         `Cannot assign agent to a request with status '${smRequest.request_status}'`,
       );
@@ -859,7 +919,9 @@ export class SelfMarketingService {
 
     // Auto-upgrade role to 'agent' if not already
     if (agentUser.role?.name !== 'agent') {
-      const agentRole = await this.roleRepo.findOne({ where: { name: 'agent' } });
+      const agentRole = await this.roleRepo.findOne({
+        where: { name: 'agent' },
+      });
       if (!agentRole) {
         throw new NotFoundException(
           "Role 'agent' does not exist. Run the DB migration first.",
@@ -874,7 +936,7 @@ export class SelfMarketingService {
     }
 
     // Determine scopes — filter out any blocked scopes
-    let scopes = dto.allowed_scopes?.length
+    const scopes = dto.allowed_scopes?.length
       ? filterBlockedScopes(dto.allowed_scopes)
       : [...DEFAULT_AGENT_SCOPES];
 
@@ -983,7 +1045,9 @@ export class SelfMarketingService {
   // ─────────────────────────────────────────────────────────────────────────────
   async getAdminStats() {
     const totalRequests = await this.requestRepo.count({
-      where: { request_status: In(['pending_assignment', 'assigned', 'active']) },
+      where: {
+        request_status: In(['pending_assignment', 'assigned', 'active']),
+      },
     });
     const pendingRequests = await this.requestRepo.count({
       where: { request_status: 'pending_assignment' },
@@ -991,9 +1055,9 @@ export class SelfMarketingService {
     const agentRole = await this.roleRepo.findOne({ where: { name: 'agent' } });
     const activeAgents = agentRole
       ? await this.userRepo.count({
-        where: { role: { id: agentRole.id } },
-        relations: ['role'],
-      })
+          where: { role: { id: agentRole.id } },
+          relations: ['role'],
+        })
       : 0;
 
     const appsTodayResult = await this.dataSource.query(
@@ -1002,7 +1066,13 @@ export class SelfMarketingService {
     const appsToday = appsTodayResult[0]?.cnt ?? 0;
 
     return {
-      global_workload_pct: totalRequests > 0 ? Math.min(99, Math.round((totalRequests / (activeAgents * 10 || 1)) * 100)) : 0,
+      global_workload_pct:
+        totalRequests > 0
+          ? Math.min(
+              99,
+              Math.round((totalRequests / (activeAgents * 10 || 1)) * 100),
+            )
+          : 0,
       active_agents: activeAgents,
       new_requests: pendingRequests,
       total_requests: totalRequests,
@@ -1115,8 +1185,12 @@ export class SelfMarketingService {
     let jobsRangeFilter = '';
 
     if (hasDateFilter) {
-      jobParams.push(dateRange.startDate as string, dateRange.endDate as string);
-      jobsRangeFilter = ' AND j.applied_date::date BETWEEN $3::date AND $4::date';
+      jobParams.push(
+        dateRange.startDate as string,
+        dateRange.endDate as string,
+      );
+      jobsRangeFilter =
+        ' AND j.applied_date::date BETWEEN $3::date AND $4::date';
     }
 
     const [jobStats] = await this.dataSource.query(
@@ -1142,7 +1216,7 @@ export class SelfMarketingService {
 
     const [generatedContentStats] = hasDateFilter
       ? await this.dataSource.query(
-        `SELECT
+          `SELECT
              (SELECT COUNT(*)
               FROM cp.resumes r
               WHERE r.user_id = $1
@@ -1153,10 +1227,10 @@ export class SelfMarketingService {
               WHERE cl.user_id = $1
                 AND cl.acted_by_agent_id = $2
                 AND cl.created_on::date BETWEEN $3::date AND $4::date) AS cover_letters_created_by_agent`,
-        [userId, agentId, dateRange.startDate, dateRange.endDate],
-      )
+          [userId, agentId, dateRange.startDate, dateRange.endDate],
+        )
       : await this.dataSource.query(
-        `SELECT
+          `SELECT
              (SELECT COUNT(*)
               FROM cp.resumes r
               WHERE r.user_id = $1
@@ -1165,12 +1239,12 @@ export class SelfMarketingService {
               FROM cp.cover_letters cl
               WHERE cl.user_id = $1
                 AND cl.acted_by_agent_id = $2) AS cover_letters_created_by_agent`,
-        [userId, agentId],
-      );
+          [userId, agentId],
+        );
 
     const velocityRows = hasDateFilter
       ? await this.dataSource.query(
-        `SELECT
+          `SELECT
              TO_CHAR(j.applied_date::date, 'Mon DD') AS period_label,
              j.applied_date::date AS period_date,
              COUNT(*) FILTER (WHERE j.applied = true) AS applied,
@@ -1183,10 +1257,15 @@ export class SelfMarketingService {
              AND j.applied_date::date BETWEEN $3::date AND $4::date
            GROUP BY j.applied_date::date
            ORDER BY j.applied_date::date ASC`,
-        [userId, agentId, dateRange.startDate as string, dateRange.endDate as string],
-      )
+          [
+            userId,
+            agentId,
+            dateRange.startDate as string,
+            dateRange.endDate as string,
+          ],
+        )
       : await this.dataSource.query(
-        `SELECT
+          `SELECT
              TO_CHAR(j.applied_date, 'Mon') AS period_label,
              DATE_TRUNC('month', j.applied_date) AS period_date,
              COUNT(*) FILTER (WHERE j.applied = true) AS applied,
@@ -1199,31 +1278,41 @@ export class SelfMarketingService {
            GROUP BY TO_CHAR(j.applied_date, 'Mon'), DATE_TRUNC('month', j.applied_date)
            ORDER BY DATE_TRUNC('month', j.applied_date) DESC
            LIMIT 6`,
-        [userId, agentId],
-      );
+          [userId, agentId],
+        );
 
     const applicationsCount = parseInt(jobStats?.applications, 10) || 0;
     const interviewsCount = parseInt(jobStats?.interviews, 10) || 0;
     const offersCount = parseInt(jobStats?.offers, 10) || 0;
-    const resumesCreatedByAgent = parseInt(generatedContentStats?.resumes_created_by_agent, 10) || 0;
-    const coverLettersCreatedByAgent = parseInt(generatedContentStats?.cover_letters_created_by_agent, 10) || 0;
+    const resumesCreatedByAgent =
+      parseInt(generatedContentStats?.resumes_created_by_agent, 10) || 0;
+    const coverLettersCreatedByAgent =
+      parseInt(generatedContentStats?.cover_letters_created_by_agent, 10) || 0;
     const todayApplications = parseInt(todayStats?.applications_today, 10) || 0;
 
-    const isSingleDayFilter = hasDateFilter
-      && dateRange.startDate !== null
-      && dateRange.endDate !== null
-      && dateRange.startDate === dateRange.endDate;
+    const isSingleDayFilter =
+      hasDateFilter &&
+      dateRange.startDate !== null &&
+      dateRange.endDate !== null &&
+      dateRange.startDate === dateRange.endDate;
 
     const dailyTarget = 30;
-    const dailyActual = isSingleDayFilter ? applicationsCount : todayApplications;
+    const dailyActual = isSingleDayFilter
+      ? applicationsCount
+      : todayApplications;
     const dailyRemaining = Math.max(0, dailyTarget - dailyActual);
-    const dailyProgressPercent = Math.min(100, Math.round((dailyActual / dailyTarget) * 100));
+    const dailyProgressPercent = Math.min(
+      100,
+      Math.round((dailyActual / dailyTarget) * 100),
+    );
 
     const normalizedVelocityRows = hasDateFilter
       ? velocityRows
       : velocityRows.slice().reverse();
 
-    const serviceWindow = this.computeServiceWindowMetrics(assignment.request || null);
+    const serviceWindow = this.computeServiceWindowMetrics(
+      assignment.request || null,
+    );
 
     return {
       user_id: userId,
@@ -1249,7 +1338,8 @@ export class SelfMarketingService {
       service: {
         days_remaining: serviceWindow.daysRemaining,
         service_momentum: serviceWindow.serviceMomentum,
-        subscription_end_date: assignment.request?.subscription_end_date || null,
+        subscription_end_date:
+          assignment.request?.subscription_end_date || null,
       },
       filters: {
         range: dateRange.range,
@@ -1282,8 +1372,13 @@ export class SelfMarketingService {
     let nextParam = 3;
 
     if (dateRange.isFiltered) {
-      whereParts.push(`j.applied_date::date BETWEEN $${nextParam}::date AND $${nextParam + 1}::date`);
-      baseParams.push(dateRange.startDate as string, dateRange.endDate as string);
+      whereParts.push(
+        `j.applied_date::date BETWEEN $${nextParam}::date AND $${nextParam + 1}::date`,
+      );
+      baseParams.push(
+        dateRange.startDate as string,
+        dateRange.endDate as string,
+      );
       nextParam += 2;
     }
 

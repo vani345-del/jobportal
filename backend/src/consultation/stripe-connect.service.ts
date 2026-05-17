@@ -1,8 +1,4 @@
-import {
-  BadRequestException,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import Stripe from 'stripe';
@@ -124,7 +120,9 @@ export class StripeConnectService {
       const isVerified = Boolean(
         account.charges_enabled && account.payouts_enabled,
       );
-      const newStatus: 'pending' | 'verified' = isVerified ? 'verified' : 'pending';
+      const newStatus: 'pending' | 'verified' = isVerified
+        ? 'verified'
+        : 'pending';
 
       if (user.stripe_account_status !== newStatus) {
         user.stripe_account_status = newStatus;
@@ -203,11 +201,13 @@ export class StripeConnectService {
     try {
       event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
     } catch (err) {
-      throw new BadRequestException(`Webhook signature verification failed: ${(err as Error).message}`);
+      throw new BadRequestException(
+        `Webhook signature verification failed: ${(err as Error).message}`,
+      );
     }
 
     if (event.type === 'account.updated') {
-      const account = event.data.object as Stripe.Account;
+      const account = event.data.object;
       const userId = account.metadata?.user_id
         ? Number(account.metadata.user_id)
         : null;
@@ -218,7 +218,9 @@ export class StripeConnectService {
           const isVerified = Boolean(
             account.charges_enabled && account.payouts_enabled,
           );
-          const newStatus: 'pending' | 'verified' = isVerified ? 'verified' : 'pending';
+          const newStatus: 'pending' | 'verified' = isVerified
+            ? 'verified'
+            : 'pending';
           if (user.stripe_account_status !== newStatus) {
             user.stripe_account_status = newStatus;
             await this.userRepo.save(user);

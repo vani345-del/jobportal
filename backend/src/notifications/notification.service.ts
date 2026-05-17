@@ -20,7 +20,7 @@ export class NotificationService {
     @InjectRepository(Notification)
     private readonly repo: Repository<Notification>,
     private readonly eventEmitter: EventEmitter2,
-  ) { }
+  ) {}
 
   /**
    * Persist a single notification.

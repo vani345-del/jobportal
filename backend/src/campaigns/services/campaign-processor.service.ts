@@ -16,10 +16,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
-import {
-  Campaign,
-  CampaignStatus,
-} from '../entities';
+import { Campaign, CampaignStatus } from '../entities';
 import { CircuitBreaker, RateLimiter } from '../utils';
 import { BatchResult, RecipientResult } from '../interfaces';
 import { EmailQueueService } from '../../email/email-queue.service';
@@ -31,7 +28,10 @@ import {
   CAMPAIGN_CUSTOM_TAG,
   SENDGRID_CUSTOM_ARGS,
 } from '../constants/campaign.constants';
-import { CampaignAudienceService, RecipientInfo } from './campaign-audience.service';
+import {
+  CampaignAudienceService,
+  RecipientInfo,
+} from './campaign-audience.service';
 
 /**
  * Maximum number of retries for 5xx errors
@@ -127,7 +127,9 @@ export class CampaignProcessorService {
         const state = this.processingState.get(campaignId);
 
         if (state?.cancelled) {
-          this.logger.log(`Campaign ${campaignId} cancelled at offset ${offset}`);
+          this.logger.log(
+            `Campaign ${campaignId} cancelled at offset ${offset}`,
+          );
           this.processingState.delete(campaignId);
           return;
         }
@@ -234,7 +236,11 @@ export class CampaignProcessorService {
     const campaignId = campaign.id;
 
     // Load recipients for this batch
-    const recipients = await this.loadRecipientBatch(campaign, offset, batchSize);
+    const recipients = await this.loadRecipientBatch(
+      campaign,
+      offset,
+      batchSize,
+    );
 
     let processed = 0;
     let failed = 0;
@@ -498,7 +504,9 @@ export class CampaignProcessorService {
   @OnEvent('campaign.process')
   async handleProcess(payload: { campaignId: number }): Promise<void> {
     const { campaignId } = payload;
-    this.logger.log(`Received campaign.process event for campaign ${campaignId}`);
+    this.logger.log(
+      `Received campaign.process event for campaign ${campaignId}`,
+    );
     await this.processCampaign(campaignId);
   }
 
@@ -591,7 +599,7 @@ export class CampaignProcessorService {
   ): Promise<void> {
     // Convert string status to numeric value for bigint column
     const numericStatus = this.getNumericStatus(status);
-    
+
     await this.campaignRepo.update(campaignId, {
       status: numericStatus,
     });

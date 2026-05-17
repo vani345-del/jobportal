@@ -95,7 +95,9 @@ export class ConsultationController {
       excludeBookingId &&
       (!Number.isFinite(parsedExcludeBookingId) || parsedExcludeBookingId <= 0)
     ) {
-      throw new BadRequestException('excludeBookingId must be a positive number');
+      throw new BadRequestException(
+        'excludeBookingId must be a positive number',
+      );
     }
 
     return this.consultationService.listAvailableSlotsForConsultantService(
@@ -118,7 +120,9 @@ export class ConsultationController {
       excludeBookingId &&
       (!Number.isFinite(parsedExcludeBookingId) || parsedExcludeBookingId <= 0)
     ) {
-      throw new BadRequestException('excludeBookingId must be a positive number');
+      throw new BadRequestException(
+        'excludeBookingId must be a positive number',
+      );
     }
 
     return this.consultationService.listAvailableSlotsForConsultantAndService(
@@ -228,7 +232,10 @@ export class ConsultationController {
   @UseGuards(ClerkAuthGuard, RolesGuard)
   @Roles('consultant')
   @Post('consultant/profile')
-  async upsertProfile(@Req() req: any, @Body() dto: CreateConsultantProfileDto) {
+  async upsertProfile(
+    @Req() req: any,
+    @Body() dto: CreateConsultantProfileDto,
+  ) {
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
     return this.consultationService.upsertConsultantProfile(user.id, dto);
@@ -354,7 +361,11 @@ export class ConsultationController {
   ) {
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
-    return this.consultationService.updateConsultantMessage(user.id, id, message);
+    return this.consultationService.updateConsultantMessage(
+      user.id,
+      id,
+      message,
+    );
   }
 
   @UseGuards(ClerkAuthGuard, RolesGuard)
@@ -395,7 +406,10 @@ export class ConsultationController {
 
   @UseGuards(ClerkAuthGuard)
   @Post('book/checkout-session')
-  async createCheckoutSession(@Req() req: any, @Body() dto: BookConsultationDto) {
+  async createCheckoutSession(
+    @Req() req: any,
+    @Body() dto: BookConsultationDto,
+  ) {
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
     const origin = req.headers.origin || 'http://localhost:5173';
@@ -404,10 +418,17 @@ export class ConsultationController {
 
   @UseGuards(ClerkAuthGuard)
   @Post('book/verify-payment')
-  async verifyPayment(@Req() req: any, @Body() body: { bookingId: number, sessionId: string }) {
+  async verifyPayment(
+    @Req() req: any,
+    @Body() body: { bookingId: number; sessionId: string },
+  ) {
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
-    return this.consultationService.verifyPayment(user.id, body.bookingId, body.sessionId);
+    return this.consultationService.verifyPayment(
+      user.id,
+      body.bookingId,
+      body.sessionId,
+    );
   }
 
   @UseGuards(ClerkAuthGuard)
@@ -450,10 +471,7 @@ export class ConsultationController {
 
   @UseGuards(ClerkAuthGuard)
   @Post('user/reschedule')
-  async rescheduleUserSession(
-    @Req() req: any,
-    @Body() dto: UserRescheduleDto,
-  ) {
+  async rescheduleUserSession(@Req() req: any, @Body() dto: UserRescheduleDto) {
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
     return this.consultationService.requestRescheduleAsUser(
@@ -466,17 +484,18 @@ export class ConsultationController {
 
   @UseGuards(ClerkAuthGuard)
   @Post('user/request-refund')
-  async requestRefundAlias(
-    @Req() req: any,
-    @Body() dto: UserRequestRefundDto,
-  ) {
+  async requestRefundAlias(@Req() req: any, @Body() dto: UserRequestRefundDto) {
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
 
-    return this.consultationService.requestRefund(user.id, dto.consultation_booking_id, {
-      refund_reason: dto.refund_reason,
-      refund_type: 'REFUND',
-    });
+    return this.consultationService.requestRefund(
+      user.id,
+      dto.consultation_booking_id,
+      {
+        refund_reason: dto.refund_reason,
+        refund_type: 'REFUND',
+      },
+    );
   }
 
   @UseGuards(ClerkAuthGuard)
@@ -546,7 +565,11 @@ export class ConsultationController {
   ) {
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
-    return this.consultationService.updateUserAdminRequest(user.id, id, message);
+    return this.consultationService.updateUserAdminRequest(
+      user.id,
+      id,
+      message,
+    );
   }
 
   // ---------- FEEDBACK ----------
@@ -607,7 +630,12 @@ export class ConsultationController {
     @Query('page', new ParseIntPipe({ optional: true })) page?: number,
     @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
   ) {
-    return this.consultationService.listAllWithdrawalRequestsForAdmin({ search, status, page, limit });
+    return this.consultationService.listAllWithdrawalRequestsForAdmin({
+      search,
+      status,
+      page,
+      limit,
+    });
   }
 
   @UseGuards(ClerkAuthGuard, RolesGuard)
@@ -636,7 +664,14 @@ export class ConsultationController {
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
   ) {
-    return this.consultationService.listAllSessionsAdmin({ search, status, page, limit, startDate, endDate });
+    return this.consultationService.listAllSessionsAdmin({
+      search,
+      status,
+      page,
+      limit,
+      startDate,
+      endDate,
+    });
   }
 
   @UseGuards(ClerkAuthGuard, RolesGuard)
@@ -786,7 +821,10 @@ export class ConsultationController {
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-    return this.consultationService.initiateStripeOnboarding(user.id, frontendUrl);
+    return this.consultationService.initiateStripeOnboarding(
+      user.id,
+      frontendUrl,
+    );
   }
 
   @UseGuards(ClerkAuthGuard, RolesGuard)
@@ -807,7 +845,10 @@ export class ConsultationController {
     if (!rawBody || !signature) {
       throw new BadRequestException('Missing raw body or Stripe signature');
     }
-    await this.consultationService.handleStripeConnectWebhook(rawBody, signature);
+    await this.consultationService.handleStripeConnectWebhook(
+      rawBody,
+      signature,
+    );
     return { received: true };
   }
 
@@ -831,7 +872,10 @@ export class ConsultationController {
   @UseGuards(ClerkAuthGuard, RolesGuard)
   @Roles('consultant')
   @Post('withdrawals/v2')
-  async createWithdrawalV2(@Req() req: any, @Body() dto: CreateWithdrawalRequestDto) {
+  async createWithdrawalV2(
+    @Req() req: any,
+    @Body() dto: CreateWithdrawalRequestDto,
+  ) {
     const user = await this.usersService.findByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
     return this.consultationService.createWithdrawalRequestV2(user.id, dto);
@@ -868,7 +912,9 @@ export class ConsultationController {
   @UseGuards(ClerkAuthGuard, RolesGuard)
   @Roles('admin', 'super admin')
   @Get('admin/finance/consultant/:userId')
-  async getConsultantFinancialHistory(@Param('userId', ParseIntPipe) userId: number) {
+  async getConsultantFinancialHistory(
+    @Param('userId', ParseIntPipe) userId: number,
+  ) {
     return this.consultationService.getConsultantFinancialHistory(userId);
   }
 
@@ -893,4 +939,3 @@ export class ConsultationController {
     return this.consultationService.adminBulkReleasePayments(user.id, dto);
   }
 }
-

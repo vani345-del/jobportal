@@ -1,6 +1,6 @@
 /**
  * Reminder Recovery Service
- * 
+ *
  * Handles startup recovery to ensure no reminders are missed after
  * application restart or deployment.
  */
@@ -13,7 +13,10 @@ import { Repository, MoreThan } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 
 // Entities
-import { UserConsultation, ConsultationStatus } from '../../consultation/entities/user-consultation.entity';
+import {
+  UserConsultation,
+  ConsultationStatus,
+} from '../../consultation/entities/user-consultation.entity';
 
 // Services
 import { ReminderSchedulerService } from './reminder-scheduler.service';
@@ -62,7 +65,7 @@ export class ReminderRecoveryService implements OnModuleInit {
       REMINDER_ENV_KEYS.CONSULTATION_REMINDERS_ENABLED,
       'true',
     );
-    
+
     if (enabled.toLowerCase() === 'false') {
       this.logger.log('Consultation reminders disabled, skipping recovery');
       return;
@@ -81,7 +84,7 @@ export class ReminderRecoveryService implements OnModuleInit {
   async runRecovery(): Promise<void> {
     const startTime = Date.now();
     const timeout = REMINDER_DEFAULTS.STARTUP_RECOVERY_TIMEOUT_MS;
-    
+
     this.logger.log('Starting reminder recovery process...');
 
     try {
@@ -94,14 +97,17 @@ export class ReminderRecoveryService implements OnModuleInit {
         if (Date.now() - startTime > timeout) {
           this.logger.warn(
             `Recovery timeout reached after ${Math.round((Date.now() - startTime) / 1000)}s, ` +
-            `recovered ${totalRecovered} consultations`,
+              `recovered ${totalRecovered} consultations`,
           );
           break;
         }
 
         // Query batch of upcoming consultations
-        const consultations = await this.getUpcomingConsultations(offset, batchSize);
-        
+        const consultations = await this.getUpcomingConsultations(
+          offset,
+          batchSize,
+        );
+
         if (consultations.length === 0) {
           break;
         }
@@ -123,7 +129,9 @@ export class ReminderRecoveryService implements OnModuleInit {
 
         // Safety limit
         if (offset >= 10000) {
-          this.logger.warn('Recovery safety limit reached (10000 consultations)');
+          this.logger.warn(
+            'Recovery safety limit reached (10000 consultations)',
+          );
           break;
         }
       }
@@ -146,22 +154,27 @@ export class ReminderRecoveryService implements OnModuleInit {
   ): Promise<Array<{ id: number; scheduled_at: Date }>> {
     try {
       const now = new Date();
-      
-      const rows = await this.consultationRepo.query(`
+
+      const rows = await this.consultationRepo.query(
+        `
         SELECT id, scheduled_at
         FROM cp.user_consultations
         WHERE status = $1
           AND scheduled_at > $2
         ORDER BY scheduled_at ASC
         LIMIT $3 OFFSET $4
-      `, [ConsultationStatus.ACCEPTED, now.toISOString(), limit, offset]);
+      `,
+        [ConsultationStatus.ACCEPTED, now.toISOString(), limit, offset],
+      );
 
       return rows.map((row: any) => ({
         id: Number(row.id),
         scheduled_at: new Date(row.scheduled_at),
       }));
     } catch (error) {
-      this.logger.error(`Failed to query upcoming consultations: ${error?.message || error}`);
+      this.logger.error(
+        `Failed to query upcoming consultations: ${error?.message || error}`,
+      );
       return [];
     }
   }
@@ -170,9 +183,10 @@ export class ReminderRecoveryService implements OnModuleInit {
    * Recover reminders for a single consultation
    * Returns true if any jobs were scheduled
    */
-  private async recoverConsultation(
-    consultation: { id: number; scheduled_at: Date },
-  ): Promise<boolean> {
+  private async recoverConsultation(consultation: {
+    id: number;
+    scheduled_at: Date;
+  }): Promise<boolean> {
     const { id: consultationId, scheduled_at: scheduledAt } = consultation;
     const now = Date.now();
     let recoveredAny = false;
@@ -186,14 +200,18 @@ export class ReminderRecoveryService implements OnModuleInit {
       for (const interval of ALL_REMINDER_INTERVALS) {
         const intervalMs = REMINDER_INTERVALS_MS[interval];
         const reminderTime = scheduledAt.getTime() - intervalMs;
-        
+
         if (reminderTime <= now) {
           continue;
         }
 
         for (const recipientType of ['student', 'consultant'] as const) {
-          const jobId = generateReminderIdempotencyKey(consultationId, interval, recipientType);
-          
+          const jobId = generateReminderIdempotencyKey(
+            consultationId,
+            interval,
+            recipientType,
+          );
+
           try {
             const existingJob = await queue.getJob(jobId);
             if (!existingJob) {
@@ -208,8 +226,11 @@ export class ReminderRecoveryService implements OnModuleInit {
       const startedTime = scheduledAt.getTime();
       if (startedTime > now) {
         for (const recipientType of ['student', 'consultant'] as const) {
-          const jobId = generateStartedIdempotencyKey(consultationId, recipientType);
-          
+          const jobId = generateStartedIdempotencyKey(
+            consultationId,
+            recipientType,
+          );
+
           try {
             const existingJob = await queue.getJob(jobId);
             if (!existingJob) {
@@ -223,7 +244,9 @@ export class ReminderRecoveryService implements OnModuleInit {
 
       if (recoveredAny) {
         await this.reminderSchedulerService.scheduleReminders(consultationId);
-        this.logger.debug(`Recovered reminders for consultation ${consultationId}`);
+        this.logger.debug(
+          `Recovered reminders for consultation ${consultationId}`,
+        );
       }
 
       return recoveredAny;
@@ -238,15 +261,18 @@ export class ReminderRecoveryService implements OnModuleInit {
   /**
    * Manual recovery trigger (for admin use)
    */
-  async triggerManualRecovery(): Promise<{ recovered: number; duration: number }> {
+  async triggerManualRecovery(): Promise<{
+    recovered: number;
+    duration: number;
+  }> {
     const startTime = Date.now();
-    
+
     this.logger.log('Manual recovery triggered');
-    
+
     await this.runRecovery();
-    
+
     const duration = Math.round((Date.now() - startTime) / 1000);
-    
+
     // Get approximate count (we don't track exact count in runRecovery)
     return { recovered: -1, duration };
   }

@@ -2,15 +2,19 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class FixTemplate167SectionOrder1806000000000 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
-    console.log('🔧 Fixing Template 167 (Full Stack Portfolio) section order...');
+    console.log(
+      '🔧 Fixing Template 167 (Full Stack Portfolio) section order...',
+    );
 
     // Get the current template
     const result = await queryRunner.query(
-      `SELECT id, template_name FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`
+      `SELECT id, template_name FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
     );
 
     if (!result || result.length === 0) {
-      console.log('⚠️  Template "Full Stack Portfolio" not found, skipping migration');
+      console.log(
+        '⚠️  Template "Full Stack Portfolio" not found, skipping migration',
+      );
       return;
     }
 
@@ -111,11 +115,13 @@ export class FixTemplate167SectionOrder1806000000000 implements MigrationInterfa
     // Update the template HTML
     await queryRunner.query(
       `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-      [updatedHTML, templateId]
+      [updatedHTML, templateId],
     );
 
     console.log('✅ Successfully updated Template 167 section order');
-    console.log('   Order: Summary → Skills → Experiences → Projects → Education → Certifications → Publications');
+    console.log(
+      '   Order: Summary → Skills → Experiences → Projects → Education → Certifications → Publications',
+    );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {

@@ -114,29 +114,33 @@ const NEW_HTML = `<!DOCTYPE html>
 </html>`;
 
 export class FixTemplate166RemoveSummaryFixGrid1820000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('Fixing Modern US Tech: removing summary, fixing grid date alignment...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      'Fixing Modern US Tech: removing summary, fixing grid date alignment...',
+    );
 
-        const result = await queryRunner.query(
-            `SELECT id FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
-        );
+    const result = await queryRunner.query(
+      `SELECT id FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('Template "Modern US Tech" not found, skipping migration');
-            return;
-        }
-
-        const templateId = result[0].id;
-
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [NEW_HTML, templateId],
-        );
-
-        console.log(`Modern US Tech (id=${templateId}): summary removed, grid date alignment fixed`);
+    if (!result || result.length === 0) {
+      console.log('Template "Modern US Tech" not found, skipping migration');
+      return;
     }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('No down migration for template 166 fix');
-    }
+    const templateId = result[0].id;
+
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [NEW_HTML, templateId],
+    );
+
+    console.log(
+      `Modern US Tech (id=${templateId}): summary removed, grid date alignment fixed`,
+    );
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log('No down migration for template 166 fix');
+  }
 }

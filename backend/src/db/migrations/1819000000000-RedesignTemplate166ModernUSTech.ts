@@ -120,29 +120,33 @@ const NEW_HTML = `<!DOCTYPE html>
 </html>`;
 
 export class RedesignTemplate166ModernUSTech1819000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('Redesigning Modern US Tech template to match reference PDF layout...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      'Redesigning Modern US Tech template to match reference PDF layout...',
+    );
 
-        const result = await queryRunner.query(
-            `SELECT id FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
-        );
+    const result = await queryRunner.query(
+      `SELECT id FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('Template "Modern US Tech" not found, skipping migration');
-            return;
-        }
-
-        const templateId = result[0].id;
-
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [NEW_HTML, templateId],
-        );
-
-        console.log(`Modern US Tech template (id=${templateId}) redesigned successfully`);
+    if (!result || result.length === 0) {
+      console.log('Template "Modern US Tech" not found, skipping migration');
+      return;
     }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('Down migration not implemented for Modern US Tech redesign');
-    }
+    const templateId = result[0].id;
+
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [NEW_HTML, templateId],
+    );
+
+    console.log(
+      `Modern US Tech template (id=${templateId}) redesigned successfully`,
+    );
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log('Down migration not implemented for Modern US Tech redesign');
+  }
 }

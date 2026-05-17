@@ -161,7 +161,10 @@ export class CampaignTemplateService {
     data: PreviewSampleData,
   ): Promise<Record<string, unknown>> {
     // Get config values
-    const appUrl = await this.getConfigValue('APP_URL', 'https://careerpanda.ai');
+    const appUrl = await this.getConfigValue(
+      'APP_URL',
+      'https://careerpanda.ai',
+    );
     const companyAddress = await this.getConfigValue(
       CAMPAIGN_CONFIG_KEYS.senderName,
       'CareerPanda Inc., 123 Career Street, San Francisco, CA 94102, USA',
@@ -209,7 +212,9 @@ export class CampaignTemplateService {
       );
       return result?.[0]?.value || defaultValue;
     } catch (error) {
-      this.logger.warn(`Failed to get config value for ${key}: ${error.message}`);
+      this.logger.warn(
+        `Failed to get config value for ${key}: ${error.message}`,
+      );
       return defaultValue;
     }
   }
@@ -275,7 +280,8 @@ export class CampaignTemplateService {
 
     return {
       html: fallbackHtml,
-      subject: data.subject || DEFAULT_SAMPLE_DATA.subject || 'CareerPanda Email',
+      subject:
+        data.subject || DEFAULT_SAMPLE_DATA.subject || 'CareerPanda Email',
     };
   }
 }

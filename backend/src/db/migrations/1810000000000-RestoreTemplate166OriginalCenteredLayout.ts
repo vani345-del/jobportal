@@ -1,24 +1,28 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class RestoreTemplate166OriginalCenteredLayout1810000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('🔧 Restoring Template 166 (Modern US Tech) with ORIGINAL centered layout and section borders...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      '🔧 Restoring Template 166 (Modern US Tech) with ORIGINAL centered layout and section borders...',
+    );
 
-        // Get the current template
-        const result = await queryRunner.query(
-            `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`
-        );
+    // Get the current template
+    const result = await queryRunner.query(
+      `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('⚠️  Template "Modern US Tech" not found, skipping migration');
-            return;
-        }
+    if (!result || result.length === 0) {
+      console.log(
+        '⚠️  Template "Modern US Tech" not found, skipping migration',
+      );
+      return;
+    }
 
-        const templateId = result[0].id;
-        console.log(`✅ Found template ID: ${templateId}`);
+    const templateId = result[0].id;
+    console.log(`✅ Found template ID: ${templateId}`);
 
-        // ORIGINAL LAYOUT: Centered header with border, then each section with underline headline and border after content
-        const originalHTML = `
+    // ORIGINAL LAYOUT: Centered header with border, then each section with underline headline and border after content
+    const originalHTML = `
 <!DOCTYPE html>
 <html>
 <head>
@@ -95,20 +99,24 @@ export class RestoreTemplate166OriginalCenteredLayout1810000000000 implements Mi
 </html>
     `.trim();
 
-        // Update the template HTML
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [originalHTML, templateId]
-        );
+    // Update the template HTML
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [originalHTML, templateId],
+    );
 
-        console.log('✅ Successfully restored Template 166 with ORIGINAL centered layout');
-        console.log('   Layout: Centered header with border below');
-        console.log('   Sections: Education → Skills → Work Experience');
-        console.log('   Each section: Headline with underline → Content → Border after section');
-    }
+    console.log(
+      '✅ Successfully restored Template 166 with ORIGINAL centered layout',
+    );
+    console.log('   Layout: Centered header with border below');
+    console.log('   Sections: Education → Skills → Work Experience');
+    console.log(
+      '   Each section: Headline with underline → Content → Border after section',
+    );
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('⏪ Reverting Template 166 layout changes...');
-        // No rollback needed - this is a data fix
-    }
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log('⏪ Reverting Template 166 layout changes...');
+    // No rollback needed - this is a data fix
+  }
 }

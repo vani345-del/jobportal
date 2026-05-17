@@ -19,4 +19,4 @@ import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
   providers: [CareersService, JobApplicationsService],
   exports: [CareersService, JobApplicationsService],
 })
-export class CareersModule { }
+export class CareersModule {}

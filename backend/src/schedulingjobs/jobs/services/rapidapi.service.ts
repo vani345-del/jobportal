@@ -100,7 +100,9 @@ export class RapidAPIService {
               pageSize,
               maxPages,
             );
-            this.logger.log(`Got ${jobs.length} jobs for "${query}" in "${location}"`);
+            this.logger.log(
+              `Got ${jobs.length} jobs for "${query}" in "${location}"`,
+            );
             allJobs.push(...jobs);
           } catch (error) {
             this.logger.error(
@@ -208,7 +210,11 @@ export class RapidAPIService {
 
       timeoutId = setTimeout(() => {
         req.destroy();
-        reject(new Error(`Request timeout for query="${query}", location="${location}"`));
+        reject(
+          new Error(
+            `Request timeout for query="${query}", location="${location}"`,
+          ),
+        );
       }, 30000); // 30 second timeout
 
       req.end();
@@ -258,7 +264,8 @@ export class RapidAPIService {
             employmentType: item.job_employment_type || 'Full-time',
             experienceLevel: undefined,
             skills: item.job_required_skills || [], // Use RapidAPI skills only, don't extract from description
-            postedAt: item.job_posted_at_datetime_utc || new Date().toISOString(),
+            postedAt:
+              item.job_posted_at_datetime_utc || new Date().toISOString(),
             applicationUrl: item.job_apply_link || item.job_google_link,
             easyApply: false,
             workAuthorization: undefined,

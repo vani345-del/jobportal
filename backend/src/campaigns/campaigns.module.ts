@@ -8,19 +8,13 @@
  * @requirements 17.1, 17.6
  */
 
-import {
-  Module,
-  OnModuleDestroy,
-  Logger,
-} from '@nestjs/common';
+import { Module, OnModuleDestroy, Logger } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bull';
 import { ScheduleModule } from '@nestjs/schedule';
 
 // Entities
-import {
-  Campaign,
-} from './entities';
+import { Campaign } from './entities';
 
 // Services
 import {
@@ -43,7 +37,10 @@ import { CampaignWebhookController } from './campaigns-webhook.controller';
 import { CampaignHealthController } from './campaigns-health.controller';
 
 // Constants
-import { CAMPAIGN_QUEUE_NAME, CAMPAIGN_QUEUE_OPTIONS } from './constants/campaign.constants';
+import {
+  CAMPAIGN_QUEUE_NAME,
+  CAMPAIGN_QUEUE_OPTIONS,
+} from './constants/campaign.constants';
 
 // External modules
 import { EmailModule } from '../email/email.module';

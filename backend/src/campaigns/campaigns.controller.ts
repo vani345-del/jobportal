@@ -64,10 +64,7 @@ import {
   PreviewCampaignDto,
   PreviewCampaignResponseDto,
 } from './dto';
-import {
-  Campaign,
-  FailureCategory,
-} from './entities';
+import { Campaign, FailureCategory } from './entities';
 import { PaginatedResponse } from './interfaces';
 
 /**
@@ -162,9 +159,7 @@ export class CampaignController {
    * @requirements 16.1, 16.6
    */
   @Get('locations')
-  async getLocations(
-    @Query('search') search?: string,
-  ): Promise<LocationDto[]> {
+  async getLocations(@Query('search') search?: string): Promise<LocationDto[]> {
     const locations = await this.audienceService.getLocations(search);
 
     return locations.map((loc) => ({
@@ -561,11 +556,12 @@ export class CampaignController {
     }
 
     // Fetch all failures from SendGrid
-    const failedDeliveries = await this.suppressionService.getFailuresForCampaign(
-      id,
-      campaign.started_at,
-      campaign.completed_at,
-    );
+    const failedDeliveries =
+      await this.suppressionService.getFailuresForCampaign(
+        id,
+        campaign.started_at,
+        campaign.completed_at,
+      );
 
     // Build CSV content
     const csvHeaders = [
@@ -713,13 +709,20 @@ export class CampaignController {
   private normalizeStatus(status: any): string {
     const num = Number(status);
     switch (num) {
-      case 1: return 'draft';
-      case 2: return 'scheduled';
-      case 3: return 'in_progress';
-      case 4: return 'paused';
-      case 5: return 'completed';
-      case 6: return 'failed';
-      case 7: return 'cancelled';
+      case 1:
+        return 'draft';
+      case 2:
+        return 'scheduled';
+      case 3:
+        return 'in_progress';
+      case 4:
+        return 'paused';
+      case 5:
+        return 'completed';
+      case 6:
+        return 'failed';
+      case 7:
+        return 'cancelled';
       default:
         // Already a string status
         if (typeof status === 'string' && isNaN(num)) return status;
@@ -742,9 +745,7 @@ export class CampaignController {
         ? Math.round((deliveredCount / sentCount) * 10000) / 100
         : 0;
     const failureRate =
-      sentCount > 0
-        ? Math.round((failedCount / sentCount) * 10000) / 100
-        : 0;
+      sentCount > 0 ? Math.round((failedCount / sentCount) * 10000) / 100 : 0;
     const openRate =
       deliveredCount > 0
         ? Math.round((openedCount / deliveredCount) * 10000) / 100
@@ -786,9 +787,7 @@ export class CampaignController {
         ? Math.round((deliveredCount / sentCount) * 10000) / 100
         : 0;
     const failureRate =
-      sentCount > 0
-        ? Math.round((failedCount / sentCount) * 10000) / 100
-        : 0;
+      sentCount > 0 ? Math.round((failedCount / sentCount) * 10000) / 100 : 0;
     const openRate =
       deliveredCount > 0
         ? Math.round((openedCount / deliveredCount) * 10000) / 100

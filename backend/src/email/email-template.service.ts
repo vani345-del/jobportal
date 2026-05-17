@@ -43,7 +43,9 @@ export class EmailTemplateService {
     role: EmailTemplateRole,
   ): Promise<ResolvedEmailTemplate | null> {
     const normalizedTag = String(customTag || '').trim();
-    const normalizedRole = String(role || '').trim().toUpperCase();
+    const normalizedRole = String(role || '')
+      .trim()
+      .toUpperCase();
     const normalizedRoleId = await this.resolveRoleId(normalizedRole);
     if (!normalizedTag) {
       return null;
@@ -84,7 +86,10 @@ export class EmailTemplateService {
       whereParts.push(`t.template_type_id = ${pushParam(templateTypeId)}`);
     }
 
-    if (metadata.templateColumns.has('status') && metadata.templateColumns.has('is_active')) {
+    if (
+      metadata.templateColumns.has('status') &&
+      metadata.templateColumns.has('is_active')
+    ) {
       whereParts.push(`COALESCE(t.status, t.is_active, TRUE) = TRUE`);
     } else if (metadata.templateColumns.has('status')) {
       whereParts.push(`t.status = TRUE`);
@@ -95,13 +100,22 @@ export class EmailTemplateService {
     if (metadata.templateColumns.has('template_role')) {
       const roleConditions: string[] = [];
       if (normalizedRoleId !== null) {
-        roleConditions.push(`${templateRoleTextExpr} = ${pushParam(String(normalizedRoleId))}`);
+        roleConditions.push(
+          `${templateRoleTextExpr} = ${pushParam(String(normalizedRoleId))}`,
+        );
       }
-      roleConditions.push(`UPPER(${templateRoleTextExpr}) = ${pushParam(normalizedRole)}`);
-      whereParts.push(`((${roleConditions.join(' OR ')}) OR ${templateRoleTextExpr} = '')`);
+      roleConditions.push(
+        `UPPER(${templateRoleTextExpr}) = ${pushParam(normalizedRole)}`,
+      );
+      whereParts.push(
+        `((${roleConditions.join(' OR ')}) OR ${templateRoleTextExpr} = '')`,
+      );
     }
 
-    if (metadata.hasTemplateTypeTable && metadata.templateTypeColumns.has('status')) {
+    if (
+      metadata.hasTemplateTypeTable &&
+      metadata.templateTypeColumns.has('status')
+    ) {
       whereParts.push(`COALESCE(tt.status, TRUE) = TRUE`);
     }
 
@@ -109,9 +123,13 @@ export class EmailTemplateService {
     if (metadata.templateColumns.has('template_role')) {
       const roleRankingClauses: string[] = [];
       if (normalizedRoleId !== null) {
-        roleRankingClauses.push(`WHEN ${templateRoleTextExpr} = ${pushParam(String(normalizedRoleId))} THEN 0`);
+        roleRankingClauses.push(
+          `WHEN ${templateRoleTextExpr} = ${pushParam(String(normalizedRoleId))} THEN 0`,
+        );
       }
-      roleRankingClauses.push(`WHEN UPPER(${templateRoleTextExpr}) = ${pushParam(normalizedRole)} THEN 0`);
+      roleRankingClauses.push(
+        `WHEN UPPER(${templateRoleTextExpr}) = ${pushParam(normalizedRole)} THEN 0`,
+      );
       orderParts.push(
         `CASE
           ${roleRankingClauses.join('\n          ')}
@@ -158,7 +176,9 @@ export class EmailTemplateService {
           id: row.id ? Number(row.id) : null,
           name: String(row.template_name || row.custom_tag || 'Email Template'),
           html: String(row.html_code || ''),
-          subject: String(row.email_subject || row.template_name || 'CareerPanda Update'),
+          subject: String(
+            row.email_subject || row.template_name || 'CareerPanda Update',
+          ),
           customTag: String(row.custom_tag || normalizedTag),
           templateRole: row.template_role ? String(row.template_role) : null,
         };
@@ -239,36 +259,49 @@ export class EmailTemplateService {
   }
 
   private async getMetadata(): Promise<TemplateMetadata> {
-    if (this.metadata && this.metadata.loadedAt + this.metadataTtlMs > Date.now()) {
+    if (
+      this.metadata &&
+      this.metadata.loadedAt + this.metadataTtlMs > Date.now()
+    ) {
       return this.metadata;
     }
 
-    const templateColumnsRows: Array<{ column_name: string }> = await this.dataSource.query(
-      `
+    const templateColumnsRows: Array<{ column_name: string }> =
+      await this.dataSource.query(
+        `
       SELECT column_name
       FROM information_schema.columns
       WHERE table_schema = 'md' AND table_name = 'templates'
       `,
-    );
+      );
 
-    const templateTypeColumnsRows: Array<{ column_name: string }> = await this.dataSource.query(
-      `
+    const templateTypeColumnsRows: Array<{ column_name: string }> =
+      await this.dataSource.query(
+        `
       SELECT column_name
       FROM information_schema.columns
       WHERE table_schema = 'md' AND table_name = 'templates_type'
       `,
-    );
+      );
 
     this.metadata = {
       loadedAt: Date.now(),
       templateColumns: new Set(
         templateColumnsRows
-          .map((row) => String(row.column_name || '').trim().toLowerCase())
+          .map((row) =>
+            String(row.column_name || '')
+              .trim()
+              .toLowerCase(),
+          )
           .filter(Boolean),
       ),
       templateTypeColumns: new Set(
         templateTypeColumnsRows
-          .map((row) => String(row.column_name || '').trim().toLowerCase())
+          .map((row) =>
+            String(row.column_name || '')
+              .trim()
+              .toLowerCase(),
+          )
           .filter(Boolean),
       ),
       hasTemplateTypeTable: templateTypeColumnsRows.length > 0,

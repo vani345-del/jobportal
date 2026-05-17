@@ -161,7 +161,11 @@ export class ApifyService {
                 'United States',
               remote: item.remote || item.workType?.includes('Remote'),
             },
-            description: item.descriptionText || item.description || item.jobDescription || '',
+            description:
+              item.descriptionText ||
+              item.description ||
+              item.jobDescription ||
+              '',
             requirements: item.requirements || item.qualifications,
             responsibilities: item.responsibilities || item.duties,
             benefits: item.benefits || item.perks,

@@ -52,8 +52,7 @@ const XSS_PATTERNS = [
 /**
  * Event handler attributes to remove from HTML
  */
-const EVENT_HANDLER_PATTERN =
-  /\s+on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]*)/gi;
+const EVENT_HANDLER_PATTERN = /\s+on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]*)/gi;
 
 /**
  * Script tag pattern for removal

@@ -142,7 +142,10 @@ export class EmailNotificationService {
       entityId?: string;
     },
   ): Promise<void> {
-    const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
+    const fullName = [user.first_name, user.last_name]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
     const mergedVariables = {
       name: fullName || user.email || 'CareerPanda User',
       first_name: user.first_name || '',

@@ -1,4 +1,10 @@
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { ConsultantProfile } from './consultant-profile.entity';
 
 @Entity({ name: 'consultant_availability', schema: 'cp' })
@@ -25,4 +31,3 @@ export class ConsultantAvailability {
   @Column({ length: 20, nullable: true })
   time_zone: string;
 }
-

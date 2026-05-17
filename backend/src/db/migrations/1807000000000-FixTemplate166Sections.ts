@@ -1,24 +1,28 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class FixTemplate166Sections1807000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('🔧 Fixing Template 166 (Modern US Tech) to only show 3 sections...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      '🔧 Fixing Template 166 (Modern US Tech) to only show 3 sections...',
+    );
 
-        // Get the current template
-        const result = await queryRunner.query(
-            `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`
-        );
+    // Get the current template
+    const result = await queryRunner.query(
+      `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('⚠️  Template "Modern US Tech" not found, skipping migration');
-            return;
-        }
+    if (!result || result.length === 0) {
+      console.log(
+        '⚠️  Template "Modern US Tech" not found, skipping migration',
+      );
+      return;
+    }
 
-        const templateId = result[0].id;
-        console.log(`✅ Found template ID: ${templateId}`);
+    const templateId = result[0].id;
+    console.log(`✅ Found template ID: ${templateId}`);
 
-        // Updated HTML with ONLY 3 sections: Education, Skills, Work Experience
-        const updatedHTML = `
+    // Updated HTML with ONLY 3 sections: Education, Skills, Work Experience
+    const updatedHTML = `
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -85,18 +89,18 @@ export class FixTemplate166Sections1807000000000 implements MigrationInterface {
 </html>
     `.trim();
 
-        // Update the template HTML
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [updatedHTML, templateId]
-        );
+    // Update the template HTML
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [updatedHTML, templateId],
+    );
 
-        console.log('✅ Successfully updated Template 166 to show only 3 sections');
-        console.log('   Sections: Education → Skills → Work Experience');
-    }
+    console.log('✅ Successfully updated Template 166 to show only 3 sections');
+    console.log('   Sections: Education → Skills → Work Experience');
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('⏪ Reverting Template 166 section changes...');
-        // No rollback needed - this is a data fix
-    }
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log('⏪ Reverting Template 166 section changes...');
+    // No rollback needed - this is a data fix
+  }
 }

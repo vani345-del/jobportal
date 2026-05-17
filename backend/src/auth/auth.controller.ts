@@ -46,7 +46,8 @@ export class AuthController {
 
   private extractClientTimeZone(req: any, body: any): string {
     const bodyValue = body?.timeZone ?? body?.timezone ?? body?.time_zone;
-    const headerValue = req?.headers?.['x-timezone'] ?? req?.headers?.['x-time-zone'];
+    const headerValue =
+      req?.headers?.['x-timezone'] ?? req?.headers?.['x-time-zone'];
 
     if (typeof bodyValue === 'string') return bodyValue.trim();
     if (typeof headerValue === 'string') return headerValue.trim();
@@ -57,7 +58,10 @@ export class AuthController {
     return '';
   }
 
-  private extractSocialFlags(clerkUser: any): { is_google: boolean; is_linkedin: boolean } {
+  private extractSocialFlags(clerkUser: any): {
+    is_google: boolean;
+    is_linkedin: boolean;
+  } {
     const providers: string[] = [];
     const addProvider = (value: any) => {
       if (!value) return;
@@ -65,8 +69,12 @@ export class AuthController {
     };
 
     const externalAccounts = [
-      ...(Array.isArray(clerkUser?.externalAccounts) ? clerkUser.externalAccounts : []),
-      ...(Array.isArray(clerkUser?.external_accounts) ? clerkUser.external_accounts : []),
+      ...(Array.isArray(clerkUser?.externalAccounts)
+        ? clerkUser.externalAccounts
+        : []),
+      ...(Array.isArray(clerkUser?.external_accounts)
+        ? clerkUser.external_accounts
+        : []),
     ];
 
     externalAccounts.forEach((account: any) => {
@@ -116,7 +124,9 @@ export class AuthController {
     if (numeric === ProfileType.AUTHOR) return ProfileType.AUTHOR;
     if (numeric === ProfileType.RECRUITER) return ProfileType.RECRUITER;
 
-    throw new BadRequestException('profileType must be 1 (Consultant), 2 (Author), or 3 (Recruiter).');
+    throw new BadRequestException(
+      'profileType must be 1 (Consultant), 2 (Author), or 3 (Recruiter).',
+    );
   }
 
   private buildProfileRequestPayload(
@@ -124,22 +134,28 @@ export class AuthController {
     profileType: ProfileType,
   ): Partial<ProfileRequest> {
     // Keep legacy aliases to avoid breaking old payloads while transitioning to unified field names.
-    const resume = this.normalizeText(body?.resume ?? body?.cv ?? body?.credentials);
+    const resume = this.normalizeText(
+      body?.resume ?? body?.cv ?? body?.credentials,
+    );
     const workingCompany = this.normalizeText(
       body?.workingCompany ?? body?.working_company ?? body?.companyName,
     );
     const currentRoleName = this.normalizeText(
-      body?.currentRoleName
-        ?? body?.current_role_name
-        ?? body?.currentPosition
-        ?? body?.current_position,
+      body?.currentRoleName ??
+        body?.current_role_name ??
+        body?.currentPosition ??
+        body?.current_position,
     );
     const previousWorks = this.normalizePreviousWorks(
       body?.previousWorks ?? body?.previous_works,
     );
     const experience = this.normalizeText(body?.experience);
-    const linkedinUrl = this.normalizeText(body?.linkedinUrl ?? body?.linkedin_url);
-    const portfolioUrl = this.normalizeText(body?.portfolioUrl ?? body?.portfolio_url);
+    const linkedinUrl = this.normalizeText(
+      body?.linkedinUrl ?? body?.linkedin_url,
+    );
+    const portfolioUrl = this.normalizeText(
+      body?.portfolioUrl ?? body?.portfolio_url,
+    );
 
     return {
       profile_type: profileType,
@@ -177,7 +193,11 @@ export class AuthController {
       existingPending.status = ProfileRequestStatus.PENDING;
       const savedExisting = await this.profileRequestRepo.save(existingPending);
 
-      await this.notifyAdminsProfileRequest(userId, profileType, savedExisting.id);
+      await this.notifyAdminsProfileRequest(
+        userId,
+        profileType,
+        savedExisting.id,
+      );
 
       return {
         success: true,
@@ -228,7 +248,10 @@ export class AuthController {
       customTag,
       role: 'ADMIN',
       variables: {
-        applicant_name: [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim(),
+        applicant_name: [user?.first_name, user?.last_name]
+          .filter(Boolean)
+          .join(' ')
+          .trim(),
         applicant_email: user?.email || '',
       },
       eventName: 'profile_request_submitted',
@@ -244,33 +267,37 @@ export class AuthController {
       const clerkUser = req.user;
 
       // Extract email - support both JWT template format and API format
-      const email = clerkUser.emailAddresses?.[0]?.emailAddress // From Clerk API (camelCase)
-        || clerkUser.email_addresses?.[0]?.email_address // From JWT template (snake_case)
-        || clerkUser.email // From JWT template
-        || clerkUser.primaryEmailAddress?.emailAddress; // From Clerk API
+      const email =
+        clerkUser.emailAddresses?.[0]?.emailAddress || // From Clerk API (camelCase)
+        clerkUser.email_addresses?.[0]?.email_address || // From JWT template (snake_case)
+        clerkUser.email || // From JWT template
+        clerkUser.primaryEmailAddress?.emailAddress; // From Clerk API
 
       // Extract name - support both formats
       const firstName = clerkUser.firstName || clerkUser.first_name || '';
       const lastName = clerkUser.lastName || clerkUser.last_name || '';
-      const name = (firstName || lastName)
-        ? `${firstName} ${lastName}`.trim()
-        : clerkUser.fullName || clerkUser.full_name || 'User';
+      const name =
+        firstName || lastName
+          ? `${firstName} ${lastName}`.trim()
+          : clerkUser.fullName || clerkUser.full_name || 'User';
 
       console.log('[AuthController] Extracted user data:', {
         firstName,
         lastName,
         name,
         email,
-        rawClerkUser: JSON.stringify(clerkUser, null, 2)
+        rawClerkUser: JSON.stringify(clerkUser, null, 2),
       });
 
       // Extract contact number - support both formats
-      const contactNumber = clerkUser.phoneNumbers?.[0]?.phoneNumber // From Clerk API (camelCase)
-        || clerkUser.phone_numbers?.[0]?.phone_number // From JWT template (snake_case)
-        || clerkUser.contactNumber;
+      const contactNumber =
+        clerkUser.phoneNumbers?.[0]?.phoneNumber || // From Clerk API (camelCase)
+        clerkUser.phone_numbers?.[0]?.phone_number || // From JWT template (snake_case)
+        clerkUser.contactNumber;
 
       // Extract referral code: cookie takes priority, body is fallback (for localStorage-stored codes)
-      const referralCode = req.cookies?.careerpanda_ref || body?.referralCode || null;
+      const referralCode =
+        req.cookies?.careerpanda_ref || body?.referralCode || null;
       const clientTimeZone = this.extractClientTimeZone(req, body);
       const socialFlags = this.extractSocialFlags(clerkUser);
       const inviteFlowToken =
@@ -282,7 +309,7 @@ export class AuthController {
         allCookies: req.cookies,
         referralCode: referralCode,
         hasCookies: !!req.cookies,
-        cookieKeys: req.cookies ? Object.keys(req.cookies) : []
+        cookieKeys: req.cookies ? Object.keys(req.cookies) : [],
       });
 
       console.log('[AuthController] Syncing user:', {
@@ -292,12 +319,17 @@ export class AuthController {
         firstName,
         lastName,
         referralCode,
-        clerkUserKeys: Object.keys(clerkUser)
+        clerkUserKeys: Object.keys(clerkUser),
       });
 
       if (!email) {
-        console.error('[AuthController] No email found in Clerk user object:', clerkUser);
-        throw new Error('Email is required but not provided by Clerk. Please configure JWT template in Clerk Dashboard.');
+        console.error(
+          '[AuthController] No email found in Clerk user object:',
+          clerkUser,
+        );
+        throw new Error(
+          'Email is required but not provided by Clerk. Please configure JWT template in Clerk Dashboard.',
+        );
       }
 
       const { user, isNewUser } = await this.usersService.findOrCreateByClerkId(
@@ -319,7 +351,10 @@ export class AuthController {
         let adminInvite: any = null;
 
         if (inviteFlowToken) {
-          const invListRaw = await this.clerkClient.invitations.getInvitationList({ query: email });
+          const invListRaw =
+            await this.clerkClient.invitations.getInvitationList({
+              query: email,
+            });
           const invitations: any[] = Array.isArray(invListRaw)
             ? invListRaw
             : (invListRaw?.data ?? []);
@@ -346,7 +381,9 @@ export class AuthController {
 
         if (adminInvite) {
           // Upsert: update even if a PENDING app already exists (created by going through the form)
-          const consultantRole = await this.roleRepo.findOne({ where: { name: 'consultant' } });
+          const consultantRole = await this.roleRepo.findOne({
+            where: { name: 'consultant' },
+          });
           if (consultantRole) {
             await this.userRepo.update(user.id, {
               role_id: consultantRole.id,
@@ -378,16 +415,21 @@ export class AuthController {
             await this.profileRequestRepo.save(app);
           }
           // Clean up invite token from semantics — remove from localStorage client-side
-          console.log('[AuthController] Admin invite detected — user fast-tracked as consultant');
+          console.log(
+            '[AuthController] Admin invite detected — user fast-tracked as consultant',
+          );
         }
       } catch (metaErr) {
-        console.warn('[AuthController] Could not check Clerk invitation list:', metaErr);
+        console.warn(
+          '[AuthController] Could not check Clerk invitation list:',
+          metaErr,
+        );
       }
 
       console.log('[AuthController] User synced successfully:', {
         userId: user.id,
         isNewUser,
-        onboardingCompleted: user.onboarding_completed
+        onboardingCompleted: user.onboarding_completed,
       });
 
       const activeSub =
@@ -399,10 +441,11 @@ export class AuthController {
         order: { created_at: 'DESC' },
       });
 
-      const consultantAccountEnabled = await this.usersService.isConsultantAccountEnabled(
-        user.id,
-        user.role?.name,
-      );
+      const consultantAccountEnabled =
+        await this.usersService.isConsultantAccountEnabled(
+          user.id,
+          user.role?.name,
+        );
 
       return {
         user: {
@@ -447,28 +490,35 @@ export class AuthController {
   @UseGuards(ClerkAuthGuard)
   async completeOnboarding(@Req() req: any, @Body() body: any) {
     const clerkUser = req.user;
-    console.log('Completing onboarding for user:', clerkUser.sub || clerkUser.id);
+    console.log(
+      'Completing onboarding for user:',
+      clerkUser.sub || clerkUser.id,
+    );
 
     // Extract email - support both JWT template format and API format
-    const email = clerkUser.emailAddresses?.[0]?.emailAddress // From Clerk API (camelCase)
-      || clerkUser.email_addresses?.[0]?.email_address // From JWT template (snake_case)
-      || clerkUser.email // From JWT template
-      || clerkUser.primaryEmailAddress?.emailAddress; // From Clerk API
+    const email =
+      clerkUser.emailAddresses?.[0]?.emailAddress || // From Clerk API (camelCase)
+      clerkUser.email_addresses?.[0]?.email_address || // From JWT template (snake_case)
+      clerkUser.email || // From JWT template
+      clerkUser.primaryEmailAddress?.emailAddress; // From Clerk API
 
     // Extract name - support both formats
     const firstName = clerkUser.firstName || clerkUser.first_name || '';
     const lastName = clerkUser.lastName || clerkUser.last_name || '';
-    const name = (firstName || lastName)
-      ? `${firstName} ${lastName}`.trim()
-      : clerkUser.fullName || clerkUser.full_name || 'User';
+    const name =
+      firstName || lastName
+        ? `${firstName} ${lastName}`.trim()
+        : clerkUser.fullName || clerkUser.full_name || 'User';
 
     // Extract contact number - support both formats
-    const contactNumber = clerkUser.phoneNumbers?.[0]?.phoneNumber // From Clerk API (camelCase)
-      || clerkUser.phone_numbers?.[0]?.phone_number // From JWT template (snake_case)
-      || clerkUser.contactNumber;
+    const contactNumber =
+      clerkUser.phoneNumbers?.[0]?.phoneNumber || // From Clerk API (camelCase)
+      clerkUser.phone_numbers?.[0]?.phone_number || // From JWT template (snake_case)
+      clerkUser.contactNumber;
 
     // Retry referral attribution at onboarding completion in case initial /auth/sync missed it.
-    const referralCode = req.cookies?.careerpanda_ref || body?.referralCode || null;
+    const referralCode =
+      req.cookies?.careerpanda_ref || body?.referralCode || null;
     const clientTimeZone = this.extractClientTimeZone(req, body);
     const socialFlags = this.extractSocialFlags(clerkUser);
 
@@ -485,7 +535,10 @@ export class AuthController {
     }
 
     if (referralCode) {
-      await this.usersService.createReferralAttributionForUser(user.id, referralCode);
+      await this.usersService.createReferralAttributionForUser(
+        user.id,
+        referralCode,
+      );
     }
 
     return {

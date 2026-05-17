@@ -22,11 +22,7 @@ import {
 } from './entities';
 
 // Services
-import {
-  MasterDataService,
-  UploadService,
-  CountriesService,
-} from './services';
+import { MasterDataService, UploadService, CountriesService } from './services';
 
 // Controllers
 import { MasterDataController } from './master-data.controller';
@@ -58,14 +54,10 @@ import { UsersModule } from '../users/users.module';
     MasterDataController,
     UploadController,
   ],
-  providers: [
-    MasterDataService,
-    UploadService,
-    CountriesService,
-  ],
+  providers: [MasterDataService, UploadService, CountriesService],
   exports: [
     // Export services that might be needed by other modules
     MasterDataService,
   ],
 })
-export class MasterDataModule { }
+export class MasterDataModule {}

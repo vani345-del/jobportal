@@ -10,7 +10,7 @@ import { Industry } from './industry.entity';
 
 /**
  * Job Role entity
- * 
+ *
  * Represents job titles/roles (Software Engineer, Data Analyst, etc.)
  * Child of Industry - each job role belongs to an industry
  * Used as master data for job postings and user profiles

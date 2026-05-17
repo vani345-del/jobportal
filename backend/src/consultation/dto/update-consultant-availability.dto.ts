@@ -1,5 +1,13 @@
 import { Type } from 'class-transformer';
-import { IsArray, IsDate, IsNotEmpty, IsNumber, IsOptional, IsString, ValidateNested } from 'class-validator';
+import {
+  IsArray,
+  IsDate,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
 
 export class AvailabilitySlotDto {
   @IsNotEmpty()
@@ -23,4 +31,3 @@ export class UpdateConsultantAvailabilityDto {
   @Type(() => AvailabilitySlotDto)
   slots: AvailabilitySlotDto[];
 }
-

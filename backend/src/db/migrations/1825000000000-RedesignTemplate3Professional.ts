@@ -149,29 +149,33 @@ const NEW_HTML = `<!DOCTYPE html>
 </html>`;
 
 export class RedesignTemplate3Professional1825000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('Template 3 (Full Stack Portfolio / professional): applying Cambria redesign...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      'Template 3 (Full Stack Portfolio / professional): applying Cambria redesign...',
+    );
 
-        const result = await queryRunner.query(
-            `SELECT id FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
-        );
+    const result = await queryRunner.query(
+      `SELECT id FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('Template "Full Stack Portfolio" not found, skipping');
-            return;
-        }
-
-        const templateId = result[0].id;
-
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [NEW_HTML, templateId],
-        );
-
-        console.log(`Template 3 (id=${templateId}): Cambria professional redesign applied`);
+    if (!result || result.length === 0) {
+      console.log('Template "Full Stack Portfolio" not found, skipping');
+      return;
     }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('No down migration for template 3 redesign');
-    }
+    const templateId = result[0].id;
+
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [NEW_HTML, templateId],
+    );
+
+    console.log(
+      `Template 3 (id=${templateId}): Cambria professional redesign applied`,
+    );
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log('No down migration for template 3 redesign');
+  }
 }

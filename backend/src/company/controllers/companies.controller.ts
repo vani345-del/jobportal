@@ -18,7 +18,7 @@ import type { Response } from 'express';
 
 @Controller('companies')
 export class CompaniesController {
-  constructor(private readonly companiesService: CompaniesService) { }
+  constructor(private readonly companiesService: CompaniesService) {}
 
   @Get('logo-proxy')
   async getLogoProxy(@Query('url') url: string, @Res() res: Response) {
@@ -30,7 +30,8 @@ export class CompaniesController {
         );
       }
 
-      const { buffer, contentType } = await this.companiesService.fetchLogoBinary(url);
+      const { buffer, contentType } =
+        await this.companiesService.fetchLogoBinary(url);
       res.setHeader('Content-Type', contentType);
       res.setHeader('Cache-Control', 'public, max-age=86400');
       return res.send(buffer);
@@ -65,9 +66,12 @@ export class CompaniesController {
     try {
       const pageNum = parseInt(page, 10) || 1;
       const limitNum = parseInt(limit, 10) || 12;
-      const isFeatured = featured === 'true' ? true : featured === 'false' ? false : undefined;
+      const isFeatured =
+        featured === 'true' ? true : featured === 'false' ? false : undefined;
       const userIdNum = userId ? parseInt(userId, 10) : undefined;
-      const jobDomainsArr = jobDomains ? jobDomains.split(',').filter(Boolean) : undefined;
+      const jobDomainsArr = jobDomains
+        ? jobDomains.split(',').filter(Boolean)
+        : undefined;
 
       const result = await this.companiesService.getAllCompanies(
         pageNum,
@@ -115,7 +119,10 @@ export class CompaniesController {
     try {
       const limitNum = parseInt(limit, 10) || 6;
       const userIdNum = userId ? parseInt(userId, 10) : undefined;
-      const companies = await this.companiesService.getFeaturedCompanies(limitNum, userIdNum);
+      const companies = await this.companiesService.getFeaturedCompanies(
+        limitNum,
+        userIdNum,
+      );
 
       return {
         success: true,
@@ -140,11 +147,18 @@ export class CompaniesController {
   @Get('job-roles/search')
   async searchJobRoles(@Query('q') query: string) {
     try {
-      const results = await this.companiesService.searchJobRoles(query || '', 10);
+      const results = await this.companiesService.searchJobRoles(
+        query || '',
+        10,
+      );
       return { success: true, data: results };
     } catch (error: any) {
       throw new HttpException(
-        { success: false, message: 'Failed to search job roles', error: error.message },
+        {
+          success: false,
+          message: 'Failed to search job roles',
+          error: error.message,
+        },
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
@@ -163,11 +177,18 @@ export class CompaniesController {
         return { success: true, data: [] };
       }
       const limitNum = parseInt(limit, 10) || 8;
-      const results = await this.companiesService.searchCompaniesSimple(keyword.trim(), limitNum);
+      const results = await this.companiesService.searchCompaniesSimple(
+        keyword.trim(),
+        limitNum,
+      );
       return { success: true, data: results };
     } catch (error) {
       throw new HttpException(
-        { success: false, message: 'Failed to search companies', error: error.message },
+        {
+          success: false,
+          message: 'Failed to search companies',
+          error: error.message,
+        },
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
@@ -323,7 +344,11 @@ export class CompaniesController {
       return { success: true, data };
     } catch (error) {
       throw new HttpException(
-        { success: false, message: 'Failed to fetch suggestions', error: error.message },
+        {
+          success: false,
+          message: 'Failed to fetch suggestions',
+          error: error.message,
+        },
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
@@ -339,7 +364,11 @@ export class CompaniesController {
       return { success: true, data };
     } catch (error) {
       throw new HttpException(
-        { success: false, message: 'Failed to fetch suggestions', error: error.message },
+        {
+          success: false,
+          message: 'Failed to fetch suggestions',
+          error: error.message,
+        },
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
@@ -355,7 +384,11 @@ export class CompaniesController {
       return { success: true, data };
     } catch (error) {
       throw new HttpException(
-        { success: false, message: 'Failed to fetch suggestions', error: error.message },
+        {
+          success: false,
+          message: 'Failed to fetch suggestions',
+          error: error.message,
+        },
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
@@ -371,7 +404,11 @@ export class CompaniesController {
       return { success: true, data };
     } catch (error) {
       throw new HttpException(
-        { success: false, message: 'Failed to fetch job functions', error: error.message },
+        {
+          success: false,
+          message: 'Failed to fetch job functions',
+          error: error.message,
+        },
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
@@ -387,7 +424,11 @@ export class CompaniesController {
       return { success: true, data };
     } catch (error) {
       throw new HttpException(
-        { success: false, message: 'Failed to fetch industries', error: error.message },
+        {
+          success: false,
+          message: 'Failed to fetch industries',
+          error: error.message,
+        },
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
@@ -404,7 +445,11 @@ export class CompaniesController {
     } catch (error) {
       if (error instanceof HttpException) throw error;
       throw new HttpException(
-        { success: false, message: 'Failed to fetch company details', error: error.message },
+        {
+          success: false,
+          message: 'Failed to fetch company details',
+          error: error.message,
+        },
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
@@ -426,7 +471,10 @@ export class CompaniesController {
         createReviewDto.company_id = companyId;
       }
 
-      const result = await this.companiesService.createReview(createReviewDto, finalUserId);
+      const result = await this.companiesService.createReview(
+        createReviewDto,
+        finalUserId,
+      );
 
       return {
         success: true,
@@ -575,7 +623,8 @@ export class CompaniesController {
   @Get(':id/benefits')
   async getCompanyBenefits(@Param('id', ParseIntPipe) companyId: number) {
     try {
-      const result = await this.companiesService.getBenefitsSubmissions(companyId);
+      const result =
+        await this.companiesService.getBenefitsSubmissions(companyId);
 
       return {
         success: true,
@@ -608,12 +657,19 @@ export class CompaniesController {
           HttpStatus.BAD_REQUEST,
         );
       }
-      const result = await this.companiesService.followCompany(companyId, userId);
+      const result = await this.companiesService.followCompany(
+        companyId,
+        userId,
+      );
       return { success: true, ...result };
     } catch (error) {
       if (error instanceof HttpException) throw error;
       throw new HttpException(
-        { success: false, message: 'Failed to follow company', error: error.message },
+        {
+          success: false,
+          message: 'Failed to follow company',
+          error: error.message,
+        },
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
@@ -634,12 +690,19 @@ export class CompaniesController {
           HttpStatus.BAD_REQUEST,
         );
       }
-      const result = await this.companiesService.unfollowCompany(companyId, userId);
+      const result = await this.companiesService.unfollowCompany(
+        companyId,
+        userId,
+      );
       return { success: true, ...result };
     } catch (error) {
       if (error instanceof HttpException) throw error;
       throw new HttpException(
-        { success: false, message: 'Failed to unfollow company', error: error.message },
+        {
+          success: false,
+          message: 'Failed to unfollow company',
+          error: error.message,
+        },
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
@@ -664,7 +727,11 @@ export class CompaniesController {
       return { success: true, isFollowing };
     } catch (error) {
       throw new HttpException(
-        { success: false, message: 'Failed to check follow status', error: error.message },
+        {
+          success: false,
+          message: 'Failed to check follow status',
+          error: error.message,
+        },
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }

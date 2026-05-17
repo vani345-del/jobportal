@@ -40,4 +40,4 @@ import { EmailModule } from '../email/email.module';
   providers: [UsersService],
   exports: [UsersService, TypeOrmModule],
 })
-export class UsersModule { }
+export class UsersModule {}

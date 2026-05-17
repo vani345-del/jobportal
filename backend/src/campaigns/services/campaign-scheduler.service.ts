@@ -1,20 +1,11 @@
-import {
-  Injectable,
-  Logger,
-  OnModuleInit,
-  Optional,
-} from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bull';
 import type { Queue } from 'bull';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import {
-  Campaign,
-  CampaignStatus,
-  CampaignStatusNumeric,
-} from '../entities';
+import { Campaign, CampaignStatus, CampaignStatusNumeric } from '../entities';
 import {
   CAMPAIGN_QUEUE_NAME,
   CAMPAIGN_JOB_NAME,
@@ -125,7 +116,10 @@ export class CampaignSchedulerService implements OnModuleInit {
     );
 
     try {
-      await this.scheduleExecution(payload.campaignId, new Date(payload.scheduledAt));
+      await this.scheduleExecution(
+        payload.campaignId,
+        new Date(payload.scheduledAt),
+      );
     } catch (error) {
       const err = error as Error;
       this.logger.error(
@@ -145,7 +139,9 @@ export class CampaignSchedulerService implements OnModuleInit {
    * @requirements 6.6, 6.7
    */
   @OnEvent('campaign.cancel_schedule')
-  async handleCampaignCancelSchedule(payload: CampaignCancelEvent): Promise<void> {
+  async handleCampaignCancelSchedule(
+    payload: CampaignCancelEvent,
+  ): Promise<void> {
     this.logger.log(
       `Received campaign.cancel_schedule event for campaign ${payload.campaignId}`,
     );
@@ -199,7 +195,10 @@ export class CampaignSchedulerService implements OnModuleInit {
    *
    * @requirements 6.5
    */
-  async scheduleExecution(campaignId: number, scheduledAt: Date): Promise<void> {
+  async scheduleExecution(
+    campaignId: number,
+    scheduledAt: Date,
+  ): Promise<void> {
     const jobId = this.getJobId(campaignId);
     const delay = scheduledAt.getTime() - Date.now();
 
@@ -310,8 +309,9 @@ export class CampaignSchedulerService implements OnModuleInit {
       );
 
       // Filter to only scheduled campaigns
-      const scheduledCampaigns = dueCampaigns.filter(c => {
-        const numericStatus = typeof c.status === 'string' ? parseInt(c.status, 10) : c.status;
+      const scheduledCampaigns = dueCampaigns.filter((c) => {
+        const numericStatus =
+          typeof c.status === 'string' ? parseInt(c.status, 10) : c.status;
         return numericStatus === CampaignStatusNumeric.SCHEDULED;
       });
 
@@ -319,7 +319,9 @@ export class CampaignSchedulerService implements OnModuleInit {
         return;
       }
 
-      this.logger.log(`Found ${scheduledCampaigns.length} due campaign(s) to execute`);
+      this.logger.log(
+        `Found ${scheduledCampaigns.length} due campaign(s) to execute`,
+      );
 
       for (const campaign of scheduledCampaigns) {
         try {
@@ -360,9 +362,10 @@ export class CampaignSchedulerService implements OnModuleInit {
         'Interrupted campaign recovery',
         () => this.campaignRepo.find(),
       );
-      
-      const interruptedCampaigns = allCampaigns.filter(c => {
-        const numericStatus = typeof c.status === 'string' ? parseInt(c.status, 10) : c.status;
+
+      const interruptedCampaigns = allCampaigns.filter((c) => {
+        const numericStatus =
+          typeof c.status === 'string' ? parseInt(c.status, 10) : c.status;
         return numericStatus === CampaignStatusNumeric.IN_PROGRESS;
       });
 
@@ -435,9 +438,10 @@ export class CampaignSchedulerService implements OnModuleInit {
     }
 
     const status = campaign.status;
-    
+
     // Convert to number if it's a string (PostgreSQL bigint returns as string)
-    const numericStatus = typeof status === 'string' ? parseInt(status, 10) : status;
+    const numericStatus =
+      typeof status === 'string' ? parseInt(status, 10) : status;
 
     // Only execute if campaign is scheduled or in_progress (for resume)
     if (
@@ -485,9 +489,10 @@ export class CampaignSchedulerService implements OnModuleInit {
         'Campaign reschedule scan',
         () => this.campaignRepo.find(),
       );
-      
-      const scheduledCampaigns = allCampaigns.filter(c => {
-        const numericStatus = typeof c.status === 'string' ? parseInt(c.status, 10) : c.status;
+
+      const scheduledCampaigns = allCampaigns.filter((c) => {
+        const numericStatus =
+          typeof c.status === 'string' ? parseInt(c.status, 10) : c.status;
         return numericStatus === CampaignStatusNumeric.SCHEDULED;
       });
 
@@ -558,7 +563,9 @@ export class CampaignSchedulerService implements OnModuleInit {
   }
 
   private isTransientDbDisconnectError(error: unknown): boolean {
-    const message = String((error as Error | undefined)?.message || '').toLowerCase();
+    const message = String(
+      (error as Error | undefined)?.message || '',
+    ).toLowerCase();
     return (
       message.includes('connection terminated unexpectedly') ||
       message.includes('connection terminated') ||

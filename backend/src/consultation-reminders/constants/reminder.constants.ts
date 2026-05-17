@@ -1,6 +1,6 @@
 /**
  * Reminder Constants
- * 
+ *
  * Configuration constants for the consultation reminder system.
  */
 
@@ -19,8 +19,8 @@ export const REMINDER_QUEUE_CONFIG = {
   defaultJobOptions: {
     attempts: 3,
     backoff: { type: 'exponential' as const, delay: 5000 },
-    removeOnComplete: { age: 86400 },   // 24 hours
-    removeOnFail: { age: 604800 },      // 7 days
+    removeOnComplete: { age: 86400 }, // 24 hours
+    removeOnFail: { age: 604800 }, // 7 days
   },
 };
 
@@ -67,7 +67,8 @@ export const PLAN_EXPIRY_TAGS = {
  * Other email custom tags
  */
 export const OTHER_EMAIL_TAGS = {
-  CONSULTANT_STUDENT_RESOURCES_SUBMITTED: 'CONSULTANT_STUDENT_RESOURCES_SUBMITTED',
+  CONSULTANT_STUDENT_RESOURCES_SUBMITTED:
+    'CONSULTANT_STUDENT_RESOURCES_SUBMITTED',
   CONSULTANT_DAILY_SUMMARY: 'CONSULTANT_DAILY_SUMMARY',
 };
 
@@ -177,7 +178,9 @@ export function generateResourceSubmittedIdempotencyKey(
   timestamp: number,
 ): string {
   // Round timestamp to 5-minute window for deduplication
-  const windowStart = Math.floor(timestamp / REMINDER_DEFAULTS.RESOURCE_DEDUP_WINDOW_MS);
+  const windowStart = Math.floor(
+    timestamp / REMINDER_DEFAULTS.RESOURCE_DEDUP_WINDOW_MS,
+  );
   return `${IDEMPOTENCY_PREFIXES.RESOURCE_SUBMITTED}:${consultationId}:${windowStart}`;
 }
 

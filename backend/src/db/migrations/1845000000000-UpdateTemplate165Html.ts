@@ -1,21 +1,21 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class UpdateTemplate165Html1845000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('Updating Classic Enterprise template to t165 HTML...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log('Updating Classic Enterprise template to t165 HTML...');
 
-        const result = await queryRunner.query(
-            `SELECT id FROM md.templates WHERE template_name = 'Classic Enterprise' AND template_type_id = 1`,
-        );
+    const result = await queryRunner.query(
+      `SELECT id FROM md.templates WHERE template_name = 'Classic Enterprise' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('Template "Classic Enterprise" not found, skipping');
-            return;
-        }
+    if (!result || result.length === 0) {
+      console.log('Template "Classic Enterprise" not found, skipping');
+      return;
+    }
 
-        const templateId = result[0].id;
+    const templateId = result[0].id;
 
-        const templateHtml = `
+    const templateHtml = `
 <!DOCTYPE html>
 <html>
 <head>
@@ -531,26 +531,28 @@ body.t165 .skill-item,
 </html>
         `.trim();
 
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, custom_tag = $2, updated_on = NOW() WHERE id = $3`,
-            [templateHtml, 't165', templateId],
-        );
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, custom_tag = $2, updated_on = NOW() WHERE id = $3`,
+      [templateHtml, 't165', templateId],
+    );
 
-        console.log(`Template Classic Enterprise (id=${templateId}) updated to t165 HTML`);
+    console.log(
+      `Template Classic Enterprise (id=${templateId}) updated to t165 HTML`,
+    );
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    const result = await queryRunner.query(
+      `SELECT id FROM md.templates WHERE template_name = 'Classic Enterprise' AND template_type_id = 1`,
+    );
+
+    if (!result || result.length === 0) {
+      return;
     }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        const result = await queryRunner.query(
-            `SELECT id FROM md.templates WHERE template_name = 'Classic Enterprise' AND template_type_id = 1`,
-        );
+    const templateId = result[0].id;
 
-        if (!result || result.length === 0) {
-            return;
-        }
-
-        const templateId = result[0].id;
-
-        const templateHtml = `
+    const templateHtml = `
 <!DOCTYPE html>
 <html>
 <head>
@@ -631,9 +633,9 @@ body.t165 .skill-item,
 </html>
         `.trim();
 
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, custom_tag = NULL, updated_on = NOW() WHERE id = $2`,
-            [templateHtml, templateId],
-        );
-    }
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, custom_tag = NULL, updated_on = NOW() WHERE id = $2`,
+      [templateHtml, templateId],
+    );
+  }
 }

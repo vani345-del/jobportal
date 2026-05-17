@@ -44,11 +44,15 @@ export class CampaignQueueProcessor {
   async processCampaignJob(job: Job<CampaignJobPayload>): Promise<void> {
     const { campaignId } = job.data;
 
-    this.logger.log(`Processing campaign job ${job.id} for campaign ${campaignId}`);
+    this.logger.log(
+      `Processing campaign job ${job.id} for campaign ${campaignId}`,
+    );
 
     try {
       await this.campaignProcessorService.processCampaign(campaignId);
-      this.logger.log(`Campaign job ${job.id} completed for campaign ${campaignId}`);
+      this.logger.log(
+        `Campaign job ${job.id} completed for campaign ${campaignId}`,
+      );
     } catch (error) {
       this.logger.error(
         `Campaign job ${job.id} failed for campaign ${campaignId}: ${error.message}`,
@@ -67,14 +71,20 @@ export class CampaignQueueProcessor {
    * @param job - Bull job containing campaignId
    */
   @Process(CAMPAIGN_SCHEDULER_JOB_NAME)
-  async processScheduledCampaignJob(job: Job<CampaignJobPayload>): Promise<void> {
+  async processScheduledCampaignJob(
+    job: Job<CampaignJobPayload>,
+  ): Promise<void> {
     const { campaignId } = job.data;
 
-    this.logger.log(`Processing scheduled campaign job ${job.id} for campaign ${campaignId}`);
+    this.logger.log(
+      `Processing scheduled campaign job ${job.id} for campaign ${campaignId}`,
+    );
 
     try {
       await this.campaignProcessorService.processCampaign(campaignId);
-      this.logger.log(`Scheduled campaign job ${job.id} completed for campaign ${campaignId}`);
+      this.logger.log(
+        `Scheduled campaign job ${job.id} completed for campaign ${campaignId}`,
+      );
     } catch (error) {
       this.logger.error(
         `Scheduled campaign job ${job.id} failed for campaign ${campaignId}: ${error.message}`,

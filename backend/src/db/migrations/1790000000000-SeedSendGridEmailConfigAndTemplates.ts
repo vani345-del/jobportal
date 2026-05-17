@@ -10,12 +10,14 @@ type TemplateSeed = {
   ctaUrl?: string;
 };
 
-export class SeedSendGridEmailConfigAndTemplates1790000000000
-  implements MigrationInterface
-{
+export class SeedSendGridEmailConfigAndTemplates1790000000000 implements MigrationInterface {
   name = 'SeedSendGridEmailConfigAndTemplates1790000000000';
 
-  private readonly configRows: Array<{ key: string; value: string | null; description: string }> = [
+  private readonly configRows: Array<{
+    key: string;
+    value: string | null;
+    description: string;
+  }> = [
     {
       key: 'SENDGRID_API_KEY',
       value: '',
@@ -29,12 +31,14 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
     {
       key: 'SENDGRID_WEBHOOK_SIGNING_KEY',
       value: '',
-      description: 'SendGrid Event Webhook public signing key for request validation',
+      description:
+        'SendGrid Event Webhook public signing key for request validation',
     },
     {
       key: 'EMAIL_TEMPLATE_TYPE_ID',
       value: '3',
-      description: 'Template type id used for transactional email templates in md.templates',
+      description:
+        'Template type id used for transactional email templates in md.templates',
     },
     {
       key: 'EMAIL_QUEUE_ENABLED',
@@ -44,7 +48,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
     {
       key: 'EMAIL_EVENTS_GLOBAL_ENABLED',
       value: 'true',
-      description: 'Global feature flag to enable or disable all email notifications',
+      description:
+        'Global feature flag to enable or disable all email notifications',
     },
     {
       key: 'EMAIL_TEMPLATE_CACHE_TTL_SECONDS',
@@ -74,7 +79,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
     {
       key: 'EMAIL_FEATURE_SUBSCRIPTIONS_ENABLED',
       value: 'true',
-      description: 'Feature flag for subscription and billing email notifications',
+      description:
+        'Feature flag for subscription and billing email notifications',
     },
     {
       key: 'EMAIL_FEATURE_JOB_MATCH_ENABLED',
@@ -84,7 +90,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
     {
       key: 'EMAIL_FEATURE_RESUME_TOOLS_ENABLED',
       value: 'true',
-      description: 'Feature flag for resume, ATS, and cover letter email notifications',
+      description:
+        'Feature flag for resume, ATS, and cover letter email notifications',
     },
     {
       key: 'EMAIL_FEATURE_SELF_MARKETING_ENABLED',
@@ -94,7 +101,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
     {
       key: 'EMAIL_FEATURE_CONSULTATION_ENABLED',
       value: 'true',
-      description: 'Feature flag for consultation, refund, and withdrawal email notifications',
+      description:
+        'Feature flag for consultation, refund, and withdrawal email notifications',
     },
   ];
 
@@ -104,7 +112,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
       role: 'ADMIN',
       subject: 'New referral request submitted',
       heading: 'A new referral request is waiting for review',
-      intro: 'Candidate: {{candidate_name}}. Requested role: {{requested_role}}. Sender: {{sender_email}}.',
+      intro:
+        'Candidate: {{candidate_name}}. Requested role: {{requested_role}}. Sender: {{sender_email}}.',
       ctaLabel: 'Review Referral Requests',
       ctaUrl: '{{admin_dashboard_url}}/referrals',
     },
@@ -113,7 +122,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
       role: 'ADMIN',
       subject: 'New author profile request',
       heading: 'An author profile request was submitted',
-      intro: '{{applicant_name}} ({{applicant_email}}) requested author access.',
+      intro:
+        '{{applicant_name}} ({{applicant_email}}) requested author access.',
       ctaLabel: 'Review Profile Requests',
       ctaUrl: '{{admin_dashboard_url}}/profile-requests',
     },
@@ -122,7 +132,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
       role: 'ADMIN',
       subject: 'New consultant profile request',
       heading: 'A consultant profile request was submitted',
-      intro: '{{applicant_name}} ({{applicant_email}}) requested consultant access.',
+      intro:
+        '{{applicant_name}} ({{applicant_email}}) requested consultant access.',
       ctaLabel: 'Review Profile Requests',
       ctaUrl: '{{admin_dashboard_url}}/profile-requests',
     },
@@ -149,7 +160,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
       role: 'ADMIN',
       subject: 'Plan purchase completed',
       heading: 'A user completed a subscription purchase',
-      intro: 'Plan: {{plan_name}}. Amount: {{amount}} {{currency}}. User id: {{purchaser_user_id}}.',
+      intro:
+        'Plan: {{plan_name}}. Amount: {{amount}} {{currency}}. User id: {{purchaser_user_id}}.',
       ctaLabel: 'Open Billing',
       ctaUrl: '{{admin_dashboard_url}}/billing',
     },
@@ -167,7 +179,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
       role: 'ADMIN',
       subject: 'Refund processed successfully',
       heading: 'A consultation refund was processed',
-      intro: 'Consultation id: {{consultation_id}}. Amount: {{refund_amount}} {{currency}}.',
+      intro:
+        'Consultation id: {{consultation_id}}. Amount: {{refund_amount}} {{currency}}.',
       ctaLabel: 'View Refund History',
       ctaUrl: '{{admin_dashboard_url}}/consultation/refunds',
     },
@@ -185,7 +198,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
       role: 'ADMIN',
       subject: 'Withdrawal processed',
       heading: 'A withdrawal payout was processed',
-      intro: 'Consultant user id: {{consultant_user_id}}. Amount: {{withdrawal_amount}} {{currency}}.',
+      intro:
+        'Consultant user id: {{consultant_user_id}}. Amount: {{withdrawal_amount}} {{currency}}.',
       ctaLabel: 'Open Withdrawal Ledger',
       ctaUrl: '{{admin_dashboard_url}}/consultation/withdrawals',
     },
@@ -194,7 +208,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
       role: 'ADMIN',
       subject: 'New consultation booked',
       heading: 'A consultation booking was confirmed',
-      intro: 'Consultation id: {{consultation_id}}. Amount: {{paid_amount}} {{currency}}.',
+      intro:
+        'Consultation id: {{consultation_id}}. Amount: {{paid_amount}} {{currency}}.',
       ctaLabel: 'View Consultation Bookings',
       ctaUrl: '{{admin_dashboard_url}}/consultation/sessions',
     },
@@ -203,7 +218,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
       role: 'STUDENT',
       subject: 'Welcome to CareerPanda',
       heading: 'Welcome to CareerPanda, {{first_name}}',
-      intro: 'Your account is ready. Start building your career toolkit and track your opportunities in one place.',
+      intro:
+        'Your account is ready. Start building your career toolkit and track your opportunities in one place.',
       ctaLabel: 'Open Dashboard',
       ctaUrl: '{{app_url}}/dashboard',
     },
@@ -212,7 +228,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
       role: 'STUDENT',
       subject: 'Referral request received',
       heading: 'Your referral request has been submitted',
-      intro: 'We received your referral request for {{requested_role}} and our team will review it shortly.',
+      intro:
+        'We received your referral request for {{requested_role}} and our team will review it shortly.',
       ctaLabel: 'Track Referral Request',
       ctaUrl: '{{app_url}}/referrals',
     },
@@ -221,7 +238,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
       role: 'STUDENT',
       subject: 'A new referral was added to your network',
       heading: 'Someone used your referral code',
-      intro: 'A new user joined using your referral code. Referred email: {{referred_user_email}}.',
+      intro:
+        'A new user joined using your referral code. Referred email: {{referred_user_email}}.',
       ctaLabel: 'View Referral Analytics',
       ctaUrl: '{{app_url}}/referrals',
     },
@@ -230,7 +248,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
       role: 'STUDENT',
       subject: 'Consultation booked successfully',
       heading: 'Your consultation is confirmed',
-      intro: 'Date: {{consultation_date}}. Time: {{consultation_time}}. Consultant: {{consultant_name}}.',
+      intro:
+        'Date: {{consultation_date}}. Time: {{consultation_time}}. Consultant: {{consultant_name}}.',
       ctaLabel: 'Open Consultation Dashboard',
       ctaUrl: '{{app_url}}/consultation',
     },
@@ -239,7 +258,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
       role: 'STUDENT',
       subject: 'Consultation payment details',
       heading: 'Your payment has been processed',
-      intro: 'Amount paid: {{paid_amount}} {{currency}}. Invoice: {{invoice_url}}.',
+      intro:
+        'Amount paid: {{paid_amount}} {{currency}}. Invoice: {{invoice_url}}.',
       ctaLabel: 'View Invoice',
       ctaUrl: '{{invoice_url}}',
     },
@@ -257,7 +277,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
       role: 'STUDENT',
       subject: 'Thanks for completing your consultation',
       heading: 'Your consultation is complete',
-      intro: 'Thank you for attending your session. We would love your feedback to improve your experience.',
+      intro:
+        'Thank you for attending your session. We would love your feedback to improve your experience.',
       ctaLabel: 'Leave Feedback',
       ctaUrl: '{{app_url}}/consultation',
     },
@@ -284,7 +305,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
       role: 'STUDENT',
       subject: 'Your plan has expired',
       heading: 'Your subscription has expired',
-      intro: 'Your current plan has expired. Renew to continue full access to premium tools.',
+      intro:
+        'Your current plan has expired. Renew to continue full access to premium tools.',
       ctaLabel: 'Renew Subscription',
       ctaUrl: '{{app_url}}/billing',
     },
@@ -356,7 +378,8 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
       role: 'AUTHOR',
       subject: 'Article needs revision',
       heading: 'Your article requires updates',
-      intro: '"{{article_title}}" was not approved yet. Reviewer notes: {{review_notes}}.',
+      intro:
+        '"{{article_title}}" was not approved yet. Reviewer notes: {{review_notes}}.',
       ctaLabel: 'Revise Article',
       ctaUrl: '{{app_url}}/resources/author',
     },
@@ -424,7 +447,11 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
 
     const columnSet = new Set(
       columnRows
-        .map((row) => String(row.column_name || '').trim().toLowerCase())
+        .map((row) =>
+          String(row.column_name || '')
+            .trim()
+            .toLowerCase(),
+        )
         .filter(Boolean),
     );
 
@@ -434,7 +461,9 @@ export class SeedSendGridEmailConfigAndTemplates1790000000000
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    const tags = this.templates.map((template) => template.customTag.toLowerCase());
+    const tags = this.templates.map((template) =>
+      template.customTag.toLowerCase(),
+    );
 
     await queryRunner.query(
       `

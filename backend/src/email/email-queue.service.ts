@@ -2,7 +2,11 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bull';
 import { createHash } from 'crypto';
 import type { Queue } from 'bull';
-import { EMAIL_CONFIG_KEYS, EMAIL_QUEUE_JOB_NAME, EMAIL_QUEUE_NAME } from './email.constants';
+import {
+  EMAIL_CONFIG_KEYS,
+  EMAIL_QUEUE_JOB_NAME,
+  EMAIL_QUEUE_NAME,
+} from './email.constants';
 import {
   QueueEmailResult,
   QueueTemplatedEmailPayload,
@@ -62,20 +66,16 @@ export class EmailQueueService {
 
     if (queueEnabled && this.emailQueue) {
       try {
-        await this.emailQueue.add(
-          EMAIL_QUEUE_JOB_NAME,
-          deliveryPayload,
-          {
-            jobId: idempotencyKey,
-            attempts: 3,
-            backoff: {
-              type: 'exponential',
-              delay: 2000,
-            },
-            removeOnComplete: true,
-            removeOnFail: false,
+        await this.emailQueue.add(EMAIL_QUEUE_JOB_NAME, deliveryPayload, {
+          jobId: idempotencyKey,
+          attempts: 3,
+          backoff: {
+            type: 'exponential',
+            delay: 2000,
           },
-        );
+          removeOnComplete: true,
+          removeOnFail: false,
+        });
       } catch (error) {
         if (this.isDuplicateQueueJobError(error)) {
           return {
@@ -103,7 +103,10 @@ export class EmailQueueService {
         idempotencyKey,
       };
     }
-    this.inlineSeenIdempotency.set(idempotencyKey, Date.now() + INLINE_IDEMPOTENCY_TTL_MS);
+    this.inlineSeenIdempotency.set(
+      idempotencyKey,
+      Date.now() + INLINE_IDEMPOTENCY_TTL_MS,
+    );
 
     setImmediate(() => {
       this.emailDeliveryService
@@ -129,12 +132,16 @@ export class EmailQueueService {
     entityId?: string,
   ): string {
     return createHash('sha256')
-      .update(`${customTag}|${role}|${email}|${eventName || ''}|${entityId || ''}`)
+      .update(
+        `${customTag}|${role}|${email}|${eventName || ''}|${entityId || ''}`,
+      )
       .digest('hex');
   }
 
   private normalizeEmail(email: string | null | undefined): string | null {
-    const normalized = String(email || '').trim().toLowerCase();
+    const normalized = String(email || '')
+      .trim()
+      .toLowerCase();
     if (!normalized) return null;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) return null;
     return normalized;

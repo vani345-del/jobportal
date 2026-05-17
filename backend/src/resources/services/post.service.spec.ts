@@ -6,27 +6,37 @@ import { PostService } from './post.service';
 describe('PostService article access', () => {
   let service: PostService;
   let postRepo: { findOne: jest.Mock };
-  const stripHtml = (value = '') => value.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const stripHtml = (value = '') =>
+    value
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
 
-  const createPost = (overrides: Partial<Post> = {}): Post => Object.assign(new Post(), {
-    id: 11,
-    authorId: 7,
-    title: 'Subscription article',
-    slug: 'subscription-article',
-    excerpt: 'An article about access control.',
-    thumbnailUrl: 'https://example.com/thumb.png',
-    contentHtml: '<p>alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu.</p><p>nu xi omicron pi rho sigma tau upsilon phi chi psi omega.</p>',
-    contentJson: { rich: true },
-    postType: 'article',
-    status: 'published',
-    reviewStatus: 'approved',
-    isApproved: true,
-    enableComments: true,
-    subscriptionPlan: 'free',
-    postTerms: [],
-    createdOn: new Date('2025-01-01T00:00:00.000Z'),
-    updatedOn: new Date('2025-01-01T00:00:00.000Z'),
-  }, overrides);
+  const createPost = (overrides: Partial<Post> = {}): Post =>
+    Object.assign(
+      new Post(),
+      {
+        id: 11,
+        authorId: 7,
+        title: 'Subscription article',
+        slug: 'subscription-article',
+        excerpt: 'An article about access control.',
+        thumbnailUrl: 'https://example.com/thumb.png',
+        contentHtml:
+          '<p>alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu.</p><p>nu xi omicron pi rho sigma tau upsilon phi chi psi omega.</p>',
+        contentJson: { rich: true },
+        postType: 'article',
+        status: 'published',
+        reviewStatus: 'approved',
+        isApproved: true,
+        enableComments: true,
+        subscriptionPlan: 'free',
+        postTerms: [],
+        createdOn: new Date('2025-01-01T00:00:00.000Z'),
+        updatedOn: new Date('2025-01-01T00:00:00.000Z'),
+      },
+      overrides,
+    );
 
   const createViewer = ({
     id = 99,
@@ -38,16 +48,21 @@ describe('PostService article access', () => {
     roleName?: string;
     subscriptionName?: string;
     endDate?: string;
-  } = {}): User => Object.assign(new User(), {
-    id,
-    role: roleName ? { name: roleName } : undefined,
-    subscriptions: subscriptionName ? [{
-      status: 'active',
-      start_date: new Date('2024-01-01T00:00:00.000Z'),
-      end_date: new Date(endDate),
-      subscription: { name: subscriptionName },
-    }] : [],
-  });
+  } = {}): User =>
+    Object.assign(new User(), {
+      id,
+      role: roleName ? { name: roleName } : undefined,
+      subscriptions: subscriptionName
+        ? [
+            {
+              status: 'active',
+              start_date: new Date('2024-01-01T00:00:00.000Z'),
+              end_date: new Date(endDate),
+              subscription: { name: subscriptionName },
+            },
+          ]
+        : [],
+    });
 
   beforeEach(() => {
     postRepo = {
@@ -87,7 +102,8 @@ describe('PostService article access', () => {
   it('returns a redacted preview for basic articles when the viewer lacks a plan', async () => {
     const post = createPost({
       subscriptionPlan: 'basic',
-      contentHtml: '<p>one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen.</p><p>seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven twentyeight.</p>',
+      contentHtml:
+        '<p>one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen.</p><p>seventeen eighteen nineteen twenty twentyone twentytwo twentythree twentyfour twentyfive twentysix twentyseven twentyeight.</p>',
       contentJson: { secret: true },
     });
     postRepo.findOne.mockResolvedValue(post);
@@ -104,11 +120,16 @@ describe('PostService article access', () => {
     expect(result.post.contentJson).toBeNull();
     expect(result.post.contentHtml).not.toBeNull();
     expect(result.post.contentHtml).not.toBe(post.contentHtml);
-    expect(result.post.contentHtml!.length).toBeLessThan(post.contentHtml!.length);
+    expect(result.post.contentHtml!.length).toBeLessThan(
+      post.contentHtml!.length,
+    );
   });
 
   it('caps the preview length for long basic articles', async () => {
-    const longParagraph = Array.from({ length: 120 }, (_, index) => `word${index}`).join(' ');
+    const longParagraph = Array.from(
+      { length: 120 },
+      (_, index) => `word${index}`,
+    ).join(' ');
     const post = createPost({
       subscriptionPlan: 'basic',
       contentHtml: `<p>${longParagraph}</p><p>${longParagraph}</p>`,
@@ -125,10 +146,16 @@ describe('PostService article access', () => {
   });
 
   it('locks pro articles for basic members and returns preview-only content', async () => {
-    const post = createPost({ subscriptionPlan: 'pro', contentJson: { secret: true } });
+    const post = createPost({
+      subscriptionPlan: 'pro',
+      contentJson: { secret: true },
+    });
     postRepo.findOne.mockResolvedValue(post);
 
-    const result = await service.getArticleBySlugForViewer(post.slug, createViewer({ subscriptionName: 'basic' }));
+    const result = await service.getArticleBySlugForViewer(
+      post.slug,
+      createViewer({ subscriptionName: 'basic' }),
+    );
 
     expect(result.access).toMatchObject({
       articlePlan: 'pro',
@@ -140,14 +167,19 @@ describe('PostService article access', () => {
     expect(result.post.contentJson).toBeNull();
     expect(result.post.contentHtml).not.toBeNull();
     expect(result.post.contentHtml).not.toBe(post.contentHtml);
-    expect(result.post.contentHtml!.length).toBeLessThan(post.contentHtml!.length);
+    expect(result.post.contentHtml!.length).toBeLessThan(
+      post.contentHtml!.length,
+    );
   });
 
   it('maps premium subscriptions to pro access for pro articles', async () => {
     const post = createPost({ subscriptionPlan: 'pro' });
     postRepo.findOne.mockResolvedValue(post);
 
-    const result = await service.getArticleBySlugForViewer(post.slug, createViewer({ subscriptionName: 'premium' }));
+    const result = await service.getArticleBySlugForViewer(
+      post.slug,
+      createViewer({ subscriptionName: 'premium' }),
+    );
 
     expect(result.access).toMatchObject({
       articlePlan: 'pro',
@@ -162,7 +194,10 @@ describe('PostService article access', () => {
     const post = createPost({ subscriptionPlan: 'pro', authorId: 44 });
     postRepo.findOne.mockResolvedValue(post);
 
-    const result = await service.getArticleBySlugForViewer(post.slug, createViewer({ id: 44 }));
+    const result = await service.getArticleBySlugForViewer(
+      post.slug,
+      createViewer({ id: 44 }),
+    );
 
     expect(result.access).toMatchObject({
       granted: true,
@@ -177,7 +212,10 @@ describe('PostService article access', () => {
     const post = createPost({ subscriptionPlan: 'pro' });
     postRepo.findOne.mockResolvedValue(post);
 
-    const result = await service.getArticleBySlugForViewer(post.slug, createViewer({ roleName: 'super admin' }));
+    const result = await service.getArticleBySlugForViewer(
+      post.slug,
+      createViewer({ roleName: 'super admin' }),
+    );
 
     expect(result.access).toMatchObject({
       granted: true,
@@ -191,6 +229,8 @@ describe('PostService article access', () => {
   it('rejects unpublished articles on the public detail path', async () => {
     postRepo.findOne.mockResolvedValue(createPost({ status: 'draft' }));
 
-    await expect(service.getArticleBySlugForViewer('subscription-article')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      service.getArticleBySlugForViewer('subscription-article'),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

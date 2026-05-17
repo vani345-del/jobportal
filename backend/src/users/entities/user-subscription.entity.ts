@@ -39,7 +39,7 @@ export class UserSubscription {
 
   // CRITICAL: start_date MUST use database CURRENT_TIMESTAMP default
   // DO NOT manually assign start_date in service code using JavaScript new Date()
-  // 
+  //
   // WHY: Cover letters use database CURRENT_TIMESTAMP for created_on timestamps.
   // If subscription start_date uses JavaScript new Date(), timezone conversions
   // create a temporal mismatch where cover letters appear to be created BEFORE
@@ -68,10 +68,22 @@ export class UserSubscription {
   @Column({ name: 'referrer_id', type: 'varchar', nullable: true })
   referrer_id: string;
 
-  @Column({ name: 'referral_amount', type: 'decimal', precision: 10, scale: 2, nullable: true })
+  @Column({
+    name: 'referral_amount',
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+  })
   referral_amount: number;
 
-  @Column({ name: 'paid_amount', type: 'decimal', precision: 10, scale: 2, nullable: true })
+  @Column({
+    name: 'paid_amount',
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+  })
   paid_amount: number;
 
   @Column({ name: 'transaction_id', type: 'varchar', nullable: true })
@@ -118,7 +130,11 @@ export class UserSubscription {
   @Column({ name: 'remaining_resumes_download', type: 'integer', default: 0 })
   remaining_resumes_download: number;
 
-  @Column({ name: 'remaining_cover_letters_download', type: 'integer', default: 0 })
+  @Column({
+    name: 'remaining_cover_letters_download',
+    type: 'integer',
+    default: 0,
+  })
   remaining_cover_letters_download: number;
 
   @Column({ name: 'remaining_jobs_apply', type: 'integer', default: 0 })
@@ -143,7 +159,12 @@ export class UserSubscription {
   @Column({ name: 'remain_free_consult', type: 'smallint', default: 0 })
   remaining_free_consultant: number;
 
-  @Column({ name: 'consult_category_ids', type: 'int', array: true, nullable: true })
+  @Column({
+    name: 'consult_category_ids',
+    type: 'int',
+    array: true,
+    nullable: true,
+  })
   consultant_category_id: number[] | null;
 
   @Column({ name: 'consult_service_ids', type: 'text', nullable: true })
@@ -152,9 +173,9 @@ export class UserSubscription {
   @Column({ name: 'max_discount_consult', type: 'smallint', default: 0 })
   max_discount: number;
 
-  @CreateDateColumn({ 
+  @CreateDateColumn({
     type: 'timestamp',
-    default: () => "CURRENT_TIMESTAMP"
+    default: () => 'CURRENT_TIMESTAMP',
   })
   created_at: Date;
 }

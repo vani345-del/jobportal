@@ -61,7 +61,7 @@ export enum TargetAudience {
 
 /**
  * Campaign entity
- * 
+ *
  * Represents an email campaign that can be created, scheduled,
  * and sent to targeted user segments.
  */
@@ -190,7 +190,9 @@ export class Campaign {
    */
   get clickRate(): number {
     if (this.delivered_count === 0) return 0;
-    return Math.round((this.clicked_count / this.delivered_count) * 10000) / 100;
+    return (
+      Math.round((this.clicked_count / this.delivered_count) * 10000) / 100
+    );
   }
 
   /**
@@ -199,7 +201,7 @@ export class Campaign {
    */
   get statusString(): CampaignStatus {
     if (typeof this.status === 'string') {
-      return this.status as CampaignStatus;
+      return this.status;
     }
     // Map numeric status to string if needed (for legacy data)
     return CampaignStatus.DRAFT;

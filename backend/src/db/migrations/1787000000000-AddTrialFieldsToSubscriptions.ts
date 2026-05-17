@@ -3,30 +3,42 @@ import { MigrationInterface, QueryRunner, TableColumn } from 'typeorm';
 export class AddTrialFieldsToSubscriptions1787000000000 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     // Add trial fields to md.subscriptions table
-    await queryRunner.addColumn('md.subscriptions', new TableColumn({
-      name: 'is_trial',
-      type: 'boolean',
-      default: false,
-    }));
+    await queryRunner.addColumn(
+      'md.subscriptions',
+      new TableColumn({
+        name: 'is_trial',
+        type: 'boolean',
+        default: false,
+      }),
+    );
 
-    await queryRunner.addColumn('md.subscriptions', new TableColumn({
-      name: 'trial_duration_days',
-      type: 'integer',
-      default: 0,
-    }));
+    await queryRunner.addColumn(
+      'md.subscriptions',
+      new TableColumn({
+        name: 'trial_duration_days',
+        type: 'integer',
+        default: 0,
+      }),
+    );
 
     // Add trial fields to cp.user_subscriptions table
-    await queryRunner.addColumn('cp.user_subscriptions', new TableColumn({
-      name: 'trial_active',
-      type: 'boolean',
-      default: false,
-    }));
+    await queryRunner.addColumn(
+      'cp.user_subscriptions',
+      new TableColumn({
+        name: 'trial_active',
+        type: 'boolean',
+        default: false,
+      }),
+    );
 
-    await queryRunner.addColumn('cp.user_subscriptions', new TableColumn({
-      name: 'trial_end_date',
-      type: 'timestamp',
-      isNullable: true,
-    }));
+    await queryRunner.addColumn(
+      'cp.user_subscriptions',
+      new TableColumn({
+        name: 'trial_end_date',
+        type: 'timestamp',
+        isNullable: true,
+      }),
+    );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {

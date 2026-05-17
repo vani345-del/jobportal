@@ -1,4 +1,10 @@
-import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  OneToMany,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 import { ConsultationService } from './consultation-service.entity';
 
 @Entity({ name: 'service_categories', schema: 'md' })
@@ -27,4 +33,3 @@ export class ServiceCategory {
   @OneToMany(() => ConsultationService, (service) => service.category)
   services: ConsultationService[];
 }
-

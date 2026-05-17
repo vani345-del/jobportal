@@ -1,6 +1,17 @@
 import {
-  Controller, Get, Post, Delete, Body, Param, Query,
-  UseGuards, Req, Res, HttpException, HttpStatus, ParseIntPipe,
+  Controller,
+  Get,
+  Post,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  Req,
+  Res,
+  HttpException,
+  HttpStatus,
+  ParseIntPipe,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createClerkClient } from '@clerk/clerk-sdk-node';
@@ -54,33 +65,58 @@ export class ArticleController {
       const terms = await this.postService.getPublicTerms(postType);
       return { success: true, data: terms };
     } catch (e) {
-      throw new HttpException({ success: false, message: e.message }, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 
   @Get()
   async getArticles(@Query() query: PostQueryDto, @Req() req: any) {
     try {
-      const result = await this.postService.getPublicPosts({ ...query, postType: 'article' });
+      const result = await this.postService.getPublicPosts({
+        ...query,
+        postType: 'article',
+      });
       return { success: true, ...result };
     } catch (e) {
-      throw new HttpException({ success: false, message: e.message }, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 
   @Get(':slug')
-  async getArticle(@Param('slug') slug: string, @Req() req: any, @Res({ passthrough: true }) res: Response) {
+  async getArticle(
+    @Param('slug') slug: string,
+    @Req() req: any,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     try {
       const viewer = await this.tryGetUser(req);
-      const { post, access } = await this.postService.getArticleBySlugForViewer(slug, viewer);
-      const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.ip || 'unknown';
+      const { post, access } = await this.postService.getArticleBySlugForViewer(
+        slug,
+        viewer,
+      );
+      const ip =
+        (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+        req.ip ||
+        'unknown';
       await this.postService.incrementViewCount(post.id, ip);
 
       const viewerId = viewer?.id ?? null;
-      const liked = viewerId ? await this.postService.getUserLike(viewerId, post.id) : false;
-      const following = viewerId ? await this.postService.isFollowing(viewerId, post.authorId) : false;
+      const liked = viewerId
+        ? await this.postService.getUserLike(viewerId, post.id)
+        : false;
+      const following = viewerId
+        ? await this.postService.isFollowing(viewerId, post.authorId)
+        : false;
       const [comments, followersCount] = await Promise.all([
-        access.mode === 'full' ? this.postService.getComments(post.id) : Promise.resolve([]),
+        access.mode === 'full'
+          ? this.postService.getComments(post.id)
+          : Promise.resolve([]),
         this.postService.getFollowersCount(post.authorId),
       ]);
 
@@ -93,7 +129,8 @@ export class ArticleController {
         data: {
           post,
           access,
-          userSubscription: access.viewerPlan === 'guest' ? null : access.viewerPlan,
+          userSubscription:
+            access.viewerPlan === 'guest' ? null : access.viewerPlan,
           liked,
           following,
           comments,
@@ -102,7 +139,10 @@ export class ArticleController {
       };
     } catch (e) {
       if (e instanceof HttpException) throw e;
-      throw new HttpException({ success: false, message: e.message }, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 
@@ -112,12 +152,19 @@ export class ArticleController {
     try {
       const clerkId = req.user?.sub;
       const user = await this.usersService.findByClerkId(clerkId);
-      if (!user) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
+      if (!user)
+        throw new HttpException(
+          { success: false, message: 'User not found' },
+          HttpStatus.NOT_FOUND,
+        );
       const result = await this.postService.toggleLike(user.id, id);
       return { success: true, data: result };
     } catch (e) {
       if (e instanceof HttpException) throw e;
-      throw new HttpException({ success: false, message: e.message }, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 
@@ -131,12 +178,19 @@ export class ArticleController {
     try {
       const clerkId = req.user?.sub;
       const user = await this.usersService.findByClerkId(clerkId);
-      if (!user) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
+      if (!user)
+        throw new HttpException(
+          { success: false, message: 'User not found' },
+          HttpStatus.NOT_FOUND,
+        );
       const comment = await this.postService.addComment(user.id, id, dto);
       return { success: true, data: comment };
     } catch (e) {
       if (e instanceof HttpException) throw e;
-      throw new HttpException({ success: false, message: e.message }, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 
@@ -149,13 +203,19 @@ export class ArticleController {
     try {
       const clerkId = req.user?.sub;
       const user = await this.usersService.findByClerkId(clerkId);
-      if (!user) throw new HttpException({ success: false, message: 'User not found' }, HttpStatus.NOT_FOUND);
+      if (!user)
+        throw new HttpException(
+          { success: false, message: 'User not found' },
+          HttpStatus.NOT_FOUND,
+        );
       await this.postService.deleteComment(user.id, commentId);
       return { success: true, message: 'Comment deleted' };
     } catch (e) {
       if (e instanceof HttpException) throw e;
-      throw new HttpException({ success: false, message: e.message }, HttpStatus.INTERNAL_SERVER_ERROR);
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
-
 }

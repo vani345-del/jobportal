@@ -1,23 +1,23 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class AddTemplate201GaramondClassic1851000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('Adding Template 201 – Garamond Classic...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log('Adding Template 201 – Garamond Classic...');
 
-        // All resume templates use template_type_id = 1 (same as Classic Enterprise, Modern US Tech, etc.)
-        const templateTypeId = 1;
+    // All resume templates use template_type_id = 1 (same as Classic Enterprise, Modern US Tech, etc.)
+    const templateTypeId = 1;
 
-        // Skip if template already exists
-        const existing = await queryRunner.query(
-            `SELECT id FROM md.templates WHERE custom_tag = 't201' LIMIT 1`,
-        );
-        if (existing && existing.length > 0) {
-            console.log('Template t201 already exists, skipping.');
-            return;
-        }
+    // Skip if template already exists
+    const existing = await queryRunner.query(
+      `SELECT id FROM md.templates WHERE custom_tag = 't201' LIMIT 1`,
+    );
+    if (existing && existing.length > 0) {
+      console.log('Template t201 already exists, skipping.');
+      return;
+    }
 
-        // ── 3. Build the template HTML ────────────────────────────────────────────────────
-        const templateHtml = `<!DOCTYPE html>
+    // ── 3. Build the template HTML ────────────────────────────────────────────────────
+    const templateHtml = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
@@ -267,28 +267,30 @@ body.t201 {
 </body>
 </html>`;
 
-        // ── 4. Insert the template row ────────────────────────────────────────────────────
-        await queryRunner.query(
-            `INSERT INTO md.templates
+    // ── 4. Insert the template row ────────────────────────────────────────────────────
+    await queryRunner.query(
+      `INSERT INTO md.templates
                (template_name, template_type_id, html_code, custom_tag, created_on, updated_on)
              VALUES
                ($1, $2, $3, $4, NOW(), NOW())`,
-            ['Garamond Classic', templateTypeId, templateHtml, 't201'],
-        );
+      ['Garamond Classic', templateTypeId, templateHtml, 't201'],
+    );
 
-        // Confirm insertion
-        const newRow = await queryRunner.query(
-            `SELECT id FROM md.templates WHERE custom_tag = 't201' LIMIT 1`,
-        );
-        if (newRow && newRow.length > 0) {
-            console.log(`Template 201 "Garamond Classic" inserted with id=${newRow[0].id}`);
-        }
+    // Confirm insertion
+    const newRow = await queryRunner.query(
+      `SELECT id FROM md.templates WHERE custom_tag = 't201' LIMIT 1`,
+    );
+    if (newRow && newRow.length > 0) {
+      console.log(
+        `Template 201 "Garamond Classic" inserted with id=${newRow[0].id}`,
+      );
     }
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.query(
-            `DELETE FROM md.templates WHERE custom_tag = 't201'`,
-        );
-        console.log('Removed template t201 (Garamond Classic).');
-    }
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(
+      `DELETE FROM md.templates WHERE custom_tag = 't201'`,
+    );
+    console.log('Removed template t201 (Garamond Classic).');
+  }
 }

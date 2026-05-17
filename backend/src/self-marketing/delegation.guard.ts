@@ -65,7 +65,9 @@ export class DelegationGuard implements CanActivate {
 
     const targetUserId = Number(targetUserIdRaw);
     if (isNaN(targetUserId) || targetUserId <= 0) {
-      throw new BadRequestException('X-Acting-As-User-Id must be a valid user ID');
+      throw new BadRequestException(
+        'X-Acting-As-User-Id must be a valid user ID',
+      );
     }
 
     // Prevent agents from delegating to themselves
@@ -159,7 +161,9 @@ export async function resolveEffectiveDelegation(
   // Delegation flow — agent is acting as another user
   const targetUserId = Number(targetUserIdRaw);
   if (isNaN(targetUserId) || targetUserId <= 0) {
-    throw new BadRequestException('X-Acting-As-User-Id must be a valid user ID');
+    throw new BadRequestException(
+      'X-Acting-As-User-Id must be a valid user ID',
+    );
   }
 
   const agentDbUser = await usersService.findByClerkId(req.user?.sub);
@@ -198,7 +202,10 @@ export async function resolveEffectiveDelegation(
     (s) => !assignment.allowed_scopes.includes(s),
   );
   if (missingDefaults.length > 0) {
-    assignment.allowed_scopes = [...assignment.allowed_scopes, ...missingDefaults];
+    assignment.allowed_scopes = [
+      ...assignment.allowed_scopes,
+      ...missingDefaults,
+    ];
     await assignmentRepo.save(assignment);
   }
 

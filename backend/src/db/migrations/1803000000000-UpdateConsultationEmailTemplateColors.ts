@@ -1,60 +1,59 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class UpdateConsultationEmailTemplateColors1803000000000
-    implements MigrationInterface {
-    name = 'UpdateConsultationEmailTemplateColors1803000000000';
+export class UpdateConsultationEmailTemplateColors1803000000000 implements MigrationInterface {
+  name = 'UpdateConsultationEmailTemplateColors1803000000000';
 
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        // Update STUDENT_CONSULTATION_BOOKED template
-        const bookedHtml = this.buildTemplateHtml(
-            'Your consultation is confirmed',
-            'Date: {{consultation_date}}. Time: {{consultation_time}}. Consultant: {{consultant_name}}.',
-            'Open Consultation Dashboard',
-            '{{app_url}}/consultation',
-        );
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    // Update STUDENT_CONSULTATION_BOOKED template
+    const bookedHtml = this.buildTemplateHtml(
+      'Your consultation is confirmed',
+      'Date: {{consultation_date}}. Time: {{consultation_time}}. Consultant: {{consultant_name}}.',
+      'Open Consultation Dashboard',
+      '{{app_url}}/consultation',
+    );
 
-        await queryRunner.query(
-            `
+    await queryRunner.query(
+      `
       UPDATE md.templates
       SET html_code = $1, updated_on = NOW()
       WHERE template_type_id = 3
         AND LOWER(custom_tag) = 'student_consultation_booked'
       `,
-            [bookedHtml],
-        );
+      [bookedHtml],
+    );
 
-        // Update STUDENT_CONSULTATION_PAYMENT_DETAILS template
-        const paymentHtml = this.buildTemplateHtml(
-            'Your payment has been processed',
-            'Amount paid: {{paid_amount}} {{currency}}. Invoice: {{invoice_url}}.',
-            'View Invoice',
-            '{{invoice_url}}',
-        );
+    // Update STUDENT_CONSULTATION_PAYMENT_DETAILS template
+    const paymentHtml = this.buildTemplateHtml(
+      'Your payment has been processed',
+      'Amount paid: {{paid_amount}} {{currency}}. Invoice: {{invoice_url}}.',
+      'View Invoice',
+      '{{invoice_url}}',
+    );
 
-        await queryRunner.query(
-            `
+    await queryRunner.query(
+      `
       UPDATE md.templates
       SET html_code = $1, updated_on = NOW()
       WHERE template_type_id = 3
         AND LOWER(custom_tag) = 'student_consultation_payment_details'
       `,
-            [paymentHtml],
-        );
-    }
+      [paymentHtml],
+    );
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        // Revert to original templates if needed
-        // For now, we'll just log that this migration was reverted
-        console.log('Reverted consultation email template color updates');
-    }
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    // Revert to original templates if needed
+    // For now, we'll just log that this migration was reverted
+    console.log('Reverted consultation email template color updates');
+  }
 
-    private buildTemplateHtml(
-        heading: string,
-        intro: string,
-        ctaLabel = 'Open CareerPanda',
-        ctaUrl = '{{app_url}}',
-    ): string {
-        return `<!DOCTYPE html>
+  private buildTemplateHtml(
+    heading: string,
+    intro: string,
+    ctaLabel = 'Open CareerPanda',
+    ctaUrl = '{{app_url}}',
+  ): string {
+    return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -93,5 +92,5 @@ export class UpdateConsultationEmailTemplateColors1803000000000
   </table>
 </body>
 </html>`;
-    }
+  }
 }

@@ -186,27 +186,33 @@ const NEW_HTML = `<!DOCTYPE html>
 </html>`.trim();
 
 export class FixTemplate3HeaderSpacingSummaryEducation1830000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('Template 3 (Full Stack Portfolio): v4 — compact header, left-align summary, education non-bold...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      'Template 3 (Full Stack Portfolio): v4 — compact header, left-align summary, education non-bold...',
+    );
 
-        const result = await queryRunner.query(
-            `SELECT id FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
-        );
+    const result = await queryRunner.query(
+      `SELECT id FROM md.templates WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.warn('Template "Full Stack Portfolio" (type_id=1) not found — skipping.');
-            return;
-        }
-
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1 WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
-            [NEW_HTML],
-        );
-
-        console.log('Template 3 updated successfully.');
+    if (!result || result.length === 0) {
+      console.warn(
+        'Template "Full Stack Portfolio" (type_id=1) not found — skipping.',
+      );
+      return;
     }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('FixTemplate3HeaderSpacingSummaryEducation1830000000000 down — no revert implemented.');
-    }
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1 WHERE template_name = 'Full Stack Portfolio' AND template_type_id = 1`,
+      [NEW_HTML],
+    );
+
+    console.log('Template 3 updated successfully.');
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      'FixTemplate3HeaderSpacingSummaryEducation1830000000000 down — no revert implemented.',
+    );
+  }
 }

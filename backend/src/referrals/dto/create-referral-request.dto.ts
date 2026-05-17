@@ -58,12 +58,18 @@ export class CreateReferralRequestDto {
 
   @IsOptional()
   @IsString()
-  @IsUrl({ require_tld: false }, { message: 'linkedin_url must be a valid URL.' })
+  @IsUrl(
+    { require_tld: false },
+    { message: 'linkedin_url must be a valid URL.' },
+  )
   linkedin_url?: string;
 
   @IsOptional()
   @IsString()
-  @IsUrl({ require_tld: false }, { message: 'git_hub_url must be a valid URL.' })
+  @IsUrl(
+    { require_tld: false },
+    { message: 'git_hub_url must be a valid URL.' },
+  )
   git_hub_url?: string;
 
   @IsString()

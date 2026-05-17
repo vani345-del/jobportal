@@ -1,4 +1,11 @@
-import { IsNotEmpty, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 
 export class CreateFeedbackDto {
   @IsNotEmpty()
@@ -15,4 +22,3 @@ export class CreateFeedbackDto {
   @IsString()
   review?: string;
 }
-

@@ -72,7 +72,13 @@ export class UserConsultation {
   @Column({ name: 'is_free_consultation', type: 'boolean', default: false })
   is_free_consultation: boolean;
 
-  @Column({ name: 'discount_applied', type: 'decimal', precision: 5, scale: 2, default: 0 })
+  @Column({
+    name: 'discount_applied',
+    type: 'decimal',
+    precision: 5,
+    scale: 2,
+    default: 0,
+  })
   discount_applied: number;
 
   @Column({ name: 'category_id', type: 'bigint', nullable: true })
@@ -90,7 +96,13 @@ export class UserConsultation {
   @Column({ type: 'text', nullable: true })
   meeting_link: string;
 
-  @Column({ type: 'text', nullable: true, select: false, insert: false, update: false })
+  @Column({
+    type: 'text',
+    nullable: true,
+    select: false,
+    insert: false,
+    update: false,
+  })
   event_id: string | null;
 
   @Column({ type: 'text', nullable: true })
@@ -133,13 +145,31 @@ export class UserConsultation {
   @Column({ type: 'bigint', nullable: true })
   rescheduled_id: number | null;
 
-  @Column({ type: 'text', nullable: true, select: false, insert: false, update: false })
+  @Column({
+    type: 'text',
+    nullable: true,
+    select: false,
+    insert: false,
+    update: false,
+  })
   resume_url: string | null;
 
-  @Column({ type: 'text', nullable: true, select: false, insert: false, update: false })
+  @Column({
+    type: 'text',
+    nullable: true,
+    select: false,
+    insert: false,
+    update: false,
+  })
   consultant_message: string | null;
 
-  @Column({ type: 'text', nullable: true, select: false, insert: false, update: false })
+  @Column({
+    type: 'text',
+    nullable: true,
+    select: false,
+    insert: false,
+    update: false,
+  })
   user_admin_request: string | null;
 
   @CreateDateColumn()
@@ -148,4 +178,3 @@ export class UserConsultation {
   @UpdateDateColumn()
   updated_on: Date;
 }
-

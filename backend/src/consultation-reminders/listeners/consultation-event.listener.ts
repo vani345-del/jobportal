@@ -1,6 +1,6 @@
 /**
  * Consultation Event Listener
- * 
+ *
  * Listens to consultation lifecycle events and triggers appropriate
  * reminder scheduling/cancellation actions.
  */
@@ -33,7 +33,7 @@ import {
 @Injectable()
 export class ConsultationEventListener {
   private readonly logger = new Logger(ConsultationEventListener.name);
-  
+
   // Track last resource notification time per consultation for deduplication
   private readonly resourceNotificationCache = new Map<number, number>();
 
@@ -49,12 +49,20 @@ export class ConsultationEventListener {
    * Schedules all reminder jobs for the consultation
    */
   @OnEvent(CONSULTATION_EVENTS.BOOKED)
-  async handleConsultationBooked(event: ConsultationBookedEvent): Promise<void> {
-    this.logger.log(`Consultation booked event received for consultation ${event.consultationId}`);
-    
+  async handleConsultationBooked(
+    event: ConsultationBookedEvent,
+  ): Promise<void> {
+    this.logger.log(
+      `Consultation booked event received for consultation ${event.consultationId}`,
+    );
+
     try {
-      await this.reminderSchedulerService.scheduleReminders(event.consultationId);
-      this.logger.log(`Scheduled reminders for consultation ${event.consultationId}`);
+      await this.reminderSchedulerService.scheduleReminders(
+        event.consultationId,
+      );
+      this.logger.log(
+        `Scheduled reminders for consultation ${event.consultationId}`,
+      );
     } catch (error) {
       this.logger.error(
         `Failed to schedule reminders for consultation ${event.consultationId}: ${error?.message || error}`,
@@ -67,12 +75,21 @@ export class ConsultationEventListener {
    * Cancels all pending reminder jobs for the consultation
    */
   @OnEvent(CONSULTATION_EVENTS.CANCELLED)
-  async handleConsultationCancelled(event: ConsultationCancelledEvent): Promise<void> {
-    this.logger.log(`Consultation cancelled event received for consultation ${event.consultationId}`);
-    
+  async handleConsultationCancelled(
+    event: ConsultationCancelledEvent,
+  ): Promise<void> {
+    this.logger.log(
+      `Consultation cancelled event received for consultation ${event.consultationId}`,
+    );
+
     try {
-      const cancelledCount = await this.reminderSchedulerService.cancelReminders(event.consultationId);
-      this.logger.log(`Cancelled ${cancelledCount} reminders for consultation ${event.consultationId}`);
+      const cancelledCount =
+        await this.reminderSchedulerService.cancelReminders(
+          event.consultationId,
+        );
+      this.logger.log(
+        `Cancelled ${cancelledCount} reminders for consultation ${event.consultationId}`,
+      );
     } catch (error) {
       this.logger.error(
         `Failed to cancel reminders for consultation ${event.consultationId}: ${error?.message || error}`,
@@ -85,15 +102,21 @@ export class ConsultationEventListener {
    * Cancels existing reminders and schedules new ones for the updated time
    */
   @OnEvent(CONSULTATION_EVENTS.RESCHEDULED)
-  async handleConsultationRescheduled(event: ConsultationRescheduledEvent): Promise<void> {
+  async handleConsultationRescheduled(
+    event: ConsultationRescheduledEvent,
+  ): Promise<void> {
     this.logger.log(
       `Consultation rescheduled event received for consultation ${event.consultationId} ` +
-      `(${event.oldScheduledAt.toISOString()} → ${event.newScheduledAt.toISOString()})`,
+        `(${event.oldScheduledAt.toISOString()} → ${event.newScheduledAt.toISOString()})`,
     );
-    
+
     try {
-      await this.reminderSchedulerService.rescheduleReminders(event.consultationId);
-      this.logger.log(`Rescheduled reminders for consultation ${event.consultationId}`);
+      await this.reminderSchedulerService.rescheduleReminders(
+        event.consultationId,
+      );
+      this.logger.log(
+        `Rescheduled reminders for consultation ${event.consultationId}`,
+      );
     } catch (error) {
       this.logger.error(
         `Failed to reschedule reminders for consultation ${event.consultationId}: ${error?.message || error}`,
@@ -107,21 +130,28 @@ export class ConsultationEventListener {
    * Implements 5-minute deduplication window
    */
   @OnEvent(CONSULTATION_EVENTS.RESOURCES_SUBMITTED)
-  async handleResourcesSubmitted(event: ResourcesSubmittedEvent): Promise<void> {
+  async handleResourcesSubmitted(
+    event: ResourcesSubmittedEvent,
+  ): Promise<void> {
     this.logger.log(
       `Resources submitted event received for consultation ${event.consultationId} ` +
-      `(type: ${event.resourceType})`,
+        `(type: ${event.resourceType})`,
     );
 
     try {
       // Check deduplication - skip if notification sent within 5 minutes
       const now = Date.now();
-      const lastNotificationTime = this.resourceNotificationCache.get(event.consultationId);
-      
-      if (lastNotificationTime && (now - lastNotificationTime) < REMINDER_DEFAULTS.RESOURCE_DEDUP_WINDOW_MS) {
+      const lastNotificationTime = this.resourceNotificationCache.get(
+        event.consultationId,
+      );
+
+      if (
+        lastNotificationTime &&
+        now - lastNotificationTime < REMINDER_DEFAULTS.RESOURCE_DEDUP_WINDOW_MS
+      ) {
         this.logger.debug(
           `Skipping resource notification for consultation ${event.consultationId} - ` +
-          `sent ${Math.round((now - lastNotificationTime) / 1000)}s ago`,
+            `sent ${Math.round((now - lastNotificationTime) / 1000)}s ago`,
         );
         return;
       }
@@ -133,10 +163,11 @@ export class ConsultationEventListener {
       this.cleanupResourceCache();
 
       // Get consultant time zone for formatting
-      const consultantTimeZone = await this.timeZoneService.getConsultantTimeZone(
-        event.consultantUserId,
-        undefined,
-      );
+      const consultantTimeZone =
+        await this.timeZoneService.getConsultantTimeZone(
+          event.consultantUserId,
+          undefined,
+        );
 
       const formattedDateTime = this.timeZoneService.formatDateTime(
         event.scheduledAt,
@@ -217,7 +248,10 @@ export class ConsultationEventListener {
     const now = Date.now();
     const maxAge = REMINDER_DEFAULTS.RESOURCE_DEDUP_WINDOW_MS * 2; // 10 minutes
 
-    for (const [consultationId, timestamp] of this.resourceNotificationCache.entries()) {
+    for (const [
+      consultationId,
+      timestamp,
+    ] of this.resourceNotificationCache.entries()) {
       if (now - timestamp > maxAge) {
         this.resourceNotificationCache.delete(consultationId);
       }

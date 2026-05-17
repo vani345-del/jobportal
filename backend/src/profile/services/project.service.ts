@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Project } from '../entities/project.entity';
@@ -14,7 +18,7 @@ export class ProjectService {
     private projectsRepository: Repository<Project>,
     @InjectRepository(Skill)
     private skillsRepository: Repository<Skill>,
-  ) { }
+  ) {}
 
   async create(
     resumeId: number,
@@ -87,7 +91,11 @@ export class ProjectService {
     await this.projectsRepository.remove(project);
   }
 
-  async uploadPdf(projectId: number, resumeId: number, pdfUrl: string): Promise<Project> {
+  async uploadPdf(
+    projectId: number,
+    resumeId: number,
+    pdfUrl: string,
+  ): Promise<Project> {
     const project = await this.projectsRepository.findOne({
       where: { id: projectId, resume_id: resumeId },
     });

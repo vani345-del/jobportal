@@ -72,4 +72,3 @@ export class WithdrawalRequest {
   @UpdateDateColumn()
   updated_on: Date;
 }
-

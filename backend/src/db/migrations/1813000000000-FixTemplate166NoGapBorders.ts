@@ -1,24 +1,26 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class FixTemplate166NoGapBorders1813000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('🔧 Fixing Template 166 with NO GAP borders...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log('🔧 Fixing Template 166 with NO GAP borders...');
 
-        // Get the current template
-        const result = await queryRunner.query(
-            `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`
-        );
+    // Get the current template
+    const result = await queryRunner.query(
+      `SELECT id, template_name FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('⚠️  Template "Modern US Tech" not found, skipping migration');
-            return;
-        }
+    if (!result || result.length === 0) {
+      console.log(
+        '⚠️  Template "Modern US Tech" not found, skipping migration',
+      );
+      return;
+    }
 
-        const templateId = result[0].id;
-        console.log(`✅ Found template ID: ${templateId}`);
+    const templateId = result[0].id;
+    console.log(`✅ Found template ID: ${templateId}`);
 
-        // Fixed HTML with NO GAPS - borders touch content directly
-        const fixedHTML = `
+    // Fixed HTML with NO GAPS - borders touch content directly
+    const fixedHTML = `
 <!DOCTYPE html>
 <html>
 <head>
@@ -97,24 +99,28 @@ export class FixTemplate166NoGapBorders1813000000000 implements MigrationInterfa
 </html>
     `.trim();
 
-        // Update the template HTML
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [fixedHTML, templateId]
-        );
+    // Update the template HTML
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [fixedHTML, templateId],
+    );
 
-        console.log('✅ Successfully fixed Template 166 with NO GAP borders');
-        console.log('   Structure:');
-        console.log('   1. Personal info (centered) → BORDER (no gap)');
-        console.log('   2. EDUCATION (underline) → content → BORDER (no gap)');
-        console.log('   3. SKILLS (underline) → content → BORDER (no gap)');
-        console.log('   4. WORK EXPERIENCE (underline) → content → BORDER (no gap)');
-        console.log('   - section { margin: 0; padding: 8px 0; border-bottom: 1px solid #000; }');
-        console.log('   - NO gaps above or below borders!');
-    }
+    console.log('✅ Successfully fixed Template 166 with NO GAP borders');
+    console.log('   Structure:');
+    console.log('   1. Personal info (centered) → BORDER (no gap)');
+    console.log('   2. EDUCATION (underline) → content → BORDER (no gap)');
+    console.log('   3. SKILLS (underline) → content → BORDER (no gap)');
+    console.log(
+      '   4. WORK EXPERIENCE (underline) → content → BORDER (no gap)',
+    );
+    console.log(
+      '   - section { margin: 0; padding: 8px 0; border-bottom: 1px solid #000; }',
+    );
+    console.log('   - NO gaps above or below borders!');
+  }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('⏪ Reverting Template 166 border changes...');
-        // No rollback needed - this is a data fix
-    }
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log('⏪ Reverting Template 166 border changes...');
+    // No rollback needed - this is a data fix
+  }
 }

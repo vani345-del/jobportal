@@ -5,14 +5,14 @@ import { Industry } from '../entities/industry.entity';
 
 @Injectable()
 export class IndustryService {
-    constructor(
-        @InjectRepository(Industry)
-        private industryRepository: Repository<Industry>,
-    ) { }
+  constructor(
+    @InjectRepository(Industry)
+    private industryRepository: Repository<Industry>,
+  ) {}
 
-    async findAll(): Promise<Industry[]> {
-        return this.industryRepository.find({
-            order: { name: 'ASC' }
-        });
-    }
+  async findAll(): Promise<Industry[]> {
+    return this.industryRepository.find({
+      order: { name: 'ASC' },
+    });
+  }
 }

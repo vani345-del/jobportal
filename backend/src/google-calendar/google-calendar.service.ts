@@ -25,7 +25,7 @@ export class GoogleCalendarService {
   private static readonly ADMIN_TOKEN_LAST_ERROR_AT_KEY =
     'CONSULTATION_ADMIN_GOOGLE_TOKEN_LAST_ERROR_AT';
 
-  constructor(private readonly dataSource: DataSource) { }
+  constructor(private readonly dataSource: DataSource) {}
 
   private async markAdminTokenState(
     state: 'connected' | 'invalid' | 'disconnected' | 'missing',
@@ -82,16 +82,17 @@ export class GoogleCalendarService {
   }> {
     const connected = Boolean(await this.getAdminRefreshToken());
     const rawState = String(
-      (await this.getConfigValue(GoogleCalendarService.ADMIN_TOKEN_STATUS_KEY)) ||
-      (connected ? 'connected' : 'missing'),
+      (await this.getConfigValue(
+        GoogleCalendarService.ADMIN_TOKEN_STATUS_KEY,
+      )) || (connected ? 'connected' : 'missing'),
     )
       .trim()
       .toLowerCase();
 
     const state: 'connected' | 'invalid' | 'disconnected' | 'missing' =
       rawState === 'invalid' ||
-        rawState === 'disconnected' ||
-        rawState === 'missing'
+      rawState === 'disconnected' ||
+      rawState === 'missing'
         ? rawState
         : connected
           ? 'connected'
@@ -169,10 +170,9 @@ export class GoogleCalendarService {
     description?: string,
   ): Promise<void> {
     if (value === null) {
-      await this.dataSource.query(
-        `DELETE FROM md.config_keys WHERE key = $1`,
-        [key],
-      );
+      await this.dataSource.query(`DELETE FROM md.config_keys WHERE key = $1`, [
+        key,
+      ]);
       return;
     }
 
@@ -253,7 +253,9 @@ export class GoogleCalendarService {
     return { clientId, clientSecret, redirectUri };
   }
 
-  private async getOAuthCredentialsWithOverride(redirectUriOverride?: string): Promise<{
+  private async getOAuthCredentialsWithOverride(
+    redirectUriOverride?: string,
+  ): Promise<{
     clientId: string;
     clientSecret: string;
     redirectUri: string;
@@ -261,7 +263,9 @@ export class GoogleCalendarService {
     const [clientId, clientSecret, configuredRedirectUri] = await Promise.all([
       this.getConfigValue('GOOGLE_CLIENT_ID'),
       this.getConfigValue('GOOGLE_CLIENT_SECRET'),
-      redirectUriOverride ? Promise.resolve(null) : this.getConfigValue('GOOGLE_REDIRECT_URI'),
+      redirectUriOverride
+        ? Promise.resolve(null)
+        : this.getConfigValue('GOOGLE_REDIRECT_URI'),
     ]);
 
     const redirectUri = redirectUriOverride || configuredRedirectUri;
@@ -280,14 +284,18 @@ export class GoogleCalendarService {
     return { clientId, clientSecret, redirectUri };
   }
 
-  private async buildOAuthClient(redirectUriOverride?: string): Promise<OAuth2Client> {
+  private async buildOAuthClient(
+    redirectUriOverride?: string,
+  ): Promise<OAuth2Client> {
     const { clientId, clientSecret, redirectUri } = redirectUriOverride
       ? await this.getOAuthCredentialsWithOverride(redirectUriOverride)
       : await this.getOAuthCredentials();
     return new google.auth.OAuth2(clientId, clientSecret, redirectUri);
   }
 
-  private async ensureConsultantProfile(consultantUserId: number): Promise<number> {
+  private async ensureConsultantProfile(
+    consultantUserId: number,
+  ): Promise<number> {
     const existing = await this.dataSource.query(
       `SELECT id FROM cp.consultant_profiles WHERE consultant_id = $1 LIMIT 1`,
       [consultantUserId],
@@ -545,7 +553,9 @@ export class GoogleCalendarService {
     });
 
     const startTime = new Date(params.scheduledAt);
-    const endTime = new Date(startTime.getTime() + params.durationMin * 60 * 1000);
+    const endTime = new Date(
+      startTime.getTime() + params.durationMin * 60 * 1000,
+    );
     const normalizedAttendees = Array.from(
       new Set(
         params.attendeeEmails
@@ -590,7 +600,8 @@ export class GoogleCalendarService {
 
     const createdEvent = response.data;
     const meetLink =
-      createdEvent.hangoutLink || createdEvent.conferenceData?.entryPoints?.[0]?.uri;
+      createdEvent.hangoutLink ||
+      createdEvent.conferenceData?.entryPoints?.[0]?.uri;
 
     if (!meetLink) {
       return null;
@@ -625,20 +636,25 @@ export class GoogleCalendarService {
       attendeeEmails.push(adminAttendeeEmail);
     }
 
-    const tokenAttempts:
-      Array<{ source: 'admin' | 'consultant'; token: string | null }> =
+    const tokenAttempts: Array<{
+      source: 'admin' | 'consultant';
+      token: string | null;
+    }> =
       meetingMode === 'admin'
         ? [{ source: 'admin', token: adminRefreshToken }]
         : [
-          { source: 'consultant', token: consultantRefreshToken },
-          { source: 'admin', token: adminRefreshToken },
-        ];
+            { source: 'consultant', token: consultantRefreshToken },
+            { source: 'admin', token: adminRefreshToken },
+          ];
 
     if (meetingMode === 'admin' && !adminRefreshToken) {
       this.logger.warn(
         `Admin meeting mode is enabled but admin Google token is missing for booking #${params.bookingId}.`,
       );
-      await this.markAdminTokenState('missing', 'Admin Google token is missing. Please reconnect.');
+      await this.markAdminTokenState(
+        'missing',
+        'Admin Google token is missing. Please reconnect.',
+      );
     }
 
     for (const attempt of tokenAttempts) {
@@ -693,7 +709,9 @@ export class GoogleCalendarService {
     });
 
     const startTime = new Date(params.scheduledAt);
-    const endTime = new Date(startTime.getTime() + params.durationMin * 60 * 1000);
+    const endTime = new Date(
+      startTime.getTime() + params.durationMin * 60 * 1000,
+    );
     const timeZone = params.timeZone || 'UTC';
 
     await calendar.events.patch({
@@ -739,13 +757,16 @@ export class GoogleCalendarService {
     );
     const meetingMode = await this.getMeetingMode();
 
-    const tokenAttempts: Array<{ source: 'admin' | 'consultant'; token: string | null }> =
+    const tokenAttempts: Array<{
+      source: 'admin' | 'consultant';
+      token: string | null;
+    }> =
       meetingMode === 'admin'
         ? [{ source: 'admin', token: adminRefreshToken }]
         : [
-          { source: 'consultant', token: consultantRefreshToken },
-          { source: 'admin', token: adminRefreshToken },
-        ];
+            { source: 'consultant', token: consultantRefreshToken },
+            { source: 'admin', token: adminRefreshToken },
+          ];
 
     for (const attempt of tokenAttempts) {
       if (!attempt.token) {
@@ -791,13 +812,16 @@ export class GoogleCalendarService {
     );
     const meetingMode = await this.getMeetingMode();
 
-    const tokenAttempts: Array<{ source: 'admin' | 'consultant'; token: string | null }> =
+    const tokenAttempts: Array<{
+      source: 'admin' | 'consultant';
+      token: string | null;
+    }> =
       meetingMode === 'admin'
         ? [{ source: 'admin', token: adminRefreshToken }]
         : [
-          { source: 'consultant', token: consultantRefreshToken },
-          { source: 'admin', token: adminRefreshToken },
-        ];
+            { source: 'consultant', token: consultantRefreshToken },
+            { source: 'admin', token: adminRefreshToken },
+          ];
 
     for (const attempt of tokenAttempts) {
       if (!attempt.token) {

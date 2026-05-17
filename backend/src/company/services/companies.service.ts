@@ -32,7 +32,9 @@ export interface CompanyResponse {
 export class CompaniesService {
   private readonly logger = new Logger(CompaniesService.name);
 
-  async fetchLogoBinary(url: string): Promise<{ buffer: Buffer; contentType: string }> {
+  async fetchLogoBinary(
+    url: string,
+  ): Promise<{ buffer: Buffer; contentType: string }> {
     const parsed = new URL(url);
     if (!['http:', 'https:'].includes(parsed.protocol)) {
       throw new Error('Invalid logo URL protocol');
@@ -43,7 +45,8 @@ export class CompaniesService {
       timeout: 10000,
       // Some providers (e.g. LinkedIn CDN) can be strict without browser-like headers.
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
         Referer: 'https://www.linkedin.com/',
         Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
       },
@@ -67,12 +70,15 @@ export class CompaniesService {
     @InjectRepository(CompanySalary)
     private salariesRepository: Repository<CompanySalary>,
     private dataSource: DataSource,
-  ) { }
+  ) {}
 
   /**
    * Search job roles from md.job_roles by name (ILIKE)
    */
-  async searchJobRoles(query: string, limit = 10): Promise<{ id: number; name: string }[]> {
+  async searchJobRoles(
+    query: string,
+    limit = 10,
+  ): Promise<{ id: number; name: string }[]> {
     if (!query || query.trim().length === 0) return [];
     const results = await this.dataSource.query(
       `SELECT id, name FROM md.job_roles WHERE name ILIKE $1 ORDER BY name LIMIT $2`,
@@ -81,12 +87,15 @@ export class CompaniesService {
     return results;
   }
 
-  async createReview(createReviewDto: CreateReviewDto, userId: number): Promise<CompanyReview> {
+  async createReview(
+    createReviewDto: CreateReviewDto,
+    userId: number,
+  ): Promise<CompanyReview> {
     const employmentTypeMap: Record<string, number> = {
       'Full-Time': 1,
       'Part-Time': 2,
-      'Contract': 3,
-      'Internship': 4,
+      Contract: 3,
+      Internship: 4,
     };
 
     // Handle employment_type mapping if it's a string
@@ -96,7 +105,7 @@ export class CompaniesService {
     }
 
     const existingReview = await this.reviewsRepository.findOne({
-      where: { user_id: userId, company_id: createReviewDto.company_id }
+      where: { user_id: userId, company_id: createReviewDto.company_id },
     });
 
     if (existingReview) {
@@ -128,15 +137,17 @@ export class CompaniesService {
       order: { created_on: 'DESC' },
     });
 
-    return reviews.map(review => {
+    return reviews.map((review) => {
       const { user, ...reviewData } = review;
       return {
         ...reviewData,
-        user: review.is_anonymous ? null : {
-          first_name: user?.first_name,
-          last_name: user?.last_name,
-          avatar: user?.avatar,
-        },
+        user: review.is_anonymous
+          ? null
+          : {
+              first_name: user?.first_name,
+              last_name: user?.last_name,
+              avatar: user?.avatar,
+            },
       };
     });
   }
@@ -191,7 +202,16 @@ export class CompaniesService {
             p_sort_order        => $8::text,
             p_result_io         => 'cur_companies'
           )`,
-        [effectiveUserId, page, pageSize, search, industry, featured, sortColumn, sortOrder],
+        [
+          effectiveUserId,
+          page,
+          pageSize,
+          search,
+          industry,
+          featured,
+          sortColumn,
+          sortOrder,
+        ],
       );
 
       const rows = await queryRunner.query(`FETCH ALL FROM "cur_companies"`);
@@ -218,7 +238,6 @@ export class CompaniesService {
     }
   }
 
-
   /**
    * Fetch a map of industry id → industry name from md.industries
    */
@@ -237,7 +256,10 @@ export class CompaniesService {
    * Map a raw SP row to CompanyResponse shape.
    * Resolves industry_id → industry name using the provided lookup map.
    */
-  private mapSpRowToCompanyResponse(row: any, industryMap?: Map<number, string>): CompanyResponse {
+  private mapSpRowToCompanyResponse(
+    row: any,
+    industryMap?: Map<number, string>,
+  ): CompanyResponse {
     // SP may return industry as a numeric id or already as a name string
     // Fallback direct query returns industry_id; SP may return industry or industry_id
     let industryName: string = row.industry ?? row.industry_id ?? '';
@@ -303,7 +325,10 @@ export class CompaniesService {
       const hasJobFilter = !!(jobTitle || location || jobDomains?.length);
 
       if (hasJobFilter) {
-        const conditions: string[] = ['r.status IS TRUE', 'r.our_company_id IS NOT NULL'];
+        const conditions: string[] = [
+          'r.status IS TRUE',
+          'r.our_company_id IS NOT NULL',
+        ];
         const params: any[] = [];
 
         if (jobTitle) {
@@ -312,7 +337,9 @@ export class CompaniesService {
         }
         if (location) {
           params.push(`%${location}%`);
-          conditions.push(`(r.city ILIKE $${params.length} OR r.country ILIKE $${params.length})`);
+          conditions.push(
+            `(r.city ILIKE $${params.length} OR r.country ILIKE $${params.length})`,
+          );
         }
         if (jobDomains?.length) {
           params.push(jobDomains);
@@ -321,7 +348,9 @@ export class CompaniesService {
         // Also apply company-level filters
         if (search) {
           params.push(`%${search}%`);
-          conditions.push(`(c.company_name ILIKE $${params.length} OR c.about_company ILIKE $${params.length})`);
+          conditions.push(
+            `(c.company_name ILIKE $${params.length} OR c.about_company ILIKE $${params.length})`,
+          );
         }
         if (industry) {
           params.push(`%${industry}%`);
@@ -363,7 +392,9 @@ export class CompaniesService {
         );
 
         const industryMap = await this.getIndustryMap();
-        const data = rows.map((r: any) => this.mapSpRowToCompanyResponse(r, industryMap));
+        const data = rows.map((r: any) =>
+          this.mapSpRowToCompanyResponse(r, industryMap),
+        );
         const pages = Math.ceil(total / limit);
         return { data, total, page, limit, pages };
       }
@@ -381,7 +412,9 @@ export class CompaniesService {
       });
 
       const industryMap = await this.getIndustryMap();
-      const data = rows.map(r => this.mapSpRowToCompanyResponse(r, industryMap));
+      const data = rows.map((r) =>
+        this.mapSpRowToCompanyResponse(r, industryMap),
+      );
       const pages = Math.ceil(total / limit);
       return { data, total, page, limit, pages };
     } catch (error) {
@@ -393,7 +426,10 @@ export class CompaniesService {
   /**
    * Get featured companies — via SP (featured = true)
    */
-  async getFeaturedCompanies(limit: number = 6, userId?: number): Promise<CompanyResponse[]> {
+  async getFeaturedCompanies(
+    limit: number = 6,
+    userId?: number,
+  ): Promise<CompanyResponse[]> {
     try {
       const { rows } = await this.callCompaniesListingSP({
         userId: userId ?? null,
@@ -407,7 +443,9 @@ export class CompaniesService {
       });
 
       const industryMap = await this.getIndustryMap();
-      const companies = rows.map(r => this.mapSpRowToCompanyResponse(r, industryMap));
+      const companies = rows.map((r) =>
+        this.mapSpRowToCompanyResponse(r, industryMap),
+      );
       return companies;
     } catch (error) {
       this.logger.error('Error fetching featured companies via SP:', error);
@@ -441,7 +479,9 @@ export class CompaniesService {
       });
 
       const industryMap = await this.getIndustryMap();
-      const companies = rows.map(r => this.mapSpRowToCompanyResponse(r, industryMap));
+      const companies = rows.map((r) =>
+        this.mapSpRowToCompanyResponse(r, industryMap),
+      );
       return {
         data: companies,
         total,
@@ -457,7 +497,10 @@ export class CompaniesService {
    * Get company details — via SP (single company by id)
    * Calls the SP with a large pageSize to retrieve all companies, then finds by integer id.
    */
-  async getCompanyDetails(companyId: number, userId?: number): Promise<{
+  async getCompanyDetails(
+    companyId: number,
+    userId?: number,
+  ): Promise<{
     company: CompanyResponse;
     jobCount: number;
   }> {
@@ -488,7 +531,10 @@ export class CompaniesService {
 
       return { company, jobCount };
     } catch (error) {
-      this.logger.error(`Error fetching company details for ID ${companyId}:`, error);
+      this.logger.error(
+        `Error fetching company details for ID ${companyId}:`,
+        error,
+      );
       if (error instanceof NotFoundException) throw error;
       throw error;
     }
@@ -497,7 +543,9 @@ export class CompaniesService {
   /**
    * Typeahead: suggest company names matching q (ILIKE)
    */
-  async suggestCompanyNames(q: string): Promise<{ id: number; company_name: string; logo_url?: string }[]> {
+  async suggestCompanyNames(
+    q: string,
+  ): Promise<{ id: number; company_name: string; logo_url?: string }[]> {
     if (q.length < 2) return [];
     const rows = await this.dataSource.query(
       `SELECT id, company_name, logo_url FROM api.companies WHERE company_name ILIKE $1 ORDER BY company_name LIMIT 10`,
@@ -548,7 +596,9 @@ export class CompaniesService {
       const results = await this.dataSource.query(
         `SELECT id, name FROM md.industries ORDER BY name ASC`,
       );
-      return results.filter((r: any) => r.name).map((r: any) => ({ id: Number(r.id), name: r.name }));
+      return results
+        .filter((r: any) => r.name)
+        .map((r: any) => ({ id: Number(r.id), name: r.name }));
     } catch (error) {
       this.logger.error('Error fetching industries:', error);
       throw error;
@@ -565,11 +615,16 @@ export class CompaniesService {
     topIndustries: Array<{ industry: string; count: number }>;
   }> {
     try {
-      const [totalResult, industries, jobStatsResult, topIndustriesResult] = await Promise.all([
-        this.dataSource.query(`SELECT COUNT(*)::int AS total FROM api.companies`),
-        this.getIndustries(),
-        this.dataSource.query(`SELECT COUNT(*)::int AS total_jobs FROM api.raw_jobs WHERE COALESCE(status, true) = true`),
-        this.dataSource.query(`
+      const [totalResult, industries, jobStatsResult, topIndustriesResult] =
+        await Promise.all([
+          this.dataSource.query(
+            `SELECT COUNT(*)::int AS total FROM api.companies`,
+          ),
+          this.getIndustries(),
+          this.dataSource.query(
+            `SELECT COUNT(*)::int AS total_jobs FROM api.raw_jobs WHERE COALESCE(status, true) = true`,
+          ),
+          this.dataSource.query(`
           SELECT i.name AS industry, COUNT(c.id)::int AS count
           FROM api.companies c
           JOIN md.industries i ON i.id = c.industry_id
@@ -578,13 +633,14 @@ export class CompaniesService {
           ORDER BY count DESC
           LIMIT 5
         `),
-      ]);
+        ]);
 
       const totalCompanies = totalResult[0]?.total ?? 0;
       const totalJobs = jobStatsResult[0]?.total_jobs ?? 0;
-      const averageJobsPerCompany = totalCompanies > 0
-        ? Math.round((totalJobs / totalCompanies) * 100) / 100
-        : 0;
+      const averageJobsPerCompany =
+        totalCompanies > 0
+          ? Math.round((totalJobs / totalCompanies) * 100) / 100
+          : 0;
 
       return {
         totalCompanies,
@@ -627,7 +683,7 @@ export class CompaniesService {
 
       const industryMap = await this.getIndustryMap();
       return {
-        data: rows.map(r => this.mapSpRowToCompanyResponse(r, industryMap)),
+        data: rows.map((r) => this.mapSpRowToCompanyResponse(r, industryMap)),
         total,
       };
     } catch (error) {
@@ -639,7 +695,10 @@ export class CompaniesService {
    * Simple direct-query company name search (no SP dependency).
    * Returns id, company_name, logo_url, industry name for autocomplete.
    */
-  async searchCompaniesSimple(keyword: string, limit: number = 8): Promise<any[]> {
+  async searchCompaniesSimple(
+    keyword: string,
+    limit: number = 8,
+  ): Promise<any[]> {
     try {
       const results = await this.companyRepository
         .createQueryBuilder('c')
@@ -657,7 +716,7 @@ export class CompaniesService {
         .limit(limit)
         .getMany();
 
-      return results.map(r => ({
+      return results.map((r) => ({
         id: r.id,
         company_name: r.company_name,
         logo_url: r.logo_url || '',
@@ -731,9 +790,16 @@ export class CompaniesService {
         const variableAmt = parseFloat(String(s.variableAmount)) || 0;
         let additionalPayParsed: { type: string; amount: number }[] = [];
         try {
-          additionalPayParsed = s.additionalPay ? JSON.parse(s.additionalPay) : [];
-        } catch { /* ignore */ }
-        const additionalTotal = additionalPayParsed.reduce((sum, p) => sum + (p.amount || 0), 0);
+          additionalPayParsed = s.additionalPay
+            ? JSON.parse(s.additionalPay)
+            : [];
+        } catch {
+          /* ignore */
+        }
+        const additionalTotal = additionalPayParsed.reduce(
+          (sum, p) => sum + (p.amount || 0),
+          0,
+        );
         const totalComp = fixedAmt + variableAmt + additionalTotal;
 
         return {
@@ -762,11 +828,13 @@ export class CompaniesService {
           displayPreference: s.displayPreference,
           submittedAt: s.createdOn,
           source: 'user',
-          user: s.isAnonymous ? null : {
-            first_name: s.user?.first_name,
-            last_name: s.user?.last_name,
-            avatar: s.user?.avatar,
-          },
+          user: s.isAnonymous
+            ? null
+            : {
+                first_name: s.user?.first_name,
+                last_name: s.user?.last_name,
+                avatar: s.user?.avatar,
+              },
         };
       });
 
@@ -779,34 +847,40 @@ export class CompaniesService {
         userSalaryByTitle.get(title)!.push(s);
       });
 
-      const userAggregated = Array.from(userSalaryByTitle.entries()).map(([title, entries]) => {
-        const amounts = entries.map((e) => parseFloat(String(e.fixedAmount)) || 0);
-        const minSalary = Math.min(...amounts);
-        const maxSalary = Math.max(...amounts);
-        const avgSalary = amounts.reduce((a, b) => a + b, 0) / amounts.length;
-        const exps = entries.map((e) => parseFloat(String(e.totalCompanyExperience)) || 0);
-        const location = entries[0].officeLocation || 'Not specified';
+      const userAggregated = Array.from(userSalaryByTitle.entries()).map(
+        ([title, entries]) => {
+          const amounts = entries.map(
+            (e) => parseFloat(String(e.fixedAmount)) || 0,
+          );
+          const minSalary = Math.min(...amounts);
+          const maxSalary = Math.max(...amounts);
+          const avgSalary = amounts.reduce((a, b) => a + b, 0) / amounts.length;
+          const exps = entries.map(
+            (e) => parseFloat(String(e.totalCompanyExperience)) || 0,
+          );
+          const location = entries[0].officeLocation || 'Not specified';
 
-        return {
-          id: `user-${title}`,
-          title,
-          salary: {
-            min: minSalary,
-            max: maxSalary,
-            avg: avgSalary,
-            currency: entries[0].fixedCurrency || 'USD',
-            period: 'yr',
-          },
-          experience: {
-            min: Math.min(...exps),
-            max: Math.max(...exps),
-          },
-          location,
-          jobCount: entries.length,
-          openingsLink: `/companies/${companyId}/jobs?search=${encodeURIComponent(title)}`,
-          source: 'user',
-        };
-      });
+          return {
+            id: `user-${title}`,
+            title,
+            salary: {
+              min: minSalary,
+              max: maxSalary,
+              avg: avgSalary,
+              currency: entries[0].fixedCurrency || 'USD',
+              period: 'yr',
+            },
+            experience: {
+              min: Math.min(...exps),
+              max: Math.max(...exps),
+            },
+            location,
+            jobCount: entries.length,
+            openingsLink: `/companies/${companyId}/jobs?search=${encodeURIComponent(title)}`,
+            source: 'user',
+          };
+        },
+      );
 
       // Combine scraped roles + user-aggregated roles
       const allRoles = [...formattedRoles, ...userAggregated];
@@ -931,7 +1005,9 @@ export class CompaniesService {
     });
 
     // Resolve job role names from md.job_roles
-    const roleIds = [...new Set(submissions.map(s => s.jobRoleId).filter(Boolean))];
+    const roleIds = [
+      ...new Set(submissions.map((s) => s.jobRoleId).filter(Boolean)),
+    ];
     let roleMap: Record<number, string> = {};
     if (roleIds.length > 0) {
       const roles = await this.companyRepository.manager.query(
@@ -945,26 +1021,41 @@ export class CompaniesService {
     }
 
     // Attach jobTitle (resolved name) to each submission for display
-    const enrichedSubmissions = submissions.map(s => ({
+    const enrichedSubmissions = submissions.map((s) => ({
       ...s,
       jobTitle: roleMap[s.jobRoleId] || `Role #${s.jobRoleId}`,
-      user: s.isAnonymous ? null : {
-        first_name: s.user?.first_name,
-        last_name: s.user?.last_name,
-        avatar: s.user?.avatar,
-      },
+      user: s.isAnonymous
+        ? null
+        : {
+            first_name: s.user?.first_name,
+            last_name: s.user?.last_name,
+            avatar: s.user?.avatar,
+          },
     }));
 
     // Build a summary: count of yes/no/not-sure per benefit, average rating
     const benefitKeys = [
-      'benChildCareFacility', 'benOfficeCabShuttle', 'benCafeteria',
-      'benFestivalGifts', 'benOfficeGym', 'benPerformanceBonus',
-      'benMobileBillReimb', 'benAnnualHealthCheck', 'benLifeInsurance',
-      'benHealthInsurance', 'benGymMembership', 'benInternationalOnsite',
-      'benSoftskillTraining', 'benRewardsRecognition', 'benProfDegreeAssist',
+      'benChildCareFacility',
+      'benOfficeCabShuttle',
+      'benCafeteria',
+      'benFestivalGifts',
+      'benOfficeGym',
+      'benPerformanceBonus',
+      'benMobileBillReimb',
+      'benAnnualHealthCheck',
+      'benLifeInsurance',
+      'benHealthInsurance',
+      'benGymMembership',
+      'benInternationalOnsite',
+      'benSoftskillTraining',
+      'benRewardsRecognition',
+      'benProfDegreeAssist',
     ] as const;
 
-    const benefitSummary: Record<string, { yes: number; no: number; notSure: number; total: number }> = {};
+    const benefitSummary: Record<
+      string,
+      { yes: number; no: number; notSure: number; total: number }
+    > = {};
     for (const key of benefitKeys) {
       benefitSummary[key] = { yes: 0, no: 0, notSure: 0, total: 0 };
     }
@@ -983,7 +1074,8 @@ export class CompaniesService {
       }
     }
 
-    const avgRating = submissions.length > 0 ? totalRating / submissions.length : 0;
+    const avgRating =
+      submissions.length > 0 ? totalRating / submissions.length : 0;
 
     return {
       submissions: enrichedSubmissions,
@@ -997,7 +1089,10 @@ export class CompaniesService {
 
   // ==================== Company Followers ====================
 
-  async followCompany(companyId: number, userId: number): Promise<{ followed: boolean }> {
+  async followCompany(
+    companyId: number,
+    userId: number,
+  ): Promise<{ followed: boolean }> {
     try {
       await this.dataSource.query(
         `INSERT INTO cp.company_followers (company_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
@@ -1005,12 +1100,18 @@ export class CompaniesService {
       );
       return { followed: true };
     } catch (error) {
-      this.logger.error(`Error following company ${companyId} for user ${userId}:`, error);
+      this.logger.error(
+        `Error following company ${companyId} for user ${userId}:`,
+        error,
+      );
       throw error;
     }
   }
 
-  async unfollowCompany(companyId: number, userId: number): Promise<{ unfollowed: boolean }> {
+  async unfollowCompany(
+    companyId: number,
+    userId: number,
+  ): Promise<{ unfollowed: boolean }> {
     try {
       await this.dataSource.query(
         `DELETE FROM cp.company_followers WHERE company_id = $1 AND user_id = $2`,
@@ -1018,12 +1119,18 @@ export class CompaniesService {
       );
       return { unfollowed: true };
     } catch (error) {
-      this.logger.error(`Error unfollowing company ${companyId} for user ${userId}:`, error);
+      this.logger.error(
+        `Error unfollowing company ${companyId} for user ${userId}:`,
+        error,
+      );
       throw error;
     }
   }
 
-  async isFollowingCompany(companyId: number, userId: number): Promise<boolean> {
+  async isFollowingCompany(
+    companyId: number,
+    userId: number,
+  ): Promise<boolean> {
     try {
       const rows = await this.dataSource.query(
         `SELECT 1 FROM cp.company_followers WHERE company_id = $1 AND user_id = $2 LIMIT 1`,
@@ -1031,7 +1138,10 @@ export class CompaniesService {
       );
       return rows.length > 0;
     } catch (error) {
-      this.logger.error(`Error checking follow status for company ${companyId}, user ${userId}:`, error);
+      this.logger.error(
+        `Error checking follow status for company ${companyId}, user ${userId}:`,
+        error,
+      );
       return false;
     }
   }

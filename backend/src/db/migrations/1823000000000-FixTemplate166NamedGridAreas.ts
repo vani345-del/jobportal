@@ -142,29 +142,31 @@ const NEW_HTML = `<!DOCTYPE html>
 </html>`;
 
 export class FixTemplate166NamedGridAreas1823000000000 implements MigrationInterface {
-    public async up(queryRunner: QueryRunner): Promise<void> {
-        console.log('Template 166: applying named grid-template-areas for experience/education...');
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    console.log(
+      'Template 166: applying named grid-template-areas for experience/education...',
+    );
 
-        const result = await queryRunner.query(
-            `SELECT id FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
-        );
+    const result = await queryRunner.query(
+      `SELECT id FROM md.templates WHERE template_name = 'Modern US Tech' AND template_type_id = 1`,
+    );
 
-        if (!result || result.length === 0) {
-            console.log('Template "Modern US Tech" not found, skipping');
-            return;
-        }
-
-        const templateId = result[0].id;
-
-        await queryRunner.query(
-            `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
-            [NEW_HTML, templateId],
-        );
-
-        console.log(`Template 166 (id=${templateId}): named grid areas applied`);
+    if (!result || result.length === 0) {
+      console.log('Template "Modern US Tech" not found, skipping');
+      return;
     }
 
-    public async down(queryRunner: QueryRunner): Promise<void> {
-        console.log('No down migration');
-    }
+    const templateId = result[0].id;
+
+    await queryRunner.query(
+      `UPDATE md.templates SET html_code = $1, updated_on = NOW() WHERE id = $2`,
+      [NEW_HTML, templateId],
+    );
+
+    console.log(`Template 166 (id=${templateId}): named grid areas applied`);
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    console.log('No down migration');
+  }
 }

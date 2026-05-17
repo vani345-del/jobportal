@@ -26,21 +26,26 @@ import { AgentAssignment } from '../self-marketing/entities/agent-assignment.ent
 import { EmailModule } from '../email/email.module';
 
 @Module({
-    imports: [
-        TypeOrmModule.forFeature([CoverLetter, CoverLetterTemplate, Resume, AgentAssignment]),
-        ConfigModule,
-        UsersModule,
-        SubscriptionsModule,
-        EmailModule,
-    ],
-    controllers: [TemplatesController, ResumesController, CoverLettersController],
-    providers: [
-        CoverLettersService,
-        AiOrchestratorService,
-        ResumeParserService,
-        TemplateRendererService,
-        DownloadService,
-    ],
-    exports: [CoverLettersService, ResumeParserService],
+  imports: [
+    TypeOrmModule.forFeature([
+      CoverLetter,
+      CoverLetterTemplate,
+      Resume,
+      AgentAssignment,
+    ]),
+    ConfigModule,
+    UsersModule,
+    SubscriptionsModule,
+    EmailModule,
+  ],
+  controllers: [TemplatesController, ResumesController, CoverLettersController],
+  providers: [
+    CoverLettersService,
+    AiOrchestratorService,
+    ResumeParserService,
+    TemplateRendererService,
+    DownloadService,
+  ],
+  exports: [CoverLettersService, ResumeParserService],
 })
-export class CoverLettersModule { }
+export class CoverLettersModule {}

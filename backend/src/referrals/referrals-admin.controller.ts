@@ -40,22 +40,32 @@ export class ReferralsAdminController {
     @Req() req: any,
   ) {
     const actingAdmin = await this.usersService.findRoleByClerkId(req.user.sub);
-    const handledBy = [actingAdmin?.first_name, actingAdmin?.last_name]
-      .filter(Boolean)
-      .join(' ')
-      .trim() || actingAdmin?.email || 'Admin';
+    const handledBy =
+      [actingAdmin?.first_name, actingAdmin?.last_name]
+        .filter(Boolean)
+        .join(' ')
+        .trim() ||
+      actingAdmin?.email ||
+      'Admin';
 
-    return this.referralsService.updateReferralRequestByAdmin(id, dto, handledBy);
+    return this.referralsService.updateReferralRequestByAdmin(
+      id,
+      dto,
+      handledBy,
+    );
   }
 
   @Patch(':id/eligible')
   @Roles('admin', 'super admin')
   async markEligible(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
     const actingAdmin = await this.usersService.findRoleByClerkId(req.user.sub);
-    const handledBy = [actingAdmin?.first_name, actingAdmin?.last_name]
-      .filter(Boolean)
-      .join(' ')
-      .trim() || actingAdmin?.email || 'Admin';
+    const handledBy =
+      [actingAdmin?.first_name, actingAdmin?.last_name]
+        .filter(Boolean)
+        .join(' ')
+        .trim() ||
+      actingAdmin?.email ||
+      'Admin';
 
     return this.referralsService.updateReferralRequestByAdmin(
       id,
@@ -68,14 +78,21 @@ export class ReferralsAdminController {
   @Roles('admin', 'super admin')
   async markShortlisted(
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: Pick<UpdateReferralRequestDto, 'placed_company' | 'refered_by' | 'placed_salary'>,
+    @Body()
+    dto: Pick<
+      UpdateReferralRequestDto,
+      'placed_company' | 'refered_by' | 'placed_salary'
+    >,
     @Req() req: any,
   ) {
     const actingAdmin = await this.usersService.findRoleByClerkId(req.user.sub);
-    const handledBy = [actingAdmin?.first_name, actingAdmin?.last_name]
-      .filter(Boolean)
-      .join(' ')
-      .trim() || actingAdmin?.email || 'Admin';
+    const handledBy =
+      [actingAdmin?.first_name, actingAdmin?.last_name]
+        .filter(Boolean)
+        .join(' ')
+        .trim() ||
+      actingAdmin?.email ||
+      'Admin';
 
     return this.referralsService.updateReferralRequestByAdmin(
       id,
@@ -93,14 +110,21 @@ export class ReferralsAdminController {
   @Roles('admin', 'super admin')
   async markPlaced(
     @Param('id', ParseIntPipe) id: number,
-    @Body() dto: Pick<UpdateReferralRequestDto, 'commission_percentage' | 'commission_amount'>,
+    @Body()
+    dto: Pick<
+      UpdateReferralRequestDto,
+      'commission_percentage' | 'commission_amount'
+    >,
     @Req() req: any,
   ) {
     const actingAdmin = await this.usersService.findRoleByClerkId(req.user.sub);
-    const handledBy = [actingAdmin?.first_name, actingAdmin?.last_name]
-      .filter(Boolean)
-      .join(' ')
-      .trim() || actingAdmin?.email || 'Admin';
+    const handledBy =
+      [actingAdmin?.first_name, actingAdmin?.last_name]
+        .filter(Boolean)
+        .join(' ')
+        .trim() ||
+      actingAdmin?.email ||
+      'Admin';
 
     return this.referralsService.updateReferralRequestByAdmin(
       id,
@@ -122,10 +146,13 @@ export class ReferralsAdminController {
     @Req() req: any,
   ) {
     const actingAdmin = await this.usersService.findRoleByClerkId(req.user.sub);
-    const handledBy = [actingAdmin?.first_name, actingAdmin?.last_name]
-      .filter(Boolean)
-      .join(' ')
-      .trim() || actingAdmin?.email || 'Admin';
+    const handledBy =
+      [actingAdmin?.first_name, actingAdmin?.last_name]
+        .filter(Boolean)
+        .join(' ')
+        .trim() ||
+      actingAdmin?.email ||
+      'Admin';
 
     return this.referralsService.updateReferralRequestByAdmin(
       id,
@@ -139,15 +166,15 @@ export class ReferralsAdminController {
 
   @Patch(':id/retry-referral')
   @Roles('admin', 'super admin')
-  async retryReferral(
-    @Param('id', ParseIntPipe) id: number,
-    @Req() req: any,
-  ) {
+  async retryReferral(@Param('id', ParseIntPipe) id: number, @Req() req: any) {
     const actingAdmin = await this.usersService.findRoleByClerkId(req.user.sub);
-    const handledBy = [actingAdmin?.first_name, actingAdmin?.last_name]
-      .filter(Boolean)
-      .join(' ')
-      .trim() || actingAdmin?.email || 'Admin';
+    const handledBy =
+      [actingAdmin?.first_name, actingAdmin?.last_name]
+        .filter(Boolean)
+        .join(' ')
+        .trim() ||
+      actingAdmin?.email ||
+      'Admin';
 
     return this.referralsService.retryReferralRequest(id, handledBy);
   }

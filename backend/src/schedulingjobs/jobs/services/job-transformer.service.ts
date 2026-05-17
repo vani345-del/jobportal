@@ -133,7 +133,10 @@ export class JobTransformerService {
   /**
    * Extract job sub-domain from title and skills
    */
-  private extractJobSubDomain(title: string, skills: string[]): string | undefined {
+  private extractJobSubDomain(
+    title: string,
+    skills: string[],
+  ): string | undefined {
     const lowerTitle = title.toLowerCase();
     const skillsStr = (skills || []).join(' ').toLowerCase();
 

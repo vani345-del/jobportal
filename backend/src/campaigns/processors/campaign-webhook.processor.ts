@@ -95,9 +95,7 @@ export class CampaignWebhookProcessor {
       try {
         // Validate event structure
         if (!this.isValidEvent(event)) {
-          this.logger.debug(
-            `Skipping invalid event: ${JSON.stringify(event)}`,
-          );
+          this.logger.debug(`Skipping invalid event: ${JSON.stringify(event)}`);
           result.skipped++;
           continue;
         }

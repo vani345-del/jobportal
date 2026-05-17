@@ -1,8 +1,4 @@
-import {
-  CampaignStatus,
-  CampaignType,
-  TargetAudience,
-} from '../entities';
+import { CampaignStatus, CampaignType, TargetAudience } from '../entities';
 
 /**
  * Base campaign response DTO

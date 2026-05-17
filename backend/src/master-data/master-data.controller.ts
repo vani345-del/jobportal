@@ -67,7 +67,7 @@ interface AuthenticatedRequest extends Request {
 export class MasterDataController {
   private readonly logger = new Logger(MasterDataController.name);
 
-  constructor(private readonly masterDataService: MasterDataService) { }
+  constructor(private readonly masterDataService: MasterDataService) {}
 
   // ============================================================================
   // CRUD Endpoints
@@ -297,11 +297,7 @@ export class MasterDataController {
 
       const adminUserId = parseInt(request.user.userId, 10);
 
-      await this.masterDataService.delete(
-        table as TableName,
-        id,
-        adminUserId,
-      );
+      await this.masterDataService.delete(table as TableName, id, adminUserId);
 
       return {
         success: true,
@@ -338,9 +334,8 @@ export class MasterDataController {
         });
       }
 
-      const options = await this.masterDataService.getParentOptions(
-        parentTable as 'degrees' | 'industries',
-      );
+      const options =
+        await this.masterDataService.getParentOptions(parentTable);
 
       return {
         success: true,
@@ -381,7 +376,10 @@ export class MasterDataController {
    * @requirements 14.1-14.12
    */
   private handleError(error: any): never {
-    this.logger.error(`Error in MasterDataController: ${error.message}`, error.stack);
+    this.logger.error(
+      `Error in MasterDataController: ${error.message}`,
+      error.stack,
+    );
 
     // Handle known error types
     if (error instanceof BadRequestException) {
@@ -409,7 +407,8 @@ export class MasterDataController {
         case '23503': // foreign_key_violation
           throw new ConflictException({
             code: 'FK_CONSTRAINT',
-            message: 'Cannot delete — this record is referenced by existing data',
+            message:
+              'Cannot delete — this record is referenced by existing data',
           });
 
         case '23502': // not_null_violation

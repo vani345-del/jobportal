@@ -1,4 +1,10 @@
-import { IsDate, IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
+import {
+  IsDate,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { ConsultationStatus } from '../entities/user-consultation.entity';
 
@@ -19,4 +25,3 @@ export class UpdateConsultationStatusDto {
   @IsNumber()
   duration_min?: number;
 }
-

@@ -4,7 +4,8 @@ import { AppModule } from './app.module';
 import * as express from 'express';
 import cookieParser from 'cookie-parser';
 
-const TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$/;
+const TIMESTAMP_PATTERN =
+  /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$/;
 const HAS_ZONE_PATTERN = /(Z|[+-]\d{2}:?\d{2})$/i;
 
 function normalizeTimestampString(input: string): string {
@@ -19,7 +20,10 @@ function normalizeTimestampString(input: string): string {
   }
 
   const millisecondPrecision = isoLike.replace(/(\.\d{3})\d+/, '$1');
-  const normalizedOffset = millisecondPrecision.replace(/([+-]\d{2})(\d{2})$/, '$1:$2');
+  const normalizedOffset = millisecondPrecision.replace(
+    /([+-]\d{2})(\d{2})$/,
+    '$1:$2',
+  );
 
   if (HAS_ZONE_PATTERN.test(normalizedOffset)) {
     return normalizedOffset;
@@ -42,10 +46,9 @@ function normalizeTimestampPayload(payload: unknown): unknown {
   }
 
   if (payload && typeof payload === 'object') {
-    const entries = Object.entries(payload as Record<string, unknown>).map(([key, value]) => [
-      key,
-      normalizeTimestampPayload(value),
-    ]);
+    const entries = Object.entries(payload as Record<string, unknown>).map(
+      ([key, value]) => [key, normalizeTimestampPayload(value)],
+    );
     return Object.fromEntries(entries);
   }
 
@@ -56,7 +59,7 @@ async function bootstrap() {
   // PRODUCTION FIX: Force UTC timezone for all operations
   // This prevents timezone-related bugs in timestamp handling
   process.env.TZ = 'UTC';
-  
+
   // Disable built-in body parser so we can set our own 10mb limit
   const app = await NestFactory.create(AppModule, { bodyParser: false });
 
@@ -78,7 +81,8 @@ async function bootstrap() {
   // Normalize timestamp-like response values so clients always receive explicit UTC offsets.
   app.use((_req, res, next) => {
     const originalJson = res.json.bind(res);
-    res.json = ((body: unknown) => originalJson(normalizeTimestampPayload(body))) as typeof res.json;
+    res.json = ((body: unknown) =>
+      originalJson(normalizeTimestampPayload(body))) as typeof res.json;
     next();
   });
 
@@ -94,11 +98,9 @@ async function bootstrap() {
   // Explicit CORS configuration
   const frontendUrl = process.env.FRONTEND_URL;
   const allowedOrigins = new Set(
-    [
-      frontendUrl,
-      'http://localhost:5173',
-      'http://localhost:3001',
-    ].filter(Boolean) as string[],
+    [frontendUrl, 'http://localhost:5173', 'http://localhost:3001'].filter(
+      Boolean,
+    ) as string[],
   );
 
   app.enableCors({

@@ -1,6 +1,6 @@
 /**
  * Reminder Queue Processor
- * 
+ *
  * BullMQ processor that handles all reminder job types:
  * - Consultation reminders (24h, 4h, 1h, 30m, 15m before)
  * - Consultation started notifications
@@ -16,7 +16,10 @@ import { Repository, Between } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
 // Entities
-import { UserConsultation, ConsultationStatus } from '../../consultation/entities/user-consultation.entity';
+import {
+  UserConsultation,
+  ConsultationStatus,
+} from '../../consultation/entities/user-consultation.entity';
 import { User } from '../../users/entities/user.entity';
 import { UserSubscription } from '../../users/entities/user-subscription.entity';
 
@@ -72,9 +75,12 @@ export class ReminderQueueProcessor {
    * Process consultation reminder jobs
    */
   @Process(ReminderJobType.CONSULTATION_REMINDER)
-  async handleConsultationReminder(job: Job<ConsultationReminderPayload>): Promise<void> {
-    const { consultationId, reminderType, recipientType, recipientUserId } = job.data;
-    
+  async handleConsultationReminder(
+    job: Job<ConsultationReminderPayload>,
+  ): Promise<void> {
+    const { consultationId, reminderType, recipientType, recipientUserId } =
+      job.data;
+
     this.logger.debug(
       `Processing ${reminderType} reminder for ${recipientType} (consultation ${consultationId})`,
     );
@@ -82,9 +88,11 @@ export class ReminderQueueProcessor {
     try {
       // Get consultation details with validation
       const details = await this.getConsultationDetails(consultationId);
-      
+
       if (!details) {
-        this.logger.warn(`Consultation ${consultationId} not found, skipping reminder`);
+        this.logger.warn(
+          `Consultation ${consultationId} not found, skipping reminder`,
+        );
         this.emitSkipped(job.id, consultationId, 'consultation_not_found');
         return;
       }
@@ -96,15 +104,24 @@ export class ReminderQueueProcessor {
 
       // Validate scheduled time hasn't passed
       if (new Date(details.scheduledAt) <= new Date()) {
-        this.logger.debug(`Consultation ${consultationId} scheduled time has passed, skipping`);
+        this.logger.debug(
+          `Consultation ${consultationId} scheduled time has passed, skipping`,
+        );
         this.emitSkipped(job.id, consultationId, 'scheduled_time_passed');
         return;
       }
 
       // Get recipient time zone and format date/time
-      const recipientTimeZone = recipientType === 'student'
-        ? await this.timeZoneService.getStudentTimeZone(details.studentUserId, details.consultationTimeZone)
-        : await this.timeZoneService.getConsultantTimeZone(details.consultantProfileId, details.consultationTimeZone);
+      const recipientTimeZone =
+        recipientType === 'student'
+          ? await this.timeZoneService.getStudentTimeZone(
+              details.studentUserId,
+              details.consultationTimeZone,
+            )
+          : await this.timeZoneService.getConsultantTimeZone(
+              details.consultantProfileId,
+              details.consultationTimeZone,
+            );
 
       const formattedDateTime = this.timeZoneService.formatDateTime(
         details.scheduledAt,
@@ -112,13 +129,20 @@ export class ReminderQueueProcessor {
       );
 
       // Determine email tag and notification message
-      const emailTag = recipientType === 'student'
-        ? STUDENT_REMINDER_TAGS[reminderType]
-        : CONSULTANT_REMINDER_TAGS[reminderType];
+      const emailTag =
+        recipientType === 'student'
+          ? STUDENT_REMINDER_TAGS[reminderType]
+          : CONSULTANT_REMINDER_TAGS[reminderType];
 
       const intervalLabel = INTERVAL_LABELS[reminderType];
-      const recipientName = recipientType === 'student' ? details.studentName : details.consultantName;
-      const otherPartyName = recipientType === 'student' ? details.consultantName : details.studentName;
+      const recipientName =
+        recipientType === 'student'
+          ? details.studentName
+          : details.consultantName;
+      const otherPartyName =
+        recipientType === 'student'
+          ? details.consultantName
+          : details.studentName;
 
       // Build email variables
       const emailVariables = {
@@ -159,13 +183,17 @@ export class ReminderQueueProcessor {
       // Create in-app notification
       try {
         const notificationSubject = `Consultation in ${intervalLabel}`;
-        const notificationMessage = recipientType === 'student'
-          ? `Your consultation with ${details.consultantName} for "${details.serviceName}" is in ${intervalLabel}. Scheduled for ${formattedDateTime.date} at ${formattedDateTime.time} (${formattedDateTime.zone}).`
-          : `Your consultation with ${details.studentName} for "${details.serviceName}" is in ${intervalLabel}. Scheduled for ${formattedDateTime.date} at ${formattedDateTime.time} (${formattedDateTime.zone}).`;
+        const notificationMessage =
+          recipientType === 'student'
+            ? `Your consultation with ${details.consultantName} for "${details.serviceName}" is in ${intervalLabel}. Scheduled for ${formattedDateTime.date} at ${formattedDateTime.time} (${formattedDateTime.zone}).`
+            : `Your consultation with ${details.studentName} for "${details.serviceName}" is in ${intervalLabel}. Scheduled for ${formattedDateTime.date} at ${formattedDateTime.time} (${formattedDateTime.zone}).`;
 
         await this.notificationService.createForUser({
           userId: recipientUserId,
-          senderId: recipientType === 'student' ? details.consultantUserId : details.studentUserId,
+          senderId:
+            recipientType === 'student'
+              ? details.consultantUserId
+              : details.studentUserId,
           type: NotificationTypeId.CONSULTATION_REMINDER,
           subject: notificationSubject,
           message: notificationMessage,
@@ -184,7 +212,11 @@ export class ReminderQueueProcessor {
       this.logger.error(
         `Failed to process reminder for consultation ${consultationId}: ${error?.message || error}`,
       );
-      this.emitFailed(job.id, consultationId, error?.message || 'unknown_error');
+      this.emitFailed(
+        job.id,
+        consultationId,
+        error?.message || 'unknown_error',
+      );
       throw error; // Re-throw to trigger retry
     }
   }
@@ -193,38 +225,59 @@ export class ReminderQueueProcessor {
    * Process consultation started notifications
    */
   @Process(ReminderJobType.CONSULTATION_STARTED)
-  async handleConsultationStarted(job: Job<ConsultationStartedPayload & { recipientType: 'student' | 'consultant' }>): Promise<void> {
+  async handleConsultationStarted(
+    job: Job<
+      ConsultationStartedPayload & { recipientType: 'student' | 'consultant' }
+    >,
+  ): Promise<void> {
     const { consultationId, recipientType } = job.data;
-    
-    this.logger.debug(`Processing consultation started notification for ${recipientType} (consultation ${consultationId})`);
+
+    this.logger.debug(
+      `Processing consultation started notification for ${recipientType} (consultation ${consultationId})`,
+    );
 
     try {
       const details = await this.getConsultationDetails(consultationId);
-      
+
       if (!details) {
-        this.logger.warn(`Consultation ${consultationId} not found, skipping started notification`);
+        this.logger.warn(
+          `Consultation ${consultationId} not found, skipping started notification`,
+        );
         return;
       }
 
       // Only send if consultation is still ACCEPTED
       if (details.status !== ConsultationStatus.ACCEPTED) {
-        this.logger.debug(`Consultation ${consultationId} status is not ACCEPTED, skipping started notification`);
+        this.logger.debug(
+          `Consultation ${consultationId} status is not ACCEPTED, skipping started notification`,
+        );
         return;
       }
 
-      const recipientUserId = recipientType === 'student' ? details.studentUserId : details.consultantUserId;
-      const recipientTimeZone = recipientType === 'student'
-        ? await this.timeZoneService.getStudentTimeZone(details.studentUserId, details.consultationTimeZone)
-        : await this.timeZoneService.getConsultantTimeZone(details.consultantProfileId, details.consultationTimeZone);
+      const recipientUserId =
+        recipientType === 'student'
+          ? details.studentUserId
+          : details.consultantUserId;
+      const recipientTimeZone =
+        recipientType === 'student'
+          ? await this.timeZoneService.getStudentTimeZone(
+              details.studentUserId,
+              details.consultationTimeZone,
+            )
+          : await this.timeZoneService.getConsultantTimeZone(
+              details.consultantProfileId,
+              details.consultationTimeZone,
+            );
 
       const formattedDateTime = this.timeZoneService.formatDateTime(
         details.scheduledAt,
         recipientTimeZone,
       );
 
-      const emailTag = recipientType === 'student'
-        ? CONSULTATION_STARTED_TAGS.STUDENT
-        : CONSULTATION_STARTED_TAGS.CONSULTANT;
+      const emailTag =
+        recipientType === 'student'
+          ? CONSULTATION_STARTED_TAGS.STUDENT
+          : CONSULTATION_STARTED_TAGS.CONSULTANT;
 
       const emailVariables = {
         consultation_id: consultationId,
@@ -257,13 +310,17 @@ export class ReminderQueueProcessor {
       // Create in-app notification
       try {
         const notificationSubject = 'Consultation Started';
-        const notificationMessage = recipientType === 'student'
-          ? `Your consultation with ${details.consultantName} for "${details.serviceName}" is starting now. Click to join the meeting.`
-          : `Your consultation with ${details.studentName} for "${details.serviceName}" is starting now. Click to join the meeting.`;
+        const notificationMessage =
+          recipientType === 'student'
+            ? `Your consultation with ${details.consultantName} for "${details.serviceName}" is starting now. Click to join the meeting.`
+            : `Your consultation with ${details.studentName} for "${details.serviceName}" is starting now. Click to join the meeting.`;
 
         await this.notificationService.createForUser({
           userId: recipientUserId,
-          senderId: recipientType === 'student' ? details.consultantUserId : details.studentUserId,
+          senderId:
+            recipientType === 'student'
+              ? details.consultantUserId
+              : details.studentUserId,
           type: NotificationTypeId.CONSULTATION_STARTED,
           subject: notificationSubject,
           message: notificationMessage,
@@ -274,7 +331,9 @@ export class ReminderQueueProcessor {
         );
       }
 
-      this.logger.log(`Sent consultation started notification to ${recipientType} for consultation ${consultationId}`);
+      this.logger.log(
+        `Sent consultation started notification to ${recipientType} for consultation ${consultationId}`,
+      );
     } catch (error) {
       this.logger.error(
         `Failed to process started notification for consultation ${consultationId}: ${error?.message || error}`,
@@ -288,16 +347,25 @@ export class ReminderQueueProcessor {
    */
   @Process(ReminderJobType.DAILY_SUMMARY)
   async handleDailySummary(job: Job<DailySummaryPayload>): Promise<void> {
-    const { consultantProfileId, consultantUserId, consultantTimeZone, targetDate } = job.data;
-    
-    this.logger.debug(`Processing daily summary for consultant ${consultantProfileId} (${targetDate})`);
+    const {
+      consultantProfileId,
+      consultantUserId,
+      consultantTimeZone,
+      targetDate,
+    } = job.data;
+
+    this.logger.debug(
+      `Processing daily summary for consultant ${consultantProfileId} (${targetDate})`,
+    );
 
     try {
       // Get today's bounds in consultant's time zone
-      const { startOfDay, endOfDay } = this.timeZoneService.getTodayBoundsInTimeZone(consultantTimeZone);
+      const { startOfDay, endOfDay } =
+        this.timeZoneService.getTodayBoundsInTimeZone(consultantTimeZone);
 
       // Query consultations for today
-      const consultations = await this.consultationRepo.query(`
+      const consultations = await this.consultationRepo.query(
+        `
         SELECT 
           uc.id as consultation_id,
           u.first_name || ' ' || COALESCE(u.last_name, '') as student_name,
@@ -313,28 +381,39 @@ export class ReminderQueueProcessor {
           AND uc.scheduled_at >= $3
           AND uc.scheduled_at <= $4
         ORDER BY uc.scheduled_at ASC
-      `, [consultantProfileId, ConsultationStatus.ACCEPTED, startOfDay.toISOString(), endOfDay.toISOString()]);
+      `,
+        [
+          consultantProfileId,
+          ConsultationStatus.ACCEPTED,
+          startOfDay.toISOString(),
+          endOfDay.toISOString(),
+        ],
+      );
 
       if (!consultations || consultations.length === 0) {
-        this.logger.debug(`No consultations for consultant ${consultantProfileId} on ${targetDate}, skipping summary`);
+        this.logger.debug(
+          `No consultations for consultant ${consultantProfileId} on ${targetDate}, skipping summary`,
+        );
         return;
       }
 
       // Format consultations for email
-      const consultationsList: DailySummaryConsultation[] = consultations.map((c: any) => {
-        const formatted = this.timeZoneService.formatDateTime(
-          new Date(c.scheduled_at),
-          consultantTimeZone,
-        );
-        return {
-          consultationId: c.consultation_id,
-          studentName: c.student_name?.trim() || 'Student',
-          serviceName: c.service_name,
-          scheduledTime: formatted.time,
-          durationMin: c.duration_min,
-          meetingLink: c.meeting_link || '',
-        };
-      });
+      const consultationsList: DailySummaryConsultation[] = consultations.map(
+        (c: any) => {
+          const formatted = this.timeZoneService.formatDateTime(
+            new Date(c.scheduled_at),
+            consultantTimeZone,
+          );
+          return {
+            consultationId: c.consultation_id,
+            studentName: c.student_name?.trim() || 'Student',
+            serviceName: c.service_name,
+            scheduledTime: formatted.time,
+            durationMin: c.duration_min,
+            meetingLink: c.meeting_link || '',
+          };
+        },
+      );
 
       // Get consultant details
       const consultant = await this.userRepo.findOne({
@@ -343,7 +422,10 @@ export class ReminderQueueProcessor {
       });
 
       const consultantName = consultant
-        ? [consultant.first_name, consultant.last_name].filter(Boolean).join(' ').trim()
+        ? [consultant.first_name, consultant.last_name]
+            .filter(Boolean)
+            .join(' ')
+            .trim()
         : 'Consultant';
 
       const emailVariables = {
@@ -377,7 +459,7 @@ export class ReminderQueueProcessor {
           senderId: consultantUserId, // Self-notification
           type: NotificationTypeId.DAILY_SUMMARY,
           subject: `You have ${consultationsList.length} consultation${consultationsList.length > 1 ? 's' : ''} today`,
-          message: `Your consultations for today (${targetDate}): ${consultationsList.map(c => `${c.scheduledTime} - ${c.studentName}`).join(', ')}`,
+          message: `Your consultations for today (${targetDate}): ${consultationsList.map((c) => `${c.scheduledTime} - ${c.studentName}`).join(', ')}`,
         });
       } catch (notifError) {
         this.logger.error(
@@ -385,7 +467,9 @@ export class ReminderQueueProcessor {
         );
       }
 
-      this.logger.log(`Sent daily summary to consultant ${consultantProfileId} with ${consultationsList.length} consultations`);
+      this.logger.log(
+        `Sent daily summary to consultant ${consultantProfileId} with ${consultationsList.length} consultations`,
+      );
     } catch (error) {
       this.logger.error(
         `Failed to process daily summary for consultant ${consultantProfileId}: ${error?.message || error}`,
@@ -400,12 +484,15 @@ export class ReminderQueueProcessor {
   @Process(ReminderJobType.PLAN_EXPIRY)
   async handlePlanExpiry(job: Job<PlanExpiryPayload>): Promise<void> {
     const { subscriptionId, userId, daysRemaining, expiryDate } = job.data;
-    
-    this.logger.debug(`Processing plan expiry reminder for subscription ${subscriptionId} (${daysRemaining} days)`);
+
+    this.logger.debug(
+      `Processing plan expiry reminder for subscription ${subscriptionId} (${daysRemaining} days)`,
+    );
 
     try {
       // Verify subscription is still active
-      const subscription = await this.subscriptionRepo.query(`
+      const subscription = await this.subscriptionRepo.query(
+        `
         SELECT 
           us.id,
           us.user_id,
@@ -416,18 +503,24 @@ export class ReminderQueueProcessor {
         JOIN md.subscriptions s ON s.id = us.subscription_id
         WHERE us.id = $1
         LIMIT 1
-      `, [subscriptionId]);
+      `,
+        [subscriptionId],
+      );
 
       if (!subscription || subscription.length === 0) {
-        this.logger.warn(`Subscription ${subscriptionId} not found, skipping expiry reminder`);
+        this.logger.warn(
+          `Subscription ${subscriptionId} not found, skipping expiry reminder`,
+        );
         return;
       }
 
       const sub = subscription[0];
-      
+
       // Only send if subscription is still active
       if (sub.status?.toLowerCase() !== 'active') {
-        this.logger.debug(`Subscription ${subscriptionId} is not active (${sub.status}), skipping expiry reminder`);
+        this.logger.debug(
+          `Subscription ${subscriptionId} is not active (${sub.status}), skipping expiry reminder`,
+        );
         return;
       }
 
@@ -443,13 +536,15 @@ export class ReminderQueueProcessor {
       }
 
       const user = userRows[0];
-      const userTimeZone = 'UTC';  // Users table has no time_zone column
+      const userTimeZone = 'UTC'; // Users table has no time_zone column
       const formattedExpiry = this.timeZoneService.formatDateTime(
         new Date(expiryDate),
         userTimeZone,
       );
 
-      const userName = [user.first_name, user.last_name].filter(Boolean).join(' ').trim() || 'User';
+      const userName =
+        [user.first_name, user.last_name].filter(Boolean).join(' ').trim() ||
+        'User';
 
       // Determine email tag based on days remaining
       let emailTag: string;
@@ -506,7 +601,9 @@ export class ReminderQueueProcessor {
         );
       }
 
-      this.logger.log(`Sent plan expiry reminder for subscription ${subscriptionId} (${daysRemaining} days)`);
+      this.logger.log(
+        `Sent plan expiry reminder for subscription ${subscriptionId} (${daysRemaining} days)`,
+      );
     } catch (error) {
       this.logger.error(
         `Failed to process plan expiry reminder for subscription ${subscriptionId}: ${error?.message || error}`,
@@ -518,9 +615,12 @@ export class ReminderQueueProcessor {
   /**
    * Get consultation details for reminder processing
    */
-  private async getConsultationDetails(consultationId: number): Promise<ConsultationReminderDetails | null> {
+  private async getConsultationDetails(
+    consultationId: number,
+  ): Promise<ConsultationReminderDetails | null> {
     try {
-      const rows = await this.consultationRepo.query(`
+      const rows = await this.consultationRepo.query(
+        `
         SELECT 
           uc.id as consultation_id,
           uc.user_id as student_user_id,
@@ -550,7 +650,9 @@ export class ReminderQueueProcessor {
         LEFT JOIN cp.consultant_availability ca ON ca.consultant_id = cp.id
         WHERE uc.id = $1
         LIMIT 1
-      `, [consultationId]);
+      `,
+        [consultationId],
+      );
 
       if (!rows || rows.length === 0) {
         return null;
@@ -591,7 +693,10 @@ export class ReminderQueueProcessor {
   /**
    * Validate consultation is eligible for reminder
    */
-  private isValidForReminder(details: ConsultationReminderDetails, consultationId: number): boolean {
+  private isValidForReminder(
+    details: ConsultationReminderDetails,
+    consultationId: number,
+  ): boolean {
     if (details.status !== ConsultationStatus.ACCEPTED) {
       this.logger.debug(
         `Consultation ${consultationId} status is ${details.status}, not ACCEPTED, skipping reminder`,

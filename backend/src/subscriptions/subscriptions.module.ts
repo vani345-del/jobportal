@@ -40,7 +40,7 @@ import { ConsultationModule } from '../consultation/consultation.module';
       JobMatchResult,
       Job,
       Referral,
-      Transaction
+      Transaction,
     ]),
     UsersModule,
     ReferralsModule,
@@ -49,14 +49,14 @@ import { ConsultationModule } from '../consultation/consultation.module';
   ],
   controllers: [SubscriptionsController],
   providers: [
-    SubscriptionsService, 
+    SubscriptionsService,
     TrialExpirationService,
     CreditTrackingService,
-    PaypalService, 
-    StripeService, 
-    RazorpayService, 
-    PaymentGatewayFactory
+    PaypalService,
+    StripeService,
+    RazorpayService,
+    PaymentGatewayFactory,
   ],
-  exports: [SubscriptionsService, CreditTrackingService, PaymentGatewayFactory]
+  exports: [SubscriptionsService, CreditTrackingService, PaymentGatewayFactory],
 })
-export class SubscriptionsModule { }
+export class SubscriptionsModule {}

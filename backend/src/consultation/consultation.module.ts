@@ -49,7 +49,11 @@ import { SubscriptionsModule } from '../subscriptions/subscriptions.module';
     forwardRef(() => SubscriptionsModule),
   ],
   controllers: [ConsultationController],
-  providers: [ConsultationService, ConsultationBenefitService, StripeConnectService],
+  providers: [
+    ConsultationService,
+    ConsultationBenefitService,
+    StripeConnectService,
+  ],
   exports: [ConsultationBenefitService],
 })
 export class ConsultationModule {}

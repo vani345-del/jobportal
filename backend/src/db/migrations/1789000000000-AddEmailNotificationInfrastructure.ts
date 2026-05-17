@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddEmailNotificationInfrastructure1789000000000
-  implements MigrationInterface
-{
+export class AddEmailNotificationInfrastructure1789000000000 implements MigrationInterface {
   name = 'AddEmailNotificationInfrastructure1789000000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
@@ -59,7 +57,9 @@ export class AddEmailNotificationInfrastructure1789000000000
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`DROP INDEX IF EXISTS md.idx_templates_type_role`);
-    await queryRunner.query(`DROP INDEX IF EXISTS md.idx_templates_custom_tag_lower`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS md.idx_templates_custom_tag_lower`,
+    );
 
     await queryRunner.query(`
       ALTER TABLE md.templates

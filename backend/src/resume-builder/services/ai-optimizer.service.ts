@@ -1,11 +1,11 @@
 import {
-    Injectable,
-    Logger,
-    NotFoundException,
-    ForbiddenException,
-    InternalServerErrorException,
-    GatewayTimeoutException,
-    BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ForbiddenException,
+  InternalServerErrorException,
+  GatewayTimeoutException,
+  BadRequestException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -22,870 +22,1109 @@ import { buildDefaultResumeFileName } from '../utils/resume-naming';
 
 /**
  * AIOptimizerService
- * 
+ *
  * Orchestrates the AI resume optimization process by:
  * 1. Fetching source resume content
  * 2. Fetching template HTML
  * 3. Calling AI service for optimization
  * 4. Creating new resume with optimized content
- * 
+ *
  * Validates: Requirements 6.1
  */
 @Injectable()
 export class AIOptimizerService {
-    private readonly logger = new Logger(AIOptimizerService.name);
-    private readonly openai: OpenAI;
-    private readonly model: string;
-    private readonly templateCache: Map<number, { html: string, cachedAt: number }> = new Map();
-    private readonly CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour cache TTL
+  private readonly logger = new Logger(AIOptimizerService.name);
+  private readonly openai: OpenAI;
+  private readonly model: string;
+  private readonly templateCache: Map<
+    number,
+    { html: string; cachedAt: number }
+  > = new Map();
+  private readonly CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour cache TTL
 
-    constructor(
-        private readonly resumeBuilderService: ResumeBuilderService,
-        private readonly templateRendererService: TemplateRendererService,
-        private readonly configService: ConfigService,
-        private readonly resumeParserService: ResumeParserService,
-        @InjectRepository(ResumeTemplate)
-        private readonly templateRepository: Repository<ResumeTemplate>,
-        @InjectRepository(Resume)
-        private readonly resumeRepository: Repository<Resume>,
-        @InjectRepository(JobMatchResult)
-        private readonly jobMatchResultRepository: Repository<JobMatchResult>,
+  constructor(
+    private readonly resumeBuilderService: ResumeBuilderService,
+    private readonly templateRendererService: TemplateRendererService,
+    private readonly configService: ConfigService,
+    private readonly resumeParserService: ResumeParserService,
+    @InjectRepository(ResumeTemplate)
+    private readonly templateRepository: Repository<ResumeTemplate>,
+    @InjectRepository(Resume)
+    private readonly resumeRepository: Repository<Resume>,
+    @InjectRepository(JobMatchResult)
+    private readonly jobMatchResultRepository: Repository<JobMatchResult>,
+  ) {
+    const apiKey = this.configService.get('OPENAI_API_KEY');
+    const baseURL = this.configService.get('OPENAI_BASE_URL');
+    this.model = this.configService.get('OPENAI_MODEL') || 'gpt-4';
+
+    this.openai = new OpenAI({
+      apiKey,
+      baseURL: baseURL || undefined,
+    });
+
+    this.logger.log(
+      `AI Optimizer Service configured with model: ${this.model}`,
+    );
+  }
+
+  /**
+   * Retry helper: retries up to 3 times with exponential back-off when the DB
+   * connection is dropped by a cloud proxy/NAT (e.g. Railway PgBouncer) while
+   * waiting for a long AI call to complete.  500 ms → 1.5 s → 3 s gives the
+   * pg connection pool enough time to discard the stale socket and open a fresh
+   * connection before each subsequent attempt.
+   */
+  private async retryOnConnDrop<T>(fn: () => Promise<T>): Promise<T> {
+    const MAX_RETRIES = 3;
+    const DELAYS = [500, 1500, 3000];
+
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        return await fn();
+      } catch (err) {
+        // Check both the top-level message and the underlying pg driverError so
+        // QueryFailedError wrappers are also handled correctly.
+        const msg = `${err?.message || ''} ${err?.driverError?.message || ''}`;
+        const isConnDrop =
+          msg.includes('Connection terminated') ||
+          msg.includes('connection terminated') ||
+          msg.includes('ECONNRESET') ||
+          msg.includes('terminating connection');
+
+        if (isConnDrop && attempt < MAX_RETRIES) {
+          const delay = DELAYS[attempt];
+          this.logger.warn(
+            `DB connection terminated, retrying in ${delay}ms... (attempt ${attempt + 1}/${MAX_RETRIES})`,
+          );
+          await new Promise((r) => setTimeout(r, delay));
+          continue;
+        }
+        throw err;
+      }
+    }
+    // TypeScript: unreachable, but satisfies the return type
+    throw new Error('retryOnConnDrop: exhausted retries');
+  }
+
+  async findExistingOptimizedResumeForJob(
+    userId: number,
+    jobId: number,
+  ): Promise<Resume | null> {
+    return this.resumeRepository.findOne({
+      where: {
+        user_id: userId,
+        job_id: jobId,
+        status: In(['saved', 'completed']),
+        is_version: false,
+        is_manual: false,
+      },
+      order: { updated_on: 'DESC' },
+    });
+  }
+
+  /**
+   * Optimize a resume for a specific job using AI
+   *
+   * @param userId - The authenticated user's ID
+   * @param dto - Optimization request containing resume_id, template_id, job_title, job_description
+   * @returns Promise<Resume> - The newly created optimized resume
+   *
+   * Validates: Requirements 6.1
+   */
+  async optimizeResume(
+    userId: number,
+    dto: OptimizeResumeDto,
+    actedByAgentId?: number | null,
+  ): Promise<{
+    resume: Resume;
+    reusedExisting: boolean;
+    templateSections: string[];
+  }> {
+    this.logger.log(`Starting resume optimization for user ${userId}`);
+    this.logger.log(
+      `Resume ID: ${dto.resume_id}, Template ID: ${dto.template_id}`,
+    );
+
+    // Step 1: Fetch source resume content
+    // Validates: Requirements 6.2, 3.4
+    const sourceResume = await this.fetchSourceResume(userId, dto.resume_id);
+    this.logger.log(
+      `Source resume ${sourceResume.id}: headline="${sourceResume.headline}", file_name="${sourceResume.file_name}", is_manual=${sourceResume.is_manual}`,
+    );
+
+    // Step 2: Fetch template HTML
+    // Validates: Requirements 6.3
+    const templateHtml = await this.fetchTemplateHtml(dto.template_id);
+    this.logger.log(
+      `Successfully fetched template HTML for template ${dto.template_id}`,
+    );
+
+    // Step 2.5: Detect which sections are supported by the template
+    const templateSections = this.detectTemplateSections(templateHtml);
+    this.logger.log(
+      `Template ${dto.template_id} supports sections: ${templateSections.join(', ')}`,
+    );
+
+    // Step 2.6: Detect which sections the USER actually has data for.
+    // This is the source of truth for what the AI is allowed to optimize.
+    // The template only controls visibility / ordering at render time; it must
+    // never drop user-owned data or authorize invented data.
+    const userSections = this.detectUserSections(
+      sourceResume,
+      sourceResume.parsed_text || '',
+    );
+    this.logger.log(`User-owned sections detected: ${userSections.join(', ')}`);
+
+    // Step 2.7: Optionally load pre-computed job match analysis when coming from the
+    // Job Match flow. This gives the AI optimizer precise intelligence about which
+    // skills and keywords are missing so it can add them where genuinely applicable.
+    let jobMatchAnalysis: AIOptimizationPayload['jobMatchAnalysis'] = null;
+    if (dto.job_match_result_id) {
+      try {
+        const jmResult = await this.jobMatchResultRepository.findOne({
+          where: { id: dto.job_match_result_id, userId },
+          select: ['id', 'aiAnalysis', 'matchScore'],
+        });
+        if (jmResult?.aiAnalysis) {
+          const a = jmResult.aiAnalysis as any;
+          jobMatchAnalysis = {
+            missingSkills: Array.isArray(a.missingSkills)
+              ? a.missingSkills
+              : Array.isArray(a.skillInventoryAnalysis?.missing)
+                ? a.skillInventoryAnalysis.missing
+                : [],
+            matchedSkills: Array.isArray(a.matchedSkills)
+              ? a.matchedSkills
+              : Array.isArray(a.skillInventoryAnalysis?.matched)
+                ? a.skillInventoryAnalysis.matched
+                : [],
+            keywordMatchScore: Number(a.keywordMatchScore) || 0,
+            skillMatchScore: Number(a.skillMatchScore) || 0,
+            optimizationAdvice: Array.isArray(a.optimizationAdvice)
+              ? a.optimizationAdvice
+              : [],
+          };
+          this.logger.log(
+            `[JobMatch] Loaded analysis for job_match_result ${dto.job_match_result_id}: ` +
+              `missingSkills=${jobMatchAnalysis.missingSkills.length}, ` +
+              `matchedSkills=${jobMatchAnalysis.matchedSkills.length}`,
+          );
+        }
+      } catch (err) {
+        this.logger.warn(
+          `[JobMatch] Failed to load job_match_result ${dto.job_match_result_id}: ${err.message}`,
+        );
+      }
+    }
+
+    // Step 3: Call AI service for optimization
+    // Validates: Requirements 6.4, 6.5, 6.6, 6.7, 6.8, 6.9
+    const sourceUser = sourceResume.user;
+
+    // Sanitize text fields to prevent JSON serialization issues
+    const sanitizeText = (text: string | null | undefined): string => {
+      if (!text) return '';
+      // Remove null bytes and other control characters that break JSON
+      return text
+        .replace(/\0/g, '')
+        .replace(/[\x00-\x08\x0B-\x0C\x0E-\x1F\x7F]/g, '');
+    };
+
+    let parsedText = sanitizeText(sourceResume.parsed_text);
+    const parsingFailed = Boolean(sourceResume.parsing_failed);
+
+    if (
+      sourceResume.is_manual &&
+      (!parsedText || parsingFailed) &&
+      sourceResume.pdf_path
     ) {
-        const apiKey = this.configService.get('OPENAI_API_KEY');
-        const baseURL = this.configService.get('OPENAI_BASE_URL');
-        this.model = this.configService.get('OPENAI_MODEL') || 'gpt-4';
+      this.logger.warn(
+        `Parsed text missing for resume ${sourceResume.id}. Attempting to re-parse from file URL.`,
+      );
+      const parsedData = await this.resumeParserService.parseResumeFromUrl(
+        sourceResume.pdf_path,
+        sourceResume.file_name || undefined,
+      );
 
-        this.openai = new OpenAI({
-            apiKey,
-            baseURL: baseURL || undefined,
-        });
-
-        this.logger.log(`AI Optimizer Service configured with model: ${this.model}`);
-    }
-
-    /**
-     * Retry helper: retries up to 3 times with exponential back-off when the DB
-     * connection is dropped by a cloud proxy/NAT (e.g. Railway PgBouncer) while
-     * waiting for a long AI call to complete.  500 ms → 1.5 s → 3 s gives the
-     * pg connection pool enough time to discard the stale socket and open a fresh
-     * connection before each subsequent attempt.
-     */
-    private async retryOnConnDrop<T>(fn: () => Promise<T>): Promise<T> {
-        const MAX_RETRIES = 3;
-        const DELAYS = [500, 1500, 3000];
-
-        for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-            try {
-                return await fn();
-            } catch (err) {
-                // Check both the top-level message and the underlying pg driverError so
-                // QueryFailedError wrappers are also handled correctly.
-                const msg = `${err?.message || ''} ${err?.driverError?.message || ''}`;
-                const isConnDrop =
-                    msg.includes('Connection terminated') ||
-                    msg.includes('connection terminated') ||
-                    msg.includes('ECONNRESET') ||
-                    msg.includes('terminating connection');
-
-                if (isConnDrop && attempt < MAX_RETRIES) {
-                    const delay = DELAYS[attempt];
-                    this.logger.warn(
-                        `DB connection terminated, retrying in ${delay}ms... (attempt ${attempt + 1}/${MAX_RETRIES})`,
-                    );
-                    await new Promise(r => setTimeout(r, delay));
-                    continue;
-                }
-                throw err;
-            }
-        }
-        // TypeScript: unreachable, but satisfies the return type
-        throw new Error('retryOnConnDrop: exhausted retries');
-    }
-
-    async findExistingOptimizedResumeForJob(userId: number, jobId: number): Promise<Resume | null> {
-        return this.resumeRepository.findOne({
-            where: {
-                user_id: userId,
-                job_id: jobId,
-                status: In(['saved', 'completed']),
-                is_version: false,
-                is_manual: false,
-            },
-            order: { updated_on: 'DESC' },
-        });
-    }
-
-    /**
-     * Optimize a resume for a specific job using AI
-     * 
-     * @param userId - The authenticated user's ID
-     * @param dto - Optimization request containing resume_id, template_id, job_title, job_description
-     * @returns Promise<Resume> - The newly created optimized resume
-     * 
-     * Validates: Requirements 6.1
-     */
-    async optimizeResume(
-        userId: number,
-        dto: OptimizeResumeDto,
-        actedByAgentId?: number | null,
-    ): Promise<{ resume: Resume; reusedExisting: boolean; templateSections: string[] }> {
-        this.logger.log(`Starting resume optimization for user ${userId}`);
-        this.logger.log(`Resume ID: ${dto.resume_id}, Template ID: ${dto.template_id}`);
-
-        // Step 1: Fetch source resume content
-        // Validates: Requirements 6.2, 3.4
-        const sourceResume = await this.fetchSourceResume(userId, dto.resume_id);
-        this.logger.log(`Source resume ${sourceResume.id}: headline="${sourceResume.headline}", file_name="${sourceResume.file_name}", is_manual=${sourceResume.is_manual}`);
-
-        // Step 2: Fetch template HTML
-        // Validates: Requirements 6.3
-        const templateHtml = await this.fetchTemplateHtml(dto.template_id);
-        this.logger.log(`Successfully fetched template HTML for template ${dto.template_id}`);
-
-        // Step 2.5: Detect which sections are supported by the template
-        const templateSections = this.detectTemplateSections(templateHtml);
-        this.logger.log(`Template ${dto.template_id} supports sections: ${templateSections.join(', ')}`);
-
-        // Step 2.6: Detect which sections the USER actually has data for.
-        // This is the source of truth for what the AI is allowed to optimize.
-        // The template only controls visibility / ordering at render time; it must
-        // never drop user-owned data or authorize invented data.
-        const userSections = this.detectUserSections(sourceResume, sourceResume.parsed_text || '');
-        this.logger.log(`User-owned sections detected: ${userSections.join(', ')}`);
-
-        // Step 2.7: Optionally load pre-computed job match analysis when coming from the
-        // Job Match flow. This gives the AI optimizer precise intelligence about which
-        // skills and keywords are missing so it can add them where genuinely applicable.
-        let jobMatchAnalysis: AIOptimizationPayload['jobMatchAnalysis'] = null;
-        if (dto.job_match_result_id) {
-            try {
-                const jmResult = await this.jobMatchResultRepository.findOne({
-                    where: { id: dto.job_match_result_id, userId },
-                    select: ['id', 'aiAnalysis', 'matchScore'],
-                });
-                if (jmResult?.aiAnalysis) {
-                    const a = jmResult.aiAnalysis as any;
-                    jobMatchAnalysis = {
-                        missingSkills: Array.isArray(a.missingSkills) ? a.missingSkills :
-                            Array.isArray(a.skillInventoryAnalysis?.missing) ? a.skillInventoryAnalysis.missing : [],
-                        matchedSkills: Array.isArray(a.matchedSkills) ? a.matchedSkills :
-                            Array.isArray(a.skillInventoryAnalysis?.matched) ? a.skillInventoryAnalysis.matched : [],
-                        keywordMatchScore: Number(a.keywordMatchScore) || 0,
-                        skillMatchScore: Number(a.skillMatchScore) || 0,
-                        optimizationAdvice: Array.isArray(a.optimizationAdvice) ? a.optimizationAdvice : [],
-                    };
-                    this.logger.log(
-                        `[JobMatch] Loaded analysis for job_match_result ${dto.job_match_result_id}: ` +
-                        `missingSkills=${jobMatchAnalysis.missingSkills.length}, ` +
-                        `matchedSkills=${jobMatchAnalysis.matchedSkills.length}`,
-                    );
-                }
-            } catch (err) {
-                this.logger.warn(`[JobMatch] Failed to load job_match_result ${dto.job_match_result_id}: ${err.message}`);
-            }
-        }
-
-        // Step 3: Call AI service for optimization
-        // Validates: Requirements 6.4, 6.5, 6.6, 6.7, 6.8, 6.9
-        const sourceUser = sourceResume.user;
-
-        // Sanitize text fields to prevent JSON serialization issues
-        const sanitizeText = (text: string | null | undefined): string => {
-            if (!text) return '';
-            // Remove null bytes and other control characters that break JSON
-            return text.replace(/\0/g, '').replace(/[\x00-\x08\x0B-\x0C\x0E-\x1F\x7F]/g, '');
-        };
-
-        let parsedText = sanitizeText(sourceResume.parsed_text);
-        const parsingFailed = Boolean(sourceResume.parsing_failed);
-
-        if (sourceResume.is_manual && (!parsedText || parsingFailed) && sourceResume.pdf_path) {
-            this.logger.warn(`Parsed text missing for resume ${sourceResume.id}. Attempting to re-parse from file URL.`);
-            const parsedData = await this.resumeParserService.parseResumeFromUrl(
-                sourceResume.pdf_path,
-                sourceResume.file_name || undefined,
-            );
-
-            if (!parsedData.parsingFailed && parsedData.parsedText) {
-                parsedText = sanitizeText(parsedData.parsedText);
-                await this.resumeRepository.update(
-                    { id: sourceResume.id },
-                    { parsed_text: parsedText, parsing_failed: false }
-                );
-                this.logger.log(`Updated resume ${sourceResume.id} parsed_text after re-parse (length: ${parsedText.length}).`);
-            } else {
-                this.logger.warn(`Re-parse failed for resume ${sourceResume.id}: ${parsedData.errorMessage || 'unknown error'}`);
-            }
-        }
-
-        this.logger.log(`Parsed text length for resume ${sourceResume.id}: ${parsedText.length} (parsing_failed=${parsingFailed})`);
-
-        // Decide whether the uploaded resume has enough content to optimize.
-        //
-        // We deliberately do NOT block on "missing experiences/educations" alone:
-        //  - A real candidate may legitimately have no formal work experience yet
-        //    (e.g. fresher with only projects + skills + education) or no degree
-        //    listed (bootcamp / self-taught), and the AI should still be able to
-        //    optimize what they do have.
-        //  - The previous guard punished those candidates with a generic
-        //    "re-upload a clearer PDF" error even when the file parsed perfectly.
-        //
-        // The only case we truly cannot proceed with is an uploaded file from
-        // which we extracted essentially no text AND for which we have zero
-        // structured fallback data \u2014 typically a scanned / image-only PDF that
-        // has no selectable text layer.
-        const hasParsedText = parsedText.trim().length >= 50;
-        const hasAnyStructuredData =
-            (sourceResume.experiences?.length || 0) > 0 ||
-            (sourceResume.educations?.length || 0) > 0 ||
-            (sourceResume.profile_skills?.length || 0) > 0 ||
-            (sourceResume.projects?.length || 0) > 0 ||
-            (sourceResume.certifications?.length || 0) > 0 ||
-            (sourceResume.publications?.length || 0) > 0;
-
-        if (sourceResume.is_manual && !hasParsedText && !hasAnyStructuredData) {
-            this.logger.warn(
-                `Resume ${sourceResume.id} has no usable content: parsed_text length=${parsedText.length}, parsing_failed=${parsingFailed}, no structured data found.`,
-            );
-            // Use a stable, machine-detectable code prefix so the frontend can
-            // recognise this specific error and offer the right call-to-action
-            // (re-upload), independent of any future copy edits.
-            throw new BadRequestException({
-                code: 'RESUME_TEXT_UNREADABLE',
-                message:
-                    "We couldn't read any text from your uploaded resume. " +
-                    'This usually happens with scanned or image-only PDFs that have no selectable text layer. ' +
-                    'Please upload a PDF or DOCX where the text can be selected and copied, or build a resume in the editor before optimizing.',
-            });
-        }
-
-        if (sourceResume.is_manual && !hasParsedText) {
-            this.logger.warn(
-                `Resume ${sourceResume.id} has minimal parsed_text (length=${parsedText.length}) but structured data is present. Proceeding with structured data only.`,
-            );
-        }
-
-        let optimizedContent = await this.callAIService({
-            resumeContent: {
-                personal_info: {
-                    first_name: sanitizeText(sourceResume.first_name || sourceUser?.first_name),
-                    last_name: sanitizeText(sourceResume.last_name || sourceUser?.last_name),
-                    email: sanitizeText(sourceResume.email || sourceUser?.email),
-                    phone: sanitizeText(sourceResume.mobile_no || sourceUser?.contact_number),
-                    location: sanitizeText(sourceResume.city || [sourceUser?.city, sourceUser?.state, sourceUser?.country].filter(Boolean).join(', ')),
-                    linkedin_url: sanitizeText(sourceResume.linkedin_url || sourceUser?.linkedin_url),
-                    website_url: sanitizeText(sourceResume.website_url || sourceUser?.website_url),
-                },
-                headline: sanitizeText(sourceResume.headline),
-                about: sanitizeText(sourceResume.about),
-                // When the resume was uploaded as a file, parsed_text contains the
-                // full extracted resume text. Pass it to the AI so it can
-                // reconstruct structured sections (experience, education, etc.).
-                parsed_text: parsedText,
-                experiences: (sourceResume.experiences || []).map(exp => ({
-                    ...exp,
-                    company_name: sanitizeText(exp.company_name),
-                    description: sanitizeText(exp.description),
-                })),
-                educations: (sourceResume.educations || []).map(edu => ({
-                    ...edu,
-                    school_name: sanitizeText(edu.school_name),
-                    degree: sanitizeText(edu.degree),
-                    description: sanitizeText(edu.description),
-                })),
-                skills: (sourceResume.profile_skills?.map(s => sanitizeText(s.skill?.name || '')) || []).filter(Boolean),
-                projects: (sourceResume.projects || []).map(proj => ({
-                    ...proj,
-                    title: sanitizeText(proj.title),
-                    description: sanitizeText(proj.description),
-                    project_url: sanitizeText(proj.project_url),
-                })),
-                certifications: (sourceResume.certifications || []).map(cert => ({
-                    ...cert,
-                    name: sanitizeText(cert.name),
-                    issuer: sanitizeText(cert.issuer),
-                    credential_id: sanitizeText(cert.credential_id),
-                    credential_url: sanitizeText(cert.credential_url),
-                })),
-                publications: (sourceResume.publications || []).map(pub => ({
-                    ...pub,
-                    title: sanitizeText(pub.title),
-                    journal: sanitizeText(pub.journal),
-                    url: sanitizeText(pub.url),
-                    abstract: sanitizeText(pub.abstract),
-                })),
-            },
-            jobTitle: sanitizeText(dto.job_title),
-            jobDescription: sanitizeText(dto.job_description),
-            templateHtml: sanitizeText(templateHtml),
-            templateSections: templateSections, // Informational only (ordering metadata for the prompt)
-            userSections: userSections,         // Source of truth for what the AI may output
-            jobMatchAnalysis,
-        });
-
-        const needsExperience = userSections.includes('experiences');
-        const needsEducation = userSections.includes('educations');
-        const hasExperience = (optimizedContent.experiences || []).length > 0;
-        const hasEducation = (optimizedContent.educations || []).length > 0;
-
-        if (hasParsedText && ((needsExperience && !hasExperience) || (needsEducation && !hasEducation))) {
-            this.logger.warn('AI optimizer returned empty experiences/educations with parsed_text present. Retrying with forced extraction.');
-            optimizedContent = await this.callAIService({
-                resumeContent: {
-                    personal_info: {
-                        first_name: sanitizeText(sourceResume.first_name || sourceUser?.first_name),
-                        last_name: sanitizeText(sourceResume.last_name || sourceUser?.last_name),
-                        email: sanitizeText(sourceResume.email || sourceUser?.email),
-                        phone: sanitizeText(sourceResume.mobile_no || sourceUser?.contact_number),
-                        location: sanitizeText(sourceResume.city || [sourceUser?.city, sourceUser?.state, sourceUser?.country].filter(Boolean).join(', ')),
-                        linkedin_url: sanitizeText(sourceResume.linkedin_url || sourceUser?.linkedin_url),
-                        website_url: sanitizeText(sourceResume.website_url || sourceUser?.website_url),
-                    },
-                    headline: sanitizeText(sourceResume.headline),
-                    about: sanitizeText(sourceResume.about),
-                    parsed_text: parsedText,
-                    experiences: (sourceResume.experiences || []).map(exp => ({
-                        ...exp,
-                        company_name: sanitizeText(exp.company_name),
-                        description: sanitizeText(exp.description),
-                    })),
-                    educations: (sourceResume.educations || []).map(edu => ({
-                        ...edu,
-                        school_name: sanitizeText(edu.school_name),
-                        degree: sanitizeText(edu.degree),
-                        description: sanitizeText(edu.description),
-                    })),
-                    skills: (sourceResume.profile_skills?.map(s => sanitizeText(s.skill?.name || '')) || []).filter(Boolean),
-                    projects: (sourceResume.projects || []).map(proj => ({
-                        ...proj,
-                        title: sanitizeText(proj.title),
-                        description: sanitizeText(proj.description),
-                        project_url: sanitizeText(proj.project_url),
-                    })),
-                    certifications: (sourceResume.certifications || []).map(cert => ({
-                        ...cert,
-                        name: sanitizeText(cert.name),
-                        issuer: sanitizeText(cert.issuer),
-                        credential_id: sanitizeText(cert.credential_id),
-                        credential_url: sanitizeText(cert.credential_url),
-                    })),
-                    publications: (sourceResume.publications || []).map(pub => ({
-                        ...pub,
-                        title: sanitizeText(pub.title),
-                        journal: sanitizeText(pub.journal),
-                        url: sanitizeText(pub.url),
-                        abstract: sanitizeText(pub.abstract),
-                    })),
-                },
-                jobTitle: sanitizeText(dto.job_title),
-                jobDescription: sanitizeText(dto.job_description),
-                templateHtml: sanitizeText(templateHtml),
-                templateSections: templateSections,
-                userSections: userSections,
-                jobMatchAnalysis,
-            }, 0, true);
-        }
-        this.logger.log(`Successfully optimized resume content for user ${userId}`);
-        this.logger.log(`Optimized content about field: "${optimizedContent.about?.substring(0, 100) || '(empty)'}"`);
-
-        // Fallback: If the AI dropped user-owned sections that should be preserved,
-        // restore them from the source resume. Publications and certifications are
-        // never rewritten — they are always preserved as-is from source data.
-        if (userSections.includes('publications') && !(optimizedContent.publications || []).length && (sourceResume.publications || []).length > 0) {
-            this.logger.warn(`AI dropped publications — restoring ${sourceResume.publications.length} entries from source`);
-            optimizedContent.publications = (sourceResume.publications || []).map((pub: any) => ({
-                title: pub.title || '',
-                publisher: pub.publisher || pub.journal || '',
-                publication_date: pub.publication_date || pub.issue_date || '',
-                url: pub.url || '',
-                description: pub.description || pub.abstract || '',
-            })).filter((pub: any) => pub.title);
-        }
-        // Second-level fallback: source structured data is also empty (PDF-only upload)
-        // — extract publications directly from parsed_text.
-        if (userSections.includes('publications') && !(optimizedContent.publications || []).length && parsedText) {
-            const pubTitles = this.extractParsedTextSection(parsedText, /^publications?/i);
-            if (pubTitles.length > 0) {
-                this.logger.warn(`AI + source both missing publications — extracting ${pubTitles.length} entries from parsed_text`);
-                optimizedContent.publications = pubTitles.map(title => ({
-                    title,
-                    publisher: '',
-                    publication_date: '',
-                    url: '',
-                    description: '',
-                }));
-            }
-        }
-
-        if (userSections.includes('certifications') && !(optimizedContent.certifications || []).length && (sourceResume.certifications || []).length > 0) {
-            this.logger.warn(`AI dropped certifications — restoring ${sourceResume.certifications.length} entries from source`);
-            optimizedContent.certifications = (sourceResume.certifications || []).map((cert: any) => ({
-                name: cert.name || '',
-                issuer: cert.issuer || '',
-                issue_date: cert.issue_date || '',
-                expiry_date: cert.expiry_date || '',
-                credential_id: cert.credential_id || '',
-                credential_url: cert.credential_url || '',
-            })).filter((cert: any) => cert.name);
-        }
-        // Second-level fallback: extract certifications from parsed_text.
-        if (userSections.includes('certifications') && !(optimizedContent.certifications || []).length && parsedText) {
-            const certNames = this.extractParsedTextSection(parsedText, /^certifications?/i);
-            if (certNames.length > 0) {
-                this.logger.warn(`AI + source both missing certifications — extracting ${certNames.length} entries from parsed_text`);
-                optimizedContent.certifications = certNames.map(name => ({
-                    name,
-                    issuer: '',
-                    issue_date: '',
-                    expiry_date: '',
-                    credential_id: '',
-                    credential_url: '',
-                }));
-            }
-        }
-        if (userSections.includes('projects') && !(optimizedContent.projects || []).length && (sourceResume.projects || []).length > 0) {
-            this.logger.warn(`AI dropped projects — restoring ${sourceResume.projects.length} entries from source`);
-            optimizedContent.projects = (sourceResume.projects || []).map((proj: any) => ({
-                name: proj.title || proj.name || '',
-                description: proj.description || '',
-                url: proj.project_url || proj.url || '',
-                start_date: proj.start_date || '',
-                end_date: proj.end_date || '',
-            })).filter((proj: any) => proj.name);
-        }
-        // Skills merge — ALWAYS run, regardless of how many skills the AI returned.
-        //
-        // The optimizer must produce a skills section that covers ALL JD skills.
-        // The AI sometimes returns only a subset of JD skills even when instructed to add
-        // all of them. This post-processing step guarantees full JD coverage by merging:
-        //   Layer 1: AI-returned skills (preserve AI's category assignments)
-        //   Layer 2: Source resume's existing profile_skills
-        //   Layer 3: ALL JD skills from pre-computed job match analysis (matched + missing)
-        //   Layer 4 (fallback): parsed_text skills section if still empty
-        //   Layer 5 (last resort): tech keywords extracted from JD text
-        {
-            const aiSkillsBefore = (optimizedContent.skills || []).length;
-            const skillsMap = new Map<string, { name: string; category: string }>();
-
-            // Layer 1: AI-returned skills first (preserve their category assignments)
-            for (const s of (optimizedContent.skills || [])) {
-                const name = (typeof s === 'string' ? s : s.name || '').trim();
-                if (name) {
-                    skillsMap.set(name.toLowerCase(), {
-                        name,
-                        category: (typeof s === 'object' && s.category) ? String(s.category).replace(/:$/, '').trim() : 'Skills',
-                    });
-                }
-            }
-
-            // Layer 2: source resume profile_skills (don't overwrite AI's category for existing)
-            for (const ps of (sourceResume.profile_skills || [])) {
-                const name = ((ps as any).skill?.name || (ps as any).name || '').trim();
-                if (name && !skillsMap.has(name.toLowerCase())) {
-                    skillsMap.set(name.toLowerCase(), { name, category: 'Skills' });
-                }
-            }
-
-            // Layer 3: ALL JD skills from job match analysis (matched + missing = full JD coverage).
-            // This is the key fix: even if the AI returned 5 out of 15 JD skills, the other 10
-            // are added here so the job match score reflects the full optimized skill set.
-            if (jobMatchAnalysis) {
-                const jdSkills = [
-                    ...(jobMatchAnalysis.matchedSkills || []),
-                    ...(jobMatchAnalysis.missingSkills || []),
-                ];
-                for (const name of jdSkills) {
-                    if (name && !skillsMap.has(name.toLowerCase())) {
-                        skillsMap.set(name.toLowerCase(), { name, category: 'Skills' });
-                    }
-                }
-            }
-
-            // Layer 4: extract from parsed_text Skills section (PDF-only resumes with no other source)
-            if (skillsMap.size === 0 && parsedText) {
-                const skillLines = this.extractParsedTextSection(parsedText, /^skills?/i);
-                const parsedSkillNames = skillLines
-                    .flatMap(line => line.split(/[,;]/).map(s => s.trim()))
-                    .filter(s => s.length > 1 && s.length < 60);
-                for (const name of parsedSkillNames) {
-                    skillsMap.set(name.toLowerCase(), { name, category: 'Skills' });
-                }
-                if (parsedSkillNames.length > 0) {
-                    this.logger.warn(`Layer-4 skills fallback: extracted ${parsedSkillNames.length} skills from parsed_text`);
-                }
-            }
-
-            // Layer 5 (last resort): extract tech/tool keywords from the job description text
-            if (skillsMap.size === 0 && dto.job_description) {
-                const jdSkillMatches = (dto.job_description.match(
-                    /\b(?:[A-Z][a-zA-Z0-9+#]*(?:\.js|\.py|\.ts|\.go)?|[A-Z]{2,10}|[a-z]+(?:js|\.js|ts|\.ts|\.py))\b/g,
-                ) || []).filter(w => w.length > 1 && w.length < 30 && !/^(AND|OR|THE|IN|ON|AT|TO|FOR|OF|WITH|BY|FROM|AS|IS|WAS|ARE|WE|THE)$/i.test(w));
-                const seen = new Set<string>();
-                for (const name of jdSkillMatches) {
-                    const key = name.toLowerCase();
-                    if (!seen.has(key)) { seen.add(key); skillsMap.set(key, { name, category: 'Skills' }); }
-                }
-                if (skillsMap.size > 0) {
-                    this.logger.warn(`Layer-5 skills fallback: extracted ${skillsMap.size} tech keywords from JD text`);
-                }
-            }
-
-            if (skillsMap.size > 0) {
-                optimizedContent.skills = Array.from(skillsMap.values());
-                this.logger.log(
-                    `Skills merged: ${skillsMap.size} total (AI had ${aiSkillsBefore}, ` +
-                    `source had ${sourceResume.profile_skills?.length ?? 0}, ` +
-                    `JD analysis had ${jobMatchAnalysis ? (jobMatchAnalysis.matchedSkills?.length ?? 0) + (jobMatchAnalysis.missingSkills?.length ?? 0) : 0})`,
-                );
-            } else {
-                this.logger.warn('All skill layers exhausted — skills will remain empty');
-            }
-        }
-
-        // Step 3.5: Compute the merged section order the optimized resume must
-        // render with. This includes:
-        //   - every template-native section (in template order), and
-        //   - every user-owned section the template does NOT natively render
-        //     (e.g. user has Projects but the template has none) appended at
-        //     the end, EXCEPT summary which stays template-gated.
-        const effectiveSectionOrder = this.computeOptimizedSectionOrder(
-            templateSections,
-            userSections,
+      if (!parsedData.parsingFailed && parsedData.parsedText) {
+        parsedText = sanitizeText(parsedData.parsedText);
+        await this.resumeRepository.update(
+          { id: sourceResume.id },
+          { parsed_text: parsedText, parsing_failed: false },
         );
         this.logger.log(
-            `Effective section order for optimized resume (template + user extras): ${effectiveSectionOrder.join(' → ')}`,
+          `Updated resume ${sourceResume.id} parsed_text after re-parse (length: ${parsedText.length}).`,
         );
-
-        // Step 4: Create new resume with optimized content
-        // Validates: Requirements 9.2, 9.4
-        const newResume = await this.createOptimizedResume(
-            userId,
-            dto.template_id,
-            dto.job_id,
-            optimizedContent,
-            sourceResume,
-            dto.job_title,
-            actedByAgentId,
-            effectiveSectionOrder,
+      } else {
+        this.logger.warn(
+          `Re-parse failed for resume ${sourceResume.id}: ${parsedData.errorMessage || 'unknown error'}`,
         );
-
-        this.logger.log(`Successfully created optimized resume ${newResume.id} for user ${userId}`);
-
-        // If the source was the default resume, make the new one default too
-        if (sourceResume.is_manual && sourceResume.id !== newResume.id && sourceResume.is_default) {
-            try {
-                newResume.is_default = true;
-                await this.resumeRepository.save(newResume);
-            } catch (err) {
-                this.logger.warn(`Failed to set default on optimized resume: ${err.message}`);
-            }
-        }
-
-        // Return the merged effective section order under the existing
-        // `templateSections` field name so the frontend (jobOptimizerSlice +
-        // JobOptimizerSuccess) keeps working unchanged. The name is preserved
-        // for backwards compatibility; semantics are now "the section order
-        // the optimized resume should render with".
-        return { resume: newResume, reusedExisting: false, templateSections: effectiveSectionOrder };
+      }
     }
 
-    /**
-     * Fetch source resume content and validate ownership
-     * 
-     * @param userId - The authenticated user's ID
-     * @param resumeId - The resume ID to fetch
-     * @returns Promise<Resume> - The source resume with all relations
-     * @throws NotFoundException - If resume doesn't exist
-     * @throws ForbiddenException - If resume doesn't belong to user
-     * 
-     * Validates: Requirements 6.2, 3.4
-     */
-    private async fetchSourceResume(userId: number, resumeId: number): Promise<Resume> {
-        this.logger.log(`Fetching source resume ${resumeId} for user ${userId}`);
+    this.logger.log(
+      `Parsed text length for resume ${sourceResume.id}: ${parsedText.length} (parsing_failed=${parsingFailed})`,
+    );
 
-        // Use ResumeBuilderService.getResumeById which includes authorization check
-        // This method validates that the resume belongs to the user
-        const sourceResume = await this.resumeBuilderService.getResumeById(userId, resumeId);
+    // Decide whether the uploaded resume has enough content to optimize.
+    //
+    // We deliberately do NOT block on "missing experiences/educations" alone:
+    //  - A real candidate may legitimately have no formal work experience yet
+    //    (e.g. fresher with only projects + skills + education) or no degree
+    //    listed (bootcamp / self-taught), and the AI should still be able to
+    //    optimize what they do have.
+    //  - The previous guard punished those candidates with a generic
+    //    "re-upload a clearer PDF" error even when the file parsed perfectly.
+    //
+    // The only case we truly cannot proceed with is an uploaded file from
+    // which we extracted essentially no text AND for which we have zero
+    // structured fallback data \u2014 typically a scanned / image-only PDF that
+    // has no selectable text layer.
+    const hasParsedText = parsedText.trim().length >= 50;
+    const hasAnyStructuredData =
+      (sourceResume.experiences?.length || 0) > 0 ||
+      (sourceResume.educations?.length || 0) > 0 ||
+      (sourceResume.profile_skills?.length || 0) > 0 ||
+      (sourceResume.projects?.length || 0) > 0 ||
+      (sourceResume.certifications?.length || 0) > 0 ||
+      (sourceResume.publications?.length || 0) > 0;
 
-        // Validate that resume has content to optimize
-        if (!sourceResume) {
-            this.logger.error(`Resume ${resumeId} not found`);
-            throw new NotFoundException('Resume not found');
-        }
-
-        this.logger.log(`Successfully fetched resume ${resumeId} with ${sourceResume.experiences?.length || 0} experiences, ${sourceResume.educations?.length || 0} educations`);
-
-        return sourceResume;
+    if (sourceResume.is_manual && !hasParsedText && !hasAnyStructuredData) {
+      this.logger.warn(
+        `Resume ${sourceResume.id} has no usable content: parsed_text length=${parsedText.length}, parsing_failed=${parsingFailed}, no structured data found.`,
+      );
+      // Use a stable, machine-detectable code prefix so the frontend can
+      // recognise this specific error and offer the right call-to-action
+      // (re-upload), independent of any future copy edits.
+      throw new BadRequestException({
+        code: 'RESUME_TEXT_UNREADABLE',
+        message:
+          "We couldn't read any text from your uploaded resume. " +
+          'This usually happens with scanned or image-only PDFs that have no selectable text layer. ' +
+          'Please upload a PDF or DOCX where the text can be selected and copied, or build a resume in the editor before optimizing.',
+      });
     }
 
-    /**
-     * Fetch template HTML with caching for performance
-     * 
-     * @param templateId - The template ID to fetch
-     * @returns Promise<string> - The template HTML code
-     * @throws NotFoundException - If template doesn't exist
-     * 
-     * Validates: Requirements 6.3
-     */
-
-    /**
-     * Extract bullet-list items from a named section in the resume's parsed_text.
-     * Used as a last-resort fallback when the AI and source structured data are both empty.
-     *
-     * Example: extractParsedTextSection(text, /^certifications?/i)
-     *   → ['Meta Frontend Developer Certificate', 'JavaScript Algorithms and Data Structures']
-     */
-    private extractParsedTextSection(parsedText: string, sectionPattern: RegExp): string[] {
-        if (!parsedText) return [];
-        // Known section headings — used to detect where the target section ends.
-        const ANY_SECTION = /^(professional summary|summary|skills|education|work experience|experience|projects?|certifications?|publications?|references?|awards?|languages?|volunteer|interests?)$/i;
-        const lines = parsedText
-            .split(/\r?\n/)
-            .map(l => l.trim())
-            .filter(Boolean);
-        const items: string[] = [];
-        let inSection = false;
-        for (const line of lines) {
-            if (sectionPattern.test(line)) {
-                inSection = true;
-                continue;
-            }
-            if (inSection) {
-                // A different section heading terminates this section
-                if (ANY_SECTION.test(line) && !sectionPattern.test(line)) break;
-                // Strip leading bullet/dash characters and collect non-empty items
-                const clean = line.replace(/^[•\-*]\s*/, '').trim();
-                if (clean.length > 3) items.push(clean);
-            }
-        }
-        return items;
+    if (sourceResume.is_manual && !hasParsedText) {
+      this.logger.warn(
+        `Resume ${sourceResume.id} has minimal parsed_text (length=${parsedText.length}) but structured data is present. Proceeding with structured data only.`,
+      );
     }
 
-    private async fetchTemplateHtml(templateId: number): Promise<string> {
-        this.logger.log(`Fetching template HTML for template ${templateId}`);
+    let optimizedContent = await this.callAIService({
+      resumeContent: {
+        personal_info: {
+          first_name: sanitizeText(
+            sourceResume.first_name || sourceUser?.first_name,
+          ),
+          last_name: sanitizeText(
+            sourceResume.last_name || sourceUser?.last_name,
+          ),
+          email: sanitizeText(sourceResume.email || sourceUser?.email),
+          phone: sanitizeText(
+            sourceResume.mobile_no || sourceUser?.contact_number,
+          ),
+          location: sanitizeText(
+            sourceResume.city ||
+              [sourceUser?.city, sourceUser?.state, sourceUser?.country]
+                .filter(Boolean)
+                .join(', '),
+          ),
+          linkedin_url: sanitizeText(
+            sourceResume.linkedin_url || sourceUser?.linkedin_url,
+          ),
+          website_url: sanitizeText(
+            sourceResume.website_url || sourceUser?.website_url,
+          ),
+        },
+        headline: sanitizeText(sourceResume.headline),
+        about: sanitizeText(sourceResume.about),
+        // When the resume was uploaded as a file, parsed_text contains the
+        // full extracted resume text. Pass it to the AI so it can
+        // reconstruct structured sections (experience, education, etc.).
+        parsed_text: parsedText,
+        experiences: (sourceResume.experiences || []).map((exp) => ({
+          ...exp,
+          company_name: sanitizeText(exp.company_name),
+          description: sanitizeText(exp.description),
+        })),
+        educations: (sourceResume.educations || []).map((edu) => ({
+          ...edu,
+          school_name: sanitizeText(edu.school_name),
+          degree: sanitizeText(edu.degree),
+          description: sanitizeText(edu.description),
+        })),
+        skills: (
+          sourceResume.profile_skills?.map((s) =>
+            sanitizeText(s.skill?.name || ''),
+          ) || []
+        ).filter(Boolean),
+        projects: (sourceResume.projects || []).map((proj) => ({
+          ...proj,
+          title: sanitizeText(proj.title),
+          description: sanitizeText(proj.description),
+          project_url: sanitizeText(proj.project_url),
+        })),
+        certifications: (sourceResume.certifications || []).map((cert) => ({
+          ...cert,
+          name: sanitizeText(cert.name),
+          issuer: sanitizeText(cert.issuer),
+          credential_id: sanitizeText(cert.credential_id),
+          credential_url: sanitizeText(cert.credential_url),
+        })),
+        publications: (sourceResume.publications || []).map((pub) => ({
+          ...pub,
+          title: sanitizeText(pub.title),
+          journal: sanitizeText(pub.journal),
+          url: sanitizeText(pub.url),
+          abstract: sanitizeText(pub.abstract),
+        })),
+      },
+      jobTitle: sanitizeText(dto.job_title),
+      jobDescription: sanitizeText(dto.job_description),
+      templateHtml: sanitizeText(templateHtml),
+      templateSections: templateSections, // Informational only (ordering metadata for the prompt)
+      userSections: userSections, // Source of truth for what the AI may output
+      jobMatchAnalysis,
+    });
 
-        // Check cache first
-        const cached = this.templateCache.get(templateId);
-        const now = Date.now();
+    const needsExperience = userSections.includes('experiences');
+    const needsEducation = userSections.includes('educations');
+    const hasExperience = (optimizedContent.experiences || []).length > 0;
+    const hasEducation = (optimizedContent.educations || []).length > 0;
 
-        if (cached && (now - cached.cachedAt) < this.CACHE_TTL_MS) {
-            this.logger.log(`Using cached template HTML for template ${templateId}`);
-            return cached.html;
-        }
+    if (
+      hasParsedText &&
+      ((needsExperience && !hasExperience) || (needsEducation && !hasEducation))
+    ) {
+      this.logger.warn(
+        'AI optimizer returned empty experiences/educations with parsed_text present. Retrying with forced extraction.',
+      );
+      optimizedContent = await this.callAIService(
+        {
+          resumeContent: {
+            personal_info: {
+              first_name: sanitizeText(
+                sourceResume.first_name || sourceUser?.first_name,
+              ),
+              last_name: sanitizeText(
+                sourceResume.last_name || sourceUser?.last_name,
+              ),
+              email: sanitizeText(sourceResume.email || sourceUser?.email),
+              phone: sanitizeText(
+                sourceResume.mobile_no || sourceUser?.contact_number,
+              ),
+              location: sanitizeText(
+                sourceResume.city ||
+                  [sourceUser?.city, sourceUser?.state, sourceUser?.country]
+                    .filter(Boolean)
+                    .join(', '),
+              ),
+              linkedin_url: sanitizeText(
+                sourceResume.linkedin_url || sourceUser?.linkedin_url,
+              ),
+              website_url: sanitizeText(
+                sourceResume.website_url || sourceUser?.website_url,
+              ),
+            },
+            headline: sanitizeText(sourceResume.headline),
+            about: sanitizeText(sourceResume.about),
+            parsed_text: parsedText,
+            experiences: (sourceResume.experiences || []).map((exp) => ({
+              ...exp,
+              company_name: sanitizeText(exp.company_name),
+              description: sanitizeText(exp.description),
+            })),
+            educations: (sourceResume.educations || []).map((edu) => ({
+              ...edu,
+              school_name: sanitizeText(edu.school_name),
+              degree: sanitizeText(edu.degree),
+              description: sanitizeText(edu.description),
+            })),
+            skills: (
+              sourceResume.profile_skills?.map((s) =>
+                sanitizeText(s.skill?.name || ''),
+              ) || []
+            ).filter(Boolean),
+            projects: (sourceResume.projects || []).map((proj) => ({
+              ...proj,
+              title: sanitizeText(proj.title),
+              description: sanitizeText(proj.description),
+              project_url: sanitizeText(proj.project_url),
+            })),
+            certifications: (sourceResume.certifications || []).map((cert) => ({
+              ...cert,
+              name: sanitizeText(cert.name),
+              issuer: sanitizeText(cert.issuer),
+              credential_id: sanitizeText(cert.credential_id),
+              credential_url: sanitizeText(cert.credential_url),
+            })),
+            publications: (sourceResume.publications || []).map((pub) => ({
+              ...pub,
+              title: sanitizeText(pub.title),
+              journal: sanitizeText(pub.journal),
+              url: sanitizeText(pub.url),
+              abstract: sanitizeText(pub.abstract),
+            })),
+          },
+          jobTitle: sanitizeText(dto.job_title),
+          jobDescription: sanitizeText(dto.job_description),
+          templateHtml: sanitizeText(templateHtml),
+          templateSections: templateSections,
+          userSections: userSections,
+          jobMatchAnalysis,
+        },
+        0,
+        true,
+      );
+    }
+    this.logger.log(`Successfully optimized resume content for user ${userId}`);
+    this.logger.log(
+      `Optimized content about field: "${optimizedContent.about?.substring(0, 100) || '(empty)'}"`,
+    );
 
-        // Fetch from database
-        const template = await this.templateRepository.findOne({
-            where: { id: templateId, templateTypeId: 1 }, // 1 = Resume templates
-            select: ['id', 'htmlCode'],
-        });
-
-        if (!template) {
-            this.logger.error(`Template ${templateId} not found`);
-            throw new NotFoundException('Template not found');
-        }
-
-        // Cache the template HTML
-        this.templateCache.set(templateId, {
-            html: template.htmlCode,
-            cachedAt: now,
-        });
-
-        this.logger.log(`Successfully fetched and cached template HTML for template ${templateId}`);
-
-        return template.htmlCode;
+    // Fallback: If the AI dropped user-owned sections that should be preserved,
+    // restore them from the source resume. Publications and certifications are
+    // never rewritten — they are always preserved as-is from source data.
+    if (
+      userSections.includes('publications') &&
+      !(optimizedContent.publications || []).length &&
+      (sourceResume.publications || []).length > 0
+    ) {
+      this.logger.warn(
+        `AI dropped publications — restoring ${sourceResume.publications.length} entries from source`,
+      );
+      optimizedContent.publications = (sourceResume.publications || [])
+        .map((pub: any) => ({
+          title: pub.title || '',
+          publisher: pub.publisher || pub.journal || '',
+          publication_date: pub.publication_date || pub.issue_date || '',
+          url: pub.url || '',
+          description: pub.description || pub.abstract || '',
+        }))
+        .filter((pub: any) => pub.title);
+    }
+    // Second-level fallback: source structured data is also empty (PDF-only upload)
+    // — extract publications directly from parsed_text.
+    if (
+      userSections.includes('publications') &&
+      !(optimizedContent.publications || []).length &&
+      parsedText
+    ) {
+      const pubTitles = this.extractParsedTextSection(
+        parsedText,
+        /^publications?/i,
+      );
+      if (pubTitles.length > 0) {
+        this.logger.warn(
+          `AI + source both missing publications — extracting ${pubTitles.length} entries from parsed_text`,
+        );
+        optimizedContent.publications = pubTitles.map((title) => ({
+          title,
+          publisher: '',
+          publication_date: '',
+          url: '',
+          description: '',
+        }));
+      }
     }
 
-    /**
-     * Compute the effective section order for a job-optimized resume.
-     *
-     * Rules (matches the product spec for the job-optimizer flow):
-     *   - Use the template's section ordering as the base.
-     *   - The `summary` section is template-gated: it is only included when the
-     *     selected template natively supports a summary placeholder. If the
-     *     template has no summary, the optimized output omits it (the user's
-     *     summary data is still stored in the resume and can be re-enabled
-     *     manually from the editor's "Add optional sections" panel).
-     *   - Every OTHER user-owned section (experiences, projects, certifications,
-     *     publications, etc.) that the template does not natively render is
-     *     APPENDED after the template's sections so the optimized output still
-     *     surfaces all of the candidate's content.
-     *   - Education and skills are conventional template-native sections; they
-     *     stay in the template-defined slot and are never duplicated.
-     *
-     * The returned list is what we both persist to `resume.section_order` and
-     * return to the frontend (the success page uses it as the download section
-     * order, so PDF/DOCX render every user-owned section in the right place).
-     */
-    private computeOptimizedSectionOrder(
-        templateSections: string[],
-        userSections: string[],
-    ): string[] {
-        const order: string[] = [];
-
-        // 1. Keep template-native sections in their declared order. Summary is
-        //    naturally template-gated because it is only present in this list
-        //    when the template HTML defines a summary placeholder/data-section.
-        for (const s of templateSections) {
-            if (!order.includes(s)) order.push(s);
-        }
-
-        // 2. Append user-owned sections the template did not declare, except
-        //    `summary` (always template-gated) and personal_info (handled
-        //    separately as the page header).
-        //
-        //    Extra sections (those the template does not natively render) are
-        //    always appended in this canonical order so the layout is consistent
-        //    across all templates:
-        //      1. projects  (most visually prominent extra section)
-        //      2. certifications
-        //      3. publications  (always last when present)
-        const CANONICAL_EXTRA_ORDER = ['projects', 'certifications', 'publications'];
-        for (const s of CANONICAL_EXTRA_ORDER) {
-            if (userSections.includes(s) && !order.includes(s)) {
-                order.push(s);
-            }
-        }
-
-        // Append any remaining user sections not covered by the canonical order
-        // (e.g. standard sections the template happens to omit, or future custom sections).
-        for (const s of userSections) {
-            if (s === 'summary') continue;
-            if (!order.includes(s)) order.push(s);
-        }
-
-        return order;
+    if (
+      userSections.includes('certifications') &&
+      !(optimizedContent.certifications || []).length &&
+      (sourceResume.certifications || []).length > 0
+    ) {
+      this.logger.warn(
+        `AI dropped certifications — restoring ${sourceResume.certifications.length} entries from source`,
+      );
+      optimizedContent.certifications = (sourceResume.certifications || [])
+        .map((cert: any) => ({
+          name: cert.name || '',
+          issuer: cert.issuer || '',
+          issue_date: cert.issue_date || '',
+          expiry_date: cert.expiry_date || '',
+          credential_id: cert.credential_id || '',
+          credential_url: cert.credential_url || '',
+        }))
+        .filter((cert: any) => cert.name);
     }
+    // Second-level fallback: extract certifications from parsed_text.
+    if (
+      userSections.includes('certifications') &&
+      !(optimizedContent.certifications || []).length &&
+      parsedText
+    ) {
+      const certNames = this.extractParsedTextSection(
+        parsedText,
+        /^certifications?/i,
+      );
+      if (certNames.length > 0) {
+        this.logger.warn(
+          `AI + source both missing certifications — extracting ${certNames.length} entries from parsed_text`,
+        );
+        optimizedContent.certifications = certNames.map((name) => ({
+          name,
+          issuer: '',
+          issue_date: '',
+          expiry_date: '',
+          credential_id: '',
+          credential_url: '',
+        }));
+      }
+    }
+    if (
+      userSections.includes('projects') &&
+      !(optimizedContent.projects || []).length &&
+      (sourceResume.projects || []).length > 0
+    ) {
+      this.logger.warn(
+        `AI dropped projects — restoring ${sourceResume.projects.length} entries from source`,
+      );
+      optimizedContent.projects = (sourceResume.projects || [])
+        .map((proj: any) => ({
+          name: proj.title || proj.name || '',
+          description: proj.description || '',
+          url: proj.project_url || proj.url || '',
+          start_date: proj.start_date || '',
+          end_date: proj.end_date || '',
+        }))
+        .filter((proj: any) => proj.name);
+    }
+    // Skills merge — ALWAYS run, regardless of how many skills the AI returned.
+    //
+    // The optimizer must produce a skills section that covers ALL JD skills.
+    // The AI sometimes returns only a subset of JD skills even when instructed to add
+    // all of them. This post-processing step guarantees full JD coverage by merging:
+    //   Layer 1: AI-returned skills (preserve AI's category assignments)
+    //   Layer 2: Source resume's existing profile_skills
+    //   Layer 3: ALL JD skills from pre-computed job match analysis (matched + missing)
+    //   Layer 4 (fallback): parsed_text skills section if still empty
+    //   Layer 5 (last resort): tech keywords extracted from JD text
+    {
+      const aiSkillsBefore = (optimizedContent.skills || []).length;
+      const skillsMap = new Map<string, { name: string; category: string }>();
 
-    /**
-     * Detect which sections are supported by a template and their order
-     * 
-     * @param templateHtml - The template HTML code
-     * @returns Array of section names in the order they appear in the template
-     */
-    private detectTemplateSections(templateHtml: string): string[] {
-        const t167ClassRe = /class=["'][^"']*\bt167\b[^"']*["']/i;
-        if (t167ClassRe.test(templateHtml || '')) {
-            return ['summary', 'skills', 'experiences', 'projects', 'educations', 'certifications', 'publications'];
+      // Layer 1: AI-returned skills first (preserve their category assignments)
+      for (const s of optimizedContent.skills || []) {
+        const name = (typeof s === 'string' ? s : s.name || '').trim();
+        if (name) {
+          skillsMap.set(name.toLowerCase(), {
+            name,
+            category:
+              typeof s === 'object' && s.category
+                ? String(s.category).replace(/:$/, '').trim()
+                : 'Skills',
+          });
         }
+      }
 
-        // Define all possible section patterns to look for
-        const sectionPatterns = [
-            { name: 'summary', patterns: [/\{\{summary\}\}/i, /data-section=["']summary["']/i] },
-            { name: 'educations', patterns: [/\{\{educations?\}\}/i, /data-section=["']educations?["']/i] },
-            { name: 'skills', patterns: [/\{\{skills?\}\}/i, /data-section=["']skills?["']/i] },
-            { name: 'experiences', patterns: [/\{\{experiences?\}\}/i, /data-section=["']experiences?["']/i] },
-            { name: 'projects', patterns: [/\{\{projects?\}\}/i, /data-section=["']projects?["']/i] },
-            { name: 'certifications', patterns: [/\{\{certifications?\}\}/i, /data-section=["']certifications?["']/i] },
-            { name: 'publications', patterns: [/\{\{publications?\}\}/i, /data-section=["']publications?["']/i] },
+      // Layer 2: source resume profile_skills (don't overwrite AI's category for existing)
+      for (const ps of sourceResume.profile_skills || []) {
+        const name = ((ps as any).skill?.name || (ps as any).name || '').trim();
+        if (name && !skillsMap.has(name.toLowerCase())) {
+          skillsMap.set(name.toLowerCase(), { name, category: 'Skills' });
+        }
+      }
+
+      // Layer 3: ALL JD skills from job match analysis (matched + missing = full JD coverage).
+      // This is the key fix: even if the AI returned 5 out of 15 JD skills, the other 10
+      // are added here so the job match score reflects the full optimized skill set.
+      if (jobMatchAnalysis) {
+        const jdSkills = [
+          ...(jobMatchAnalysis.matchedSkills || []),
+          ...(jobMatchAnalysis.missingSkills || []),
         ];
-
-        // Find the position of each section in the template HTML
-        const sectionPositions: Array<{ name: string; position: number }> = [];
-
-        for (const section of sectionPatterns) {
-            for (const pattern of section.patterns) {
-                const match = templateHtml.match(pattern);
-                if (match && match.index !== undefined) {
-                    sectionPositions.push({
-                        name: section.name,
-                        position: match.index
-                    });
-                    break; // Found this section, move to next
-                }
-            }
+        for (const name of jdSkills) {
+          if (name && !skillsMap.has(name.toLowerCase())) {
+            skillsMap.set(name.toLowerCase(), { name, category: 'Skills' });
+          }
         }
+      }
 
-        // Sort sections by their position in the template HTML (maintains template order)
-        sectionPositions.sort((a, b) => a.position - b.position);
+      // Layer 4: extract from parsed_text Skills section (PDF-only resumes with no other source)
+      if (skillsMap.size === 0 && parsedText) {
+        const skillLines = this.extractParsedTextSection(
+          parsedText,
+          /^skills?/i,
+        );
+        const parsedSkillNames = skillLines
+          .flatMap((line) => line.split(/[,;]/).map((s) => s.trim()))
+          .filter((s) => s.length > 1 && s.length < 60);
+        for (const name of parsedSkillNames) {
+          skillsMap.set(name.toLowerCase(), { name, category: 'Skills' });
+        }
+        if (parsedSkillNames.length > 0) {
+          this.logger.warn(
+            `Layer-4 skills fallback: extracted ${parsedSkillNames.length} skills from parsed_text`,
+          );
+        }
+      }
 
-        // Extract section names in template order
-        const orderedSections = sectionPositions.map(s => s.name);
+      // Layer 5 (last resort): extract tech/tool keywords from the job description text
+      if (skillsMap.size === 0 && dto.job_description) {
+        const jdSkillMatches = (
+          dto.job_description.match(
+            /\b(?:[A-Z][a-zA-Z0-9+#]*(?:\.js|\.py|\.ts|\.go)?|[A-Z]{2,10}|[a-z]+(?:js|\.js|ts|\.ts|\.py))\b/g,
+          ) || []
+        ).filter(
+          (w) =>
+            w.length > 1 &&
+            w.length < 30 &&
+            !/^(AND|OR|THE|IN|ON|AT|TO|FOR|OF|WITH|BY|FROM|AS|IS|WAS|ARE|WE|THE)$/i.test(
+              w,
+            ),
+        );
+        const seen = new Set<string>();
+        for (const name of jdSkillMatches) {
+          const key = name.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            skillsMap.set(key, { name, category: 'Skills' });
+          }
+        }
+        if (skillsMap.size > 0) {
+          this.logger.warn(
+            `Layer-5 skills fallback: extracted ${skillsMap.size} tech keywords from JD text`,
+          );
+        }
+      }
 
-        this.logger.log(`Template sections detected in order: ${orderedSections.join(' â†’ ')}`);
-
-        return orderedSections;
+      if (skillsMap.size > 0) {
+        optimizedContent.skills = Array.from(skillsMap.values());
+        this.logger.log(
+          `Skills merged: ${skillsMap.size} total (AI had ${aiSkillsBefore}, ` +
+            `source had ${sourceResume.profile_skills?.length ?? 0}, ` +
+            `JD analysis had ${jobMatchAnalysis ? (jobMatchAnalysis.matchedSkills?.length ?? 0) + (jobMatchAnalysis.missingSkills?.length ?? 0) : 0})`,
+        );
+      } else {
+        this.logger.warn(
+          'All skill layers exhausted — skills will remain empty',
+        );
+      }
     }
 
-    /**
-     * Detect which sections the user actually has data for.
-     *
-     * A section is considered "user-owned" when either:
-     *   - the corresponding structured array on the source resume is non-empty, OR
-     *   - the parsed_text contains a signal (heading/keyword) for that section.
-     *
-     * Summary is always user-owned because the renderer decides whether to
-     * display it and we want the optimized resume row to always carry an
-     * AI-generated professional summary that any future template may surface.
-     *
-     * This list gates what the AI is allowed to output and what the sanitizer
-     * zeroes out, replacing the previous template-based gate that dropped
-     * user data the selected template did not happen to support.
-     */
-    private detectUserSections(sourceResume: Resume, parsedText: string): string[] {
-        const text = (parsedText || '').toLowerCase();
-        const has = (...patterns: RegExp[]) => patterns.some(p => p.test(text));
+    // Step 3.5: Compute the merged section order the optimized resume must
+    // render with. This includes:
+    //   - every template-native section (in template order), and
+    //   - every user-owned section the template does NOT natively render
+    //     (e.g. user has Projects but the template has none) appended at
+    //     the end, EXCEPT summary which stays template-gated.
+    const effectiveSectionOrder = this.computeOptimizedSectionOrder(
+      templateSections,
+      userSections,
+    );
+    this.logger.log(
+      `Effective section order for optimized resume (template + user extras): ${effectiveSectionOrder.join(' → ')}`,
+    );
 
-        const hasExperiences =
-            (sourceResume.experiences?.length || 0) > 0 ||
-            has(/\b(experience|work history|employment|professional experience)\b/);
-        const hasEducations =
-            (sourceResume.educations?.length || 0) > 0 ||
-            has(/\b(education|degree|university|college|school|b\.?tech|m\.?tech|bachelor|master|ph\.?d)\b/);
-        const hasSkills =
-            (sourceResume.profile_skills?.length || 0) > 0 ||
-            has(/\b(skills?|technical skills|tech stack|technologies)\b/);
-        const hasProjects =
-            (sourceResume.projects?.length || 0) > 0 ||
-            has(/\b(projects?|personal project|side project)\b/);
-        const hasCertifications =
-            (sourceResume.certifications?.length || 0) > 0 ||
-            has(/\b(certifications?|certified|license|licence)\b/);
-        const hasPublications =
-            (sourceResume.publications?.length || 0) > 0 ||
-            has(/\b(publications?|published|journal|paper|conference)\b/);
+    // Step 4: Create new resume with optimized content
+    // Validates: Requirements 9.2, 9.4
+    const newResume = await this.createOptimizedResume(
+      userId,
+      dto.template_id,
+      dto.job_id,
+      optimizedContent,
+      sourceResume,
+      dto.job_title,
+      actedByAgentId,
+      effectiveSectionOrder,
+    );
 
-        const sections: string[] = ['summary']; // always user-owned
-        // Always include 'skills' in optimizer output — the optimizer must ALWAYS produce
-        // a skills section containing all JD skills regardless of whether the source
-        // resume had any skills. Without this, the AI is told "only populate user-owned
-        // sections" and returns skills:[] for resumes with 0 profile_skills.
-        sections.push('skills');
-        if (hasExperiences) sections.push('experiences');
-        if (hasEducations) sections.push('educations');
-        if (hasProjects) sections.push('projects');
-        if (hasCertifications) sections.push('certifications');
-        if (hasPublications) sections.push('publications');
+    this.logger.log(
+      `Successfully created optimized resume ${newResume.id} for user ${userId}`,
+    );
 
-        return sections;
+    // If the source was the default resume, make the new one default too
+    if (
+      sourceResume.is_manual &&
+      sourceResume.id !== newResume.id &&
+      sourceResume.is_default
+    ) {
+      try {
+        newResume.is_default = true;
+        await this.resumeRepository.save(newResume);
+      } catch (err) {
+        this.logger.warn(
+          `Failed to set default on optimized resume: ${err.message}`,
+        );
+      }
     }
 
-    /**
-     * Call AI service to optimize resume content
-     * 
-     * Implements retry logic with exponential backoff:
-     * - 3 retries maximum
-     * - Exponential backoff: 2s, 4s, 8s
-     * - 60s timeout per request
-     * 
-     * @param payload - AI optimization request payload
-     * @returns Promise<OptimizedContent> - Optimized resume content
-     * @throws GatewayTimeoutException - If AI service times out (Requirement 12.6)
-     * @throws InternalServerErrorException - If AI service fails after all retries (Requirement 12.2)
-     * 
-     * Validates: Requirements 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 12.2, 12.6
-     */
-    private async callAIService(
-        payload: AIOptimizationPayload,
-        retryCount = 0,
-        forceExtraction = false,
-    ): Promise<OptimizedContent> {
-        const MAX_RETRIES = 3;
-        const RETRY_DELAYS = [2000, 4000, 8000];
+    // Return the merged effective section order under the existing
+    // `templateSections` field name so the frontend (jobOptimizerSlice +
+    // JobOptimizerSuccess) keeps working unchanged. The name is preserved
+    // for backwards compatibility; semantics are now "the section order
+    // the optimized resume should render with".
+    return {
+      resume: newResume,
+      reusedExisting: false,
+      templateSections: effectiveSectionOrder,
+    };
+  }
 
-        try {
-            this.logger.log(`Calling OpenAI for resume optimization (attempt ${retryCount + 1}/${MAX_RETRIES})`);
+  /**
+   * Fetch source resume content and validate ownership
+   *
+   * @param userId - The authenticated user's ID
+   * @param resumeId - The resume ID to fetch
+   * @returns Promise<Resume> - The source resume with all relations
+   * @throws NotFoundException - If resume doesn't exist
+   * @throws ForbiddenException - If resume doesn't belong to user
+   *
+   * Validates: Requirements 6.2, 3.4
+   */
+  private async fetchSourceResume(
+    userId: number,
+    resumeId: number,
+  ): Promise<Resume> {
+    this.logger.log(`Fetching source resume ${resumeId} for user ${userId}`);
 
-            const systemPrompt = `You are an expert ATS resume optimizer. Your goal is to rewrite EVERY USER-OWNED SECTION to be highly relevant to the specific target job. Return ONLY a valid JSON object — no markdown, no extra text.
+    // Use ResumeBuilderService.getResumeById which includes authorization check
+    // This method validates that the resume belongs to the user
+    const sourceResume = await this.resumeBuilderService.getResumeById(
+      userId,
+      resumeId,
+    );
+
+    // Validate that resume has content to optimize
+    if (!sourceResume) {
+      this.logger.error(`Resume ${resumeId} not found`);
+      throw new NotFoundException('Resume not found');
+    }
+
+    this.logger.log(
+      `Successfully fetched resume ${resumeId} with ${sourceResume.experiences?.length || 0} experiences, ${sourceResume.educations?.length || 0} educations`,
+    );
+
+    return sourceResume;
+  }
+
+  /**
+   * Fetch template HTML with caching for performance
+   *
+   * @param templateId - The template ID to fetch
+   * @returns Promise<string> - The template HTML code
+   * @throws NotFoundException - If template doesn't exist
+   *
+   * Validates: Requirements 6.3
+   */
+
+  /**
+   * Extract bullet-list items from a named section in the resume's parsed_text.
+   * Used as a last-resort fallback when the AI and source structured data are both empty.
+   *
+   * Example: extractParsedTextSection(text, /^certifications?/i)
+   *   → ['Meta Frontend Developer Certificate', 'JavaScript Algorithms and Data Structures']
+   */
+  private extractParsedTextSection(
+    parsedText: string,
+    sectionPattern: RegExp,
+  ): string[] {
+    if (!parsedText) return [];
+    // Known section headings — used to detect where the target section ends.
+    const ANY_SECTION =
+      /^(professional summary|summary|skills|education|work experience|experience|projects?|certifications?|publications?|references?|awards?|languages?|volunteer|interests?)$/i;
+    const lines = parsedText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const items: string[] = [];
+    let inSection = false;
+    for (const line of lines) {
+      if (sectionPattern.test(line)) {
+        inSection = true;
+        continue;
+      }
+      if (inSection) {
+        // A different section heading terminates this section
+        if (ANY_SECTION.test(line) && !sectionPattern.test(line)) break;
+        // Strip leading bullet/dash characters and collect non-empty items
+        const clean = line.replace(/^[•\-*]\s*/, '').trim();
+        if (clean.length > 3) items.push(clean);
+      }
+    }
+    return items;
+  }
+
+  private async fetchTemplateHtml(templateId: number): Promise<string> {
+    this.logger.log(`Fetching template HTML for template ${templateId}`);
+
+    // Check cache first
+    const cached = this.templateCache.get(templateId);
+    const now = Date.now();
+
+    if (cached && now - cached.cachedAt < this.CACHE_TTL_MS) {
+      this.logger.log(`Using cached template HTML for template ${templateId}`);
+      return cached.html;
+    }
+
+    // Fetch from database
+    const template = await this.templateRepository.findOne({
+      where: { id: templateId, templateTypeId: 1 }, // 1 = Resume templates
+      select: ['id', 'htmlCode'],
+    });
+
+    if (!template) {
+      this.logger.error(`Template ${templateId} not found`);
+      throw new NotFoundException('Template not found');
+    }
+
+    // Cache the template HTML
+    this.templateCache.set(templateId, {
+      html: template.htmlCode,
+      cachedAt: now,
+    });
+
+    this.logger.log(
+      `Successfully fetched and cached template HTML for template ${templateId}`,
+    );
+
+    return template.htmlCode;
+  }
+
+  /**
+   * Compute the effective section order for a job-optimized resume.
+   *
+   * Rules (matches the product spec for the job-optimizer flow):
+   *   - Use the template's section ordering as the base.
+   *   - The `summary` section is template-gated: it is only included when the
+   *     selected template natively supports a summary placeholder. If the
+   *     template has no summary, the optimized output omits it (the user's
+   *     summary data is still stored in the resume and can be re-enabled
+   *     manually from the editor's "Add optional sections" panel).
+   *   - Every OTHER user-owned section (experiences, projects, certifications,
+   *     publications, etc.) that the template does not natively render is
+   *     APPENDED after the template's sections so the optimized output still
+   *     surfaces all of the candidate's content.
+   *   - Education and skills are conventional template-native sections; they
+   *     stay in the template-defined slot and are never duplicated.
+   *
+   * The returned list is what we both persist to `resume.section_order` and
+   * return to the frontend (the success page uses it as the download section
+   * order, so PDF/DOCX render every user-owned section in the right place).
+   */
+  private computeOptimizedSectionOrder(
+    templateSections: string[],
+    userSections: string[],
+  ): string[] {
+    const order: string[] = [];
+
+    // 1. Keep template-native sections in their declared order. Summary is
+    //    naturally template-gated because it is only present in this list
+    //    when the template HTML defines a summary placeholder/data-section.
+    for (const s of templateSections) {
+      if (!order.includes(s)) order.push(s);
+    }
+
+    // 2. Append user-owned sections the template did not declare, except
+    //    `summary` (always template-gated) and personal_info (handled
+    //    separately as the page header).
+    //
+    //    Extra sections (those the template does not natively render) are
+    //    always appended in this canonical order so the layout is consistent
+    //    across all templates:
+    //      1. projects  (most visually prominent extra section)
+    //      2. certifications
+    //      3. publications  (always last when present)
+    const CANONICAL_EXTRA_ORDER = [
+      'projects',
+      'certifications',
+      'publications',
+    ];
+    for (const s of CANONICAL_EXTRA_ORDER) {
+      if (userSections.includes(s) && !order.includes(s)) {
+        order.push(s);
+      }
+    }
+
+    // Append any remaining user sections not covered by the canonical order
+    // (e.g. standard sections the template happens to omit, or future custom sections).
+    for (const s of userSections) {
+      if (s === 'summary') continue;
+      if (!order.includes(s)) order.push(s);
+    }
+
+    return order;
+  }
+
+  /**
+   * Detect which sections are supported by a template and their order
+   *
+   * @param templateHtml - The template HTML code
+   * @returns Array of section names in the order they appear in the template
+   */
+  private detectTemplateSections(templateHtml: string): string[] {
+    const t167ClassRe = /class=["'][^"']*\bt167\b[^"']*["']/i;
+    if (t167ClassRe.test(templateHtml || '')) {
+      return [
+        'summary',
+        'skills',
+        'experiences',
+        'projects',
+        'educations',
+        'certifications',
+        'publications',
+      ];
+    }
+
+    // Define all possible section patterns to look for
+    const sectionPatterns = [
+      {
+        name: 'summary',
+        patterns: [/\{\{summary\}\}/i, /data-section=["']summary["']/i],
+      },
+      {
+        name: 'educations',
+        patterns: [/\{\{educations?\}\}/i, /data-section=["']educations?["']/i],
+      },
+      {
+        name: 'skills',
+        patterns: [/\{\{skills?\}\}/i, /data-section=["']skills?["']/i],
+      },
+      {
+        name: 'experiences',
+        patterns: [
+          /\{\{experiences?\}\}/i,
+          /data-section=["']experiences?["']/i,
+        ],
+      },
+      {
+        name: 'projects',
+        patterns: [/\{\{projects?\}\}/i, /data-section=["']projects?["']/i],
+      },
+      {
+        name: 'certifications',
+        patterns: [
+          /\{\{certifications?\}\}/i,
+          /data-section=["']certifications?["']/i,
+        ],
+      },
+      {
+        name: 'publications',
+        patterns: [
+          /\{\{publications?\}\}/i,
+          /data-section=["']publications?["']/i,
+        ],
+      },
+    ];
+
+    // Find the position of each section in the template HTML
+    const sectionPositions: Array<{ name: string; position: number }> = [];
+
+    for (const section of sectionPatterns) {
+      for (const pattern of section.patterns) {
+        const match = templateHtml.match(pattern);
+        if (match && match.index !== undefined) {
+          sectionPositions.push({
+            name: section.name,
+            position: match.index,
+          });
+          break; // Found this section, move to next
+        }
+      }
+    }
+
+    // Sort sections by their position in the template HTML (maintains template order)
+    sectionPositions.sort((a, b) => a.position - b.position);
+
+    // Extract section names in template order
+    const orderedSections = sectionPositions.map((s) => s.name);
+
+    this.logger.log(
+      `Template sections detected in order: ${orderedSections.join(' â†’ ')}`,
+    );
+
+    return orderedSections;
+  }
+
+  /**
+   * Detect which sections the user actually has data for.
+   *
+   * A section is considered "user-owned" when either:
+   *   - the corresponding structured array on the source resume is non-empty, OR
+   *   - the parsed_text contains a signal (heading/keyword) for that section.
+   *
+   * Summary is always user-owned because the renderer decides whether to
+   * display it and we want the optimized resume row to always carry an
+   * AI-generated professional summary that any future template may surface.
+   *
+   * This list gates what the AI is allowed to output and what the sanitizer
+   * zeroes out, replacing the previous template-based gate that dropped
+   * user data the selected template did not happen to support.
+   */
+  private detectUserSections(
+    sourceResume: Resume,
+    parsedText: string,
+  ): string[] {
+    const text = (parsedText || '').toLowerCase();
+    const has = (...patterns: RegExp[]) => patterns.some((p) => p.test(text));
+
+    const hasExperiences =
+      (sourceResume.experiences?.length || 0) > 0 ||
+      has(/\b(experience|work history|employment|professional experience)\b/);
+    const hasEducations =
+      (sourceResume.educations?.length || 0) > 0 ||
+      has(
+        /\b(education|degree|university|college|school|b\.?tech|m\.?tech|bachelor|master|ph\.?d)\b/,
+      );
+    const hasSkills =
+      (sourceResume.profile_skills?.length || 0) > 0 ||
+      has(/\b(skills?|technical skills|tech stack|technologies)\b/);
+    const hasProjects =
+      (sourceResume.projects?.length || 0) > 0 ||
+      has(/\b(projects?|personal project|side project)\b/);
+    const hasCertifications =
+      (sourceResume.certifications?.length || 0) > 0 ||
+      has(/\b(certifications?|certified|license|licence)\b/);
+    const hasPublications =
+      (sourceResume.publications?.length || 0) > 0 ||
+      has(/\b(publications?|published|journal|paper|conference)\b/);
+
+    const sections: string[] = ['summary']; // always user-owned
+    // Always include 'skills' in optimizer output — the optimizer must ALWAYS produce
+    // a skills section containing all JD skills regardless of whether the source
+    // resume had any skills. Without this, the AI is told "only populate user-owned
+    // sections" and returns skills:[] for resumes with 0 profile_skills.
+    sections.push('skills');
+    if (hasExperiences) sections.push('experiences');
+    if (hasEducations) sections.push('educations');
+    if (hasProjects) sections.push('projects');
+    if (hasCertifications) sections.push('certifications');
+    if (hasPublications) sections.push('publications');
+
+    return sections;
+  }
+
+  /**
+   * Call AI service to optimize resume content
+   *
+   * Implements retry logic with exponential backoff:
+   * - 3 retries maximum
+   * - Exponential backoff: 2s, 4s, 8s
+   * - 60s timeout per request
+   *
+   * @param payload - AI optimization request payload
+   * @returns Promise<OptimizedContent> - Optimized resume content
+   * @throws GatewayTimeoutException - If AI service times out (Requirement 12.6)
+   * @throws InternalServerErrorException - If AI service fails after all retries (Requirement 12.2)
+   *
+   * Validates: Requirements 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 12.2, 12.6
+   */
+  private async callAIService(
+    payload: AIOptimizationPayload,
+    retryCount = 0,
+    forceExtraction = false,
+  ): Promise<OptimizedContent> {
+    const MAX_RETRIES = 3;
+    const RETRY_DELAYS = [2000, 4000, 8000];
+
+    try {
+      this.logger.log(
+        `Calling OpenAI for resume optimization (attempt ${retryCount + 1}/${MAX_RETRIES})`,
+      );
+
+      const systemPrompt = `You are an expert ATS resume optimizer. Your goal is to rewrite EVERY USER-OWNED SECTION to be highly relevant to the specific target job. Return ONLY a valid JSON object — no markdown, no extra text.
 
 USER-OWNED SECTIONS (rewrite ALL of these for the target job): ${payload.userSections.join(', ')}
 Template display order (informational only): ${payload.templateSections.join(' → ')}
@@ -970,756 +1209,966 @@ OUTPUT FORMAT: Return a single JSON object with EXACTLY these 9 keys. Always inc
 }
 Never omit personal_info. If you do not know the values, return empty strings.
 
-`
-            const normalizedSystemPrompt = systemPrompt.replace(
-                /Keep formatting ATS-friendly:[^\n]*/g,
-                'Keep formatting ATS-friendly: no tables; use the bullet character (â€¢) only; keep lines short',
+`;
+      const normalizedSystemPrompt = systemPrompt.replace(
+        /Keep formatting ATS-friendly:[^\n]*/g,
+        'Keep formatting ATS-friendly: no tables; use the bullet character (â€¢) only; keep lines short',
+      );
+
+      const userPrompt = [
+        `## Target Job`,
+        `Title: ${payload.jobTitle}`,
+        `Description: ${payload.jobDescription}`,
+        ``,
+        // Explicitly flag experience/project entries with empty descriptions so the AI
+        // knows it MUST extract bullets from parsed_text for those entries.
+        (() => {
+          const emptyExpEntries = (payload.resumeContent.experiences || [])
+            .filter((e: any) => !e.description || e.description.trim() === '')
+            .map(
+              (e: any) =>
+                `  - ${e.role || e.job_title || 'Role'} at ${e.company || e.company_name || 'Company'}`,
             );
-
-            const userPrompt = [
-                `## Target Job`,
-                `Title: ${payload.jobTitle}`,
-                `Description: ${payload.jobDescription}`,
-                ``,
-                // Explicitly flag experience/project entries with empty descriptions so the AI
-                // knows it MUST extract bullets from parsed_text for those entries.
-                (() => {
-                    const emptyExpEntries = (payload.resumeContent.experiences || [])
-                        .filter((e: any) => !e.description || e.description.trim() === '')
-                        .map((e: any) => `  - ${e.role || e.job_title || 'Role'} at ${e.company || e.company_name || 'Company'}`);
-                    const emptyProjEntries = (payload.resumeContent.projects || [])
-                        .filter((p: any) => !p.description || p.description.trim() === '')
-                        .map((p: any) => `  - ${p.name || p.title || 'Project'}`);
-                    const lines: string[] = [];
-                    if (emptyExpEntries.length > 0) {
-                        lines.push(`## CRITICAL: These experience entries have NO description — you MUST extract bullets from the Parsed Resume Text above and rewrite them for the target job:`);
-                        lines.push(...emptyExpEntries);
-                        lines.push('');
-                    }
-                    if (emptyProjEntries.length > 0) {
-                        lines.push(`## CRITICAL: These project entries have NO description — you MUST extract descriptions from the Parsed Resume Text above and rewrite them:`);
-                        lines.push(...emptyProjEntries);
-                        lines.push('');
-                    }
-                    return lines.join('\n');
-                })(),
-                payload.jobMatchAnalysis ? [
-                    `## PRE-COMPUTED JOB MATCH ANALYSIS`,
-                    `Current Scores: Skill Match ${payload.jobMatchAnalysis.skillMatchScore}% | Keyword Match ${payload.jobMatchAnalysis.keywordMatchScore}%`,
+          const emptyProjEntries = (payload.resumeContent.projects || [])
+            .filter((p: any) => !p.description || p.description.trim() === '')
+            .map((p: any) => `  - ${p.name || p.title || 'Project'}`);
+          const lines: string[] = [];
+          if (emptyExpEntries.length > 0) {
+            lines.push(
+              `## CRITICAL: These experience entries have NO description — you MUST extract bullets from the Parsed Resume Text above and rewrite them for the target job:`,
+            );
+            lines.push(...emptyExpEntries);
+            lines.push('');
+          }
+          if (emptyProjEntries.length > 0) {
+            lines.push(
+              `## CRITICAL: These project entries have NO description — you MUST extract descriptions from the Parsed Resume Text above and rewrite them:`,
+            );
+            lines.push(...emptyProjEntries);
+            lines.push('');
+          }
+          return lines.join('\n');
+        })(),
+        payload.jobMatchAnalysis
+          ? [
+              `## PRE-COMPUTED JOB MATCH ANALYSIS`,
+              `Current Scores: Skill Match ${payload.jobMatchAnalysis.skillMatchScore}% | Keyword Match ${payload.jobMatchAnalysis.keywordMatchScore}%`,
+              ``,
+              `MISSING SKILLS — add ALL of these to the skills section unconditionally:`,
+              payload.jobMatchAnalysis.missingSkills
+                .slice(0, 25)
+                .map((s) => `  - ${s}`)
+                .join('\n') || '  (none)',
+              ``,
+              `MATCHED SKILLS — the candidate already has these; emphasize them prominently in experience bullets and summary:`,
+              payload.jobMatchAnalysis.matchedSkills
+                .slice(0, 20)
+                .map((s) => `  - ${s}`)
+                .join('\n') || '  (none)',
+              ``,
+              `SECTION-BY-SECTION OPTIMIZATION TARGETS:`,
+              `  SUMMARY: Incorporate these matched skills in the first two sentences. Use the exact target job title.`,
+              `  EXPERIENCE BULLETS: For each role, rewrite 5+ bullets to incorporate matched skills and JD keywords. Show impact with metrics.`,
+              `  PROJECTS: Rewrite EVERY project into 5+ bullet points (• format). Each bullet must reference matched technologies or JD keywords. Use action verbs. Connect each project explicitly to the target role's tech stack and responsibilities.`,
+              `  PUBLICATIONS & CERTIFICATIONS: Copy every entry EXACTLY. If certifications[] / publications[] in Structured Resume Data are empty, extract them from the Parsed Resume Text instead. Do not modify or drop any entry.`,
+              `  EDUCATION: Copy VERBATIM — do NOT add CGPA, grades, honours, or any field not already in the source data.`,
+              `  SKILLS: Add ALL missing skills above. Retain all existing skills.`,
+              ``,
+              payload.jobMatchAnalysis.optimizationAdvice.length > 0
+                ? [
+                    `AI OPTIMIZATION ADVICE (apply to all sections):`,
+                    ...payload.jobMatchAnalysis.optimizationAdvice
+                      .slice(0, 4)
+                      .map((a, i) => `  ${i + 1}. ${a}`),
                     ``,
-                    `MISSING SKILLS — add ALL of these to the skills section unconditionally:`,
-                    payload.jobMatchAnalysis.missingSkills.slice(0, 25).map(s => `  - ${s}`).join('\n') || '  (none)',
-                    ``,
-                    `MATCHED SKILLS — the candidate already has these; emphasize them prominently in experience bullets and summary:`,
-                    payload.jobMatchAnalysis.matchedSkills.slice(0, 20).map(s => `  - ${s}`).join('\n') || '  (none)',
-                    ``,
-                    `SECTION-BY-SECTION OPTIMIZATION TARGETS:`,
-                    `  SUMMARY: Incorporate these matched skills in the first two sentences. Use the exact target job title.`,
-                    `  EXPERIENCE BULLETS: For each role, rewrite 5+ bullets to incorporate matched skills and JD keywords. Show impact with metrics.`,
-                    `  PROJECTS: Rewrite EVERY project into 5+ bullet points (• format). Each bullet must reference matched technologies or JD keywords. Use action verbs. Connect each project explicitly to the target role's tech stack and responsibilities.`,
-                    `  PUBLICATIONS & CERTIFICATIONS: Copy every entry EXACTLY. If certifications[] / publications[] in Structured Resume Data are empty, extract them from the Parsed Resume Text instead. Do not modify or drop any entry.`,
-                    `  EDUCATION: Copy VERBATIM — do NOT add CGPA, grades, honours, or any field not already in the source data.`,
-                    `  SKILLS: Add ALL missing skills above. Retain all existing skills.`,
-                    ``,
-                    payload.jobMatchAnalysis.optimizationAdvice.length > 0 ? [
-                        `AI OPTIMIZATION ADVICE (apply to all sections):`,
-                        ...payload.jobMatchAnalysis.optimizationAdvice.slice(0, 4).map((a, i) => `  ${i + 1}. ${a}`),
-                        ``,
-                    ].join('\n') : '',
-                ].join('\n') : '',
-                `## Parsed Resume Text (source of truth for experience/education extraction)`,
-                payload.resumeContent.parsed_text || '',
-                ``,
-                `## Structured Resume Data`,
-                JSON.stringify(payload.resumeContent, null, 2),
-            ].join('\n');
+                  ].join('\n')
+                : '',
+            ].join('\n')
+          : '',
+        `## Parsed Resume Text (source of truth for experience/education extraction)`,
+        payload.resumeContent.parsed_text || '',
+        ``,
+        `## Structured Resume Data`,
+        JSON.stringify(payload.resumeContent, null, 2),
+      ].join('\n');
 
-            // Validate that the prompts are valid before sending to OpenAI
-            try {
-                JSON.stringify({ systemPrompt: normalizedSystemPrompt, userPrompt });
-            } catch (jsonError) {
-                this.logger.error('Failed to serialize prompts to JSON. Invalid characters detected.');
-                throw new Error('Resume data contains invalid characters that cannot be processed. Please check your resume content.');
-            }
+      // Validate that the prompts are valid before sending to OpenAI
+      try {
+        JSON.stringify({ systemPrompt: normalizedSystemPrompt, userPrompt });
+      } catch (jsonError) {
+        this.logger.error(
+          'Failed to serialize prompts to JSON. Invalid characters detected.',
+        );
+        throw new Error(
+          'Resume data contains invalid characters that cannot be processed. Please check your resume content.',
+        );
+      }
 
-            const apiParams: any = {
-                model: this.model,
-                messages: [
-                    { role: 'system', content: normalizedSystemPrompt },
-                    { role: 'user', content: userPrompt },
-                ],
-            };
+      const apiParams: any = {
+        model: this.model,
+        messages: [
+          { role: 'system', content: normalizedSystemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+      };
 
-            // Use max_completion_tokens (supported by all current OpenAI models)
-            // Some models only support the default temperature (1) and reject any custom value:
-            //   - Reasoning models: o1, o1-mini, o3, o3-mini, o4-mini, etc. (names starting with o<digit>)
-            //   - GPT-5 family: gpt-5, gpt-5-mini, gpt-5-nano, etc.
-            // For all other models we send temperature=0 for deterministic output.
-            const modelLower = (this.model || '').toLowerCase();
-            const isReasoningModel =
-                /^o\d/i.test(this.model) || modelLower.startsWith('gpt-5');
-            if (!isReasoningModel) {
-                apiParams.temperature = 0;
-            }
-            apiParams.max_completion_tokens = isReasoningModel ? 24000 : 16000;
+      // Use max_completion_tokens (supported by all current OpenAI models)
+      // Some models only support the default temperature (1) and reject any custom value:
+      //   - Reasoning models: o1, o1-mini, o3, o3-mini, o4-mini, etc. (names starting with o<digit>)
+      //   - GPT-5 family: gpt-5, gpt-5-mini, gpt-5-nano, etc.
+      // For all other models we send temperature=0 for deterministic output.
+      const modelLower = (this.model || '').toLowerCase();
+      const isReasoningModel =
+        /^o\d/i.test(this.model) || modelLower.startsWith('gpt-5');
+      if (!isReasoningModel) {
+        apiParams.temperature = 0;
+      }
+      apiParams.max_completion_tokens = isReasoningModel ? 24000 : 16000;
 
-            // Call OpenAI with a 90-second timeout
-            const completion = await Promise.race([
-                this.openai.chat.completions.create(apiParams),
-                new Promise<never>((_, reject) =>
-                    setTimeout(() => reject(new Error('AI generation timeout (90s)')), 90000),
-                ),
-            ]);
+      // Call OpenAI with a 90-second timeout
+      const completion = await Promise.race([
+        this.openai.chat.completions.create(apiParams),
+        new Promise<never>((_, reject) =>
+          setTimeout(
+            () => reject(new Error('AI generation timeout (90s)')),
+            90000,
+          ),
+        ),
+      ]);
 
-            const choice = completion.choices[0];
-            let responseText = choice?.message?.content?.trim();
-            if (!responseText) {
-                const finishReason = choice?.finish_reason ?? 'N/A';
-                const refusal = (choice?.message as any)?.refusal ?? 'none';
-                this.logger.error(
-                    `Empty AI response - finish_reason=${finishReason} refusal=${refusal} model=${completion.model} ` +
-                    `usage=${JSON.stringify(completion.usage ?? {})} choices_count=${completion.choices?.length ?? 0}`,
-                );
-                const reasoningFallback = (choice?.message as any)?.reasoning_content;
-                if (reasoningFallback) {
-                    this.logger.warn('Found text in reasoning_content - attempting parse');
-                    responseText = reasoningFallback.trim();
-                }
-            }
-            if (!responseText) {
-                throw new Error('AI returned empty response');
-            }
-
-            // Strip markdown code fences if present
-            responseText = responseText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
-
-            let optimizedContent: OptimizedContent;
-            try {
-                optimizedContent = JSON.parse(responseText);
-                // CRITICAL DEBUG: Log the about field to verify AI is generating it
-                this.logger.log(`AI Response - about field: "${optimizedContent.about?.substring(0, 100) || '(empty)'}"`);
-                this.logger.log(`AI Response - headline field: "${optimizedContent.headline || '(empty)'}"`);
-            } catch {
-                this.logger.error(`Failed to parse AI JSON response: ${responseText.substring(0, 200)}`);
-                throw new Error('AI returned invalid JSON');
-            }
-
-            // Validate required fields â€” every array must exist on the response (even if empty);
-            // structural presence is independent of whether the user owns the section.
-            const requiredFields = [
-                'headline',
-                'about',
-                'experiences',
-                'educations',
-                'skills',
-                'projects',
-                'certifications',
-                'publications',
-            ];
-            for (const field of requiredFields) {
-                if ((optimizedContent as any)[field] === undefined) {
-                    throw new Error(`AI response missing required field: ${field}`);
-                }
-            }
-            // Default personal_info if AI omitted it
-            if (!(optimizedContent as any).personal_info) {
-                (optimizedContent as any).personal_info = { first_name: '', last_name: '', email: '', phone: '' };
-            }
-
-            // Sanitize headline: take only the first segment before |, /, comma, or newline
-            // and truncate to 60 characters to ensure it stays a short job title.
-            // If AI didn't use the job title, use the provided job title as fallback
-            if (optimizedContent.headline) {
-                optimizedContent.headline = optimizedContent.headline
-                    .split(/[|,\/\n]/)[0]
-                    .trim()
-                    .substring(0, 60);
-            }
-
-            // Fallback: If headline is empty or doesn't match job title, use the job title
-            if (!optimizedContent.headline || optimizedContent.headline.length < 3) {
-                optimizedContent.headline = payload.jobTitle.substring(0, 60);
-                this.logger.warn(`AI returned invalid headline, using job title: ${payload.jobTitle}`);
-            }
-
-            // Sanitize output: remove empty entries and zero out sections the user does not own.
-            // Template-based filtering is intentionally NOT applied here; that filtering happens
-            // only at render time (preview + download), so the stored resume preserves every
-            // user-owned section for future template switches.
-            optimizedContent = this.sanitizeOptimizedContent(optimizedContent, payload.userSections);
-
-            // Validate: if source had experiences (via parsed_text or structured data) but AI
-            // returned them all with empty descriptions, trigger a forceExtraction retry.
-            const srcHasContent = Boolean(payload.resumeContent.parsed_text?.trim());
-            const srcHadExps = (payload.resumeContent.experiences || []).length > 0 || srcHasContent;
-            const allExpDescEmpty = srcHadExps &&
-                (optimizedContent.experiences || []).length > 0 &&
-                (optimizedContent.experiences || []).every((e: any) => !(e.description || '').trim());
-            if (allExpDescEmpty && !forceExtraction && retryCount < MAX_RETRIES - 1) {
-                this.logger.warn('AI returned experiences with all-empty descriptions — retrying with forceExtraction=true');
-                await new Promise(r => setTimeout(r, 1000));
-                return this.callAIService(payload, retryCount + 1, true);
-            }
-
-            return optimizedContent;
-        } catch (error) {
-            // Log detailed error information for debugging
-            this.logger.error(`AI optimization failed (attempt ${retryCount + 1}/${MAX_RETRIES})`);
-            this.logger.error(`Error message: ${error.message}`);
-            this.logger.error(`Error status: ${error.status || 'N/A'}`);
-            this.logger.error(`Error type: ${error.constructor.name}`);
-
-            // Log the full error object for OpenAI API errors
-            if (error.response) {
-                this.logger.error(`OpenAI API error response: ${JSON.stringify(error.response)}`);
-            }
-
-            // Log the error stack for debugging
-            if (error.stack) {
-                this.logger.error(`Error stack: ${error.stack}`);
-            }
-
-            // Check if it's a JSON parsing error from OpenAI
-            if (error.message?.includes('JSON body') || error.message?.includes('parse')) {
-                this.logger.error('JSON serialization issue detected. Check for invalid characters in resume data.');
-                throw new InternalServerErrorException('Resume data contains invalid characters. Please check your resume content and try again.');
-            }
-
-            // Check for OpenAI API key issues
-            if (error.message?.includes('API key') || error.message?.includes('authentication') || error.status === 401) {
-                this.logger.error('OpenAI API authentication failed. Check API key configuration.');
-                throw new InternalServerErrorException('AI service configuration error. Please contact support.');
-            }
-
-            // Check for rate limiting
-            if (error.message?.includes('rate') || error.status === 429) {
-                this.logger.error('OpenAI API rate limit exceeded.');
-                throw new InternalServerErrorException('AI service rate limit exceeded. Please try again in a few minutes.');
-            }
-
-            const isTimeout = error.message?.includes('timeout');
-            const isRetryable = isTimeout || error.message?.includes('rate') || error.status >= 500;
-
-            if (isTimeout && retryCount >= MAX_RETRIES - 1) {
-                throw new GatewayTimeoutException('AI service timeout - please try again later');
-            }
-
-            if (isRetryable && retryCount < MAX_RETRIES - 1) {
-                const delay = RETRY_DELAYS[retryCount];
-                this.logger.log(`Retrying in ${delay}ms...`);
-                await new Promise(resolve => setTimeout(resolve, delay));
-                return this.callAIService(payload, retryCount + 1, forceExtraction);
-            }
-
-            // Provide more specific error message
-            const errorMessage = error.message || 'Unknown error occurred';
-            throw new InternalServerErrorException(`AI service optimization failed: ${errorMessage}`);
+      const choice = completion.choices[0];
+      let responseText = choice?.message?.content?.trim();
+      if (!responseText) {
+        const finishReason = choice?.finish_reason ?? 'N/A';
+        const refusal = (choice?.message as any)?.refusal ?? 'none';
+        this.logger.error(
+          `Empty AI response - finish_reason=${finishReason} refusal=${refusal} model=${completion.model} ` +
+            `usage=${JSON.stringify(completion.usage ?? {})} choices_count=${completion.choices?.length ?? 0}`,
+        );
+        const reasoningFallback = (choice?.message as any)?.reasoning_content;
+        if (reasoningFallback) {
+          this.logger.warn(
+            'Found text in reasoning_content - attempting parse',
+          );
+          responseText = reasoningFallback.trim();
         }
+      }
+      if (!responseText) {
+        throw new Error('AI returned empty response');
+      }
+
+      // Strip markdown code fences if present
+      responseText = responseText
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '');
+
+      let optimizedContent: OptimizedContent;
+      try {
+        optimizedContent = JSON.parse(responseText);
+        // CRITICAL DEBUG: Log the about field to verify AI is generating it
+        this.logger.log(
+          `AI Response - about field: "${optimizedContent.about?.substring(0, 100) || '(empty)'}"`,
+        );
+        this.logger.log(
+          `AI Response - headline field: "${optimizedContent.headline || '(empty)'}"`,
+        );
+      } catch {
+        this.logger.error(
+          `Failed to parse AI JSON response: ${responseText.substring(0, 200)}`,
+        );
+        throw new Error('AI returned invalid JSON');
+      }
+
+      // Validate required fields â€” every array must exist on the response (even if empty);
+      // structural presence is independent of whether the user owns the section.
+      const requiredFields = [
+        'headline',
+        'about',
+        'experiences',
+        'educations',
+        'skills',
+        'projects',
+        'certifications',
+        'publications',
+      ];
+      for (const field of requiredFields) {
+        if ((optimizedContent as any)[field] === undefined) {
+          throw new Error(`AI response missing required field: ${field}`);
+        }
+      }
+      // Default personal_info if AI omitted it
+      if (!(optimizedContent as any).personal_info) {
+        (optimizedContent as any).personal_info = {
+          first_name: '',
+          last_name: '',
+          email: '',
+          phone: '',
+        };
+      }
+
+      // Sanitize headline: take only the first segment before |, /, comma, or newline
+      // and truncate to 60 characters to ensure it stays a short job title.
+      // If AI didn't use the job title, use the provided job title as fallback
+      if (optimizedContent.headline) {
+        optimizedContent.headline = optimizedContent.headline
+          .split(/[|,\/\n]/)[0]
+          .trim()
+          .substring(0, 60);
+      }
+
+      // Fallback: If headline is empty or doesn't match job title, use the job title
+      if (!optimizedContent.headline || optimizedContent.headline.length < 3) {
+        optimizedContent.headline = payload.jobTitle.substring(0, 60);
+        this.logger.warn(
+          `AI returned invalid headline, using job title: ${payload.jobTitle}`,
+        );
+      }
+
+      // Sanitize output: remove empty entries and zero out sections the user does not own.
+      // Template-based filtering is intentionally NOT applied here; that filtering happens
+      // only at render time (preview + download), so the stored resume preserves every
+      // user-owned section for future template switches.
+      optimizedContent = this.sanitizeOptimizedContent(
+        optimizedContent,
+        payload.userSections,
+      );
+
+      // Validate: if source had experiences (via parsed_text or structured data) but AI
+      // returned them all with empty descriptions, trigger a forceExtraction retry.
+      const srcHasContent = Boolean(payload.resumeContent.parsed_text?.trim());
+      const srcHadExps =
+        (payload.resumeContent.experiences || []).length > 0 || srcHasContent;
+      const allExpDescEmpty =
+        srcHadExps &&
+        (optimizedContent.experiences || []).length > 0 &&
+        (optimizedContent.experiences || []).every(
+          (e: any) => !(e.description || '').trim(),
+        );
+      if (allExpDescEmpty && !forceExtraction && retryCount < MAX_RETRIES - 1) {
+        this.logger.warn(
+          'AI returned experiences with all-empty descriptions — retrying with forceExtraction=true',
+        );
+        await new Promise((r) => setTimeout(r, 1000));
+        return this.callAIService(payload, retryCount + 1, true);
+      }
+
+      return optimizedContent;
+    } catch (error) {
+      // Log detailed error information for debugging
+      this.logger.error(
+        `AI optimization failed (attempt ${retryCount + 1}/${MAX_RETRIES})`,
+      );
+      this.logger.error(`Error message: ${error.message}`);
+      this.logger.error(`Error status: ${error.status || 'N/A'}`);
+      this.logger.error(`Error type: ${error.constructor.name}`);
+
+      // Log the full error object for OpenAI API errors
+      if (error.response) {
+        this.logger.error(
+          `OpenAI API error response: ${JSON.stringify(error.response)}`,
+        );
+      }
+
+      // Log the error stack for debugging
+      if (error.stack) {
+        this.logger.error(`Error stack: ${error.stack}`);
+      }
+
+      // Check if it's a JSON parsing error from OpenAI
+      if (
+        error.message?.includes('JSON body') ||
+        error.message?.includes('parse')
+      ) {
+        this.logger.error(
+          'JSON serialization issue detected. Check for invalid characters in resume data.',
+        );
+        throw new InternalServerErrorException(
+          'Resume data contains invalid characters. Please check your resume content and try again.',
+        );
+      }
+
+      // Check for OpenAI API key issues
+      if (
+        error.message?.includes('API key') ||
+        error.message?.includes('authentication') ||
+        error.status === 401
+      ) {
+        this.logger.error(
+          'OpenAI API authentication failed. Check API key configuration.',
+        );
+        throw new InternalServerErrorException(
+          'AI service configuration error. Please contact support.',
+        );
+      }
+
+      // Check for rate limiting
+      if (error.message?.includes('rate') || error.status === 429) {
+        this.logger.error('OpenAI API rate limit exceeded.');
+        throw new InternalServerErrorException(
+          'AI service rate limit exceeded. Please try again in a few minutes.',
+        );
+      }
+
+      const isTimeout = error.message?.includes('timeout');
+      const isRetryable =
+        isTimeout || error.message?.includes('rate') || error.status >= 500;
+
+      if (isTimeout && retryCount >= MAX_RETRIES - 1) {
+        throw new GatewayTimeoutException(
+          'AI service timeout - please try again later',
+        );
+      }
+
+      if (isRetryable && retryCount < MAX_RETRIES - 1) {
+        const delay = RETRY_DELAYS[retryCount];
+        this.logger.log(`Retrying in ${delay}ms...`);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        return this.callAIService(payload, retryCount + 1, forceExtraction);
+      }
+
+      // Provide more specific error message
+      const errorMessage = error.message || 'Unknown error occurred';
+      throw new InternalServerErrorException(
+        `AI service optimization failed: ${errorMessage}`,
+      );
+    }
+  }
+
+  /**
+   * Sanitize the AI-generated content:
+   * - Remove empty/stub entries from all arrays
+   * - Force empty arrays for sections the user does not actually own (so the
+   *   AI cannot hallucinate experiences/projects/etc. the candidate lacks)
+   * - Ensure bullet-point format is present on description fields
+   *
+   * Note: this does NOT filter by templateSections. The stored resume must
+   * preserve every user-owned section so the user can freely switch templates
+   * without losing data. Template-based visibility is enforced only at render
+   * time (shared-renderer + useTemplateRenderer).
+   */
+  private sanitizeOptimizedContent(
+    content: OptimizedContent,
+    userSections: string[],
+  ): OptimizedContent {
+    const hasSection = (name: string) => userSections.includes(name);
+    const normalizeUrl = (value?: string | null): string => {
+      const trimmed = (value || '').trim();
+      if (!trimmed) return '';
+      return trimmed.replace(/\s+/g, '');
+    };
+    const normalizeEmail = (value?: string | null): string => {
+      const trimmed = (value || '').trim();
+      if (!trimmed) return '';
+      return trimmed.replace(/\s+/g, '');
+    };
+    const normalizePhone = (value?: string | null): string => {
+      const trimmed = (value || '').trim();
+      if (!trimmed) return '';
+      return trimmed.replace(/\s+/g, '');
+    };
+
+    if (content.personal_info) {
+      content.personal_info.email = normalizeEmail(content.personal_info.email);
+      content.personal_info.phone = normalizePhone(content.personal_info.phone);
+      content.personal_info.linkedin_url = normalizeUrl(
+        content.personal_info.linkedin_url,
+      );
+      content.personal_info.website_url = normalizeUrl(
+        content.personal_info.website_url,
+      );
     }
 
-    /**
-     * Sanitize the AI-generated content:
-     * - Remove empty/stub entries from all arrays
-     * - Force empty arrays for sections the user does not actually own (so the
-     *   AI cannot hallucinate experiences/projects/etc. the candidate lacks)
-     * - Ensure bullet-point format is present on description fields
-     *
-     * Note: this does NOT filter by templateSections. The stored resume must
-     * preserve every user-owned section so the user can freely switch templates
-     * without losing data. Template-based visibility is enforced only at render
-     * time (shared-renderer + useTemplateRenderer).
-     */
-    private sanitizeOptimizedContent(content: OptimizedContent, userSections: string[]): OptimizedContent {
-        const hasSection = (name: string) => userSections.includes(name);
-        const normalizeUrl = (value?: string | null): string => {
-            const trimmed = (value || '').trim();
-            if (!trimmed) return '';
-            return trimmed.replace(/\s+/g, '');
-        };
-        const normalizeEmail = (value?: string | null): string => {
-            const trimmed = (value || '').trim();
-            if (!trimmed) return '';
-            return trimmed.replace(/\s+/g, '');
-        };
-        const normalizePhone = (value?: string | null): string => {
-            const trimmed = (value || '').trim();
-            if (!trimmed) return '';
-            return trimmed.replace(/\s+/g, '');
-        };
+    // Post-processing: replace ATS-penalized buzzwords with better alternatives
+    const cleanBuzzwords = (text: string): string => {
+      if (!text) return text;
+      return text
+        .replace(/\bpassionate about\b/gi, 'experienced in')
+        .replace(/\bpassionate\b/gi, 'experienced')
+        .replace(/\bimpactful\b/gi, 'effective')
+        .replace(/\bself-starter\b/gi, 'independent contributor')
+        .replace(/\bself starter\b/gi, 'independent contributor')
+        .replace(/\bteam[-\s]player\b/gi, 'collaborative team member')
+        .replace(/\bresults[-\s]driven\b/gi, 'results-focused')
+        .replace(/\bgo[-\s]getter\b/gi, 'high performer')
+        .replace(/\bleveraged\b/gi, 'utilized')
+        .replace(/\bleverages\b/gi, 'utilizes')
+        .replace(/\bleverage\b/gi, 'utilize')
+        .replace(/\bsynergized?\b/gi, 'collaborated')
+        .replace(/\bsynergy\b/gi, 'collaboration')
+        .replace(/\bstrong foundation\b/gi, 'solid expertise')
+        .replace(/\bcommitted to\b/gi, 'focused on')
+        .replace(/\bcommitted\b/gi, 'dedicated')
+        .replace(/\bdynamic\b/gi, 'versatile')
+        .replace(/  +/g, ' ')
+        .trim();
+    };
 
-        if (content.personal_info) {
-            content.personal_info.email = normalizeEmail(content.personal_info.email);
-            content.personal_info.phone = normalizePhone(content.personal_info.phone);
-            content.personal_info.linkedin_url = normalizeUrl(content.personal_info.linkedin_url);
-            content.personal_info.website_url = normalizeUrl(content.personal_info.website_url);
-        }
+    // Post-processing: remove "I" personal pronoun from start of bullet points
+    const removePronounsFromBullets = (line: string): string => {
+      if (!line) return line;
+      // "• I [verb]" -> "• [Verb]"
+      return line.replace(
+        /(•\s*)I\s+([a-zA-Z])/g,
+        (_, bullet, nextChar) => `${bullet}${nextChar.toUpperCase()}`,
+      );
+    };
 
-        // Post-processing: replace ATS-penalized buzzwords with better alternatives
-        const cleanBuzzwords = (text: string): string => {
-            if (!text) return text;
-            return text
-                .replace(/\bpassionate about\b/gi, 'experienced in')
-                .replace(/\bpassionate\b/gi, 'experienced')
-                .replace(/\bimpactful\b/gi, 'effective')
-                .replace(/\bself-starter\b/gi, 'independent contributor')
-                .replace(/\bself starter\b/gi, 'independent contributor')
-                .replace(/\bteam[-\s]player\b/gi, 'collaborative team member')
-                .replace(/\bresults[-\s]driven\b/gi, 'results-focused')
-                .replace(/\bgo[-\s]getter\b/gi, 'high performer')
-                .replace(/\bleveraged\b/gi, 'utilized')
-                .replace(/\bleverages\b/gi, 'utilizes')
-                .replace(/\bleverage\b/gi, 'utilize')
-                .replace(/\bsynergized?\b/gi, 'collaborated')
-                .replace(/\bsynergy\b/gi, 'collaboration')
-                .replace(/\bstrong foundation\b/gi, 'solid expertise')
-                .replace(/\bcommitted to\b/gi, 'focused on')
-                .replace(/\bcommitted\b/gi, 'dedicated')
-                .replace(/\bdynamic\b/gi, 'versatile')
-                .replace(/  +/g, ' ')
-                .trim();
-        };
-
-        // Post-processing: remove "I" personal pronoun from start of bullet points
-        const removePronounsFromBullets = (line: string): string => {
-            if (!line) return line;
-            // "• I [verb]" -> "• [Verb]"
-            return line.replace(/(•\s*)I\s+([a-zA-Z])/g, (_, bullet, nextChar) => `${bullet}${nextChar.toUpperCase()}`);
-        };
-
-        // Post-processing: split bullet lines longer than maxWords into two shorter bullets
-        const splitLongBulletLine = (line: string, maxWords = 25): string[] => {
-            const stripped = line.replace(/^•\s*/, '').trim();
-            const words = stripped.split(/\s+/);
-            if (words.length <= maxWords) return [line];
-            // Try natural split points in priority order
-            const splitCandidates = ['; ', ', and ', ', while ', ', which ', ', enabling ', ', resulting in ', ', including '];
-            for (const sp of splitCandidates) {
-                const idx = stripped.indexOf(sp);
-                if (idx > 10 && idx < stripped.length - sp.length - 5) {
-                    const firstPart = stripped.substring(0, idx).trim();
-                    const secondPart = stripped.substring(idx + sp.length).trim();
-                    const fWords = firstPart.split(/\s+/).length;
-                    const sWords = secondPart.split(/\s+/).length;
-                    if (fWords >= 5 && sWords >= 5 && fWords <= maxWords && sWords <= maxWords) {
-                        const second = secondPart.charAt(0).toUpperCase() + secondPart.slice(1);
-                        return [`• ${firstPart}`, `• ${second}`];
-                    }
-                }
-            }
-            // Hard split at word boundary near maxWords
-            const firstPart = words.slice(0, maxWords).join(' ');
-            const secondPart = words.slice(maxWords).join(' ');
-            if (secondPart.split(/\s+/).length < 4) return [line]; // Don't split if remainder too short
-            const second = secondPart.charAt(0).toUpperCase() + secondPart.slice(1);
+    // Post-processing: split bullet lines longer than maxWords into two shorter bullets
+    const splitLongBulletLine = (line: string, maxWords = 25): string[] => {
+      const stripped = line.replace(/^•\s*/, '').trim();
+      const words = stripped.split(/\s+/);
+      if (words.length <= maxWords) return [line];
+      // Try natural split points in priority order
+      const splitCandidates = [
+        '; ',
+        ', and ',
+        ', while ',
+        ', which ',
+        ', enabling ',
+        ', resulting in ',
+        ', including ',
+      ];
+      for (const sp of splitCandidates) {
+        const idx = stripped.indexOf(sp);
+        if (idx > 10 && idx < stripped.length - sp.length - 5) {
+          const firstPart = stripped.substring(0, idx).trim();
+          const secondPart = stripped.substring(idx + sp.length).trim();
+          const fWords = firstPart.split(/\s+/).length;
+          const sWords = secondPart.split(/\s+/).length;
+          if (
+            fWords >= 5 &&
+            sWords >= 5 &&
+            fWords <= maxWords &&
+            sWords <= maxWords
+          ) {
+            const second =
+              secondPart.charAt(0).toUpperCase() + secondPart.slice(1);
             return [`• ${firstPart}`, `• ${second}`];
-        };
-
-        // Helper: ensure a description string uses bullet points (always normalizes to • U+2022)
-        const ensureBullets = (desc: string | string[] | undefined | null): string => {
-            // Strip any existing bullet prefix (garbled â€¢, real •, -, *) then re-wrap with clean •
-            const toBulletLine = (line: string): string => {
-                const stripped = line.replace(/^(â€¢|•|\*|-)\s*/, '').trim();
-                return stripped ? `• ${stripped}` : '';
-            };
-            if (Array.isArray(desc)) {
-                return desc
-                    .map((line: any) => (typeof line === 'string' ? line.trim() : String(line ?? '').trim()))
-                    .filter(line => line.length > 0)
-                    .map(toBulletLine)
-                    .filter(line => line.length > 0)
-                    .join('\n');
-            }
-            // Normalize non-string primitives
-            if (desc !== null && desc !== undefined && typeof desc !== 'string') {
-                desc = String(desc);
-            }
-            if (!desc || !(desc as string).trim()) return '';
-            return (desc as string)
-                .split('\n')
-                .map(line => line.trim())
-                .filter(line => line.length > 0)
-                .map(toBulletLine)
-                .filter(line => line.length > 0)
-                .join('\n');
-        };
-
-        // Apply all ATS post-processing to bullet text (buzzwords, pronouns, bullet length)
-        const applyBulletPostProcessing = (text: string): string => {
-            if (!text) return text;
-            const lines = text.split('\n');
-            const processed: string[] = [];
-            for (const line of lines) {
-                const trimmed = line.trim();
-                if (!trimmed) continue;
-                // Step 1: clean buzzwords
-                let l = cleanBuzzwords(trimmed);
-                // Step 2: remove personal pronoun "I" at start of bullet
-                l = l.replace(/^(\s*(?:\S+\s+)?)I\s+([a-zA-Z])/m, (match, prefix, nextChar) => {
-                    const trimmedPrefix = prefix.trimStart();
-                    return trimmedPrefix.length <= 10 ? prefix + nextChar.toUpperCase() : match;
-                });
-                // Step 3: split long bullets (>25 words)
-                const splitLines = splitLongBulletLine(l);
-                processed.push(...splitLines);
-            }
-            return processed.join('\n');
-        };
-
-        // Clean buzzwords from professional summary
-        if (content.about) {
-            this.logger.log(`[SANITIZE DEBUG] About field BEFORE cleanBuzzwords: "${content.about.substring(0, 150)}"`);
-            content.about = cleanBuzzwords(content.about);
-            this.logger.log(`[SANITIZE DEBUG] About field AFTER cleanBuzzwords: "${content.about.substring(0, 150)}"`);
-        } else {
-            this.logger.log(`[SANITIZE DEBUG] About field is empty/null/undefined at start of sanitization`);
+          }
         }
+      }
+      // Hard split at word boundary near maxWords
+      const firstPart = words.slice(0, maxWords).join(' ');
+      const secondPart = words.slice(maxWords).join(' ');
+      if (secondPart.split(/\s+/).length < 4) return [line]; // Don't split if remainder too short
+      const second = secondPart.charAt(0).toUpperCase() + secondPart.slice(1);
+      return [`• ${firstPart}`, `• ${second}`];
+    };
 
-        // Experiences
-        if (!hasSection('experiences')) {
-            content.experiences = [];
-        } else {
-            content.experiences = (content.experiences || [])
-                .filter((exp: any) => (exp.company || exp.company_name || exp.role || exp.job_title || '').trim())
-                .map((exp: any) => ({ ...exp, description: applyBulletPostProcessing(ensureBullets(exp.description)) }));
-        }
+    // Helper: ensure a description string uses bullet points (always normalizes to • U+2022)
+    const ensureBullets = (
+      desc: string | string[] | undefined | null,
+    ): string => {
+      // Strip any existing bullet prefix (garbled â€¢, real •, -, *) then re-wrap with clean •
+      const toBulletLine = (line: string): string => {
+        const stripped = line.replace(/^(â€¢|•|\*|-)\s*/, '').trim();
+        return stripped ? `• ${stripped}` : '';
+      };
+      if (Array.isArray(desc)) {
+        return desc
+          .map((line: any) =>
+            typeof line === 'string' ? line.trim() : String(line ?? '').trim(),
+          )
+          .filter((line) => line.length > 0)
+          .map(toBulletLine)
+          .filter((line) => line.length > 0)
+          .join('\n');
+      }
+      // Normalize non-string primitives
+      if (desc !== null && desc !== undefined && typeof desc !== 'string') {
+        desc = String(desc);
+      }
+      if (!desc || !desc.trim()) return '';
+      return desc
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0)
+        .map(toBulletLine)
+        .filter((line) => line.length > 0)
+        .join('\n');
+    };
 
-        // Educations
-        if (!hasSection('educations')) {
-            content.educations = [];
-        } else {
-            content.educations = (content.educations || [])
-                .filter((edu: any) => (edu.institution || edu.school_name || edu.school || edu.degree || '').trim());
-        }
+    // Apply all ATS post-processing to bullet text (buzzwords, pronouns, bullet length)
+    const applyBulletPostProcessing = (text: string): string => {
+      if (!text) return text;
+      const lines = text.split('\n');
+      const processed: string[] = [];
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        // Step 1: clean buzzwords
+        let l = cleanBuzzwords(trimmed);
+        // Step 2: remove personal pronoun "I" at start of bullet
+        l = l.replace(
+          /^(\s*(?:\S+\s+)?)I\s+([a-zA-Z])/m,
+          (match, prefix, nextChar) => {
+            const trimmedPrefix = prefix.trimStart();
+            return trimmedPrefix.length <= 10
+              ? prefix + nextChar.toUpperCase()
+              : match;
+          },
+        );
+        // Step 3: split long bullets (>25 words)
+        const splitLines = splitLongBulletLine(l);
+        processed.push(...splitLines);
+      }
+      return processed.join('\n');
+    };
 
-        // Skills â€” normalize to [{name, category, rating}] and ensure no empty names
-        if (!hasSection('skills')) {
-            content.skills = [];
-        } else {
-            content.skills = (content.skills || [])
-                .map((s: any) => {
-                    if (typeof s === 'string') {
-                        // Plain string â€” assign a generic category so the renderer groups it
-                        const name = s.trim();
-                        return name ? { name, category: 'Skills', rating: null } : null;
-                    }
-                    const name = (s.name || '').trim();
-                    if (!name) return null;
-                    // Preserve category from AI; strip any trailing colon the AI might add
-                    const category = s.category
-                        ? String(s.category).replace(/:$/, '').trim() || 'Skills'
-                        : 'Skills';
-                    return { name, category, rating: s.rating || null };
-                })
-                .filter(Boolean);
-        }
-
-        // Projects
-        if (!hasSection('projects')) {
-            content.projects = [];
-        } else {
-            content.projects = (content.projects || [])
-                .filter((proj: any) => (proj.name || proj.project_name || proj.title || '').trim())
-                .map((proj: any) => ({ ...proj, description: applyBulletPostProcessing(ensureBullets(proj.description)) }));
-        }
-
-        // Certifications
-        if (!hasSection('certifications')) {
-            content.certifications = [];
-        } else {
-            content.certifications = (content.certifications || [])
-                .filter((cert: any) => (cert.name || '').trim());
-        }
-
-        // Publications
-        if (!hasSection('publications')) {
-            content.publications = [];
-        } else {
-            content.publications = (content.publications || [])
-                .filter((pub: any) => (pub.title || '').trim());
-        }
-
-        // CRITICAL: Do NOT clear the about field based on template support
-        // The about field should ALWAYS be preserved when AI generates it
-        // It will be rendered only if the template supports it, but must be stored in DB
-
-        this.logger.log(`Sanitized content: ${content.experiences.length} exp, ${content.educations.length} edu, ${content.skills.length} skills, ${content.projects.length} proj, ${content.certifications.length} certs, ${content.publications.length} pubs`);
-
-        return content;
+    // Clean buzzwords from professional summary
+    if (content.about) {
+      this.logger.log(
+        `[SANITIZE DEBUG] About field BEFORE cleanBuzzwords: "${content.about.substring(0, 150)}"`,
+      );
+      content.about = cleanBuzzwords(content.about);
+      this.logger.log(
+        `[SANITIZE DEBUG] About field AFTER cleanBuzzwords: "${content.about.substring(0, 150)}"`,
+      );
+    } else {
+      this.logger.log(
+        `[SANITIZE DEBUG] About field is empty/null/undefined at start of sanitization`,
+      );
     }
 
-    /**
-     * Create a new resume record with optimized content
-     * 
-     * Creates a new resume with is_manual=false to mark it as AI-generated.
-     * Uses the ResumeBuilderService to create the resume and then updates it
-     * with all the optimized content (experiences, educations, skills, etc.)
-     * 
-     * @param userId - The authenticated user's ID
-     * @param templateId - The selected template ID
-     * @param optimizedContent - The AI-optimized resume content
-     * @returns Promise<Resume> - The newly created resume with all content
-     * 
-     * Validates: Requirements 9.2, 9.4
-     */
-    private async createOptimizedResume(
-        userId: number,
-        templateId: number,
-        jobId: number | undefined,
-        optimizedContent: OptimizedContent,
-        sourceResume?: Resume,
-        jobTitle?: string,
-        actedByAgentId?: number | null,
-        // Effective section order the optimized resume should render with.
-        // This is the merged list of template-native sections + user-owned
-        // sections that the template does not declare (computed by
-        // computeOptimizedSectionOrder). Persisted to resume.section_order so
-        // the editor + downloads (PDF/DOCX) render every user-owned section.
-        effectiveSectionOrder?: string[],
-    ): Promise<Resume> {
-        this.logger.log(`Creating new optimized resume for user ${userId} with template ${templateId}`);
-
-        const generatedFileName = buildDefaultResumeFileName({
-            first_name: optimizedContent.personal_info?.first_name || sourceResume?.first_name || (sourceResume as any)?.user?.first_name,
-            last_name: optimizedContent.personal_info?.last_name || sourceResume?.last_name || (sourceResume as any)?.user?.last_name,
-            headline: jobTitle || optimizedContent.headline || sourceResume?.headline || '',
-            job_id: jobId || null,
-            resume_origin: 'ai_generated',
-            experiences: sourceResume?.experiences || [],
-            user: sourceResume?.user || null,
-        });
-
-        // Step 1: Create the base resume record with is_manual=false
-        // We use the repository directly to set is_manual=false
-        // since the ResumeBuilderService.createResume sets is_manual=true by default
-
-        // CRITICAL DEBUG: Log the about field before saving
-        this.logger.log(`Creating resume with about field: "${optimizedContent.about?.substring(0, 100) || '(empty)'}"`);
-
-        const resume = this.resumeRepository.create({
-            user_id: userId,
-            headline: optimizedContent.headline || '',
-            about: optimizedContent.about || '',
-            template_id: templateId, // Store template_id (Requirement 9.3)
-            job_id: jobId || null,
-            is_default: false,
-            is_manual: false, // Mark as AI-generated (Requirement 9.4)
-            version: 1,
-            completeness_percent: 0,
-            status: 'completed',
-            acted_by_agent_id: actedByAgentId ?? null,
-            file_name: generatedFileName,
-            pdf_path: null, // AI-generated resumes don't have a pre-existing PDF
-            parsed_text: null, // AI-generated resumes don't need source parsed text
-            resume_origin: 'ai_generated',
-        } as any);
-
-        const savedResume = await this.retryOnConnDrop(() => this.resumeRepository.save(resume));
-        const savedResumeEntity = Array.isArray(savedResume) ? savedResume[0] : savedResume;
-        this.logger.log(`Created base resume ${savedResumeEntity.id} with is_manual=false`);
-
-        // Step 2: Normalize AI response fields to match backend DTO format
-        // The AI may occasionally use variant field names; this remapping ensures correctness.
-
-        // Sanitize a date string: returns '' for empty/invalid/"Present"/"Current" etc.
-        const sanitizeDate = (v: any): string => {
-            if (!v || typeof v !== 'string') return '';
-            const t = v.trim();
-            if (!t) return '';
-            const INVALID = ['present', 'current', 'now', 'today', 'ongoing', 'n/a', 'na', '-', '—'];
-            if (INVALID.includes(t.toLowerCase())) return '';
-            const d = new Date(t);
-            if (isNaN(d.getTime())) return '';
-            return t; // keep original string; DB service will parse it
-        };
-
-        const normalizedExperiences = (optimizedContent.experiences || []).map((exp: any) => {
-            // Some models return bullets as an array instead of a pre-joined description string
-            let description = exp.description || '';
-            if (!description && Array.isArray(exp.bullets) && exp.bullets.length > 0) {
-                description = exp.bullets.map((b: string) => `• ${b.replace(/^[•\-*]\s*/, '')}`).join('\n');
-            }
-            return {
-                company: exp.company || exp.company_name || '',
-                role: exp.role || exp.job_title || exp.title || '',
-                start_date: sanitizeDate(exp.start_date),
-                end_date: sanitizeDate(exp.end_date),
-                is_current: exp.is_current || false,
-                description,
-            };
-        }).filter((exp: any) => exp.company || exp.role);
-
-        const normalizedEducations = (optimizedContent.educations || []).map((edu: any) => ({
-            institution: edu.institution || edu.school_name || edu.school || '',
-            degree: edu.degree || '',
-            field_of_study: edu.field_of_study || edu.major || edu.field || '',
-            start_date: sanitizeDate(edu.start_date || (edu.start_year ? `${edu.start_year}-01-01` : '')),
-            end_date: sanitizeDate(edu.end_date || (edu.end_year ? `${edu.end_year}-01-01` : '')),
-            gpa: edu.gpa || edu.cgpa || '',
-            description: edu.description || '',
-        })).filter((edu: any) => edu.institution || edu.degree);
-
-        const normalizedProjects = (optimizedContent.projects || []).map((proj: any) => {
-            let description = proj.description || '';
-            if (!description && Array.isArray(proj.bullets) && proj.bullets.length > 0) {
-                description = proj.bullets.map((b: string) => `• ${b.replace(/^[•\-*]\s*/, '')}`).join('\n');
-            }
-            return {
-                name: proj.name || proj.project_name || proj.title || '',
-                description,
-                url: proj.url || proj.project_url || '',
-                start_date: sanitizeDate(proj.start_date),
-                end_date: sanitizeDate(proj.end_date),
-            };
-        }).filter((proj: any) => proj.name);
-
-        const normalizedCertifications = (optimizedContent.certifications || []).map((cert: any) => ({
-            name: cert.name || '',
-            issuer: cert.issuer || cert.issuing_organization || '',
-            issue_date: cert.issue_date || (cert.year ? `${cert.year}-01-01` : ''),
-            expiry_date: cert.expiry_date || '',
-            credential_id: cert.credential_id || '',
-            credential_url: cert.credential_url || '',
-        })).filter((cert: any) => cert.name);
-
-        const normalizedPublications = (optimizedContent.publications || []).map((pub: any) => ({
-            title: pub.title || '',
-            publisher: pub.publisher || pub.journal || '',
-            publication_date: pub.publication_date || '',
-            url: pub.url || '',
-            description: pub.description || pub.abstract || '',
-        })).filter((pub: any) => pub.title);
-
-        const normalizedSkills = (optimizedContent.skills || []).map((skill: any) =>
-            typeof skill === 'string'
-                ? { name: skill, category: 'Skills', rating: null }
-                : {
-                    name: skill.name || '',
-                    category: skill.category ? String(skill.category).replace(/:$/, '').trim() || 'Skills' : 'Skills',
-                    rating: skill.rating || null,
-                }
-        ).filter((skill: any) => skill.name);
-
-        // Use the updateResume method to add experiences, educations, skills, projects, certifications
-        const updateDto = {
-            headline: optimizedContent.headline,
-            about: optimizedContent.about,
-            personal_info: optimizedContent.personal_info ? {
-                first_name: optimizedContent.personal_info.first_name,
-                last_name: optimizedContent.personal_info.last_name,
-                email: optimizedContent.personal_info.email,
-                phone: optimizedContent.personal_info.phone,
-                linkedin: optimizedContent.personal_info.linkedin_url,
-                github: undefined,
-                website: optimizedContent.personal_info.website_url,
-                address: optimizedContent.personal_info.location,
-            } : undefined,
-            experiences: normalizedExperiences,
-            educations: normalizedEducations,
-            skills: normalizedSkills,
-            projects: normalizedProjects,
-            certifications: normalizedCertifications,
-            publications: normalizedPublications,
-            template_id: templateId,
-            // Persist the resolved effective section order so the editor and
-            // downloads render every user-owned section (template-native order
-            // first, then user extras the template did not declare). When the
-            // user later switches templates, this saved order is replaced by
-            // the new template's order via the editor's template-switch flow.
-            section_order:
-                effectiveSectionOrder && effectiveSectionOrder.length > 0
-                    ? effectiveSectionOrder
-                    : undefined,
-        };
-
-        // Update the resume with all content (retry once on dropped connection after long AI call)
-        const updatedResume = await this.retryOnConnDrop(() => this.resumeBuilderService.updateResume(
-            userId,
-            savedResumeEntity.id,
-            updateDto,
-        ));
-
-        // Ensure AI-generated resumes don't carry over source pdf_path or parsed_text
-        if (updatedResume.pdf_path || updatedResume.parsed_text) {
-            await this.resumeRepository
-                .createQueryBuilder()
-                .update()
-                .set({ pdf_path: () => 'NULL', parsed_text: () => 'NULL' })
-                .where('id = :id', { id: updatedResume.id })
-                .execute();
-        }
-
-        this.logger.log(`Updated resume ${updatedResume.id} with optimized content. Completeness: ${updatedResume.completeness_percent}%`);
-
-        return updatedResume;
+    // Experiences
+    if (!hasSection('experiences')) {
+      content.experiences = [];
+    } else {
+      content.experiences = (content.experiences || [])
+        .filter((exp: any) =>
+          (
+            exp.company ||
+            exp.company_name ||
+            exp.role ||
+            exp.job_title ||
+            ''
+          ).trim(),
+        )
+        .map((exp: any) => ({
+          ...exp,
+          description: applyBulletPostProcessing(
+            ensureBullets(exp.description),
+          ),
+        }));
     }
+
+    // Educations
+    if (!hasSection('educations')) {
+      content.educations = [];
+    } else {
+      content.educations = (content.educations || []).filter((edu: any) =>
+        (
+          edu.institution ||
+          edu.school_name ||
+          edu.school ||
+          edu.degree ||
+          ''
+        ).trim(),
+      );
+    }
+
+    // Skills â€” normalize to [{name, category, rating}] and ensure no empty names
+    if (!hasSection('skills')) {
+      content.skills = [];
+    } else {
+      content.skills = (content.skills || [])
+        .map((s: any) => {
+          if (typeof s === 'string') {
+            // Plain string â€” assign a generic category so the renderer groups it
+            const name = s.trim();
+            return name ? { name, category: 'Skills', rating: null } : null;
+          }
+          const name = (s.name || '').trim();
+          if (!name) return null;
+          // Preserve category from AI; strip any trailing colon the AI might add
+          const category = s.category
+            ? String(s.category).replace(/:$/, '').trim() || 'Skills'
+            : 'Skills';
+          return { name, category, rating: s.rating || null };
+        })
+        .filter(Boolean);
+    }
+
+    // Projects
+    if (!hasSection('projects')) {
+      content.projects = [];
+    } else {
+      content.projects = (content.projects || [])
+        .filter((proj: any) =>
+          (proj.name || proj.project_name || proj.title || '').trim(),
+        )
+        .map((proj: any) => ({
+          ...proj,
+          description: applyBulletPostProcessing(
+            ensureBullets(proj.description),
+          ),
+        }));
+    }
+
+    // Certifications
+    if (!hasSection('certifications')) {
+      content.certifications = [];
+    } else {
+      content.certifications = (content.certifications || []).filter(
+        (cert: any) => (cert.name || '').trim(),
+      );
+    }
+
+    // Publications
+    if (!hasSection('publications')) {
+      content.publications = [];
+    } else {
+      content.publications = (content.publications || []).filter((pub: any) =>
+        (pub.title || '').trim(),
+      );
+    }
+
+    // CRITICAL: Do NOT clear the about field based on template support
+    // The about field should ALWAYS be preserved when AI generates it
+    // It will be rendered only if the template supports it, but must be stored in DB
+
+    this.logger.log(
+      `Sanitized content: ${content.experiences.length} exp, ${content.educations.length} edu, ${content.skills.length} skills, ${content.projects.length} proj, ${content.certifications.length} certs, ${content.publications.length} pubs`,
+    );
+
+    return content;
+  }
+
+  /**
+   * Create a new resume record with optimized content
+   *
+   * Creates a new resume with is_manual=false to mark it as AI-generated.
+   * Uses the ResumeBuilderService to create the resume and then updates it
+   * with all the optimized content (experiences, educations, skills, etc.)
+   *
+   * @param userId - The authenticated user's ID
+   * @param templateId - The selected template ID
+   * @param optimizedContent - The AI-optimized resume content
+   * @returns Promise<Resume> - The newly created resume with all content
+   *
+   * Validates: Requirements 9.2, 9.4
+   */
+  private async createOptimizedResume(
+    userId: number,
+    templateId: number,
+    jobId: number | undefined,
+    optimizedContent: OptimizedContent,
+    sourceResume?: Resume,
+    jobTitle?: string,
+    actedByAgentId?: number | null,
+    // Effective section order the optimized resume should render with.
+    // This is the merged list of template-native sections + user-owned
+    // sections that the template does not declare (computed by
+    // computeOptimizedSectionOrder). Persisted to resume.section_order so
+    // the editor + downloads (PDF/DOCX) render every user-owned section.
+    effectiveSectionOrder?: string[],
+  ): Promise<Resume> {
+    this.logger.log(
+      `Creating new optimized resume for user ${userId} with template ${templateId}`,
+    );
+
+    const generatedFileName = buildDefaultResumeFileName({
+      first_name:
+        optimizedContent.personal_info?.first_name ||
+        sourceResume?.first_name ||
+        (sourceResume as any)?.user?.first_name,
+      last_name:
+        optimizedContent.personal_info?.last_name ||
+        sourceResume?.last_name ||
+        (sourceResume as any)?.user?.last_name,
+      headline:
+        jobTitle || optimizedContent.headline || sourceResume?.headline || '',
+      job_id: jobId || null,
+      resume_origin: 'ai_generated',
+      experiences: sourceResume?.experiences || [],
+      user: sourceResume?.user || null,
+    });
+
+    // Step 1: Create the base resume record with is_manual=false
+    // We use the repository directly to set is_manual=false
+    // since the ResumeBuilderService.createResume sets is_manual=true by default
+
+    // CRITICAL DEBUG: Log the about field before saving
+    this.logger.log(
+      `Creating resume with about field: "${optimizedContent.about?.substring(0, 100) || '(empty)'}"`,
+    );
+
+    const resume = this.resumeRepository.create({
+      user_id: userId,
+      headline: optimizedContent.headline || '',
+      about: optimizedContent.about || '',
+      template_id: templateId, // Store template_id (Requirement 9.3)
+      job_id: jobId || null,
+      is_default: false,
+      is_manual: false, // Mark as AI-generated (Requirement 9.4)
+      version: 1,
+      completeness_percent: 0,
+      status: 'completed',
+      acted_by_agent_id: actedByAgentId ?? null,
+      file_name: generatedFileName,
+      pdf_path: null, // AI-generated resumes don't have a pre-existing PDF
+      parsed_text: null, // AI-generated resumes don't need source parsed text
+      resume_origin: 'ai_generated',
+    } as any);
+
+    const savedResume = await this.retryOnConnDrop(() =>
+      this.resumeRepository.save(resume),
+    );
+    const savedResumeEntity = Array.isArray(savedResume)
+      ? savedResume[0]
+      : savedResume;
+    this.logger.log(
+      `Created base resume ${savedResumeEntity.id} with is_manual=false`,
+    );
+
+    // Step 2: Normalize AI response fields to match backend DTO format
+    // The AI may occasionally use variant field names; this remapping ensures correctness.
+
+    // Sanitize a date string: returns '' for empty/invalid/"Present"/"Current" etc.
+    const sanitizeDate = (v: any): string => {
+      if (!v || typeof v !== 'string') return '';
+      const t = v.trim();
+      if (!t) return '';
+      const INVALID = [
+        'present',
+        'current',
+        'now',
+        'today',
+        'ongoing',
+        'n/a',
+        'na',
+        '-',
+        '—',
+      ];
+      if (INVALID.includes(t.toLowerCase())) return '';
+      const d = new Date(t);
+      if (isNaN(d.getTime())) return '';
+      return t; // keep original string; DB service will parse it
+    };
+
+    const normalizedExperiences = (optimizedContent.experiences || [])
+      .map((exp: any) => {
+        // Some models return bullets as an array instead of a pre-joined description string
+        let description = exp.description || '';
+        if (
+          !description &&
+          Array.isArray(exp.bullets) &&
+          exp.bullets.length > 0
+        ) {
+          description = exp.bullets
+            .map((b: string) => `• ${b.replace(/^[•\-*]\s*/, '')}`)
+            .join('\n');
+        }
+        return {
+          company: exp.company || exp.company_name || '',
+          role: exp.role || exp.job_title || exp.title || '',
+          start_date: sanitizeDate(exp.start_date),
+          end_date: sanitizeDate(exp.end_date),
+          is_current: exp.is_current || false,
+          description,
+        };
+      })
+      .filter((exp: any) => exp.company || exp.role);
+
+    const normalizedEducations = (optimizedContent.educations || [])
+      .map((edu: any) => ({
+        institution: edu.institution || edu.school_name || edu.school || '',
+        degree: edu.degree || '',
+        field_of_study: edu.field_of_study || edu.major || edu.field || '',
+        start_date: sanitizeDate(
+          edu.start_date || (edu.start_year ? `${edu.start_year}-01-01` : ''),
+        ),
+        end_date: sanitizeDate(
+          edu.end_date || (edu.end_year ? `${edu.end_year}-01-01` : ''),
+        ),
+        gpa: edu.gpa || edu.cgpa || '',
+        description: edu.description || '',
+      }))
+      .filter((edu: any) => edu.institution || edu.degree);
+
+    const normalizedProjects = (optimizedContent.projects || [])
+      .map((proj: any) => {
+        let description = proj.description || '';
+        if (
+          !description &&
+          Array.isArray(proj.bullets) &&
+          proj.bullets.length > 0
+        ) {
+          description = proj.bullets
+            .map((b: string) => `• ${b.replace(/^[•\-*]\s*/, '')}`)
+            .join('\n');
+        }
+        return {
+          name: proj.name || proj.project_name || proj.title || '',
+          description,
+          url: proj.url || proj.project_url || '',
+          start_date: sanitizeDate(proj.start_date),
+          end_date: sanitizeDate(proj.end_date),
+        };
+      })
+      .filter((proj: any) => proj.name);
+
+    const normalizedCertifications = (optimizedContent.certifications || [])
+      .map((cert: any) => ({
+        name: cert.name || '',
+        issuer: cert.issuer || cert.issuing_organization || '',
+        issue_date: cert.issue_date || (cert.year ? `${cert.year}-01-01` : ''),
+        expiry_date: cert.expiry_date || '',
+        credential_id: cert.credential_id || '',
+        credential_url: cert.credential_url || '',
+      }))
+      .filter((cert: any) => cert.name);
+
+    const normalizedPublications = (optimizedContent.publications || [])
+      .map((pub: any) => ({
+        title: pub.title || '',
+        publisher: pub.publisher || pub.journal || '',
+        publication_date: pub.publication_date || '',
+        url: pub.url || '',
+        description: pub.description || pub.abstract || '',
+      }))
+      .filter((pub: any) => pub.title);
+
+    const normalizedSkills = (optimizedContent.skills || [])
+      .map((skill: any) =>
+        typeof skill === 'string'
+          ? { name: skill, category: 'Skills', rating: null }
+          : {
+              name: skill.name || '',
+              category: skill.category
+                ? String(skill.category).replace(/:$/, '').trim() || 'Skills'
+                : 'Skills',
+              rating: skill.rating || null,
+            },
+      )
+      .filter((skill: any) => skill.name);
+
+    // Use the updateResume method to add experiences, educations, skills, projects, certifications
+    const updateDto = {
+      headline: optimizedContent.headline,
+      about: optimizedContent.about,
+      personal_info: optimizedContent.personal_info
+        ? {
+            first_name: optimizedContent.personal_info.first_name,
+            last_name: optimizedContent.personal_info.last_name,
+            email: optimizedContent.personal_info.email,
+            phone: optimizedContent.personal_info.phone,
+            linkedin: optimizedContent.personal_info.linkedin_url,
+            github: undefined,
+            website: optimizedContent.personal_info.website_url,
+            address: optimizedContent.personal_info.location,
+          }
+        : undefined,
+      experiences: normalizedExperiences,
+      educations: normalizedEducations,
+      skills: normalizedSkills,
+      projects: normalizedProjects,
+      certifications: normalizedCertifications,
+      publications: normalizedPublications,
+      template_id: templateId,
+      // Persist the resolved effective section order so the editor and
+      // downloads render every user-owned section (template-native order
+      // first, then user extras the template did not declare). When the
+      // user later switches templates, this saved order is replaced by
+      // the new template's order via the editor's template-switch flow.
+      section_order:
+        effectiveSectionOrder && effectiveSectionOrder.length > 0
+          ? effectiveSectionOrder
+          : undefined,
+    };
+
+    // Update the resume with all content (retry once on dropped connection after long AI call)
+    const updatedResume = await this.retryOnConnDrop(() =>
+      this.resumeBuilderService.updateResume(
+        userId,
+        savedResumeEntity.id,
+        updateDto,
+      ),
+    );
+
+    // Ensure AI-generated resumes don't carry over source pdf_path or parsed_text
+    if (updatedResume.pdf_path || updatedResume.parsed_text) {
+      await this.resumeRepository
+        .createQueryBuilder()
+        .update()
+        .set({ pdf_path: () => 'NULL', parsed_text: () => 'NULL' })
+        .where('id = :id', { id: updatedResume.id })
+        .execute();
+    }
+
+    this.logger.log(
+      `Updated resume ${updatedResume.id} with optimized content. Completeness: ${updatedResume.completeness_percent}%`,
+    );
+
+    return updatedResume;
+  }
 }
 
 /**
  * AI Optimization Payload Interface
- * 
+ *
  * Validates: Requirements 6.4
  */
 interface AIOptimizationPayload {
-    resumeContent: {
-        personal_info: {
-            first_name: string;
-            last_name: string;
-            email: string;
-            phone: string;
-            location?: string;
-            linkedin_url?: string;
-            website_url?: string;
-        };
-        headline: string;
-        about: string;
-        // Raw text extracted from an uploaded resume file (if available).
-        // Used by the AI to reconstruct structured sections when the
-        // experiences/educations arrays are empty.
-        parsed_text: string;
-        experiences: any[];
-        educations: any[];
-        skills: any[];
-        projects: any[];
-        certifications: any[];
-        publications: any[];
+  resumeContent: {
+    personal_info: {
+      first_name: string;
+      last_name: string;
+      email: string;
+      phone: string;
+      location?: string;
+      linkedin_url?: string;
+      website_url?: string;
     };
-    jobTitle: string;
-    jobDescription: string;
-    templateHtml: string;
-    templateSections: string[]; // Sections supported by the selected template (informational, for ordering metadata)
-    userSections: string[];     // Sections the candidate actually has data for (source of truth)
-    /** Pre-computed job match analysis from the job-match flow (optional). */
-    jobMatchAnalysis?: {
-        missingSkills: string[];
-        matchedSkills: string[];
-        keywordMatchScore: number;
-        skillMatchScore: number;
-        optimizationAdvice: string[];
-    } | null;
-}
-
-/**
- * Optimized Content Interface
- * 
- * Validates: Requirements 6.10
- */
-interface OptimizedContent {
     headline: string;
     about: string;
-    personal_info: {
-        first_name: string;
-        last_name: string;
-        email: string;
-        phone: string;
-        location?: string;
-        linkedin_url?: string;
-        website_url?: string;
-    };
+    // Raw text extracted from an uploaded resume file (if available).
+    // Used by the AI to reconstruct structured sections when the
+    // experiences/educations arrays are empty.
+    parsed_text: string;
     experiences: any[];
     educations: any[];
     skills: any[];
     projects: any[];
     certifications: any[];
     publications: any[];
+  };
+  jobTitle: string;
+  jobDescription: string;
+  templateHtml: string;
+  templateSections: string[]; // Sections supported by the selected template (informational, for ordering metadata)
+  userSections: string[]; // Sections the candidate actually has data for (source of truth)
+  /** Pre-computed job match analysis from the job-match flow (optional). */
+  jobMatchAnalysis?: {
+    missingSkills: string[];
+    matchedSkills: string[];
+    keywordMatchScore: number;
+    skillMatchScore: number;
+    optimizationAdvice: string[];
+  } | null;
 }
 
+/**
+ * Optimized Content Interface
+ *
+ * Validates: Requirements 6.10
+ */
+interface OptimizedContent {
+  headline: string;
+  about: string;
+  personal_info: {
+    first_name: string;
+    last_name: string;
+    email: string;
+    phone: string;
+    location?: string;
+    linkedin_url?: string;
+    website_url?: string;
+  };
+  experiences: any[];
+  educations: any[];
+  skills: any[];
+  projects: any[];
+  certifications: any[];
+  publications: any[];
+}
