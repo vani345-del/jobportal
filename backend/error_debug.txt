@@ -2,10 +2,9 @@ QueryFailedError: Connection terminated unexpectedly
 QueryFailedError: Connection terminated unexpectedly
     at PostgresQueryRunner.query (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\driver\postgres\PostgresQueryRunner.js:216:19)
     at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
-    at async PostgresQueryRunner.commitTransaction (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\driver\postgres\PostgresQueryRunner.js:145:13)
-    at async EntityPersistExecutor.execute (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\persistence\EntityPersistExecutor.js:146:21)
-    at async ResumeBuilderService.updateEducations (C:\Users\vanib\Projects\CareerPanda\backend\dist\resume-builder\services\resume-builder.service.js:520:17)
-    at async ResumeBuilderService.updateResume (C:\Users\vanib\Projects\CareerPanda\backend\dist\resume-builder\services\resume-builder.service.js:374:13)
+    at async InsertQueryBuilder.execute (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\query-builder\InsertQueryBuilder.js:106:33)
+    at async ResumeBuilderService.updateSkills (C:\Users\vanib\Projects\CareerPanda\backend\dist\resume-builder\services\resume-builder.service.js:575:13)
+    at async ResumeBuilderService.updateResume (C:\Users\vanib\Projects\CareerPanda\backend\dist\resume-builder\services\resume-builder.service.js:400:13)
     at async ResumeBuilderController.updateResume (C:\Users\vanib\Projects\CareerPanda\backend\dist\resume-builder\controllers\resume-builder.controller.js:317:28)
     at async C:\Users\vanib\Projects\CareerPanda\backend\node_modules\@nestjs\core\router\router-execution-context.js:46:28
     at async C:\Users\vanib\Projects\CareerPanda\backend\node_modules\@nestjs\core\router\router-proxy.js:9:17

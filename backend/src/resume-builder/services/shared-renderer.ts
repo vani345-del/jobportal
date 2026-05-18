@@ -292,7 +292,7 @@ export const renderExperiences = (
   const isTemplate204 =
     typeof templateType === 'number'
       ? Number(templateType) === 204
-      : /\bt204\b/i.test(templateHtml ?? String(templateType ?? ''));
+      : /\b(t169|t204)\b/i.test(templateHtml ?? String(templateType ?? ''));
 
   return experiences
     .map((exp) => {
@@ -365,7 +365,7 @@ export const renderEducations = (
       const isTemplate204 =
         typeof templateType === 'number'
           ? Number(templateType) === 204
-          : /\bt204\b/i.test(templateHtml ?? String(templateType ?? ''));
+          : /\b(t169|t204)\b/i.test(templateHtml ?? String(templateType ?? ''));
       const start = formatDate(edu.start_date);
       const end = formatDate(edu.end_date);
       const dateRange = start && end ? `${start} - ${end}` : start || end || '';
@@ -460,7 +460,7 @@ export const renderSkills = (
   const isTemplate201 =
     typeof templateType === 'number'
       ? [201, 202, 204].includes(Number(templateType))
-      : /\b(t201|t202|t204)\b/i.test(
+      : /\b(t169|t201|t202|t204)\b/i.test(
           templateHtml ?? String(templateType ?? ''),
         );
   const isTemplate165 =
@@ -689,7 +689,7 @@ export const renderCertifications = (
   const isTemplate201 =
     typeof templateType === 'number'
       ? [201, 202, 204].includes(Number(templateType))
-      : /\b(t201|t202|t204)\b/i.test(
+      : /\b(t169|t201|t202|t204)\b/i.test(
           templateHtml ?? String(templateType ?? ''),
         );
 

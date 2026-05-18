@@ -528,8 +528,8 @@ export class DownloadService {
       /class=["'][^"']*\bt167\b[^"']*["']/i.test(html) ||
       /body\.t167\b/i.test(html);
     const isT204 =
-      /class=["'][^"']*\bt204\b[^"']*["']/i.test(html) ||
-      /body\.t204\b/i.test(html);
+      /class=["'][^"']*\b(t169|t204)\b[^"']*["']/i.test(html) ||
+      /body\.(t169|t204)\b/i.test(html);
 
     const fontConfig = font ? this.fontMap[font] : undefined;
     const fontFamily = font
@@ -785,6 +785,12 @@ export class DownloadService {
                 max-width: none !important;
                 margin: 0 auto !important;
             }
+            html body.t169, html body.t204 {
+                padding: 0 !important;
+                width: auto !important;
+                max-width: none !important;
+                margin: 0 auto !important;
+            }
         `;
 
     // Use standard printable margins for template 165 so content doesn't
@@ -964,8 +970,8 @@ export class DownloadService {
         /body\.t165\b/i.test(html);
       const enablePdfDebug = process.env.RESUME_PDF_DEBUG === 'true';
       const isT204 =
-        /class=["'][^"']*\bt204\b[^"']*["']/i.test(html) ||
-        /body\.t204\b/i.test(html);
+        /class=["'][^"']*\b(t169|t204)\b[^"']*["']/i.test(html) ||
+        /body\.(t169|t204)\b/i.test(html);
       const pageMargin = isT165 ? '0mm' : isT204 ? '13mm 16mm' : '10mm';
       const wrappedHTML = this.wrapForDownload(html, 'pdf', font);
 
