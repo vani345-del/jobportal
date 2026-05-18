@@ -7,262 +7,238 @@
         href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Source+Sans+3:wght@300;400;600;700&display=swap"
         rel="stylesheet" />
     <style>
-        /* ── Reset ────────────────────────────────────────────── */
-        *,
-        *::before,
-        *::after {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        /* High-specificity (html body.t201) defeats backend PDF global CSS injections */
+        html body.t201,
+        html body.t201 * {
+            font-family: 'Source Sans 3', sans-serif !important;
         }
 
-        /* ── Base (scoped to .t201 / body.t201) ──────────────── */
-        body.t201 {
-            font-family: 'Source Sans 3', sans-serif;
-            font-size: 10.2pt;
-            line-height: 1.45;
-            color: #1c1c1c;
-            background: #fff;
-            width: 794px;
-            max-width: 794px;
-            margin: 0 auto;
-            padding: 53px 68px 53px 68px;
-            /* 14mm top/bottom, 18mm left/right at 96dpi */
+        html body.t201 {
+            font-size: 10.2pt !important;
+            line-height: 1.45 !important;
+            color: #1c1c1c !important;
+            background: #fff !important;
+            width: 794px !important;
+            max-width: 794px !important;
+            margin: 0 auto !important;
+            padding: 53px 68px !important;
+            -webkit-font-smoothing: antialiased !important;
+            -moz-osx-font-smoothing: grayscale !important;
+            text-rendering: optimizeLegibility !important;
         }
 
-        /* ── Header ──────────────────────────────────────────── */
-        .t201 .r-header {
-            text-align: center;
-            margin-bottom: 10px;
+        /* Lock only content-level text so line-height/size stays consistent.
+           DO NOT target div/span broadly — that overrides section titles and exp headers. */
+        html body.t201 .r-summary,
+        html body.t201 .r-summary p {
+            font-size: 9.8pt !important;
+            line-height: 1.45 !important;
+            color: #1c1c1c !important;
         }
 
-        .t201 .r-name {
-            font-family: 'EB Garamond', serif;
-            font-size: 28pt;
-            font-weight: 700;
-            color: #1a3a5c;
-            letter-spacing: .5px;
-            line-height: 1.1;
+        /* Header */
+        html body.t201 .r-header { text-align: center !important; margin-bottom: 10px !important; }
+        html body.t201 .r-name {
+            font-family: 'EB Garamond', serif !important;
+            font-size: 28pt !important;
+            font-weight: 700 !important;
+            color: #1a3a5c !important;
+            letter-spacing: .5px !important;
+            line-height: 1.1 !important;
+        }
+        html body.t201 .r-title {
+            font-family: 'EB Garamond', serif !important;
+            font-size: 13pt !important;
+            font-style: italic !important;
+            color: #444 !important;
+            margin-top: 2px !important;
+        }
+        html body.t201 .r-contact {
+            font-size: 9.4pt !important;
+            color: #444 !important;
+            margin-top: 5px !important;
+            display: flex !important;
+            justify-content: center !important;
+            flex-wrap: wrap !important;
+            gap: 0 6px !important;
+        }
+        html body.t201 .r-contact span { white-space: nowrap !important; }
+        html body.t201 .r-contact .sep { color: #aaa !important; }
+
+        /* Section */
+        html body.t201 .r-section { margin-top: 9px !important; }
+        html body.t201 h2.r-section-title {
+            font-family: 'Source Sans 3', sans-serif !important;
+            font-size: 10pt !important;
+            font-weight: 700 !important;
+            letter-spacing: .6px !important;
+            text-transform: uppercase !important;
+            color: #1a3a5c !important;
+            border-bottom: 1.5px solid #1a3a5c !important;
+            padding-bottom: 2px !important;
+            margin-bottom: 6px !important;
+            display: block !important;
+            page-break-after: avoid !important;
+            break-after: avoid !important;
         }
 
-        .t201 .r-title {
-            font-family: 'EB Garamond', serif;
-            font-size: 13pt;
-            font-style: italic;
-            color: #444;
-            margin-top: 2px;
+        /* Summary */
+        html body.t201 .r-summary {
+            font-size: 9.8pt !important;
+            color: #1c1c1c !important;
+            line-height: 1.45 !important;
         }
 
-        .t201 .r-contact {
-            font-size: 9.4pt;
-            color: #444;
-            margin-top: 5px;
-            display: flex;
-            justify-content: center;
-            flex-wrap: wrap;
-            gap: 0 6px;
+        /* Experience */
+        html body.t201 .experience-item {
+            margin-bottom: 7px !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }
+        html body.t201 .r-exp-header {
+            display: flex !important;
+            justify-content: space-between !important;
+            align-items: baseline !important;
+            flex-wrap: wrap !important;
+            gap: 2px 8px !important;
+            font-size: 9.8pt !important;
+        }
+        html body.t201 .r-exp-left { font-size: 9.8pt !important; flex: 1 !important; min-width: 0 !important; }
+        html body.t201 .r-exp-company { font-weight: 700 !important; font-size: 9.8pt !important; }
+        html body.t201 .r-exp-role { font-style: italic !important; color: #444 !important; font-size: 9.8pt !important; }
+        html body.t201 .r-exp-right {
+            font-size: 9.4pt !important;
+            color: #444 !important;
+            white-space: nowrap !important;
+            text-align: right !important;
+            flex-shrink: 0 !important;
+        }
+        html body.t201 .experience-description {
+            font-size: 9.6pt !important;
+            margin-top: 3px !important;
+            line-height: 1.45 !important;
+        }
+        html body.t201 ul.r-exp-bullets {
+            margin: 3px 0 0 0 !important;
+            padding-left: 14px !important;
+            list-style: disc !important;
+            list-style-position: outside !important;
+        }
+        html body.t201 ul.r-exp-bullets li {
+            font-size: 9.6pt !important;
+            margin-bottom: 2px !important;
+            padding-left: 0 !important;
+            margin-left: 0 !important;
+            line-height: 1.45 !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
         }
 
-        .t201 .r-contact span {
-            white-space: nowrap;
+        /* Education */
+        html body.t201 .education-item {
+            display: flex !important;
+            justify-content: space-between !important;
+            align-items: baseline !important;
+            flex-wrap: wrap !important;
+            gap: 1px 8px !important;
+            margin-bottom: 3px !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            font-size: 9.8pt !important;
+        }
+        html body.t201 .r-edu-left { font-size: 9.8pt !important; flex: 1 !important; min-width: 0 !important; }
+        html body.t201 .r-edu-degree { font-weight: 700 !important; font-size: 9.8pt !important; }
+        html body.t201 .r-edu-school { font-style: italic !important; color: #444 !important; font-size: 9.8pt !important; }
+        html body.t201 .education-dates {
+            font-size: 9.4pt !important;
+            color: #444 !important;
+            white-space: nowrap !important;
+            text-align: right !important;
+            flex-shrink: 0 !important;
         }
 
-        .t201 .r-contact .sep {
-            color: #aaa;
+        /* Skills — flex defeats injected grid-column/grid-row inline styles */
+        html body.t201 .r-skills-grid {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            gap: 2px 8px !important;
+        }
+        html body.t201 .r-skills-grid .skill-item {
+            font-size: 9.6pt !important;
+            display: flex !important;
+            align-items: flex-start !important;
+            gap: 5px !important;
+            width: 23% !important;
+            grid-column: auto !important;
+            grid-row: auto !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }
+        html body.t201 .r-skills-grid .skill-item::before {
+            content: "•" !important;
+            color: #1a3a5c !important;
+            flex-shrink: 0 !important;
         }
 
-        /* ── Section wrapper ─────────────────────────────────── */
-        .t201 .r-section {
-            margin-top: 9px;
+        /* Certifications */
+        html body.t201 .r-cert-grid {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            gap: 3px 8px !important;
+        }
+        html body.t201 .r-cert-grid .cert-item {
+            font-size: 9.6pt !important;
+            display: flex !important;
+            align-items: flex-start !important;
+            gap: 5px !important;
+            width: 23% !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }
+        html body.t201 .r-cert-grid .cert-item::before {
+            content: "•" !important;
+            color: #1a3a5c !important;
+            flex-shrink: 0 !important;
         }
 
-        .t201 h2.r-section-title {
-            font-size: 10pt;
-            font-weight: 700;
-            letter-spacing: .6px;
-            text-transform: uppercase;
-            color: #1a3a5c;
-            border-bottom: 1.5px solid #1a3a5c;
-            padding-bottom: 2px;
-            margin-bottom: 6px;
-            display: block;
+        /* Publications */
+        html body.t201 .publication-item { margin-bottom: 4px !important; page-break-inside: avoid !important; break-inside: avoid !important; }
+        html body.t201 .publication-header { display: block !important; }
+        html body.t201 .publication-header strong { font-size: 9.8pt !important; font-weight: 700 !important; }
+        html body.t201 .publication-publisher,
+        html body.t201 .publication-date { font-size: 9.4pt !important; color: #444 !important; }
+        html body.t201 .publication-link { font-size: 9.4pt !important; color: #1a3a5c !important; text-decoration: none !important; }
+        html body.t201 .publication-description { font-size: 9.4pt !important; margin-top: 2px !important; }
+
+        /* Sync preview panel pagination offsets to match @page margins below.
+           These must equal the @page margin values so preview page breaks
+           occur at the same positions as the downloaded PDF. */
+        html body.t201 .cp-resume-page-content {
+            top: 53px !important;
+            bottom: 53px !important;
+            left: 68px !important;
+            right: 68px !important;
         }
 
-        /* ── Summary ─────────────────────────────────────────── */
-        .t201 .r-summary {
-            font-size: 9.8pt;
-            color: #1c1c1c;
-        }
-
-        /* ── Experience ──────────────────────────────────────── */
-        .t201 .experience-item {
-            margin-bottom: 7px;
-            page-break-inside: avoid;
-        }
-
-        .t201 .r-exp-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            flex-wrap: wrap;
-            gap: 2px 8px;
-            font-size: 9.8pt;
-        }
-
-        .t201 .r-exp-left {
-            font-size: 9.8pt;
-            flex: 1;
-            min-width: 0;
-        }
-
-        .t201 .r-exp-company {
-            font-weight: 700;
-        }
-
-        .t201 .r-exp-role {
-            font-style: italic;
-            color: #444;
-        }
-
-        .t201 .r-exp-right {
-            font-size: 9.4pt;
-            color: #444;
-            white-space: nowrap;
-            text-align: right;
-            flex-shrink: 0;
-        }
-
-        .t201 .experience-description {
-            font-size: 9.6pt;
-            margin-top: 3px;
-            line-height: 1.4;
-        }
-
-        .t201 .experience-description ul {
-            margin: 3px 0 0 0;
-            padding-left: 14px;
-            list-style: disc;
-        }
-
-        .t201 .experience-description li {
-            font-size: 9.6pt;
-            margin-bottom: 2px;
-        }
-
-        /* ── Education ───────────────────────────────────────── */
-        .t201 .education-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            flex-wrap: wrap;
-            gap: 1px 8px;
-            margin-bottom: 3px;
-            page-break-inside: avoid;
-            font-size: 9.8pt;
-        }
-
-        .t201 .r-edu-left {
-            font-size: 9.8pt;
-            flex: 1;
-            min-width: 0;
-        }
-
-        .t201 .r-edu-degree {
-            font-weight: 700;
-        }
-
-        .t201 .r-edu-school {
-            font-style: italic;
-            color: #444;
-        }
-
-        .t201 .education-dates {
-            font-size: 9.4pt;
-            color: #444;
-            white-space: nowrap;
-            text-align: right;
-            flex-shrink: 0;
-        }
-
-        /* ── Skills (4-column bullet grid) ──────────────────── */
-        .t201 .r-skills-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 2px 8px;
-        }
-
-        .t201 .r-skills-grid .skill-item {
-            font-size: 9.6pt;
-            display: flex;
-            align-items: flex-start;
-            gap: 5px;
-        }
-
-        .t201 .r-skills-grid .skill-item::before {
-            content: "•";
-            color: #1a3a5c;
-            flex-shrink: 0;
-        }
-
-        /* ── Certifications (4-column bullet grid) ───────────── */
-        .t201 .r-cert-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 3px 8px;
-        }
-
-        .t201 .r-cert-grid .cert-item {
-            font-size: 9.6pt;
-            display: flex;
-            align-items: flex-start;
-            gap: 5px;
-        }
-
-        .t201 .r-cert-grid .cert-item::before {
-            content: "•";
-            color: #1a3a5c;
-            flex-shrink: 0;
-        }
-
-        /* ── Publications ────────────────────────────────────── */
-        .t201 .publication-item {
-            margin-bottom: 4px;
-            page-break-inside: avoid;
-        }
-
-        .t201 .publication-header {
-            display: block;
-        }
-
-        .t201 .publication-header strong {
-            font-size: 9.8pt;
-            font-weight: 700;
-        }
-
-        .t201 .publication-publisher,
-        .t201 .publication-date {
-            font-size: 9.4pt;
-            color: #444;
-        }
-
-        .t201 .publication-link {
-            font-size: 9.4pt;
-            color: #1a3a5c;
-            text-decoration: none;
-        }
-
-        .t201 .publication-description {
-            font-size: 9.4pt;
-            margin-top: 2px;
-        }
-
-        /* ── Print ───────────────────────────────────────────── */
+        /* Print: @page carries all margin/spacing.
+           Body padding is removed so content width is identical to the screen
+           preview (which uses body { padding: 53px 68px } and width: 794px).
+           This is the key fix for "5 lines in preview = 3 lines in PDF" wrapping mismatch. */
         @media print {
-            body.t201 {
-                margin: 0;
-                width: 210mm;
-                max-width: 210mm;
-                padding: 14mm 18mm;
+            @page {
+                size: A4;
+                margin: 53px 68px !important;
+            }
+
+            html body.t201 {
+                padding: 0 !important;
+                width: auto !important;
+                max-width: none !important;
+                margin: 0 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
             }
         }
     </style>

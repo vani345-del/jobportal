@@ -3,10 +3,11 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import type { AppDispatch } from '../../../../store';
 import { createVersion } from '../../../../store/slices/resume-builder/versionsSlice';
-import { loadResume, markDirty, selectPersonalInfo, setPreviewLoading } from '../../../../store/slices/resume-builder/editorSlice';
+import { loadResume, markDirty, selectPersonalInfo, setPreviewLoading, type ResumeContent } from '../../../../store/slices/resume-builder/editorSlice';
 import { selectResumeTemplates } from '../../../../store/slices/resume-builder/templatesSlice';
 import { sampleResumeContents } from '../data/sampleResumes';
 import { getAvailableSections } from '../utils/templateParser';
+import { resumeBuilderApi } from '../api/resumeBuilderApi';
 
 
 
@@ -31,25 +32,32 @@ const buttonStyle: React.CSSProperties = {
 };
 
 /**
- * Canonical section orders for each template (keyed by template array index).
+ * Canonical section orders keyed by TEMPLATE ID (not array index).
  * These are applied when the user clicks "Load Example" so the editor always
  * shows sections in the correct order for that template, regardless of what
  * extractSectionOrderFromTemplate returns.
  *
- * Index 0: Classic Enterprise  — education-first, no prominent summary
- * Index 1: Modern US Tech      — use default HTML parsing (template is hidden)
- * Index 2: Full Stack Portfolio — summary → skills → experiences → projects → …
- * Index 3: Executive Elegance  — summary → experiences → skills → education → …
- * Index 4: Charlotte           — summary → experiences → education → skills → …
+ * Template 165 — John Smith (Classic Enterprise)
+ *   summary → educations → skills → experiences → projects → certifications → publications
+ * Template 166 — Sarah Johnson (hidden/Modern US Tech)
+ *   Use HTML parsing (template hidden; entry here is a safe fallback)
+ * Template 167 — Michael Chen (Full Stack Portfolio)
+ *   summary → skills → experiences → projects → educations → certifications → publications
+ * Template 201 — Olivia Bennett (Executive Elegance)
+ *   summary → experiences → educations → skills → certifications → projects → publications
+ * Template 204 — Sara Johnson (Charlotte)
+ *   summary → experiences → educations → skills → projects → certifications → publications
  *
- * All 7 known sections must be present so the template effect in ResumeEditor
+ * All 7 known sections must be listed so the template effect in ResumeEditor
  * doesn't append "missing" sections at unexpected positions.
  */
-const TEMPLATE_INDEX_SECTION_ORDERS: Record<number, string[]> = {
-    0: ['educations', 'skills', 'experiences', 'projects', 'certifications', 'publications', 'summary'],
-    2: ['summary', 'skills', 'experiences', 'projects', 'certifications', 'publications', 'educations'],
-    3: ['summary', 'experiences', 'skills', 'educations', 'certifications', 'projects', 'publications'],
-    4: ['summary', 'experiences', 'educations', 'skills', 'projects', 'certifications', 'publications'],
+const TEMPLATE_ID_SECTION_ORDERS: Record<number, string[]> = {
+    165: ['summary', 'educations', 'skills', 'experiences', 'projects', 'certifications', 'publications'],
+    166: ['summary', 'experiences', 'educations', 'skills', 'projects', 'certifications', 'publications'],
+    167: ['summary', 'skills', 'experiences', 'projects', 'educations', 'certifications', 'publications'],
+    201: ['summary', 'experiences', 'educations', 'skills', 'certifications', 'projects', 'publications'],
+    202: ['summary', 'experiences', 'educations', 'skills', 'certifications', 'projects', 'publications'],
+    204: ['summary', 'experiences', 'educations', 'skills', 'projects', 'certifications', 'publications'],
 };
 
 const normalizeSampleContentForEditor = (content: any, templateHtml?: string) => {
@@ -164,8 +172,10 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
 
         // Capture values before closing
         const capturedPersonalInfo = currentPersonalInfo;
-        const capturedTemplateIndex = templates.findIndex(t => t.id === templateId);
-        const TEMPLATE_SAMPLE_MAP: Record<number, number> = { 165: 0, 166: 1, 167: 2 };
+        // Map template ID → sample data index
+        // 165 → 0 (John Smith), 166 → 1 (Sarah Johnson/hidden), 167 → 2 (Michael Chen),
+        // 201 → 3 (Olivia Bennett), 202 → 3 (Olivia Bennett — same design as 201), 204 → 4 (Sara Johnson)
+        const TEMPLATE_SAMPLE_MAP: Record<number, number> = { 165: 0, 166: 1, 167: 2, 201: 3, 202: 3, 204: 4 };
         
         // Get the current template HTML for parsing
         const currentTemplate = templates.find(t => t.id === templateId);
@@ -198,17 +208,17 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
                 // Best effort — don't block the example load
             }
 
-            // Determine sample index based on the template's index in the Redux templates array
+            // Determine sample data index from the explicit template-ID map;
+            // fall back to 0 (John Smith) for unknown templates.
+            const capturedTemplateIndex = templates.findIndex(t => t.id === templateId);
             const targetIndex = TEMPLATE_SAMPLE_MAP[templateId] !== undefined
                 ? TEMPLATE_SAMPLE_MAP[templateId]
                 : capturedTemplateIndex >= 0
                 ? (capturedTemplateIndex % sampleResumeContents.length)
                 : 0;
 
-            // Canonical section order for this template index (user-defined ordering)
-            const exampleSectionOrder = capturedTemplateIndex >= 0
-                ? TEMPLATE_INDEX_SECTION_ORDERS[capturedTemplateIndex]
-                : undefined;
+            // Canonical section order keyed by template ID (stable, not array-index dependent)
+            const exampleSectionOrder = TEMPLATE_ID_SECTION_ORDERS[templateId] ?? undefined;
 
             // Load the selected example but preserve the current resume's personal info
             // Pass templateHtml to filter sample data to only include sections in the template
@@ -236,13 +246,49 @@ const LoadExampleModal: React.FC<LoadExampleModalProps> = ({
             // Mark as dirty so save can persist the sample data to DB
             dispatch(markDirty());
 
-            // Save once in-place. Preview is already updated through Redux loadResume.
-            if (triggerSave) {
-                try {
-                    await triggerSave();
-                } catch {
+            // IMPORTANT: Do NOT use triggerSave() here. triggerSave reads contentRef.current
+            // from useAutoSave, which is updated by a useEffect that runs AFTER the next render.
+            // Calling triggerSave synchronously after dispatch(loadResume(...)) means the ref
+            // still holds the OLD content (old skills), so the DB gets saved with stale data.
+            // Instead, we directly call the API with the exact sample content we just loaded.
+            try {
+                const saveToken = await getToken();
+                if (saveToken) {
+                    const contentToSave: ResumeContent = {
+                        ...sampleContent,
+                        personal_info: {
+                            ...capturedPersonalInfo,
+                            headline: sampleContent.personal_info.headline,
+                        },
+                    };
+                    // Clean personal info URLs
+                    const cleanedPersonalInfo = { ...contentToSave.personal_info } as any;
+                    if (!cleanedPersonalInfo.linkedin?.trim()) delete cleanedPersonalInfo.linkedin;
+                    if (!cleanedPersonalInfo.github?.trim()) delete cleanedPersonalInfo.github;
+                    if (!cleanedPersonalInfo.website?.trim()) delete cleanedPersonalInfo.website;
+
+                    await resumeBuilderApi.updateResume(resumeId, {
+                        headline: contentToSave.personal_info.headline,
+                        about: contentToSave.summary,
+                        personal_info: cleanedPersonalInfo,
+                        experiences: contentToSave.experiences,
+                        educations: contentToSave.educations,
+                        skills: contentToSave.skills,
+                        skills_category_order: contentToSave.skills_category_order && contentToSave.skills_category_order.length > 0
+                            ? contentToSave.skills_category_order
+                            : undefined,
+                        projects: contentToSave.projects,
+                        certifications: contentToSave.certifications,
+                        publications: contentToSave.publications,
+                        section_order: exampleSectionOrder && exampleSectionOrder.length > 0
+                            ? exampleSectionOrder
+                            : undefined,
+                    }, saveToken);
+                } else {
                     saveFailedAfterLoad = true;
                 }
+            } catch {
+                saveFailedAfterLoad = true;
             }
 
             if (saveFailedAfterLoad) {

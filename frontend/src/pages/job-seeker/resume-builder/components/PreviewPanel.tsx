@@ -182,20 +182,24 @@ const PDF_PARITY_CSS = `
     /* The actual visual section block is .r-section, not the <section> tag */
     body.t201 .r-section { margin-top: 9px !important; }
     body.t201 .r-section-title {
-        font-size: 9pt !important;
+        font-size: 10pt !important;
+        font-weight: 700 !important;
         margin-bottom: 6px !important;
         padding-bottom: 2px !important;
         margin-top: 0 !important;
     }
+    body.t201 .r-summary { font-size: 9.8pt !important; line-height: 1.45 !important; }
     body.t201 .r-exp-item { margin-bottom: 7px !important; }
     body.t201 .r-edu-item { margin-bottom: 3px !important; }
     body.t201 .publication-item { margin-bottom: 4px !important; }
-    /* Undo generic item-heading font-size override for t201 (uses 8.8pt, not 13px) */
+    /* Restore correct font sizes (undo generic 13px override) */
     body.t201 .r-exp-company,
-    body.t201 .r-exp-role,
+    body.t201 .r-exp-role { font-size: 9.8pt !important; }
     body.t201 .r-edu-degree,
-    body.t201 .r-edu-school { font-size: 8.8pt !important; }
-    /* Undo generic ul/li padding overrides so bullet lists align correctly */
+    body.t201 .r-edu-school { font-size: 9.8pt !important; }
+    body.t201 .experience-description,
+    body.t201 .experience-description li { font-size: 9.6pt !important; line-height: 1.45 !important; }
+    /* Undo generic ul/li padding overrides so bullet lists align correctly in preview */
     body.t201 .r-exp-bullets {
         margin-top: 3px !important;
         padding-left: 14px !important;
@@ -203,10 +207,24 @@ const PDF_PARITY_CSS = `
         list-style-position: outside !important;
     }
     body.t201 .r-exp-bullets li {
-        font-size: 8.6pt !important;
+        font-size: 9.6pt !important;
         margin-bottom: 2px !important;
         padding-left: 0 !important;
         margin-left: 0 !important;
+        line-height: 1.45 !important;
+    }
+    /* Skills and cert grids: flex keeps DOM order, defeats any residual grid behaviour */
+    body.t201 .r-skills-grid { display: flex !important; flex-wrap: wrap !important; gap: 2px 8px !important; }
+    body.t201 .r-skills-grid .skill-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
+    body.t201 .r-cert-grid { display: flex !important; flex-wrap: wrap !important; gap: 3px 8px !important; }
+    body.t201 .r-cert-grid .cert-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
+    /* Sync preview pagination offsets to the @page margins used in the PDF.
+       Template uses @page { margin: 53px 68px } — match those exactly here. */
+    body.t201 .cp-resume-page-content {
+        top: 53px !important;
+        bottom: 53px !important;
+        left: 68px !important;
+        right: 68px !important;
     }
 `;
 

@@ -47,7 +47,7 @@ const sanitizeUserInput = (input: unknown): string => {
 };
 
 /**
- * Converts sanitized text which may contain bullet points (lines starting with 'ÃŽâ€œÃƒâ€¡ÃƒÂ³', '-', or '*')
+ * Converts sanitized text which may contain bullet points (lines starting with 'ÃƒÅ½Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã‚Â³', '-', or '*')
  * into proper HTML unordered lists (<ul><li>...</li></ul>). Regular lines are separated by <br/>.
  */
 export const formatDescriptionToHtml = (text: unknown): string => {
@@ -71,7 +71,7 @@ export const formatDescriptionToHtml = (text: unknown): string => {
             return;
         }
 
-        // If the line is only a bullet marker with no text (e.g. 'Ã¢â‚¬Â¢' or '-') skip it
+        // If the line is only a bullet marker with no text (e.g. 'ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¢' or '-') skip it
         if (/^[\u2022\-\*]\s*$/.test(trimmed)) {
             if (inList) {
                 html += '</ul>\n';
@@ -182,11 +182,11 @@ const renderExperiences = (experiences: Experience[], templateHtml?: string | nu
             ? `${formatDate(exp.start_date)} - Present`
             : `${formatDate(exp.start_date)} - ${formatDate(exp.end_date)}`;
         const location = sanitizeUserInput((exp as any).location ?? '');
-        // Right column: "period \u00a0|\u00a0 location" — exactly matches client HTML
+        // Right column: "period \u00a0|\u00a0 location" â€” exactly matches client HTML
         const rightText = [dateRange, location].filter(Boolean).join(' \u00a0|\u00a0 ');
 
         if (isTemplate201) {
-            // Uses r-exp-item (not experience-item) and r-exp-bullets for the ul —
+            // Uses r-exp-item (not experience-item) and r-exp-bullets for the ul â€”
             // exactly matching clintsend4resume.html structure.
             const bulletsHtml = formatDescriptionToT201Bullets(exp.description);
             return `<div class="r-exp-item" data-resume-item="experience">
@@ -257,7 +257,7 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
             ].filter(Boolean);
             const rightText = rightParts.join(' \u00a0|\u00a0 ');
             return `<div class="r-edu-item" data-resume-item="education">
-  <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel},</span>${schoolLabel}</div>
+  <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
   ${rightText ? `<div class="r-edu-right">${rightText}</div>` : ''}
 </div>`;
         }
@@ -309,7 +309,7 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
 
 /**
  * Renders the skills section as HTML.
- * For Template 201 (Garamond Classic): Flat <div class="skill-item"> list Ã¢â‚¬â€ the parent
+ * For Template 201 (Garamond Classic): Flat <div class="skill-item"> list ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â the parent
  *   template wraps these in a 4-column r-skills-grid, so we emit one item per skill.
  * For Template 165: Shows category with progress bar, then skills listed below
  * For other templates: Shows compact text format
@@ -330,7 +330,7 @@ const renderSkills = (skills: StructuredSkill[], templateHtml?: string, category
     const isTemplate165 = (typeof templateType === 'number') ? Number(templateType) === 165 : /\bt165\b/i.test(templateHtml ?? '');
     const isTemplate167 = (typeof templateType === 'number') ? Number(templateType) === 167 : /\bt167\b/i.test(templateHtml ?? '');
 
-    // Ã¢â€â‚¬Ã¢â€â‚¬ Template 201: flat bullet-grid items Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+    // ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ Template 201: flat bullet-grid items ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
     // The t201 template wraps {{skills}} in <div class="r-skills-grid">.
     // Emit one <div class="skill-item"> per skill; ::before CSS adds the bullet.
     if (isTemplate201) {
@@ -341,7 +341,7 @@ const renderSkills = (skills: StructuredSkill[], templateHtml?: string, category
         }).filter(Boolean);
 
         return normalizedSkills201
-            .map((name, index) => `<div class="skill-item" data-resume-item="skill" style="grid-column:${(index % 4) + 1};grid-row:${Math.floor(index / 4) + 1};">${escapeHtml(name)}</div>`)
+            .map((name) => `<div class="skill-item">${escapeHtml(name)}</div>`)
             .join('\n');
     }
 
@@ -529,7 +529,7 @@ const renderProjects = (projects: Project[]): string => {
 
 /**
  * Renders the certifications section as HTML.
- * Template 201 (Garamond Classic): flat <div class="cert-item"> list Ã¢â‚¬â€ the parent
+ * Template 201 (Garamond Classic): flat <div class="cert-item"> list ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â the parent
  *   template wraps these in a 4-column r-cert-grid; ::before CSS adds the bullet.
  */
 const renderCertifications = (certifications: Certification[], templateHtml?: string | null, templateType?: string | number): string => {
@@ -539,7 +539,7 @@ const renderCertifications = (certifications: Certification[], templateHtml?: st
 
     if (isTemplate201) {
         return certifications
-            .map(cert => `<div class="cert-item" data-resume-item="certification">${escapeHtml(cert.name || '')}</div>`)
+            .map(cert => `<div class="cert-item">${escapeHtml(cert.name || '')}</div>`)
             .join('\n');
     }
 
@@ -586,7 +586,7 @@ const renderPublications = (publications: Publication[]): string => {
     }).join('\n');
 };
 
-// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ SVG Contact Icon Builders (matching backend exactly) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+// ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ SVG Contact Icon Builders (matching backend exactly) ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
 
 const withIcon = (svgPath: string, value: string, extraSvg?: string): string => {
     if (!value) return '';
@@ -697,7 +697,7 @@ const GARAMOND_FONT_URL = 'https://fonts.googleapis.com/css2?family=EB+Garamond:
 const COMPUTER_MODERN_URL = 'https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/fonts.css';
 
 const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, templateType?: string | number): string => {
-    // Detect template 201/202 (Garamond Classic) â€” check numeric ID first (reliable),
+    // Detect template 201/202 (Garamond Classic) Ã¢â‚¬â€ check numeric ID first (reliable),
     // then fall back to scanning templateHtml for class="t201" or class="t202"
     const isGaramondTemplate =
         (typeof templateType === 'number')
@@ -1062,7 +1062,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             body.t166 .education-location {
                 display: inline !important;
             }
-            /* t166: project-header strong ÃŽâ€œÃƒâ€¡ÃƒÂ¶ template has .project-header strong (0,1,1) which ties
+            /* t166: project-header strong ÃƒÅ½Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã‚Â¶ template has .project-header strong (0,1,1) which ties
                with PDF_PARITY_CSS font-size: 13px !important (0,1,1) and loses by source order.
                body.t166 prefix gives (0,2,1) to beat PDF_PARITY_CSS unconditionally. */
             body.t166 .project-header strong {
@@ -1257,14 +1257,14 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             body.t166 .education-location {
                 display: inline !important;
             }
-            /* t166: project-header strong ÃŽâ€œÃƒâ€¡ÃƒÂ¶ template has .project-header strong (0,1,1) which ties
+            /* t166: project-header strong ÃƒÅ½Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã‚Â¶ template has .project-header strong (0,1,1) which ties
                with PDF_PARITY_CSS font-size: 13px !important (0,1,1) and loses by source order.
                body.t166 prefix gives (0,2,1) to beat PDF_PARITY_CSS unconditionally. */
             body.t166 .project-header strong {
                 font-size: 11.5pt !important;
                 font-weight: 700 !important;
             }
-            /* t166: publication-header strong ÃŽâ€œÃƒâ€¡ÃƒÂ¶ template uses .publication-item .publication-header strong
+            /* t166: publication-header strong ÃƒÅ½Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã‚Â¶ template uses .publication-item .publication-header strong
                (0,2,1) which beats generic rules. Mirror here at same specificity so preview matches PDF. */
             body.t166 .publication-item .publication-header strong {
                 font-size: 11.5pt !important;
@@ -1580,7 +1580,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
              * otherwise clobber the template's own CSS (font sizes, line-heights, colors,
              * border on section h2, flex layout on item headers, etc.).
              * The body tag in the stored template HTML must have class="t167" for these rules
-             * to fire ÃŽâ€œÃƒâ€¡ÃƒÂ¶ see update_t167.ts for the DB migration that adds that class.
+             * to fire ÃƒÅ½Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã‚Â¶ see update_t167.ts for the DB migration that adds that class.
              */
 
             /* t167 (Morgon): mirror morgon.html typography + spacing exactly */
@@ -1844,11 +1844,13 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             body.t201 .education-gpa,
             body.t201 .education-location { display: none !important; }
             body.t201 .r-skills-grid {
-                display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 2px 8px !important;
+                display: flex !important; flex-wrap: wrap !important; gap: 2px 8px !important;
             }
             body.t201 .r-skills-grid .skill-item {
                 font-size: 8.6pt !important; display: flex !important;
                 align-items: flex-start !important; gap: 5px !important;
+                width: 23% !important;
+                grid-column: auto !important; grid-row: auto !important;
                 background: transparent !important; padding: 0 !important;
                 border-radius: 0 !important; margin: 0 !important;
             }
@@ -1859,11 +1861,12 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             body.t201 .skill-bar-container,
             body.t201 .skill-bar-fill { display: none !important; }
             body.t201 .r-cert-grid {
-                display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 3px 8px !important;
+                display: flex !important; flex-wrap: wrap !important; gap: 3px 8px !important;
             }
             body.t201 .r-cert-grid .cert-item {
                 font-size: 8.6pt !important; display: flex !important;
                 align-items: flex-start !important; gap: 5px !important;
+                width: 23% !important;
                 background: transparent !important; padding: 0 !important;
                 border-radius: 0 !important; margin: 0 !important;
             }
@@ -2076,7 +2079,7 @@ const reorderSectionsInHtml = (html: string, sectionOrder: string[]): string => 
  * `allowedSections` is the user's effective section ordering, which is the
  * union of template-native sections AND any custom sections the user added
  * via the editor. We deliberately do NOT clamp against the template's
- * original section set â€” that would silently drop user-added customs.
+ * original section set Ã¢â‚¬â€ that would silently drop user-added customs.
  * If `allowedSections` is empty (unknown / not yet derived), gate 1 is skipped.
  */
 const removeEmptySections = (
@@ -2122,7 +2125,7 @@ const removeEmptySections = (
                 .trim();
 
             if (!withoutHeading) {
-                return ''; // No content â€” remove entire section
+                return ''; // No content Ã¢â‚¬â€ remove entire section
             }
 
             return fullMatch;
@@ -2178,7 +2181,7 @@ export const useTemplateRenderer = (
         const templateSections = extractSectionOrderFromTemplate(templateHtml);
 
         // The user's effective section ordering. We deliberately do NOT clamp
-        // this against templateSections Ã¢â‚¬â€  the editor exposes a UI for adding
+        // this against templateSections ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬  the editor exposes a UI for adding
         // sections that aren't in the template ("custom sections"), and those
         // must survive into the rendered HTML. We only fall back to
         // templateSections when sectionOrder hasn't been hydrated yet (e.g.
@@ -2250,7 +2253,7 @@ export const useTemplateRenderer = (
         //   1. Only inject if the section is in sectionOrder (user explicitly added it)
         //   2. Only inject if the section has non-empty content (user typed something)
         //   3. Inject at the correct position based on sectionOrder, not always at the end
-        // Builders for every section type the editor can manage ÃŽâ€œÃƒâ€¡ÃƒÂ¶ covers both
+        // Builders for every section type the editor can manage ÃƒÅ½Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã‚Â¶ covers both
         // the case where a section already lives in the template (its placeholder
         // is replaced inline above) and the case where the user has added it as
         // a custom section (we synthesise a <section> block below). Each builder
@@ -2391,7 +2394,7 @@ export const useTemplateRenderer = (
                     appendToBody(html);
                 }
             } else {
-                // No preceding section found ÃŽâ€œÃƒâ€¡ÃƒÂ¶ insert before the first <section> or before </body>
+                // No preceding section found ÃƒÅ½Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã‚Â¶ insert before the first <section> or before </body>
                 const firstSectionIdx = rendered.search(/<section[\s>]/i);
                 if (firstSectionIdx !== -1) {
                     rendered = rendered.slice(0, firstSectionIdx) + html + rendered.slice(firstSectionIdx);
@@ -2415,28 +2418,28 @@ export const useTemplateRenderer = (
         // Replace multiple pipes with a single pipe
         rendered = rendered.replace(/(\s*\|\s*){2,}/g, ' | ');
 
-        // Clean up dangling bullet separators ÃŽâ€œÃƒâ€¡ÃƒÂ³ left by empty fields
+        // Clean up dangling bullet separators ÃƒÅ½Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã‚Â³ left by empty fields
         // Replace multiple bullets with a single bullet
-        rendered = rendered.replace(/(\s*ÃŽâ€œÃƒâ€¡ÃƒÂ³\s*){2,}/g, ' ÃŽâ€œÃƒâ€¡ÃƒÂ³ ');
+        rendered = rendered.replace(/(\s*ÃƒÅ½Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã‚Â³\s*){2,}/g, ' ÃƒÅ½Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã‚Â³ ');
 
         // Clean up dangling <br> tags left by empty fields
         // Replace multiple <br> with a single <br>
         rendered = rendered.replace(/(<br\s*\/?>\s*){2,}/gi, '<br>');
 
-        // Remove trailing/leading separators in contact spans (| or ÃŽâ€œÃƒâ€¡ÃƒÂ³ or <br>) at start/end of contact div
-        rendered = rendered.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*[|ÃŽâ€œÃƒâ€¡ÃƒÂ³]\s*/gi, '$1');
+        // Remove trailing/leading separators in contact spans (| or ÃƒÅ½Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã‚Â³ or <br>) at start/end of contact div
+        rendered = rendered.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*[|ÃƒÅ½Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã‚Â³]\s*/gi, '$1');
         rendered = rendered.replace(/(class="(contact|header-right)[^"]*"[^>]*>)\s*<br\s*\/?>\s*/gi, '$1');
 
-        rendered = rendered.replace(/\s*[|ÃŽâ€œÃƒâ€¡ÃƒÂ³]\s*(<\/div>)/gi, '$1');
+        rendered = rendered.replace(/\s*[|ÃƒÅ½Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã‚Â³]\s*(<\/div>)/gi, '$1');
         rendered = rendered.replace(/\s*<br\s*\/?>\s*(<\/div>)/gi, '$1');
 
         // Aggressively remove stray bullets inside empty spans or between empty elements
-        rendered = rendered.replace(/(<span[^>]*>)\s*[|ÃŽâ€œÃƒâ€¡ÃƒÂ³]\s*(<\/span>)/gi, '$1$2');
+        rendered = rendered.replace(/(<span[^>]*>)\s*[|ÃƒÅ½Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã‚Â³]\s*(<\/span>)/gi, '$1$2');
 
         // Remove sections that are not part of the user's effective ordering,
         // that are explicitly hidden, or that are empty. We pass
         // effectiveSectionOrder (NOT templateSections) so user-added custom
-        // sections survive Gate 1 ÃŽâ€œÃƒâ€¡ÃƒÂ¶ they are in effectiveSectionOrder but not
+        // sections survive Gate 1 ÃƒÅ½Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã‚Â¶ they are in effectiveSectionOrder but not
         // in templateSections. This aligns the preview exactly with what
         // renderForDownload() produces for the PDF/DOCX.
         rendered = removeEmptySections(rendered, hiddenSections, effectiveSectionOrder);
@@ -2613,4 +2616,5 @@ export const useTemplateRenderer = (
 
     return { renderedHtml };
 };
+
 

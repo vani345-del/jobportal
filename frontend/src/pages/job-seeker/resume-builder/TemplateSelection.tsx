@@ -572,63 +572,64 @@ export const TemplateSelection: React.FC = () => {
                                                     (e.g. professional: Summary→Skills→Experience→Projects→
                                                     Certifications→Publications) are never clipped.
                                                     overflow:hidden clips the 793px layout box to visual bounds. */}
+                                                {/* Outer: visual border/shadow + page margin padding */}
                                                 <div
                                                     className="shadow-[0_0_15px_rgba(0,0,0,0.1)] rounded-sm border border-gray-200 overflow-hidden"
-                                                    style={{ position: 'relative', width: '100%', minHeight: '200px' }}
-                                                    ref={(container) => {
-                                                        if (!container) return;
-                                                        const iframe = container.querySelector('iframe') as HTMLIFrameElement | null;
-                                                        if (iframe && iframe.contentDocument?.body) {
-                                                            const contentH = Math.max(iframe.contentDocument.body.scrollHeight, 1122);
-                                                            const scale = container.clientWidth / 793;
-                                                            iframe.style.height = `${contentH}px`;
-                                                            iframe.style.transform = `scale(${scale})`;
-                                                            container.style.height = `${contentH * scale}px`;
-                                                        }
-                                                    }}
+                                                    style={{ background: 'white', padding: '25px 36px 28px' }}
                                                 >
-                                                    <iframe
-                                                        srcDoc={previewHtml}
-                                                        title="Resume Preview"
-                                                        sandbox="allow-same-origin allow-scripts"
-                                                        scrolling="no"
-                                                        style={{
-                                                            position: 'absolute',
-                                                            top: 0,
-                                                            left: 0,
-                                                            width: '793px',
-                                                            height: '1122px',
-                                                            border: 'none',
-                                                            background: 'white',
-                                                            transformOrigin: 'top left',
-                                                            padding: '20px',
-                                                            boxSizing: 'border-box',
+                                                    {/* Inner: scale-container — ref target; clientWidth drives the scale */}
+                                                    <div
+                                                        style={{ position: 'relative', width: '100%', minHeight: '200px' }}
+                                                        ref={(container) => {
+                                                            if (!container) return;
+                                                            const iframe = container.querySelector('iframe') as HTMLIFrameElement | null;
+                                                            if (iframe && iframe.contentDocument?.body) {
+                                                                const contentH = Math.max(iframe.contentDocument.body.scrollHeight, 1122);
+                                                                const scale = container.clientWidth / 793;
+                                                                iframe.style.height = `${contentH}px`;
+                                                                iframe.style.transform = `scale(${scale})`;
+                                                                container.style.height = `${contentH * scale}px`;
+                                                            }
                                                         }}
-                                                        onLoad={(e) => {
-                                                            const iframe = e.target as HTMLIFrameElement;
-                                                            const container = iframe.parentElement;
-                                                            if (!container || !iframe.contentDocument?.body) return;
-                                                            // Read actual content height — may exceed 1122px for
-                                                            // templates with many sections.
-                                                            const contentH = Math.max(iframe.contentDocument.body.scrollHeight, 1122);
-                                                            const scale = container.clientWidth / 793;
-                                                            // Resize iframe to full content so nothing is cut off
-                                                            iframe.style.height = `${contentH}px`;
-                                                            iframe.style.transform = `scale(${scale})`;
-                                                            // Resize container to match scaled content height
-                                                            container.style.height = `${contentH * scale}px`;
-                                                            const handleResize = () => {
-                                                                const cnt = iframe.parentElement;
-                                                                if (!cnt || !iframe.contentDocument?.body) return;
-                                                                const h = Math.max(iframe.contentDocument.body.scrollHeight, 1122);
-                                                                const s = cnt.clientWidth / 793;
-                                                                iframe.style.height = `${h}px`;
-                                                                iframe.style.transform = `scale(${s})`;
-                                                                cnt.style.height = `${h * s}px`;
-                                                            };
-                                                            window.addEventListener('resize', handleResize);
-                                                        }}
-                                                    />
+                                                    >
+                                                        <iframe
+                                                            srcDoc={previewHtml}
+                                                            title="Resume Preview"
+                                                            sandbox="allow-same-origin allow-scripts"
+                                                            scrolling="no"
+                                                            style={{
+                                                                position: 'absolute',
+                                                                top: 0,
+                                                                left: 0,
+                                                                width: '793px',
+                                                                height: '1122px',
+                                                                border: 'none',
+                                                                background: 'white',
+                                                                transformOrigin: 'top left',
+                                                            }}
+                                                            onLoad={(e) => {
+                                                                const iframe = e.target as HTMLIFrameElement;
+                                                                // parentElement = inner scale-container div
+                                                                const container = iframe.parentElement;
+                                                                if (!container || !iframe.contentDocument?.body) return;
+                                                                const contentH = Math.max(iframe.contentDocument.body.scrollHeight, 1122);
+                                                                const scale = container.clientWidth / 793;
+                                                                iframe.style.height = `${contentH}px`;
+                                                                iframe.style.transform = `scale(${scale})`;
+                                                                container.style.height = `${contentH * scale}px`;
+                                                                const handleResize = () => {
+                                                                    const cnt = iframe.parentElement;
+                                                                    if (!cnt || !iframe.contentDocument?.body) return;
+                                                                    const h = Math.max(iframe.contentDocument.body.scrollHeight, 1122);
+                                                                    const s = cnt.clientWidth / 793;
+                                                                    iframe.style.height = `${h}px`;
+                                                                    iframe.style.transform = `scale(${s})`;
+                                                                    cnt.style.height = `${h * s}px`;
+                                                                };
+                                                                window.addEventListener('resize', handleResize);
+                                                            }}
+                                                        />
+                                                    </div>
                                                 </div>
                                             </div>
                                         </>

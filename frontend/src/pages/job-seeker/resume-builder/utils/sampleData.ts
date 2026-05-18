@@ -18,7 +18,7 @@ export const defaultSampleResumeData = {
             </div>
             <span class="company">Tech Solutions Inc | United States</span>
             <div class="experience-description">
-                <ul>
+                <ul style="padding-left: 18px; margin-top: 2px;">
                     <li>Managed backup and recovery operations for 500+ virtual machines using Veeam Backup & Replication and Rubrik, achieving 99.99% recovery success rate</li>
                     <li>Deployed, configured, and maintained VMware vSphere environments (vSphere 6x/7.x/8.x), including vCenter Server, ESXi hosts, clusters, HA, DRS, and vMotion features</li>
                     <li>Administered ESXi hosts and virtual machines across multi-cluster setups, performing provisioning, patching, upgrades, and resource allocation</li>
@@ -34,7 +34,7 @@ export const defaultSampleResumeData = {
             </div>
             <span class="company">University Systems | Cincinnati, United States</span>
             <div class="experience-description">
-                <ul>
+                <ul style="padding-left: 18px; margin-top: 2px;">
                     <li>Led troubleshooting and resolution of Veeam Backup & Replication issues, reducing backup job failure rate by 60%</li>
                     <li>Performed advanced troubleshooting on Cisco UCS environments integrated with VMware</li>
                     <li>Configured and managed Veeam and Rubrik solutions for enterprise-wide backup, replication, and disaster recovery testing</li>
@@ -49,7 +49,7 @@ export const defaultSampleResumeData = {
             </div>
             <span class="company">Cloud Services Ltd | Pune, India</span>
             <div class="experience-description">
-                <ul>
+                <ul style="padding-left: 18px; margin-top: 2px;">
                     <li>Provided in-depth troubleshooting for Veeam backup failures, including VM snapshot creation/removal errors</li>
                     <li>Managed daily ESXi host and cluster administration, including performance tuning and capacity planning</li>
                     <li>Planned and executed patching cycles for RHEL/Ubuntu hosts, validated services post-patch</li>
@@ -67,47 +67,51 @@ export const defaultSampleResumeData = {
         </div>
     `,
     skills: `
-        <div class="skill-category-group">
-            <div class="skill-category-inline">
-                <strong>Virtualization</strong>
-                <div class="skill-bar-container"><div class="skill-bar-fill" style="width:90%;"></div></div>
+        <div class="skills-col skills-col-left">
+            <div class="skill-category-group">
+                <div class="skill-category-inline">
+                    <strong>Virtualization</strong>
+                    <div class="skill-bar-container"><div class="skill-bar-fill" style="width:90%;"></div></div>
+                </div>
+                <div class="skill-list">VMware vSphere, Nutanix AHV, Prism Central, Prism Element, ESXi</div>
             </div>
-            <div class="skill-list">VMware vSphere, Nutanix AHV, Prism Central, Prism Element, ESXi</div>
+            <div class="skill-category-group">
+                <div class="skill-category-inline">
+                    <strong>Server Platforms</strong>
+                    <div class="skill-bar-container"><div class="skill-bar-fill" style="width:82%;"></div></div>
+                </div>
+                <div class="skill-list">Cisco UCS, HPE ProLiant, Dell PowerEdge</div>
+            </div>
+            <div class="skill-category-group">
+                <div class="skill-category-inline">
+                    <strong>Monitoring &amp; Tools</strong>
+                    <div class="skill-bar-container"><div class="skill-bar-fill" style="width:78%;"></div></div>
+                </div>
+                <div class="skill-list">Splunk, Zabbix, Active Directory, vRealize Operations</div>
+            </div>
         </div>
-        <div class="skill-category-group">
-            <div class="skill-category-inline">
-                <strong>Backup & Recovery</strong>
-                <div class="skill-bar-container"><div class="skill-bar-fill" style="width:88%;"></div></div>
+        <div class="skills-col skills-col-right">
+            <div class="skill-category-group">
+                <div class="skill-category-inline">
+                    <strong>Backup &amp; Recovery</strong>
+                    <div class="skill-bar-container"><div class="skill-bar-fill" style="width:88%;"></div></div>
+                </div>
+                <div class="skill-list">Veeam Backup &amp; Replication, Rubrik, Disaster Recovery</div>
             </div>
-            <div class="skill-list">Veeam Backup & Replication, Rubrik, Disaster Recovery</div>
-        </div>
-        <div class="skill-category-group">
-            <div class="skill-category-inline">
-                <strong>Server Platforms</strong>
-                <div class="skill-bar-container"><div class="skill-bar-fill" style="width:82%;"></div></div>
+            <div class="skill-category-group">
+                <div class="skill-category-inline">
+                    <strong>Cloud &amp; DevOps</strong>
+                    <div class="skill-bar-container"><div class="skill-bar-fill" style="width:75%;"></div></div>
+                </div>
+                <div class="skill-list">AWS, Azure, Terraform, PowerShell, Shell Scripting</div>
             </div>
-            <div class="skill-list">Cisco UCS, HPE ProLiant, Dell PowerEdge</div>
-        </div>
-        <div class="skill-category-group">
-            <div class="skill-category-inline">
-                <strong>Cloud & DevOps</strong>
-                <div class="skill-bar-container"><div class="skill-bar-fill" style="width:75%;"></div></div>
-            </div>
-            <div class="skill-list">AWS, Azure, Terraform, PowerShell, Shell Scripting</div>
-        </div>
-        <div class="skill-category-group">
-            <div class="skill-category-inline">
-                <strong>Monitoring & Tools</strong>
-                <div class="skill-bar-container"><div class="skill-bar-fill" style="width:78%;"></div></div>
-            </div>
-            <div class="skill-list">Splunk, Zabbix, Active Directory, vRealize Operations</div>
         </div>
     `,
     projects: '',
     certifications: `
-        <div class="certification-item"><strong>Microsoft Azure Administrator</strong></div>
-        <div class="certification-item"><strong>Amazon Cloud Solution Architect Associate</strong></div>
-        <div class="certification-item"><strong>NCP-MCI - Nutanix Certified Professional</strong></div>
+        <div class="certification-item">Microsoft Azure Administrator</div>
+        <div class="certification-item">Amazon Cloud Solution Architect Associate</div>
+        <div class="certification-item">NCP-MCI - Nutanix Certified Professional</div>
     `,
     publications: '',
 };
@@ -134,7 +138,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                 </div>
                 <div class="experience-dates">Aug 2025 - Present</div>
                 <div class="experience-description">
-                    <ul>
+                    <ul style="padding-left: 18px; margin-top: 2px;">
                         <li>Built AI/ML-powered automation bot for Kubernetes operations using NLP to automate log analysis and troubleshooting</li>
                         <li>Led monitoring strategies for Container Services Kubernetes and AWS achieving 30% decrease in downtime using Dynatrace</li>
                         <li>Designed automated monitoring and incident management workflows using OpsGenie, AWS (SNS, Lambda, Python), reducing MTTR by 35%</li>
@@ -148,7 +152,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                 </div>
                 <div class="experience-dates">Jul 2023 - Aug 2025</div>
                 <div class="experience-description">
-                    <ul>
+                    <ul style="padding-left: 18px; margin-top: 2px;">
                         <li>Led company-wide Disaster Recovery strategy for critical systems hosted across multiple cloud environments</li>
                         <li>Built monitoring tools for microservices on Datadog, Splunk, Dynatrace leading to 25% quicker issue detection</li>
                         <li>Developed automation scripts for CI/CD pipeline (Jenkins) and internal deployments in Python</li>
@@ -162,7 +166,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                 </div>
                 <div class="experience-dates">Jun 2022 - Aug 2022</div>
                 <div class="experience-description">
-                    <ul>
+                    <ul style="padding-left: 18px; margin-top: 2px;">
                         <li>Led UI development integrating Splunk logs for client-centric views using JavaScript, Node.js, HTML, and CSS</li>
                         <li>Directed product management for CFO Team, creating Power BI/ServiceNow dashboards</li>
                         <li>Participated in agile development processes and code review sessions</li>
@@ -176,7 +180,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                 </div>
                 <div class="experience-dates">May 2021 - Aug 2021</div>
                 <div class="experience-description">
-                    <ul>
+                    <ul style="padding-left: 18px; margin-top: 2px;">
                         <li>Developed Python scripts for automated infrastructure provisioning and configuration management</li>
                         <li>Assisted in migrating legacy applications to containerized environments using Docker</li>
                         <li>Created monitoring dashboards using Grafana and Prometheus for cloud infrastructure metrics</li>
@@ -190,7 +194,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                 </div>
                 <div class="experience-dates">Jan 2021 - Apr 2021</div>
                 <div class="experience-description">
-                    <ul>
+                    <ul style="padding-left: 18px; margin-top: 2px;">
                         <li>Contributed to frontend development using React and JavaScript for web applications</li>
                         <li>Participated in agile development processes and daily stand-up meetings</li>
                         <li>Assisted in debugging and testing web applications across different browsers</li>
@@ -204,7 +208,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                 </div>
                 <div class="experience-dates">Sep 2020 - Dec 2020</div>
                 <div class="experience-description">
-                    <ul>
+                    <ul style="padding-left: 18px; margin-top: 2px;">
                         <li>Provided technical support for students and faculty with hardware and software issues</li>
                         <li>Maintained computer labs and ensured all systems were running efficiently</li>
                         <li>Created documentation for common troubleshooting procedures and user guides</li>
@@ -233,11 +237,11 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             </div>
         `,
         skills: `
-            <div class="skill-category-group"><span class="skill-category-inline"><strong>Languages:</strong> Python, JavaScript, TypeScript, Java</span></div>
-            <div class="skill-category-group"><span class="skill-category-inline"><strong>DevOps & Infrastructure:</strong> Docker, Kubernetes, Terraform, Linux, Jenkins, AWS Services, GCP, Open Stack</span></div>
-            <div class="skill-category-group"><span class="skill-category-inline"><strong>Monitoring:</strong> Dynatrace, Splunk, Kibana, Datadog</span></div>
-            <div class="skill-category-group"><span class="skill-category-inline"><strong>Frontend:</strong> React, Angular JS, Node.js, HTML, CSS, Bootstrap, RESTful Services</span></div>
-            <div class="skill-category-group"><span class="skill-category-inline"><strong>Tools:</strong> Git, Postman, VSCode</span></div>
+            <div class="skill-category-group"><span class="skill-category-inline"><strong>Languages:</strong> <span style="font-weight: normal;">Python, JavaScript, TypeScript, Java</span></span></div>
+            <div class="skill-category-group"><span class="skill-category-inline"><strong>DevOps & Infrastructure:</strong> <span style="font-weight: normal;">Docker, Kubernetes, Terraform, Linux, Jenkins, AWS Services, GCP, Open Stack</span></span></div>
+            <div class="skill-category-group"><span class="skill-category-inline"><strong>Monitoring:</strong> <span style="font-weight: normal;">Dynatrace, Splunk, Kibana, Datadog</span></span></div>
+            <div class="skill-category-group"><span class="skill-category-inline"><strong>Frontend:</strong> <span style="font-weight: normal;">React, Angular JS, Node.js, HTML, CSS, Bootstrap, RESTful Services</span></span></div>
+            <div class="skill-category-group"><span class="skill-category-inline"><strong>Tools:</strong> <span style="font-weight: normal;">Git, Postman, VSCode</span></span></div>
         `,
         projects: '',
         certifications: '',
@@ -263,7 +267,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                 </div>
                 <div class="experience-dates">January 2024 - Present</div>
                 <div class="experience-description">
-                    <ul>
+                    <ul style="padding-left: 18px; margin-top: 2px;">
                         <li>Built React-based dashboards with TypeScript for real-time data visualization, reducing manual reporting time by 65%</li>
                         <li>Developed Flask APIs integrated with PostgreSQL to automate client data aggregation workflows</li>
                         <li>Implemented CI/CD pipelines using Jenkins and Git, automating testing and deployment for 12+ microservices</li>
@@ -278,7 +282,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                 </div>
                 <div class="experience-dates">July 2021 - July 2023</div>
                 <div class="experience-description">
-                    <ul>
+                    <ul style="padding-left: 18px; margin-top: 2px;">
                         <li>Designed and deployed full stack web applications using React frontend and Python Flask backend</li>
                         <li>Built RESTful APIs with secure OIDC authentication and role-based access control</li>
                         <li>Engineered automated data processing pipelines using Pandas, reducing manual data entry by 70%</li>
@@ -293,7 +297,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                 </div>
                 <div class="experience-dates">February 2020 - June 2021</div>
                 <div class="experience-description">
-                    <ul>
+                    <ul style="padding-left: 18px; margin-top: 2px;">
                         <li>Developed JavaScript-based frontend components integrated with backend APIs</li>
                         <li>Implemented database migrations and schema optimizations in PostgreSQL</li>
                         <li>Built Node.js build tools and deployment scripts, streamlining development workflow</li>
@@ -312,14 +316,14 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             </div>
         `,
         skills: `
-            <div class="skill-category-group"><span class="skill-category-inline"><strong>Frontend:</strong> React, JavaScript, TypeScript, HTML/CSS</span></div>
-            <div class="skill-category-group"><span class="skill-category-inline"><strong>Backend & APIs:</strong> Python (Flask, Pandas), RESTful APIs, WebAPIs, HTTP protocols</span></div>
-            <div class="skill-category-group"><span class="skill-category-inline"><strong>Databases:</strong> PostgreSQL, kdb+, database optimization</span></div>
-            <div class="skill-category-group"><span class="skill-category-inline"><strong>DevOps & Infrastructure:</strong> Docker, Kubernetes, CI/CD (Jenkins, Git), cloud deployment (AWS EC2, S3)</span></div>
-            <div class="skill-category-group"><span class="skill-category-inline"><strong>Tools & Build Systems:</strong> Node/NPM, Git, Shell scripting, Linux/Unix</span></div>
-            <div class="skill-category-group"><span class="skill-category-inline"><strong>Authentication & Security:</strong> OIDC, Kerberos, secure authentication mechanisms</span></div>
-            <div class="skill-category-group"><span class="skill-category-inline"><strong>Development Practices:</strong> SDLC processes, Agile methodologies, cross-functional collaboration</span></div>
-            <div class="skill-category-group"><span class="skill-category-inline"><strong>Domain Expertise:</strong> Municipal finance applications, deal pipeline automation, client coverage systems</span></div>
+            <div class="skill-category-group"><span class="skill-category-inline"><strong>Frontend:</strong> <span style="font-weight: normal;">React, JavaScript, TypeScript, HTML/CSS</span></span></div>
+            <div class="skill-category-group"><span class="skill-category-inline"><strong>Backend & APIs:</strong> <span style="font-weight: normal;">Python (Flask, Pandas), RESTful APIs, WebAPIs, HTTP protocols</span></span></div>
+            <div class="skill-category-group"><span class="skill-category-inline"><strong>Databases:</strong> <span style="font-weight: normal;">PostgreSQL, kdb+, database optimization</span></span></div>
+            <div class="skill-category-group"><span class="skill-category-inline"><strong>DevOps & Infrastructure:</strong> <span style="font-weight: normal;">Docker, Kubernetes, CI/CD (Jenkins, Git), cloud deployment (AWS EC2, S3)</span></span></div>
+            <div class="skill-category-group"><span class="skill-category-inline"><strong>Tools & Build Systems:</strong> <span style="font-weight: normal;">Node/NPM, Git, Shell scripting, Linux/Unix</span></span></div>
+            <div class="skill-category-group"><span class="skill-category-inline"><strong>Authentication & Security:</strong> <span style="font-weight: normal;">OIDC, Kerberos, secure authentication mechanisms</span></span></div>
+            <div class="skill-category-group"><span class="skill-category-inline"><strong>Development Practices:</strong> <span style="font-weight: normal;">SDLC processes, Agile methodologies, cross-functional collaboration</span></span></div>
+            <div class="skill-category-group"><span class="skill-category-inline"><strong>Domain Expertise:</strong> <span style="font-weight: normal;">Municipal finance applications, deal pipeline automation, client coverage systems</span></span></div>
         `,
         projects: `
             <div class="project-item">
@@ -327,7 +331,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                     <strong>Client Coverage Automation Platform</strong>
                 </div>
                 <div class="project-description">
-                    <ul>
+                    <ul style="padding-left: 18px; margin-top: 2px;">
                         <li>Developed full stack application using React and Flask to automate banker client coverage workflows, reducing routine task time by 55%</li>
                         <li>Built data aggregation APIs integrated with PostgreSQL to consolidate client portfolio data from multiple sources, improving data accuracy by 40%</li>
                         <li>Deployed on Kubernetes with Docker containerization, ensuring 99.9% availability and seamless scalability during peak coverage periods</li>
@@ -340,7 +344,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                     <strong>Deal Pipeline Analytics Dashboard</strong>
                 </div>
                 <div class="project-description">
-                    <ul>
+                    <ul style="padding-left: 18px; margin-top: 2px;">
                         <li>Created React-based analytics dashboard with TypeScript to visualize deal pipeline metrics, enabling real-time tracking of municipal bond underwriting progress</li>
                         <li>Developed Python Flask backend integrated with kdb+ for high-performance time-series data queries, delivering insights 10x faster than legacy Excel-based reporting</li>
                         <li>Implemented CI/CD pipeline using Jenkins for automated testing and deployment, reducing release cycle time from 2 weeks to 3 days</li>
@@ -386,7 +390,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                     </div>
                     <div class="r-exp-right">2020 – Present | Sydney, Australia</div>
                 </div>
-                <ul class="r-exp-bullets">
+                <ul class="r-exp-bullets" style="padding-left: 14px; margin-top: 2px;">
                     <li>Directed customer service operations across phone, email, live chat, and social channels, supporting over 1.2 million customers annually.</li>
                     <li>Led a team of 6 managers and 145 service professionals, improving CSAT from 84% to 92% within two years.</li>
                     <li>Drove service transformation initiatives, including workforce planning, QA redesign, and knowledge base optimisation, reducing average handling time by 18%.</li>
@@ -400,7 +404,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                     </div>
                     <div class="r-exp-right">2016 – 2020 | Melbourne, Australia</div>
                 </div>
-                <ul class="r-exp-bullets">
+                <ul class="r-exp-bullets" style="padding-left: 14px; margin-top: 2px;">
                     <li>Oversaw customer contact centre and in-store service support functions across Australia, maintaining service consistency during a major omnichannel expansion.</li>
                     <li>Scaled performance management and training programs that increased first-contact resolution and reduced repeat contacts across core service queues.</li>
                     <li>Introduced service dashboards and root-cause analysis routines, enabling faster decisions on staffing, service recovery, and policy improvements.</li>
@@ -413,7 +417,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                     </div>
                     <div class="r-exp-right">2012 – 2016 | Brisbane, Australia</div>
                 </div>
-                <ul class="r-exp-bullets">
+                <ul class="r-exp-bullets" style="padding-left: 14px; margin-top: 2px;">
                     <li>Managed frontline and back-office customer service teams handling billing, account enquiries, and complaint cases for customers.</li>
                     <li>Improved service level performance through scheduling changes, coaching standards, and revised workflows across high-volume periods.</li>
                     <li>Worked closely with compliance and operations teams to strengthen complaint handling practices and improve audit readiness.</li>
@@ -426,7 +430,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                     </div>
                     <div class="r-exp-right">2008 – 2012 | Sydney, Australia</div>
                 </div>
-                <ul class="r-exp-bullets">
+                <ul class="r-exp-bullets" style="padding-left: 14px; margin-top: 2px;">
                     <li>Led a team of advisors delivering phone-based customer support, account servicing, and issue resolution for consumer banking products.</li>
                     <li>Optimised onboarding and call quality processes, supporting stronger service consistency and improved new starter ramp-up times.</li>
                     <li>Coordinated daily roster coverage and assisted with workload balancing during high-volume service periods.</li>

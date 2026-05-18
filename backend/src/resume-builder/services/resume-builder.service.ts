@@ -460,8 +460,26 @@ export class ResumeBuilderService {
     // Increment version (version V → V+1)
     resume.version = (resume.version || 1) + 1;
 
-    // Save the resume first
-    await this.resumeRepo.save(resume);
+    // Use targeted update() — NOT save() — to avoid TypeORM cascading into relations
+    // and nullifying resume_id on certifications/profile_skills.
+    await this.resumeRepo.update({ id: resumeId }, {
+      headline: resume.headline,
+      about: resume.about,
+      template_id: resume.template_id,
+      file_name: resume.file_name,
+      font_name: resume.font_name,
+      version: resume.version,
+      first_name: resume.first_name,
+      last_name: resume.last_name,
+      mobile_no: resume.mobile_no,
+      email: resume.email,
+      linkedin_url: resume.linkedin_url,
+      github_url: resume.github_url,
+      website_url: resume.website_url,
+      city: resume.city,
+      ...(((resume as any).section_order !== undefined) ? { section_order: (resume as any).section_order } : {}),
+      ...(((resume as any).skills_category_order !== undefined) ? { skills_category_order: (resume as any).skills_category_order } : {}),
+    });
     try {
       this.logger.log(
         `Saved resume ${resumeId} personal fields: ${JSON.stringify({ first_name: resume.first_name, last_name: resume.last_name, mobile_no: resume.mobile_no, email: resume.email, linkedin_url: resume.linkedin_url, github_url: resume.github_url, website_url: resume.website_url, city: resume.city })}`,
@@ -509,7 +527,8 @@ export class ResumeBuilderService {
     const completenessPercent =
       await this.completenessService.calculateFromResume(updatedResume);
     updatedResume.completeness_percent = completenessPercent;
-    await this.resumeRepo.save(updatedResume);
+    // Targeted update — avoid cascading save that breaks certification resume_id
+    await this.resumeRepo.update({ id: resumeId }, { completeness_percent: completenessPercent });
 
     this.logger.log(
       `Updated resume ${resumeId} completeness to ${completenessPercent}%`,
@@ -687,9 +706,16 @@ export class ResumeBuilderService {
     // Delete existing profile skills for this resume
     await this.profileSkillRepo.delete({ resume_id: resumeId });
 
-    // Find or upsert skills and link them
+    // Deduplicate incoming skills by slug to prevent composite PK conflicts.
+    // When the same skill name appears more than once (e.g. different casing or
+    // rapid concurrent auto-saves sending overlapping lists), only the first
+    // occurrence per slug is kept.
+    const seenSlugs = new Map<
+      string,
+      { name: string; category: string | null; rating: any }
+    >();
+
     for (const skillObj of skills) {
-      // Handle backwards compatibility (if string) or new object format
       const skillName = typeof skillObj === 'string' ? skillObj : skillObj.name;
       const category = typeof skillObj === 'object' ? skillObj.category : null;
       const rating = typeof skillObj === 'object' ? skillObj.rating : null;
@@ -699,7 +725,14 @@ export class ResumeBuilderService {
       const trimmedName = skillName.trim();
       const slug = trimmedName.toLowerCase().replace(/\s+/g, '-');
 
-      // Upsert - avoids duplicate key race condition from concurrent auto-saves
+      if (!seenSlugs.has(slug)) {
+        seenSlugs.set(slug, { name: trimmedName, category, rating });
+      }
+    }
+
+    // Find or upsert skills and link them
+    for (const [slug, { name: trimmedName, category, rating }] of seenSlugs) {
+      // Upsert skill master record - avoids duplicate key race condition
       await this.skillRepo
         .createQueryBuilder()
         .insert()
@@ -712,14 +745,20 @@ export class ResumeBuilderService {
       const skill = await this.skillRepo.findOne({ where: { slug } });
       if (!skill) continue;
 
-      // Create profile skill link
-      const profileSkill = this.profileSkillRepo.create({
-        resume_id: resumeId,
-        skill_id: skill.id,
-        resume_category: category,
-        proficiency: rating,
-      });
-      await this.profileSkillRepo.save(profileSkill);
+      // Insert profile skill link — use orIgnore as a safety net against any
+      // remaining concurrent-save race conditions on the composite PK.
+      await this.profileSkillRepo
+        .createQueryBuilder()
+        .insert()
+        .into('cp.profile_skills')
+        .values({
+          resume_id: resumeId,
+          skill_id: skill.id,
+          resume_category: category,
+          proficiency: rating,
+        })
+        .orIgnore()
+        .execute();
     }
   }
 
@@ -1679,6 +1718,18 @@ export class ResumeBuilderService {
       (resume as any).skills_category_order,
     );
 
+    // Sort all related arrays by id to guarantee stable ordering.
+    // TypeORM 0.3.x does not reliably ORDER nested relations via findOne options,
+    // so we sort in JS after fetch. id-ascending = insertion order = user's original order.
+    const sortById = <T extends { id?: any }>(arr: T[]): T[] =>
+      [...arr].sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
+
+    const sortedExperiences = sortById(resume.experiences || []);
+    const sortedEducations = sortById(resume.educations || []);
+    const sortedProjects = sortById(resume.projects || []);
+    const sortedCertifications = sortById(resume.certifications || []);
+    const sortedPublications = sortById(resume.publications || []);
+
     return {
       personal_info: {
         first_name: firstName,
@@ -1692,7 +1743,7 @@ export class ResumeBuilderService {
         address,
       },
       summary: resume.about || '',
-      experiences: (resume.experiences || []).map((exp) => ({
+      experiences: sortedExperiences.map((exp) => ({
         id: Number(exp.id),
         company: exp.company_name || '',
         role: exp.job_role?.name || '',
@@ -1703,7 +1754,7 @@ export class ResumeBuilderService {
         is_current: exp.is_current || false,
         description: exp.description || '',
       })),
-      educations: (resume.educations || []).map((edu) => ({
+      educations: sortedEducations.map((edu) => ({
         id: Number(edu.id),
         institution: edu.school_name || '',
         degree: edu.degree || '',
@@ -1718,6 +1769,20 @@ export class ResumeBuilderService {
       })),
       skills: (resume.profile_skills || [])
         .filter((ps) => ps.skill?.name)
+        .sort((a, b) => {
+          // Secondary sort: respect the user's drag-and-drop category order.
+          // Primary order (skill_id ASC) was already applied by getResumeById ORDER BY.
+          const aCategory = ((a.resume_category || '') as string).trim() || 'Skills';
+          const bCategory = ((b.resume_category || '') as string).trim() || 'Skills';
+          const aCatIdx = skillsCategoryOrder.indexOf(aCategory);
+          const bCatIdx = skillsCategoryOrder.indexOf(bCategory);
+          const aEffIdx = aCatIdx === -1 ? Infinity : aCatIdx;
+          const bEffIdx = bCatIdx === -1 ? Infinity : bCatIdx;
+          
+          if (aEffIdx === Infinity && bEffIdx === Infinity) return 0;
+          if (aEffIdx !== bEffIdx) return aEffIdx - bEffIdx;
+          return 0;
+        })
         .map((ps) => ({
           name: ps.skill?.name || '',
           category: ps.resume_category || undefined,
@@ -1728,7 +1793,7 @@ export class ResumeBuilderService {
         })),
       skills_category_order:
         skillsCategoryOrder.length > 0 ? skillsCategoryOrder : undefined,
-      projects: (resume.projects || []).map((proj) => ({
+      projects: sortedProjects.map((proj) => ({
         id: Number(proj.id),
         name: proj.title || '',
         description: proj.description || '',
@@ -1738,7 +1803,7 @@ export class ResumeBuilderService {
           : '',
         end_date: proj.end_date ? new Date(proj.end_date).toISOString() : '',
       })),
-      certifications: (resume.certifications || []).map((cert) => ({
+      certifications: sortedCertifications.map((cert) => ({
         id: Number(cert.id),
         name: cert.name || '',
         issuer: cert.issuer || '',
@@ -1752,7 +1817,7 @@ export class ResumeBuilderService {
         credential_url: cert.credential_url || '',
         description: cert.description || '',
       })),
-      publications: (resume.publications || []).map((pub) => ({
+      publications: sortedPublications.map((pub) => ({
         id: Number(pub.id),
         title: pub.title || '',
         publisher: pub.journal || '',

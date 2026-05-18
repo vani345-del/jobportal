@@ -219,6 +219,8 @@
             display: flex;
             align-items: flex-start;
             gap: 5px;
+            grid-column: auto !important;
+            grid-row: auto !important;
         }
 
         .r-skills-grid .skill-item::before {
@@ -315,294 +317,79 @@
     </style>
 </head>
 
-<body>
+<body class="t204">
 
-    <!-- ── Print Button ──────────────────────────────────────────────── -->
-    <div class="controls no-print">
-        <button class="btn btn-print" onclick="window.print()">🖨 Print / Save PDF</button>
+    <div id="resume">
+        <!-- HEADER -->
+        <div class="r-header">
+            <div class="r-name-row">
+                <div class="r-name">{{full_name}}</div>
+                <div class="r-title">{{headline}}</div>
+            </div>
+            <div class="r-contact">
+                <span>{{email}}</span>
+                <span class="sep"> | </span>
+                <span>{{phone}}</span>
+                <span class="sep"> | </span>
+                <span>{{address}}</span>
+                <span class="sep"> | </span>
+                <span>{{linkedin}}</span>
+                <span class="sep"> | </span>
+                <span>{{github}}</span>
+                <span class="sep"> | </span>
+                <span>{{website}}</span>
+            </div>
+        </div>
+
+        <section data-section="summary">
+            <div class="r-section">
+                <h2 class="r-section-title">Summary</h2>
+                <div class="r-summary">{{summary}}</div>
+            </div>
+        </section>
+
+        <section data-section="experiences">
+            <div class="r-section">
+                <h2 class="r-section-title">Professional Experience</h2>
+                {{experiences}}
+            </div>
+        </section>
+
+        <section data-section="educations">
+            <div class="r-section">
+                <h2 class="r-section-title">Education</h2>
+                {{educations}}
+            </div>
+        </section>
+
+        <section data-section="skills">
+            <div class="r-section">
+                <h2 class="r-section-title">Skills</h2>
+                <div class="r-skills-grid">{{skills}}</div>
+            </div>
+        </section>
+
+        <section data-section="certifications">
+            <div class="r-section">
+                <h2 class="r-section-title">Certificates</h2>
+                <div class="r-cert-grid">{{certifications}}</div>
+            </div>
+        </section>
+
+        <section data-section="projects">
+            <div class="r-section">
+                <h2 class="r-section-title">Projects</h2>
+                {{projects}}
+            </div>
+        </section>
+
+        <section data-section="publications">
+            <div class="r-section">
+                <h2 class="r-section-title">Publications</h2>
+                {{publications}}
+            </div>
+        </section>
     </div>
-
-    <!-- ══════════════════════════════════════════════════════════════════
-     RESUME
-══════════════════════════════════════════════════════════════════ -->
-    <div id="resume"></div>
-
-    <script>
-        /* ================================================================
-           ▶  RESUME DATA — replace this object to generate any resume
-           ================================================================ */
-        const resumeData = {
-
-            /* ── Personal Info ──────────────────────────────────────────── */
-            name: "Charlotte Harrington",
-            title: "Head of Operations",
-            contact: {
-                email: "charlotte.harrington@email.com",
-                phone: "+44 7700 482 615",
-                location: "Manchester, United Kingdom",
-                linkedin: "linkedin.com/in/charlotte-harrington"
-            },
-
-            /* ── Summary ────────────────────────────────────────────────── */
-            summary: "Operations leader with 14+ years of experience across business operations, process improvement, supply chain coordination, and cross-functional delivery in fast-paced commercial environments. Strong background in operational planning, service performance, team leadership, and building scalable processes that support growth and efficiency. Known for improving execution standards, streamlining workflows, and translating operational data into practical decisions for senior stakeholders. Brings a structured, collaborative leadership style well suited to senior operations roles with regional or multi-site scope.",
-
-            /* ── Professional Experience ────────────────────────────────── */
-            experience: [
-                {
-                    role: "Head of Operations",
-                    company: "Norbridge Industrial Services",
-                    period: "2021 – Present",
-                    location: "Manchester, UK",
-                    bullets: [
-                        "Direct operational planning, performance governance, and service delivery reviews across regional business units, ensuring alignment between customer commitments, workforce capacity, and long-term objectives.",
-                        "Oversee annual operating plans and resource allocation across multi-site functions, improving service consistency through standardised workflows, KPI tracking, and closer coordination with commercial, logistics, and site leadership teams.",
-                        "Drive efficiency initiatives with operations and customer teams, improving service performance by 11%.",
-                        "Strengthen process governance, escalation management, and operational readiness across regional functions."
-                    ]
-                },
-                {
-                    role: "Operations Director",
-                    company: "Clearstone Mobility Group",
-                    period: "2017 – 2021",
-                    location: "Birmingham, UK",
-                    bullets: [
-                        "Led operational planning, service coordination, and performance reporting for UK and Ireland operations, supporting executive decision-making across expansion planning, cost control, and performance priorities.",
-                        "Scaled leadership dashboards for executives, reducing reporting turnaround by four days and improving visibility into service quality, utilisation rates, incident trends, and site-level productivity.",
-                        "Partnered with department heads to optimise workflows, and improve delivery performance.",
-                        "Managed a team of 12 operations professionals across planning, reporting, and compliance activities."
-                    ]
-                },
-                {
-                    role: "Senior Operations Manager",
-                    company: "Westfield Consumer Products",
-                    period: "2013 – 2017",
-                    location: "London, UK",
-                    bullets: [
-                        "Owned operational planning, and quarterly improvement roadmaps for a multi-brand business division.",
-                        "Improved service visibility through inventory coordination and consistent fulfilment reporting routines.",
-                        "Supported ERP process enhancements that increased operational consistency across regional sites."
-                    ]
-                },
-                {
-                    role: "Operations Manager",
-                    company: "Alder & Rowe Business Services",
-                    period: "2009 – 2013",
-                    location: "Leeds, UK",
-                    bullets: [
-                        "Managed monthly operations reviews, service reporting, and leadership presentation for stakeholders.",
-                        "Coordinated audits and maintained compliance with internal operating standards and procedures.",
-                        "Delivered process analysis for department leaders, helping identify efficiency gains in support functions."
-                    ]
-                },
-                {
-                    role: "Operations Analyst Intern",
-                    company: "Northgate Retail Group",
-                    period: "2007 – 2009",
-                    location: "Manchester, UK",
-                    bullets: [
-                        "Supported monthly performance reporting, service reviews, and process analysis during master studies.",
-                        "Built tracking files and prepared operational data for management presentations."
-                    ]
-                }
-            ],
-
-            /* ── Education ──────────────────────────────────────────────── */
-            education: [
-                {
-                    degree: "Executive Program in Organisational Leadership",
-                    school: "London Business School",
-                    year: "2018",
-                    location: "London, UK"
-                },
-                {
-                    degree: "Postgraduate Diploma in Operations Strategy",
-                    school: "University of Oxford",
-                    year: "2012 – 2013",
-                    location: "Oxford, UK"
-                },
-                {
-                    degree: "Master of Science in Operations, Project and Supply Chain Management",
-                    school: "University of Manchester",
-                    year: "2007 – 2009",
-                    location: "Manchester, UK"
-                },
-                {
-                    degree: "Bachelor of Arts in Business Management",
-                    school: "University of Leeds",
-                    year: "2003 – 2007",
-                    location: "Leeds, UK"
-                }
-            ],
-
-            /* ── Skills ─────────────────────────────────────────────────── */
-            skills: [
-                "Operational Strategy",
-                "Process Improvement",
-                "Performance Reporting",
-                "Resource Planning",
-                "Service Delivery Management",
-                "Cross-Functional Leadership",
-                "ERP Systems",
-                "Stakeholder Management"
-            ],
-
-            /* ── Languages ──────────────────────────────────────────────── */
-            languages: [
-                { name: "English", level: "Native" },
-                { name: "French", level: "Conversational" },
-                { name: "German", level: "Basic" }
-            ],
-
-            /* ── Certificates ───────────────────────────────────────────── */
-            certificates: [
-                "Lean Six Sigma Black Belt",
-                "PRINCE2 Practitioner",
-                "APICS Certified in Planning and Inventory Management",
-                "IOSH Managing Safely"
-            ]
-        };
-
-        /* ================================================================
-           ▶  RENDERER
-           ================================================================ */
-        (function render(d) {
-
-            document.title = `${d.name} – Resume`;
-
-            const el = (tag, cls, html) => {
-                const e = document.createElement(tag);
-                if (cls) e.className = cls;
-                if (html !== undefined) e.innerHTML = html;
-                return e;
-            };
-            const div = (cls, html) => el('div', cls, html);
-
-            const root = document.getElementById('resume');
-
-            /* ── HEADER ───────────────────────────────────────────────── */
-            const hdr = div('r-header');
-
-            const nameRow = div('r-name-row');
-            nameRow.appendChild(div('r-name', d.name));
-            nameRow.appendChild(div('r-title', d.title));
-            hdr.appendChild(nameRow);
-
-            const contactParts = Object.values(d.contact);
-            const cDiv = div('r-contact');
-            cDiv.innerHTML = contactParts
-                .map((v, i) => `<span>${v}</span>${i < contactParts.length - 1 ? '<span class="sep"> &nbsp;|&nbsp; </span>' : ''}`)
-                .join('');
-            hdr.appendChild(cDiv);
-            root.appendChild(hdr);
-
-            /* ── SUMMARY ──────────────────────────────────────────────── */
-            if (d.summary) {
-                const sec = div('r-section');
-                sec.appendChild(div('r-section-title', 'Summary'));
-                sec.appendChild(div('r-summary', d.summary));
-                root.appendChild(sec);
-            }
-
-            /* ── EXPERIENCE ───────────────────────────────────────────── */
-            if (d.experience && d.experience.length) {
-                const sec = div('r-section');
-                sec.appendChild(div('r-section-title', 'Professional Experience'));
-
-                d.experience.forEach(job => {
-                    const item = div('r-exp-item');
-
-                    /* left: headline + bullets */
-                    const main = div('r-exp-main');
-                    main.appendChild(div('r-exp-headline',
-                        `<strong>${job.role},</strong> <span class="company">${job.company}</span>`
-                    ));
-
-                    if (job.bullets && job.bullets.length) {
-                        const ul = el('ul', 'r-exp-bullets');
-                        job.bullets.forEach(b => {
-                            const li = document.createElement('li');
-                            li.textContent = b;
-                            ul.appendChild(li);
-                        });
-                        main.appendChild(ul);
-                    }
-                    item.appendChild(main);
-
-                    /* right: date + location stacked */
-                    const meta = div('r-exp-meta');
-                    meta.innerHTML = `<span class="r-exp-period">${job.period}</span><span class="r-exp-location">${job.location}</span>`;
-                    item.appendChild(meta);
-
-                    sec.appendChild(item);
-                });
-                root.appendChild(sec);
-            }
-
-            /* ── EDUCATION ────────────────────────────────────────────── */
-            if (d.education && d.education.length) {
-                const sec = div('r-section');
-                sec.appendChild(div('r-section-title', 'Education'));
-
-                d.education.forEach(edu => {
-                    const item = div('r-edu-item');
-
-                    const main = div('r-edu-main');
-                    main.innerHTML = `<span class="r-edu-degree">${edu.degree},</span> <span class="r-edu-school">${edu.school}</span>`;
-                    item.appendChild(main);
-
-                    const meta = div('r-edu-meta');
-                    meta.innerHTML = `<span>${edu.year}</span><span>${edu.location}</span>`;
-                    item.appendChild(meta);
-
-                    sec.appendChild(item);
-                });
-                root.appendChild(sec);
-            }
-
-            /* ── SKILLS ───────────────────────────────────────────────── */
-            if (d.skills && d.skills.length) {
-                const sec = div('r-section');
-                sec.appendChild(div('r-section-title', 'Skills'));
-                const grid = div('r-skills-grid');
-                d.skills.forEach(s => {
-                    const sk = div('skill-item');
-                    sk.textContent = s;
-                    grid.appendChild(sk);
-                });
-                sec.appendChild(grid);
-                root.appendChild(sec);
-            }
-
-            /* ── LANGUAGES ────────────────────────────────────────────── */
-            if (d.languages && d.languages.length) {
-                const sec = div('r-section');
-                sec.appendChild(div('r-section-title', 'Languages'));
-                const lg = div('r-lang-grid');
-                d.languages.forEach(l => {
-                    const item = div('r-lang-item');
-                    item.innerHTML = `<div class="r-lang-name">${l.name}</div><div class="r-lang-level">${l.level}</div>`;
-                    lg.appendChild(item);
-                });
-                sec.appendChild(lg);
-                root.appendChild(sec);
-            }
-
-            /* ── CERTIFICATES ─────────────────────────────────────────── */
-            if (d.certificates && d.certificates.length) {
-                const sec = div('r-section');
-                sec.appendChild(div('r-section-title', 'Certificates'));
-                const grid = div('r-cert-grid');
-                d.certificates.forEach(c => {
-                    const cert = div('cert-item');
-                    cert.textContent = c;
-                    grid.appendChild(cert);
-                });
-                sec.appendChild(grid);
-                root.appendChild(sec);
-            }
-
-        })(resumeData);
-    </script>
 
 </body>
 

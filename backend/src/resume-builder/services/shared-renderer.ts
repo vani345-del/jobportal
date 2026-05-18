@@ -3,7 +3,7 @@
  *
  * This module ports the frontend `useTemplateRenderer` rendering logic to a
  * backend-compatible, standalone module.  It is the single source of truth for
- * "template + resume data â†’ HTML" when generating downloads (PDF / DOCX).
+ * "template + resume data Ã¢â€ â€™ HTML" when generating downloads (PDF / DOCX).
  *
  * Key design decisions:
  *   - Every helper (escapeHtml, sanitizeUserInput, formatDescriptionToHtml,
@@ -20,7 +20,7 @@
 import * as DOMPurify from 'isomorphic-dompurify';
 import { JSDOM } from 'jsdom';
 
-// â”€â”€â”€ Resume Data Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Resume Data Types Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 // These mirror the frontend editor slice types so the shared renderer can
 // accept the same shape of data the frontend works with.
 
@@ -105,7 +105,7 @@ export interface ResumeContent {
   publications: Publication[];
 }
 
-// â”€â”€â”€ Primitive Helpers (matching frontend exactly) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Primitive Helpers (matching frontend exactly) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 const toSafeText = (value: unknown): string => {
   if (value === null || value === undefined) return '';
@@ -200,7 +200,7 @@ export const formatDate = (dateStr: unknown): string => {
   }
 };
 
-// â”€â”€â”€ SVG Contact Icon Builders (matching frontend exactly) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ SVG Contact Icon Builders (matching frontend exactly) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 const withIcon = (
   svgPath: string,
@@ -249,7 +249,7 @@ export const addressIcon = (v: string) =>
     v,
   );
 
-// â”€â”€â”€ Section Renderers (matching frontend exactly) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Section Renderers (matching frontend exactly) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 const formatDescriptionToT201Bullets = (text: unknown): string => {
   const raw = toSafeText(text);
@@ -388,7 +388,7 @@ export const renderEducations = (
         const rightParts = [dateRange, location].filter(Boolean);
         const rightText = rightParts.join(' \u00a0|\u00a0 ');
         return `<div class="r-edu-item" data-resume-item="education">
-  <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel},</span>${schoolLabel}</div>
+  <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
   ${rightText ? `<div class="r-edu-right">${rightText}</div>` : ''}
 </div>`;
       }
@@ -472,39 +472,19 @@ export const renderSkills = (
       ? Number(templateType) === 167
       : /\bt167\b/i.test(templateHtml ?? '');
 
-  // â”€â”€ Template 201: flat bullet-grid items â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // Ã¢â€â‚¬Ã¢â€â‚¬ Template 201: flat bullet-grid items Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
   // The t201 template wraps {{skills}} in <div class="r-skills-grid">.
   // Emit one <div class="skill-item"> per skill; ::before CSS adds the bullet.
   if (isTemplate201) {
-    const normalizedSkills201 = (skills || [])
+    // Use skills in their stored array order — same as the frontend preview (no re-sorting).
+    return (skills || [])
       .map((s) => {
         if (!s) return '';
         const name = typeof s === 'string' ? s : s.name || '';
-        return name.trim();
+        return name.trim() ? `<div class="skill-item">${escapeHtml(name.trim())}</div>` : '';
       })
-      .filter(Boolean);
-
-    return normalizedSkills201
-      .map(
-        (name, index) =>
-          `<div class="skill-item" data-resume-item="skill" style="grid-column:${(index % 4) + 1};grid-row:${Math.floor(index / 4) + 1};">${escapeHtml(name)}</div>`,
-      )
+      .filter(Boolean)
       .join('\n');
-  }
-
-  // Debug logs to help diagnose preview vs download differences for template 165
-  try {
-    console.debug('renderSkills - debug:', {
-      templateType,
-      isTemplate165,
-      templateHtmlSnippet: (templateHtml || '').substring(0, 200),
-      skillsCount: skills.length,
-      categoryOrderProvided: Array.isArray(categoryOrder)
-        ? categoryOrder.slice(0, 10)
-        : categoryOrder,
-    });
-  } catch (e) {
-    // swallow for safety in production
   }
 
   // Normalize skills: accept both `string[]` and `StructuredSkill[]` from various flows.
@@ -717,7 +697,7 @@ export const renderCertifications = (
     return certifications
       .map(
         (cert) =>
-          `<div class="cert-item" data-resume-item="certification">${escapeHtml(cert.name || '')}</div>`,
+          `<div class="cert-item">${escapeHtml(cert.name || '')}</div>`,
       )
       .join('\n');
   }
@@ -767,7 +747,7 @@ export const renderPublications = (publications: Publication[]): string => {
     .join('\n');
 };
 
-// â”€â”€â”€ Placeholder Map Builder (matching frontend exactly) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Placeholder Map Builder (matching frontend exactly) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 export const buildPlaceholderMap = (
   content: ResumeContent,
@@ -829,7 +809,7 @@ export const buildPlaceholderMap = (
   };
 };
 
-// â”€â”€â”€ Section Reordering (using jsdom instead of browser DOMParser) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Section Reordering (using jsdom instead of browser DOMParser) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 /**
  * Extract the section order from a template HTML string by scanning for
@@ -1021,7 +1001,7 @@ export const reorderSectionsInHtml = (
   }
 };
 
-// â”€â”€â”€ Empty Section Removal (matching frontend exactly) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Empty Section Removal (matching frontend exactly) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 /**
  * Strip <section> blocks that should not render in the downloaded PDF/DOCX.
@@ -1031,7 +1011,7 @@ export const reorderSectionsInHtml = (
  *   2. Explicitly hidden          -> remove (user toggled it off)
  *   3. Empty content              -> remove (nothing to render anyway)
  *
- * `allowedSections` is the user's effective section ordering â€” the union of
+ * `allowedSections` is the user's effective section ordering Ã¢â‚¬â€ the union of
  * template-native sections AND any custom sections the user added via the
  * editor. We deliberately do NOT clamp against the template's original
  * section set: doing so would silently drop user-added customs from the
@@ -1085,7 +1065,7 @@ export const removeEmptySections = (
 
       // Gate 1: If the section is not in the user's effective section
       // order, remove it. Custom sections the user added via the editor
-      // ARE in allowedSections, so they survive this gate â€” only orphan
+      // ARE in allowedSections, so they survive this gate Ã¢â‚¬â€ only orphan
       // markup that the user has no intention of showing is dropped.
       if (
         sectionKey &&
@@ -1139,7 +1119,7 @@ export const removeEmptySections = (
   return result;
 };
 
-// â”€â”€â”€ Preview Styles (matching frontend exactly) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Preview Styles (matching frontend exactly) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 const PREVIEW_FONT_MAP: Record<string, { family: string; importUrl?: string }> =
   {
@@ -1189,7 +1169,7 @@ const getPreviewStyles = (
   const fontConfig = hasSelectedFont
     ? PREVIEW_FONT_MAP[selectedFont]
     : undefined;
-  // For Garamond template, the template's own CSS handles fonts — don't override with selected font
+  // For Garamond template, the template's own CSS handles fonts â€” don't override with selected font
   const fontFamily =
     !isGaramondTemplate && hasSelectedFont
       ? fontConfig?.family || selectedFont
@@ -1552,14 +1532,14 @@ const getPreviewStyles = (
             body.t166 .education-location {
                 display: inline !important;
             }
-            /* t166: project-header strong Î“Ã‡Ã¶ template has .project-header strong (0,1,1) which ties
+            /* t166: project-header strong ÃŽâ€œÃƒâ€¡ÃƒÂ¶ template has .project-header strong (0,1,1) which ties
                with PDF_PARITY_CSS font-size: 13px !important (0,1,1) and loses by source order.
                body.t166 prefix gives (0,2,1) to beat PDF_PARITY_CSS unconditionally. */
             body.t166 .project-header strong {
                 font-size: 11.5pt !important;
                 font-weight: 700 !important;
             }
-            /* t166: publication-header strong Î“Ã‡Ã¶ template uses .publication-item .publication-header strong
+            /* t166: publication-header strong ÃŽâ€œÃƒâ€¡ÃƒÂ¶ template uses .publication-item .publication-header strong
                (0,2,1) which beats generic rules. Mirror here at same specificity so preview matches PDF. */
             body.t166 .publication-item .publication-header strong {
                 font-size: 11.5pt !important;
@@ -2025,11 +2005,13 @@ const getPreviewStyles = (
             body.t201 .education-gpa,             body.t202 .education-gpa,
             body.t201 .education-location { display: none !important; },             body.t202 .education-location { display: none !important; }
             body.t201 .r-skills-grid {,             body.t202 .r-skills-grid {
-                display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 2px 8px !important;
+                display: flex !important; flex-wrap: wrap !important; gap: 2px 8px !important;
             }
             body.t201 .r-skills-grid .skill-item {,             body.t202 .r-skills-grid .skill-item {
                 font-size: 8.6pt !important; display: flex !important;
                 align-items: flex-start !important; gap: 5px !important;
+                width: 23% !important;
+                grid-column: auto !important; grid-row: auto !important;
                 background: transparent !important; padding: 0 !important;
                 border-radius: 0 !important; margin: 0 !important;
             }
@@ -2040,11 +2022,12 @@ const getPreviewStyles = (
             body.t201 .skill-bar-container,             body.t202 .skill-bar-container,
             body.t201 .skill-bar-fill { display: none !important; },             body.t202 .skill-bar-fill { display: none !important; }
             body.t201 .r-cert-grid {,             body.t202 .r-cert-grid {
-                display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 3px 8px !important;
+                display: flex !important; flex-wrap: wrap !important; gap: 3px 8px !important;
             }
             body.t201 .r-cert-grid .cert-item {,             body.t202 .r-cert-grid .cert-item {
                 font-size: 8.6pt !important; display: flex !important;
                 align-items: flex-start !important; gap: 5px !important;
+                width: 23% !important;
                 background: transparent !important; padding: 0 !important;
                 border-radius: 0 !important; margin: 0 !important;
             }
@@ -2060,7 +2043,7 @@ const getPreviewStyles = (
     `;
 };
 
-// â”€â”€â”€ DOMPurify Allowlists (matching frontend exactly) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ DOMPurify Allowlists (matching frontend exactly) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 const DOMPURIFY_CONFIG = {
   WHOLE_DOCUMENT: true,
@@ -2191,7 +2174,7 @@ const DOMPURIFY_CONFIG = {
   ],
 };
 
-// â”€â”€â”€ Main Entry Point â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Main Entry Point Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 /**
  * Render a resume for download (PDF / DOCX).
@@ -2234,7 +2217,7 @@ export function renderForDownload(
   );
 
   // The user's effective section ordering. We deliberately do NOT clamp
-  // this against templateSections â€” the editor exposes a UI for adding
+  // this against templateSections Ã¢â‚¬â€ the editor exposes a UI for adding
   // sections that aren't in the template ("custom sections"), and those
   // must survive into the rendered HTML. We only fall back to
   // templateSections when sectionOrder hasn't been provided (e.g. legacy
@@ -2374,7 +2357,7 @@ export function renderForDownload(
   //   4. Its builder produces non-empty HTML.
   //
   // The previous `inTemplateSections` requirement has been intentionally
-  // dropped â€” forbidding injection of sections not in templateSections
+  // dropped Ã¢â‚¬â€ forbidding injection of sections not in templateSections
   // defeated the editor's "Add optional sections" feature, since custom
   // sections are by definition not in templateSections. The frontend
   // useTemplateRenderer applies the same relaxed rule, so preview and
@@ -2470,11 +2453,11 @@ export function renderForDownload(
   rendered = rendered.replace(/<span[^>]*>\s*<\/span>/gi, '');
 
   rendered = rendered.replace(/(\s*\|\s*){2,}/g, ' | ');
-  rendered = rendered.replace(/(\s*â€¢\s*){2,}/g, ' â€¢ ');
+  rendered = rendered.replace(/(\s*Ã¢â‚¬Â¢\s*){2,}/g, ' Ã¢â‚¬Â¢ ');
   rendered = rendered.replace(/(<br\s*\/?>\s*){2,}/gi, '<br>');
 
   rendered = rendered.replace(
-    /(class="(contact|header-right)[^"]*"[^>]*>)\s*[|â€¢]\s*/gi,
+    /(class="(contact|header-right)[^"]*"[^>]*>)\s*[|Ã¢â‚¬Â¢]\s*/gi,
     '$1',
   );
   rendered = rendered.replace(
@@ -2482,17 +2465,17 @@ export function renderForDownload(
     '$1',
   );
 
-  rendered = rendered.replace(/\s*[|â€¢]\s*(<\/div>)/gi, '$1');
+  rendered = rendered.replace(/\s*[|Ã¢â‚¬Â¢]\s*(<\/div>)/gi, '$1');
   rendered = rendered.replace(/\s*<br\s*\/?>\s*(<\/div>)/gi, '$1');
 
-  rendered = rendered.replace(/>\s*[|â€¢]\s*</g, '><');
-  rendered = rendered.replace(/>\s*[|â€¢]\s*$/g, '>');
-  rendered = rendered.replace(/(<span[^>]*>)\s*[|â€¢]\s*(<\/span>)/gi, '$1$2');
+  rendered = rendered.replace(/>\s*[|Ã¢â‚¬Â¢]\s*</g, '><');
+  rendered = rendered.replace(/>\s*[|Ã¢â‚¬Â¢]\s*$/g, '>');
+  rendered = rendered.replace(/(<span[^>]*>)\s*[|Ã¢â‚¬Â¢]\s*(<\/span>)/gi, '$1$2');
 
   // 6. Remove sections that are not part of the user's effective ordering,
   // that are explicitly hidden, or that are empty. We pass
   // effectiveSectionOrder (NOT templateSections) so user-added custom
-  // sections survive Gate 1 â€” they are in effectiveSectionOrder but not
+  // sections survive Gate 1 Ã¢â‚¬â€ they are in effectiveSectionOrder but not
   // in templateSections. This keeps PDF/DOCX output byte-identical to the
   // live preview.
   console.log(
@@ -2558,3 +2541,4 @@ export function renderForDownload(
 
   return sanitized;
 }
+

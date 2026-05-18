@@ -762,6 +762,29 @@ export class DownloadService {
                     margin-top: 8px !important;
                 }
             }
+            /* t201 (Olivia Bennett): restore template bullet and body sizing.
+               The global ul/li rules above inject padding-left:28px which shifts bullets right.
+               The template uses 14px and list-style-position:outside — restore that here. */
+            html body.t201 ul.r-exp-bullets {
+                margin: 3px 0 0 0 !important;
+                padding-left: 14px !important;
+                list-style: disc !important;
+                list-style-position: outside !important;
+            }
+            html body.t201 ul.r-exp-bullets li {
+                font-size: 9.6pt !important;
+                margin-bottom: 2px !important;
+                padding-left: 0 !important;
+                margin-left: 0 !important;
+                line-height: 1.45 !important;
+            }
+            /* Let @page margin handle all spacing; body needs 0 padding in PDF */
+            html body.t201 {
+                padding: 0 !important;
+                width: auto !important;
+                max-width: none !important;
+                margin: 0 auto !important;
+            }
         `;
 
     // Use standard printable margins for template 165 so content doesn't
@@ -771,7 +794,11 @@ export class DownloadService {
     // Use '20px 0 28px 0' (top right bottom left) so top/bottom spacing renders on every page.
     // Left/right is 0 here because body.t165 { padding: 0 36px } handles horizontal spacing.
     // For t167, use standard 10mm page margins; Computer Modern is loaded via CDN.
-    const pageMargin = isT165 ? '20px 0 28px 0' : isT204 ? '13mm 16mm' : '10mm';
+    // For t201, use 53px 68px to match the template's own @media print { @page } rule exactly.
+    const isT201 =
+      /class=[\"'][^\"']*\bt201\b[^\"']*[\"']/i.test(html) ||
+      /body\.t201\b/i.test(html);
+    const pageMargin = isT165 ? '20px 0 28px 0' : isT201 ? '53px 68px' : isT204 ? '13mm 16mm' : '10mm';
     const pdfOnlyCss = !isDocx
       ? `
             ${baseParityCss}
