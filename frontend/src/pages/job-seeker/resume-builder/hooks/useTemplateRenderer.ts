@@ -191,7 +191,7 @@ const renderExperiences = (experiences: Experience[], templateHtml?: string | nu
             const bulletsHtml = formatDescriptionToT201Bullets(exp.description);
             return `<div class="r-exp-item" data-resume-item="experience">
   <div class="r-exp-header">
-    <div class="r-exp-left"><span class="r-exp-company">${sanitizeUserInput(exp.company)},</span> <span class="r-exp-role">${sanitizeUserInput(exp.role)}</span></div>
+    <div class="r-exp-left"><span class="r-exp-role">${sanitizeUserInput(exp.role)},</span> <span class="r-exp-company">${sanitizeUserInput(exp.company)}</span></div>
     ${rightText ? `<div class="r-exp-right">${rightText}</div>` : ''}
   </div>
   ${bulletsHtml}

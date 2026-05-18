@@ -308,7 +308,7 @@ export const renderExperiences = (
         const bulletsHtml = formatDescriptionToT201Bullets(exp.description);
         return `<div class="r-exp-item" data-resume-item="experience">
   <div class="r-exp-header">
-    <div class="r-exp-left"><span class="r-exp-company">${sanitizeUserInput(exp.company)},</span> <span class="r-exp-role">${sanitizeUserInput(exp.role)}</span></div>
+    <div class="r-exp-left"><span class="r-exp-role">${sanitizeUserInput(exp.role)},</span> <span class="r-exp-company">${sanitizeUserInput(exp.company)}</span></div>
     ${rightText ? `<div class="r-exp-right">${rightText}</div>` : ''}
   </div>
   ${bulletsHtml}
@@ -1977,8 +1977,8 @@ const getPreviewStyles = (
                 gap: 2px 8px !important; font-size: 8.8pt !important;
             }
             body.t201 .r-exp-left { font-size: 8.8pt !important; flex: 1 !important; min-width: 0 !important; },             body.t202 .r-exp-left { font-size: 8.8pt !important; flex: 1 !important; min-width: 0 !important; }
-            body.t201 .r-exp-company { font-weight: 700 !important; },             body.t202 .r-exp-company { font-weight: 700 !important; }
-            body.t201 .r-exp-role { font-style: italic !important; color: #444 !important; },             body.t202 .r-exp-role { font-style: italic !important; color: #444 !important; }
+            body.t201 .r-exp-company { font-weight: 400 !important; },             body.t202 .r-exp-company { font-weight: 400 !important; }
+            body.t201 .r-exp-role { font-weight: 700 !important; color: #1c1c1c !important; },             body.t202 .r-exp-role { font-weight: 700 !important; color: #1c1c1c !important; }
             body.t201 .r-exp-right {,             body.t202 .r-exp-right {
                 font-size: 8.4pt !important; color: #444 !important;
                 white-space: nowrap !important; text-align: right !important; flex-shrink: 0 !important;

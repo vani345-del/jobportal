@@ -386,7 +386,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="r-exp-item">
                 <div class="r-exp-header">
                     <div class="r-exp-left">
-                        <span class="r-exp-company">BrightWave Mobile</span><span class="r-exp-role">, Head of Customer Service</span>
+                        <span class="r-exp-role">, </span><span class="r-exp-company"></span>
                     </div>
                     <div class="r-exp-right">2020 – Present | Sydney, Australia</div>
                 </div>
@@ -400,7 +400,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="r-exp-item">
                 <div class="r-exp-header">
                     <div class="r-exp-left">
-                        <span class="r-exp-company">Southern Lane Retail Group</span><span class="r-exp-role">, Customer Service Director</span>
+                        <span class="r-exp-role">, </span><span class="r-exp-company"></span>
                     </div>
                     <div class="r-exp-right">2016 – 2020 | Melbourne, Australia</div>
                 </div>
@@ -413,7 +413,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="r-exp-item">
                 <div class="r-exp-header">
                     <div class="r-exp-left">
-                        <span class="r-exp-company">Pacific Utility Services</span><span class="r-exp-role">, Senior Customer Experience Manager</span>
+                        <span class="r-exp-role">, </span><span class="r-exp-company"></span>
                     </div>
                     <div class="r-exp-right">2012 – 2016 | Brisbane, Australia</div>
                 </div>
@@ -426,7 +426,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="r-exp-item">
                 <div class="r-exp-header">
                     <div class="r-exp-left">
-                        <span class="r-exp-company">Eastshore Financial Services</span><span class="r-exp-role">, Customer Service Manager</span>
+                        <span class="r-exp-role">, </span><span class="r-exp-company"></span>
                     </div>
                     <div class="r-exp-right">2008 – 2012 | Sydney, Australia</div>
                 </div>
