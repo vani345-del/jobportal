@@ -269,6 +269,30 @@ const normalizeEducationFromApi = (edu: any) => {
 };
 
 
+const parseSkillsCategoryOrderFull = (value: unknown): { categoryOrder: string[]; skillOrderMap: Record<string, string[]> } => {
+    const empty = { categoryOrder: [], skillOrderMap: {} };
+    if (!value) return empty;
+    const arr: any[] = Array.isArray(value)
+        ? value
+        : (() => { try { const p = JSON.parse(value as string); return Array.isArray(p) ? p : []; } catch { return []; } })();
+    const categoryOrder: string[] = [];
+    const skillOrderMap: Record<string, string[]> = {};
+    for (const item of arr) {
+        if (typeof item === 'string' && item.trim()) {
+            categoryOrder.push(item.trim());
+        } else if (item && typeof item === 'object' && 'cat' in item) {
+            const cat = String((item as any).cat).trim();
+            if (cat) {
+                categoryOrder.push(cat);
+                if (Array.isArray((item as any).skills)) {
+                    skillOrderMap[cat] = ((item as any).skills as any[]).map((s) => String(s).trim()).filter(Boolean);
+                }
+            }
+        }
+    }
+    return { categoryOrder, skillOrderMap };
+};
+
 const parseSectionOrderValue = (value: unknown): string[] | undefined => {
     if (!value) return undefined;
 
@@ -613,7 +637,7 @@ export const ResumeEditor: React.FC = () => {
                     : resumeNameSource.slice(0, MAX_DOCUMENT_NAME_LENGTH);
 
                 setDefaultNameContext({ hasJobId, company: targetCompany });
-                const dbSkillsCategoryOrder = parseSectionOrderValue((r as any).skills_category_order);
+                const { categoryOrder: dbSkillsCategoryOrder, skillOrderMap: dbSkillOrderMap } = parseSkillsCategoryOrderFull((r as any).skills_category_order);
 
                 const resumeContent: ResumeContent = {
                     personal_info: {
@@ -639,7 +663,19 @@ export const ResumeEditor: React.FC = () => {
                         description: exp.description || '',
                     })),
                     educations: (resume.educations || []).map((edu: any) => normalizeEducationFromApi(edu)),
-                    skills: resume.profile_skills?.map((s: any) => {
+                    skills: [...(resume.profile_skills || [])].sort((a: any, b: any) => {
+                        const aCat = (a.resume_category || 'Skills').trim() || 'Skills';
+                        const bCat = (b.resume_category || 'Skills').trim() || 'Skills';
+                        const aCatIdx = dbSkillsCategoryOrder.indexOf(aCat);
+                        const bCatIdx = dbSkillsCategoryOrder.indexOf(bCat);
+                        const aEff = aCatIdx === -1 ? Infinity : aCatIdx;
+                        const bEff = bCatIdx === -1 ? Infinity : bCatIdx;
+                        if (aEff !== bEff) return aEff - bEff;
+                        const catOrder = dbSkillOrderMap[aCat] || [];
+                        const aSkill = catOrder.indexOf(a.skill?.name || a.skill_name || '');
+                        const bSkill = catOrder.indexOf(b.skill?.name || b.skill_name || '');
+                        return (aSkill === -1 ? Infinity : aSkill) - (bSkill === -1 ? Infinity : bSkill);
+                    }).map((s: any) => {
                         if (typeof s === 'string') {
                             return { name: s, category: 'Skills' };
                         }
@@ -648,8 +684,8 @@ export const ResumeEditor: React.FC = () => {
                             category: s.resume_category || 'Skills',
                             rating: s.proficiency || undefined,
                         };
-                    }) || [],
-                    skills_category_order: dbSkillsCategoryOrder || undefined,
+                    }),
+                    skills_category_order: dbSkillsCategoryOrder.length > 0 ? dbSkillsCategoryOrder : undefined,
                     projects: (resume.projects || []).map((proj: any) => ({
                         id: proj.id,
                         name: proj.title || '',
@@ -926,7 +962,7 @@ export const ResumeEditor: React.FC = () => {
             const resume = response.data.data;
             const user = (resume.user || {}) as any;
             const r = resume as any;
-            const dbSkillsCategoryOrder = parseSectionOrderValue((r as any).skills_category_order);
+            const { categoryOrder: dbSkillsCategoryOrder, skillOrderMap: dbSkillOrderMap } = parseSkillsCategoryOrderFull((r as any).skills_category_order);
             const dbContent: ResumeContent = {
                 personal_info: {
                     // Prefer resume-own columns; fall back to user profile only if resume column is empty
@@ -951,7 +987,19 @@ export const ResumeEditor: React.FC = () => {
                     description: exp.description || '',
                 })),
                 educations: (resume.educations || []).map((edu: any) => normalizeEducationFromApi(edu)),
-                skills: resume.profile_skills?.map((s: any) => {
+                skills: [...(resume.profile_skills || [])].sort((a: any, b: any) => {
+                    const aCat = (a.resume_category || 'Skills').trim() || 'Skills';
+                    const bCat = (b.resume_category || 'Skills').trim() || 'Skills';
+                    const aCatIdx = dbSkillsCategoryOrder.indexOf(aCat);
+                    const bCatIdx = dbSkillsCategoryOrder.indexOf(bCat);
+                    const aEff = aCatIdx === -1 ? Infinity : aCatIdx;
+                    const bEff = bCatIdx === -1 ? Infinity : bCatIdx;
+                    if (aEff !== bEff) return aEff - bEff;
+                    const catOrder = dbSkillOrderMap[aCat] || [];
+                    const aSkill = catOrder.indexOf(a.skill?.name || a.skill_name || '');
+                    const bSkill = catOrder.indexOf(b.skill?.name || b.skill_name || '');
+                    return (aSkill === -1 ? Infinity : aSkill) - (bSkill === -1 ? Infinity : bSkill);
+                }).map((s: any) => {
                     if (typeof s === 'string') {
                         return { name: s, category: 'Skills' };
                     }
@@ -960,8 +1008,8 @@ export const ResumeEditor: React.FC = () => {
                         category: s.resume_category || 'Skills',
                         rating: s.proficiency || undefined,
                     };
-                }) || [],
-                skills_category_order: dbSkillsCategoryOrder || undefined,
+                }),
+                skills_category_order: dbSkillsCategoryOrder.length > 0 ? dbSkillsCategoryOrder : undefined,
                 projects: (resume.projects || []).map((proj: any) => ({
                     id: proj.id,
                     name: proj.title || '',

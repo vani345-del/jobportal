@@ -79,6 +79,25 @@ const contentToDto = (content: ResumeContent): UpdateResumeDto => {
         return cleaned;
     });
 
+    const DEFAULT_CATEGORY = 'Skills';
+    const buildExtendedCategoryOrder = (): Array<{ cat: string; skills: string[] }> | undefined => {
+        const skills = content.skills;
+        const categoryOrder = content.skills_category_order;
+        if (!skills || skills.length === 0) return undefined;
+        const categoryMap = new Map<string, string[]>();
+        for (const skill of skills) {
+            const cat = (((skill as any).category || DEFAULT_CATEGORY).trim()) || DEFAULT_CATEGORY;
+            if (!categoryMap.has(cat)) categoryMap.set(cat, []);
+            categoryMap.get(cat)!.push((skill as any).name || '');
+        }
+        const allCats = Array.from(categoryMap.keys());
+        const orderedCats = categoryOrder && categoryOrder.length > 0
+            ? [...categoryOrder.filter((c) => categoryMap.has(c)), ...allCats.filter((c) => !categoryOrder.includes(c))]
+            : allCats;
+        if (orderedCats.length === 0) return undefined;
+        return orderedCats.map((cat) => ({ cat, skills: categoryMap.get(cat) || [] }));
+    };
+
     return {
         headline: content.personal_info.headline,
         about: content.summary,
@@ -86,9 +105,7 @@ const contentToDto = (content: ResumeContent): UpdateResumeDto => {
         experiences: content.experiences,
         educations: content.educations,
         skills: content.skills,
-        skills_category_order: content.skills_category_order && content.skills_category_order.length > 0
-            ? content.skills_category_order
-            : undefined,
+        skills_category_order: buildExtendedCategoryOrder(),
         projects: cleanedProjects,
         certifications: cleanedCertifications,
         publications: content.publications,

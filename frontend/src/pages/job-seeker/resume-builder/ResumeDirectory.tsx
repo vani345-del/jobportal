@@ -34,15 +34,21 @@ const mapResumeToContent = (resume: Resume | null, fallbackName: string): Resume
 
     const parseSkillsCategoryOrder = (value: unknown): string[] | undefined => {
         if (!value) return undefined;
+        const extractCats = (arr: any[]): string[] =>
+            arr.map((item) => {
+                if (typeof item === 'string') return item.trim();
+                if (item && typeof item === 'object' && 'cat' in item) return String((item as any).cat).trim();
+                return '';
+            }).filter(Boolean);
         if (Array.isArray(value)) {
-            const cleaned = value.filter((item) => typeof item === 'string' && item.trim().length > 0) as string[];
+            const cleaned = extractCats(value);
             return cleaned.length > 0 ? cleaned : undefined;
         }
         if (typeof value === 'string') {
             try {
                 const parsed = JSON.parse(value);
                 if (Array.isArray(parsed)) {
-                    const cleaned = parsed.filter((item) => typeof item === 'string' && item.trim().length > 0) as string[];
+                    const cleaned = extractCats(parsed);
                     return cleaned.length > 0 ? cleaned : undefined;
                 }
             } catch {

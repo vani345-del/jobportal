@@ -335,8 +335,7 @@ export class UpdateResumeDto {
   section_order?: string[];
 
   @IsArray()
-  @IsString({ each: true })
   @ArrayMaxSize(50)
   @IsOptional()
-  skills_category_order?: string[];
+  skills_category_order?: any[];
 }

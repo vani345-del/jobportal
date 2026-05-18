@@ -105,7 +105,7 @@ export interface UpdateResumeDto {
     }>;
     template_id?: number;
     section_order?: string[];
-    skills_category_order?: string[];
+    skills_category_order?: Array<string | { cat: string; skills: string[] }>;
 }
 
 

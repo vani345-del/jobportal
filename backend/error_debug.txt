@@ -2,12 +2,10 @@ QueryFailedError: Connection terminated unexpectedly
 QueryFailedError: Connection terminated unexpectedly
     at PostgresQueryRunner.query (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\driver\postgres\PostgresQueryRunner.js:216:19)
     at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
-    at async SelectQueryBuilder.loadRawResults (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\query-builder\SelectQueryBuilder.js:2231:25)
-    at async SelectQueryBuilder.executeEntitiesAndRawResults (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\query-builder\SelectQueryBuilder.js:2070:30)
-    at async SelectQueryBuilder.getRawAndEntities (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\query-builder\SelectQueryBuilder.js:684:29)
-    at async SelectQueryBuilder.getOne (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\query-builder\SelectQueryBuilder.js:711:25)
-    at async ResumeBuilderService.getResumeById (C:\Users\vanib\Projects\CareerPanda\backend\dist\resume-builder\services\resume-builder.service.js:244:24)
-    at async ResumeBuilderService.updateResume (C:\Users\vanib\Projects\CareerPanda\backend\dist\resume-builder\services\resume-builder.service.js:388:31)
+    at async PostgresQueryRunner.commitTransaction (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\driver\postgres\PostgresQueryRunner.js:145:13)
+    at async EntityPersistExecutor.execute (C:\Users\vanib\Projects\CareerPanda\backend\node_modules\typeorm\persistence\EntityPersistExecutor.js:146:21)
+    at async ResumeBuilderService.updateEducations (C:\Users\vanib\Projects\CareerPanda\backend\dist\resume-builder\services\resume-builder.service.js:520:17)
+    at async ResumeBuilderService.updateResume (C:\Users\vanib\Projects\CareerPanda\backend\dist\resume-builder\services\resume-builder.service.js:374:13)
     at async ResumeBuilderController.updateResume (C:\Users\vanib\Projects\CareerPanda\backend\dist\resume-builder\controllers\resume-builder.controller.js:317:28)
     at async C:\Users\vanib\Projects\CareerPanda\backend\node_modules\@nestjs\core\router\router-execution-context.js:46:28
     at async C:\Users\vanib\Projects\CareerPanda\backend\node_modules\@nestjs\core\router\router-proxy.js:9:17

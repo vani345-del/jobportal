@@ -34,4 +34,5 @@ export class ProfileSkill {
     nullable: true,
   })
   resume_category: string | null;
+
 }

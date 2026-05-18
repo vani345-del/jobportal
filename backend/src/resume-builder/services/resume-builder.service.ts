@@ -109,27 +109,36 @@ export class ResumeBuilderService {
 
   private parseStringArray(value?: string | null): string[] {
     if (!value) return [];
-    if (Array.isArray(value)) {
-      return value
-        .filter((item) => typeof item === 'string' && item.trim().length > 0)
-        .map((item) => item.trim());
-    }
-    try {
-      const parsed = JSON.parse(value);
-      if (Array.isArray(parsed)) {
-        return parsed
-          .filter((item) => typeof item === 'string' && item.trim().length > 0)
-          .map((item) => item.trim());
-      }
-    } catch {
-      return [];
-    }
-    return [];
+    const arr: any[] = Array.isArray(value)
+      ? value
+      : (() => { try { const p = JSON.parse(value as string); return Array.isArray(p) ? p : []; } catch { return []; } })();
+    return arr
+      .map((item) => {
+        if (typeof item === 'string') return item.trim();
+        if (item && typeof item === 'object' && 'cat' in item) return String((item as any).cat).trim();
+        return '';
+      })
+      .filter(Boolean);
   }
 
-  private serializeStringArray(value?: string[] | null): string | null {
+  private parseSkillOrderMap(value?: string | null): Record<string, string[]> {
+    if (!value) return {};
+    const arr: any[] = Array.isArray(value)
+      ? value
+      : (() => { try { const p = JSON.parse(value as string); return Array.isArray(p) ? p : []; } catch { return {}; } })() as any[];
+    const map: Record<string, string[]> = {};
+    for (const item of arr) {
+      if (item && typeof item === 'object' && 'cat' in item && Array.isArray((item as any).skills)) {
+        const cat = String((item as any).cat).trim();
+        if (cat) map[cat] = ((item as any).skills as any[]).map((s) => String(s).trim()).filter(Boolean);
+      }
+    }
+    return map;
+  }
+
+  private serializeStringArray(value?: any[] | null): string | null {
     if (!value || value.length === 0) return null;
-    return JSON.stringify(value.map((item) => item.trim()).filter(Boolean));
+    return JSON.stringify(value);
   }
 
   private isSystemGeneratedResume(resume: Resume): boolean {
@@ -717,7 +726,7 @@ export class ResumeBuilderService {
 
     for (const skillObj of skills) {
       const skillName = typeof skillObj === 'string' ? skillObj : skillObj.name;
-      const category = typeof skillObj === 'object' ? skillObj.category : null;
+      const category = typeof skillObj === 'object' ? (skillObj.category ?? null) : null;
       const rating = typeof skillObj === 'object' ? skillObj.rating : null;
 
       if (!skillName || !skillName.trim()) continue;
@@ -759,6 +768,32 @@ export class ResumeBuilderService {
         })
         .orIgnore()
         .execute();
+    }
+
+    // Derive extended skills_category_order from the ordered input and persist it.
+    // This ensures the download path always has correct within-category skill ordering
+    // even if the frontend didn't send the extended format, or the user downloads
+    // without making a subsequent edit.
+    const catMapForOrder = new Map<string, string[]>();
+    for (const skillObj of skills) {
+      const skillName = typeof skillObj === 'string' ? skillObj : skillObj.name;
+      const category = typeof skillObj === 'object' ? (skillObj.category ?? null) : null;
+      if (!skillName || !skillName.trim()) continue;
+      const cat = (category || 'Skills').trim() || 'Skills';
+      if (!catMapForOrder.has(cat)) catMapForOrder.set(cat, []);
+      const trimmed = skillName.trim();
+      if (!catMapForOrder.get(cat)!.includes(trimmed)) {
+        catMapForOrder.get(cat)!.push(trimmed);
+      }
+    }
+    if (catMapForOrder.size > 0) {
+      const extendedOrder = Array.from(catMapForOrder.entries()).map(
+        ([cat, skillNames]) => ({ cat, skills: skillNames }),
+      );
+      await this.resumeRepo.update(
+        { id: resumeId },
+        { skills_category_order: JSON.stringify(extendedOrder) } as any,
+      );
     }
   }
 
@@ -1487,6 +1522,9 @@ export class ResumeBuilderService {
       const storedOrder = this.parseStringArray(
         (resume as any).skills_category_order,
       );
+      const renderSkillOrderMap = this.parseSkillOrderMap(
+        (resume as any).skills_category_order,
+      );
       const normalizedStored = storedOrder.filter((cat) =>
         categoryMap.has(cat),
       );
@@ -1499,7 +1537,15 @@ export class ResumeBuilderService {
           : inferredOrder;
 
       for (const category of orderedCategories) {
-        const groupedSkills = categoryMap.get(category);
+        let groupedSkills = categoryMap.get(category);
+        if (groupedSkills && renderSkillOrderMap[category]?.length) {
+          const nameOrder = renderSkillOrderMap[category];
+          groupedSkills = [...groupedSkills].sort((a, b) => {
+            const ai = nameOrder.indexOf(a.skill?.name || '');
+            const bi = nameOrder.indexOf(b.skill?.name || '');
+            return (ai === -1 ? Infinity : ai) - (bi === -1 ? Infinity : bi);
+          });
+        }
         if (!groupedSkills) continue;
         // Treat proficiency of 0 as no rating (AI sets 0 by default)
         const hasRatings = groupedSkills.some(
@@ -1717,6 +1763,9 @@ export class ResumeBuilderService {
     const skillsCategoryOrder = this.parseStringArray(
       (resume as any).skills_category_order,
     );
+    const skillOrderMap = this.parseSkillOrderMap(
+      (resume as any).skills_category_order,
+    );
 
     // Sort all related arrays by id to guarantee stable ordering.
     // TypeORM 0.3.x does not reliably ORDER nested relations via findOne options,
@@ -1770,18 +1819,21 @@ export class ResumeBuilderService {
       skills: (resume.profile_skills || [])
         .filter((ps) => ps.skill?.name)
         .sort((a, b) => {
-          // Secondary sort: respect the user's drag-and-drop category order.
-          // Primary order (skill_id ASC) was already applied by getResumeById ORDER BY.
+          // Primary sort: respect the user's drag-and-drop category order.
           const aCategory = ((a.resume_category || '') as string).trim() || 'Skills';
           const bCategory = ((b.resume_category || '') as string).trim() || 'Skills';
           const aCatIdx = skillsCategoryOrder.indexOf(aCategory);
           const bCatIdx = skillsCategoryOrder.indexOf(bCategory);
           const aEffIdx = aCatIdx === -1 ? Infinity : aCatIdx;
           const bEffIdx = bCatIdx === -1 ? Infinity : bCatIdx;
-          
-          if (aEffIdx === Infinity && bEffIdx === Infinity) return 0;
+
           if (aEffIdx !== bEffIdx) return aEffIdx - bEffIdx;
-          return 0;
+
+          // Secondary sort: preserve exact within-category order encoded in skills_category_order.
+          const catOrder = skillOrderMap[aCategory] || [];
+          const aSkillIdx = catOrder.indexOf(a.skill?.name || '');
+          const bSkillIdx = catOrder.indexOf(b.skill?.name || '');
+          return (aSkillIdx === -1 ? Infinity : aSkillIdx) - (bSkillIdx === -1 ? Infinity : bSkillIdx);
         })
         .map((ps) => ({
           name: ps.skill?.name || '',
