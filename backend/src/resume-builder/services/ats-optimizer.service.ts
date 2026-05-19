@@ -600,7 +600,7 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     });
     if (!template) throw new NotFoundException(`Template ${templateId} not found`);
 
-    const html = template.html_code || '';
+    const html = template.htmlCode || '';
     this.templateCache.set(templateId, { html, cachedAt: Date.now() });
     return html;
   }
