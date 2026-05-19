@@ -662,11 +662,13 @@ export class MyJobsService {
     );
 
     if (existing) {
-      throw new ConflictException({
-        success: false,
-        statusCode: 409,
-        message: 'Job is already being tracked',
-      });
+      if (!existing.saved) {
+        existing.saved = true;
+        existing.savedDate = new Date();
+        existing.updatedOn = new Date();
+        return await this.jobRepository.save(existing);
+      }
+      return existing;
     }
 
     // Create a new Job entry (cp.jobs) by copying data from RawJob
