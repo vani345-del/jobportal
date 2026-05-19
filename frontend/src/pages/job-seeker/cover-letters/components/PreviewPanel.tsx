@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
 import { useTemplateRenderer } from '../hooks/useTemplateRenderer';
+import { selectPreviewContent, selectIsPreviewLoading } from '../../../../store/slices/cover-letters/editorSlice';
 
 interface PreviewPanelProps {
     htmlTemplate: string;
-    content: Record<string, string>;
+    onRefreshPreview?: () => void;
     fontFamily?: string;
     selectedFont?: string;
     onFontChange?: (font: string) => void;
@@ -109,7 +111,7 @@ const getTemplateTypeBadge = (templateType?: string): { label: string; bgColor: 
 
 export const PreviewPanel: React.FC<PreviewPanelProps> = ({
     htmlTemplate,
-    content,
+    onRefreshPreview,
     fontFamily = 'Inter, sans-serif',
     selectedFont = 'Inter, sans-serif',
     onFontChange,
@@ -123,11 +125,13 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
     canUndo = false,
     canRedo = false,
 }) => {
+    const previewContent = useSelector(selectPreviewContent) || {};
+    const isPreviewLoading = useSelector(selectIsPreviewLoading);
     const containerRef = useRef<HTMLDivElement>(null);
     const [scale, setScale] = useState(1);
     const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
     const [isFontPickerOpen, setIsFontPickerOpen] = useState(false);
-    const renderedHTML = useTemplateRenderer(htmlTemplate, content);
+    const renderedHTML = useTemplateRenderer(htmlTemplate, previewContent);
     const selectedFontOption = FONT_OPTIONS.find((item) => item.value === selectedFont) || FONT_OPTIONS[1];
     const effectiveFontFamily = getFontFamilyCss(selectedFont, fontFamily);
 
@@ -187,16 +191,16 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
 
     // Build a fallback preview from content fields when no HTML template is available
     const renderFallbackPreview = () => {
-        const fullName = [content.first_name, content.last_name].filter(Boolean).join(' ') || content.full_name || 'Your Name';
-        const jobTitle = content.job_title || 'Your Title';
-        const email = content.email || '';
-        const phone = content.phone || '';
-        const address = content.address || '';
-        const linkedin = content.linkedin || '';
-        const website = content.website || '';
-        const hiringManager = [content.hiring_manager_first, content.hiring_manager_last].filter(Boolean).join(' ') || content.hiring_manager || 'Hiring Manager';
-        const companyName = content.company_name || 'Company';
-        const companyAddress = content.company_address || '';
+        const fullName = [previewContent.first_name, previewContent.last_name].filter(Boolean).join(' ') || previewContent.full_name || 'Your Name';
+        const jobTitle = previewContent.job_title || 'Your Title';
+        const email = previewContent.email || '';
+        const phone = previewContent.phone || '';
+        const address = previewContent.address || '';
+        const linkedin = previewContent.linkedin || '';
+        const website = previewContent.website || '';
+        const hiringManager = [previewContent.hiring_manager_first, previewContent.hiring_manager_last].filter(Boolean).join(' ') || previewContent.hiring_manager || 'Hiring Manager';
+        const companyName = previewContent.company_name || 'Company';
+        const companyAddress = previewContent.company_address || '';
 
         return (
             <div style={{ fontFamily: effectiveFontFamily, color: '#1f2937', lineHeight: 1.7, fontSize: '13px' }}>
@@ -222,7 +226,7 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 {/* Date */}
                 <div style={{ padding: '0 28px' }}>
                     <p style={{ color: '#9ca3af', fontSize: '12px', marginBottom: '16px' }}>
-                        {content.date || new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+                        {previewContent.date || new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
                     </p>
 
                     {/* Recipient */}
@@ -236,17 +240,17 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
                     <p style={{ marginBottom: '16px' }}>Dear {hiringManager},</p>
 
                     {/* Paragraphs */}
-                    {content.opening_paragraph && (
-                        <p style={{ marginBottom: '14px', textAlign: 'justify' }}>{content.opening_paragraph}</p>
+                    {previewContent.opening_paragraph && (
+                        <p style={{ marginBottom: '14px', textAlign: 'justify' }}>{previewContent.opening_paragraph}</p>
                     )}
-                    {content.body_paragraph_1 && (
-                        <p style={{ marginBottom: '14px', textAlign: 'justify' }}>{content.body_paragraph_1}</p>
+                    {previewContent.body_paragraph_1 && (
+                        <p style={{ marginBottom: '14px', textAlign: 'justify' }}>{previewContent.body_paragraph_1}</p>
                     )}
-                    {content.body_paragraph_2 && (
-                        <p style={{ marginBottom: '14px', textAlign: 'justify' }}>{content.body_paragraph_2}</p>
+                    {previewContent.body_paragraph_2 && (
+                        <p style={{ marginBottom: '14px', textAlign: 'justify' }}>{previewContent.body_paragraph_2}</p>
                     )}
-                    {content.closing_paragraph && (
-                        <p style={{ marginBottom: '14px', textAlign: 'justify' }}>{content.closing_paragraph}</p>
+                    {previewContent.closing_paragraph && (
+                        <p style={{ marginBottom: '14px', textAlign: 'justify' }}>{previewContent.closing_paragraph}</p>
                     )}
 
                     {/* Signature */}
@@ -406,6 +410,43 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
                             <path strokeLinecap="round" strokeLinejoin="round" d="M15 14l4-4m0 0l-4-4m4 4H7a2.5 2.5 0 000 5h6.5" />
                         </svg>
                     </button>
+
+                    <div style={{ width: '1px', height: '24px', background: '#e5e7eb', margin: '0 4px' }} />
+
+                    {onRefreshPreview && (
+                        <button
+                            type="button"
+                            onClick={onRefreshPreview}
+                            disabled={isPreviewLoading}
+                            style={{
+                                background: isPreviewLoading ? '#f3f4f6' : '#fff',
+                                border: '1px solid #e5e7eb',
+                                borderRadius: '6px',
+                                padding: '6px 12px',
+                                cursor: isPreviewLoading ? 'not-allowed' : 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                fontSize: '13px',
+                                fontWeight: 500,
+                                color: '#374151',
+                            }}
+                            title="Fetch latest from backend"
+                        >
+                            <svg 
+                                width="14" 
+                                height="14" 
+                                viewBox="0 0 24 24" 
+                                fill="none" 
+                                stroke="currentColor" 
+                                strokeWidth="2"
+                                style={isPreviewLoading ? { animation: 'spin 1s linear infinite' } : {}}
+                            >
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                            {isPreviewLoading ? 'Refreshing...' : 'Refresh Preview'}
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -429,6 +470,7 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
                     flexShrink: 0,
                     position: 'relative',
                 }}>
+                    {/* Always render the content underneath */}
                     {renderedHTML && renderedHTML !== '<p>Loading preview...</p>' ? (
                         <iframe
                             srcDoc={getIframeContent()}
@@ -445,6 +487,30 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
                     ) : (
                         <div style={{ padding: '40px', minHeight: A4_HEIGHT }}>
                             {renderFallbackPreview()}
+                        </div>
+                    )}
+
+                    {/* Transparent overlay while loading */}
+                    {isPreviewLoading && (
+                        <div style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            backgroundColor: 'rgba(255, 255, 255, 0.7)',
+                            backdropFilter: 'blur(2px)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            zIndex: 10,
+                            minHeight: A4_HEIGHT + 'px',
+                        }}>
+                            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                            <span style={{ marginTop: '16px', color: '#1f2937', fontSize: '14px', fontWeight: 500 }}>Syncing changes...</span>
                         </div>
                     )}
                 </div>

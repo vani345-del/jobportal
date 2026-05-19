@@ -4,6 +4,8 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 interface EditorState {
     coverLetterId: number | null;
     content: Record<string, string>;
+    previewContent: Record<string, string> | null;
+    isPreviewLoading: boolean;
     isSaving: boolean;
     lastSaved: number | null;
     hasUnsavedChanges: boolean;
@@ -13,6 +15,8 @@ interface EditorState {
 const initialState: EditorState = {
     coverLetterId: null,
     content: {},
+    previewContent: null,
+    isPreviewLoading: false,
     isSaving: false,
     lastSaved: null,
     hasUnsavedChanges: false,
@@ -29,6 +33,7 @@ const editorSlice = createSlice({
         ) => {
             state.coverLetterId = action.payload.coverLetterId;
             state.content = action.payload.content;
+            state.previewContent = action.payload.content; // Also initialize preview
             state.hasUnsavedChanges = false;
             state.lastSaved = Date.now();
             state.saveError = null;
@@ -37,12 +42,21 @@ const editorSlice = createSlice({
             state.content[action.payload.field] = action.payload.value;
             state.hasUnsavedChanges = true;
         },
+        setPreviewContent: (state, action: PayloadAction<Record<string, string>>) => {
+            state.previewContent = action.payload;
+        },
+        setPreviewLoading: (state, action: PayloadAction<boolean>) => {
+            state.isPreviewLoading = action.payload;
+        },
         setSaving: (state) => {
             state.isSaving = true;
+            state.isPreviewLoading = true;
             state.saveError = null;
         },
         setSaved: (state) => {
             state.isSaving = false;
+            state.isPreviewLoading = false;
+            state.previewContent = state.content;
             state.lastSaved = Date.now();
             state.hasUnsavedChanges = false;
             state.saveError = null;
@@ -51,9 +65,14 @@ const editorSlice = createSlice({
             state.isSaving = false;
             state.saveError = action.payload;
         },
+        markDirty: (state) => {
+            state.hasUnsavedChanges = true;
+        },
         resetEditor: (state) => {
             state.coverLetterId = null;
             state.content = {};
+            state.previewContent = null;
+            state.isPreviewLoading = false;
             state.isSaving = false;
             state.lastSaved = null;
             state.hasUnsavedChanges = false;
@@ -62,13 +81,15 @@ const editorSlice = createSlice({
     },
 });
 
-export const { loadContent, updateContent, setSaving, setSaved, setSaveError, resetEditor } =
+export const { loadContent, updateContent, setPreviewContent, setPreviewLoading, setSaving, setSaved, setSaveError, markDirty, resetEditor } =
     editorSlice.actions;
 
 // Selectors
 export const selectEditorCoverLetterId = (state: { coverLetterEditor: EditorState }) =>
     state.coverLetterEditor.coverLetterId;
 export const selectEditorContent = (state: { coverLetterEditor: EditorState }) => state.coverLetterEditor.content;
+export const selectPreviewContent = (state: { coverLetterEditor: EditorState }) => state.coverLetterEditor.previewContent;
+export const selectIsPreviewLoading = (state: { coverLetterEditor: EditorState }) => state.coverLetterEditor.isPreviewLoading;
 export const selectIsSaving = (state: { coverLetterEditor: EditorState }) => state.coverLetterEditor.isSaving;
 export const selectLastSaved = (state: { coverLetterEditor: EditorState }) => state.coverLetterEditor.lastSaved;
 export const selectHasUnsavedChanges = (state: { coverLetterEditor: EditorState }) =>

@@ -8,6 +8,7 @@ import {
     setSaving,
     setSaved,
     setSaveError,
+    markDirty,
 } from '../../../../store/slices/cover-letters/editorSlice';
 import { updateCoverLetter } from '../../../../store/slices/cover-letters/coverLettersSlice';
 
@@ -38,6 +39,8 @@ export const useAutoSave = () => {
             // Debounce save by 2 seconds
             saveTimeoutRef.current = setTimeout(async () => {
                 try {
+                    // Snapshot the exact content being sent
+                    const capturedContent = contentRef.current;
                     dispatch(setSaving());
 
                     const token = await getToken();
@@ -49,12 +52,22 @@ export const useAutoSave = () => {
                     await (dispatch as any)(
                         updateCoverLetter({
                             id: coverLetterId,
-                            dto: { generated_content: contentRef.current } as any,
+                            dto: { generated_content: capturedContent } as any,
                             token,
                         })
                     ).unwrap();
 
+                    // Detect if the user made new changes while the API call was in-flight.
+                    const hasNewChanges = contentRef.current !== capturedContent;
+
                     dispatch(setSaved());
+
+                    // If new changes occurred during the save, we must manually trigger hasUnsavedChanges again
+                    // so the debounce picks it up.
+                    if (hasNewChanges) {
+                        dispatch(markDirty());
+                    }
+
                 } catch (error: any) {
                     dispatch(setSaveError(error.message || 'Failed to save changes'));
                 }

@@ -15,6 +15,11 @@ import {
     loadContent,
     updateContent,
     resetEditor,
+    setPreviewLoading,
+    setPreviewContent,
+    setSaving,
+    setSaved,
+    setSaveError,
 } from '../../../store/slices/cover-letters/editorSlice';
 import { useEditorState } from './hooks/useEditorState';
 import {
@@ -154,9 +159,12 @@ export const CoverLetterEditor: React.FC = () => {
         fetchData();
     }, [id, dispatch, getToken, navigate]);
 
+    const lastLoadedIdRef = useRef<number | null>(null);
+
     // Load content into editor when cover letter is fetched
     useEffect(() => {
-        if (coverLetter) {
+        if (coverLetter && coverLetter.id !== lastLoadedIdRef.current) {
+            lastLoadedIdRef.current = coverLetter.id;
             const currentDate = new Date().toLocaleDateString('en-US', {
                 year: 'numeric',
                 month: 'long',
@@ -379,6 +387,8 @@ export const CoverLetterEditor: React.FC = () => {
             const token = await getToken();
             if (!token) return false;
 
+            dispatch(setSaving());
+
             await dispatch(
                 updateCoverLetter({
                     id: coverLetter.id,
@@ -390,8 +400,13 @@ export const CoverLetterEditor: React.FC = () => {
                     token,
                 })
             ).unwrap();
+            
+            // Re-sync Redux slice saved state since we manually enforced a save
+            dispatch(setSaved());
+            
             return true;
-        } catch (error) {
+        } catch (error: any) {
+            dispatch(setSaveError(error.message || 'Failed to save manually format'));
             console.error('Failed to save cover letter title/content:', error);
             return false;
         } finally {
@@ -414,10 +429,17 @@ export const CoverLetterEditor: React.FC = () => {
     const handleDownload = async (format: 'pdf' | 'docx') => {
         if (!coverLetter || isDownloadBusy) return;
 
-        const saved = await handleSaveWithStatus('completed');
-        if (!saved) return;
+        // Immediately close the download menu so it doesn't stay open over the editor
         setShowDownloadMenu(false);
         setIsPreparingDownload(format);
+
+        // Ensure latest content is saved before downloading
+        const saved = await handleSaveWithStatus('completed');
+        if (!saved) {
+            setIsPreparingDownload(null);
+            return;
+        }
+
         try {
             const token = await getToken();
             if (!token) {
@@ -474,6 +496,28 @@ export const CoverLetterEditor: React.FC = () => {
             console.error('AI Magic failed:', error);
         } finally {
             setIsAIMagicLoading(false);
+        }
+    };
+
+    const handleRefreshPreview = async () => {
+        if (!coverLetter) return;
+        dispatch(setPreviewLoading(true));
+        
+        try {
+            // First save any current frontend content
+            await handleSaveWithStatus('draft');
+            
+            // Then fetch the latest from the server to reflect actual backend state
+            const token = await getToken();
+            if (!token) return;
+            const updated = await dispatch(fetchCoverLetterById({ id: coverLetter.id, token })).unwrap();
+            
+            // Update preview to the exact server state
+            dispatch(setPreviewContent(updated.generated_content || {}));
+        } catch (err) {
+            console.error('Failed to refresh cover letter preview:', err);
+        } finally {
+            dispatch(setPreviewLoading(false));
         }
     };
 
@@ -698,33 +742,6 @@ export const CoverLetterEditor: React.FC = () => {
                                     >
                                         <p style={{ fontSize: '13px', fontWeight: 700, color: '#111827', margin: '0 0 8px 0' }}>File type</p>
 
-                                        {/* Selected format display */}
-                                        <div style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '10px',
-                                            padding: '10px 12px',
-                                            border: '1px solid #d1d5db',
-                                            borderRadius: '8px',
-                                            background: '#f9fafb',
-                                            marginBottom: '12px',
-                                        }}>
-                                            <div style={{ width: '28px', height: '28px', background: selectedDownloadFormat === 'pdf' ? '#fee2e2' : '#dbeafe', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={selectedDownloadFormat === 'pdf' ? '#ef4444' : '#3b82f6'} strokeWidth="1.5">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                                                </svg>
-                                            </div>
-                                            <span style={{ fontSize: '13px', fontWeight: 600, color: '#111827', flex: 1 }}>
-                                                {selectedDownloadFormat === 'pdf' ? 'PDF Standard' : 'Word (DOCX)'}
-                                            </span>
-                                            {selectedDownloadFormat === 'pdf' && (
-                                                <span style={{ fontSize: '11px', fontWeight: 600, color: 'white', background: '#10B981', padding: '1px 7px', borderRadius: '20px' }}>Suggested</span>
-                                            )}
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2">
-                                                <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
-                                            </svg>
-                                        </div>
-
                                         {/* PDF Option */}
                                         <button
                                             onClick={() => setSelectedDownloadFormat('pdf')}
@@ -865,7 +882,7 @@ export const CoverLetterEditor: React.FC = () => {
                     }}>
                         <PreviewPanel
                             htmlTemplate={coverLetter!.template?.html_code || ''}
-                            content={content}
+                            onRefreshPreview={handleRefreshPreview}
                             fontFamily={selectedFont}
                             selectedFont={selectedFont}
                             onFontChange={setSelectedFont}
