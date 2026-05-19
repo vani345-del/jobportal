@@ -19,6 +19,7 @@ import { resumeBuilderApi, RESUME_AUTH_EXPIRED_EVENT } from '../api/resumeBuilde
 import { extractSectionOrderFromTemplate } from '../utils/templateParser';
 import { selectTemplateSections } from '../../../../store/slices/resume-builder/jobOptimizerSlice';
 import type { AppDispatch, RootState } from '../../../../store';
+import toast from 'react-hot-toast';
 
 const sanitizeFileName = (value: string): string => {
     return value
@@ -230,6 +231,19 @@ export const JobOptimizerSuccess: React.FC = () => {
     };
 
     const handleDownloadDOCX = async () => {
+        const isEnabled = false;
+        if (!isEnabled) {
+            toast('Documents are coming soon, meanwhile download the PDF only', {
+                icon: '⏳',
+                style: {
+                    borderRadius: '10px',
+                    background: '#333',
+                    color: '#fff',
+                },
+            });
+            return;
+        }
+
         if (!id) return;
         setIsDownloadingDOCX(true);
         setDownloadError(null);

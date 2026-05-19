@@ -21,6 +21,7 @@ import {
 import { resumeBuilderApi } from '../api/resumeBuilderApi';
 import { useAutoSave } from '../hooks/useAutoSave';
 import UpgradeModal from '../../../../components/modals/UpgradeModal';
+import toast from 'react-hot-toast';
 
 /**
  * Available fonts for the resume.
@@ -258,6 +259,19 @@ const EditorControls: React.FC<EditorControlsProps> = ({
      * Handle download in PDF or DOCX format.
      */
     const handleDownload = async (format: 'pdf' | 'docx') => {
+        const isEnabled = false;
+        if (format === 'docx' && !isEnabled) {
+            toast('Documents are coming soon, meanwhile download the PDF only', {
+                icon: '⏳',
+                style: {
+                    borderRadius: '10px',
+                    background: '#333',
+                    color: '#fff',
+                },
+            });
+            return;
+        }
+
         if (!resumeId) return;
         setShowDownloadMenu(false);
         setIsPreparingDownload(format);

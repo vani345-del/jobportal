@@ -18,6 +18,7 @@ import { resetJobOptimizer } from '../../../store/slices/resume-builder/jobOptim
 import { resumeBuilderApi } from '../resume-builder/api/resumeBuilderApi';
 import { coverLettersApi } from '../cover-letters/api/coverLettersApi';
 import type { AppDispatch, RootState } from '../../../store';
+import toast from 'react-hot-toast';
 
 type DocumentKind = 'resume' | 'cover-letter';
 
@@ -177,6 +178,17 @@ export default function DocumentDownloadSuccessPage({ kind }: DocumentDownloadSu
 
     const handleDownload = async (format: 'pdf' | 'docx') => {
         if (!id) return;
+        if (kind === 'resume' && format === 'docx') {
+            toast('Documents are coming soon, meanwhile download the PDF only', {
+                icon: '⏳',
+                style: {
+                    borderRadius: '10px',
+                    background: '#333',
+                    color: '#fff',
+                },
+            });
+            return;
+        }
 
         if (format === 'pdf') setIsDownloadingPDF(true);
         if (format === 'docx') setIsDownloadingDOCX(true);

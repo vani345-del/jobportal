@@ -1096,6 +1096,10 @@ export const ResumeEditor: React.FC = () => {
 
     const handleDownload = async (format: 'pdf' | 'docx') => {
         if (!resumeId || isPreparingDownload) return;
+        if (format === 'docx') {
+            showToast('Documents are coming soon, meanwhile download the PDF only', 'error');
+            return;
+        }
         if (!ensureValidNameBeforePersist()) return;
         if (isPreviewLoading || isSaveInProgress) {
             showToast('Please wait for save/preview update to finish, then download.', 'error');
@@ -1556,7 +1560,9 @@ export const ResumeEditor: React.FC = () => {
 
                                         {/* DOCX Option */}
                                         <button
-                                            onClick={() => setSelectedDownloadFormat('docx')}
+                                            onClick={() => {
+                                                showToast('Documents are coming soon, meanwhile download the PDF only', 'error');
+                                            }}
                                             style={{
                                                 width: '100%',
                                                 display: 'flex',
