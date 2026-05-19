@@ -628,13 +628,25 @@ const DynamicField: React.FC<DynamicFieldProps> = ({ field, value, entry, onChan
         onChange(newValue);
     };
 
+    const handleTextChange = (newValue: string) => {
+        if (field.name === 'gpa') {
+            // Check if it's a valid number and >= 10
+            const parsed = parseFloat(newValue);
+            if (!isNaN(parsed) && parsed >= 10) {
+                alert('GPA must be less than 10. If you have a percentage, please convert it to a 4.0 or 10.0 scale.');
+                return;
+            }
+        }
+        onChange(newValue);
+    };
+
     return (
         <>
             <FieldLabel label={field.label} required={field.required} />
             <input
                 type={field.type === 'date' ? 'date' : field.type === 'url' ? 'url' : 'text'}
                 value={(value as string) || ''}
-                onChange={(e) => field.type === 'date' ? handleDateChange(e.target.value) : onChange(e.target.value)}
+                onChange={(e) => field.type === 'date' ? handleDateChange(e.target.value) : handleTextChange(e.target.value)}
                 placeholder={field.placeholder}
                 style={inputStyle}
                 onFocus={handleFocus}

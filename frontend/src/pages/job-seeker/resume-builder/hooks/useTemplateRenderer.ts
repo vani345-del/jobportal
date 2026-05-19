@@ -189,7 +189,7 @@ const renderExperiences = (experiences: Experience[], templateHtml?: string | nu
             // Uses r-exp-item (not experience-item) and r-exp-bullets for the ul â€”
             // exactly matching clintsend4resume.html structure.
             const bulletsHtml = formatDescriptionToT201Bullets(exp.description);
-            return `<div class="r-exp-item" data-resume-item="experience">
+            return `<div class="r-exp-item cp-allow-split" data-resume-item="experience">
   <div class="r-exp-header">
     <div class="r-exp-left"><span class="r-exp-role">${sanitizeUserInput(exp.role)},</span> <span class="r-exp-company">${sanitizeUserInput(exp.company)}</span></div>
     ${rightText ? `<div class="r-exp-right">${rightText}</div>` : ''}
@@ -200,7 +200,7 @@ const renderExperiences = (experiences: Experience[], templateHtml?: string | nu
 
         if (isTemplate204) {
             const bulletsHtml = formatDescriptionToT201Bullets(exp.description);
-            return `<div class="r-exp-item" data-resume-item="experience">
+            return `<div class="r-exp-item cp-allow-split" data-resume-item="experience">
   <div class="r-exp-main">
     <div class="r-exp-headline"><strong>${sanitizeUserInput(exp.role)},</strong> <span class="company">${sanitizeUserInput(exp.company)}</span></div>
     ${bulletsHtml}
@@ -247,34 +247,49 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
 
         if (isTemplate201) {
             // Matches the r-edu-item (flex row) in clintsend4resume.html:
-            // left: "degree, school"  |  right: "period \u00a0|\u00a0 location"
+            // left: "degree, school"  |  right: "period"
+            // second row: left: "location" | right: "gpa"
             const degreeLabel = sanitizeUserInput(edu.degree);
             const schoolLabel = institutionName ? `, <span class="r-edu-school">${institutionName}</span>` : '';
-            const rightParts = [
-                dateRange,
-                location ? `<span class="education-location">${location}</span>` : '',
-                gpa ? `<span class="education-gpa">GPA: ${gpa}</span>` : '',
-            ].filter(Boolean);
-            const rightText = rightParts.join(' \u00a0|\u00a0 ');
-            return `<div class="r-edu-item" data-resume-item="education">
-  <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
-  ${rightText ? `<div class="r-edu-right">${rightText}</div>` : ''}
-</div>`;
+            
+            const topRow = `
+  <div class="r-edu-row">
+    <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
+    ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
+  </div>`;
+            
+            let bottomRow = '';
+            if (location || gpa) {
+                bottomRow = `
+  <div class="r-edu-row meta-row">
+    <div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>
+    ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
+  </div>`;
+            }
+
+            return `<div class="r-edu-item" data-resume-item="education">\n${topRow}${bottomRow}\n</div>`;
         }
 
         if (isTemplate204) {
             const degreeLabel = sanitizeUserInput(edu.degree);
             const schoolLabel = institutionName ? `, <span class="r-edu-school">${institutionName}</span>` : '';
-            return `<div class="r-edu-item" data-resume-item="education">
-  <div class="r-edu-main">
-    <span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}
-  </div>
-  <div class="r-edu-meta">
-    <span>${sanitizeUserInput(dateRange)}</span>
-    ${location ? `<span class="education-location">${location}</span>` : ''}
-    ${gpa ? `<span class="education-gpa">GPA: ${gpa}</span>` : ''}
-  </div>
-</div>`;
+            
+            const topRow = `
+  <div class="r-edu-row">
+    <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
+    ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
+  </div>`;
+            
+            let bottomRow = '';
+            if (location || dateRange) {
+                bottomRow = `
+  <div class="r-edu-row meta-row">
+    <div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>
+    ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
+  </div>`;
+            }
+
+            return `<div class="r-edu-item" data-resume-item="education">\n${topRow}${bottomRow}\n</div>`;
         }
 
         if (isTemplate165) {

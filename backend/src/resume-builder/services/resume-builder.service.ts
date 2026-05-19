@@ -351,6 +351,19 @@ export class ResumeBuilderService {
       throw new ForbiddenException('Access denied');
     }
 
+    // Preserve dragged order for templates 201 and 204 based on auto-save sequential updates
+    if (resume.experiences && resume.experiences.length > 0) {
+      const isTemplate201 = [201, 202].includes(Number(resume.template_id));
+      const isTemplate204 = Number(resume.template_id) === 204;
+      if (isTemplate201 || isTemplate204) {
+        resume.experiences.sort((a, b) => {
+          const aTime = a.updated_on ? new Date(a.updated_on).getTime() : 0;
+          const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
+          return aTime - bTime;
+        });
+      }
+    }
+
     return resume;
   }
 
@@ -556,6 +569,8 @@ export class ResumeBuilderService {
   ): Promise<void> {
     if (!experiences) return;
 
+    this.logger.log(`[updateExperiences] Received array of length ${experiences.length} for resume ${resumeId}. Incoming ID order: ${experiences.map(e => e.id).join(', ')}`);
+
     // Get existing experiences
     const existingExperiences = await this.experienceRepo.find({
       where: { resume_id: resumeId },
@@ -569,11 +584,13 @@ export class ResumeBuilderService {
     // Delete experiences that are no longer in the list
     const toDelete = existingIds.filter((id) => !incomingIds.includes(id));
     if (toDelete.length > 0) {
+      this.logger.log(`[updateExperiences] Deleting experiences: ${toDelete.join(', ')}`);
       await this.experienceRepo.delete({ id: In(toDelete) });
     }
 
     // Update or create experiences
-    for (const exp of experiences) {
+    for (let i = 0; i < experiences.length; i++) {
+      const exp = experiences[i];
       let roleId = 1; // Default job role
       if (exp.role) {
         let jobRole = await this.jobRoleRepo.findOne({
@@ -604,6 +621,13 @@ export class ResumeBuilderService {
         if (parsedEnd) {
           updateData.end_date = parsedEnd;
         }
+        
+        // Force a unique updated_on timestamp in case of too-fast execution
+        // using Date.now() + index so they are strictly sequential
+        const forcedUpdateDate = new Date(Date.now() + i * 10);
+        updateData.updated_on = forcedUpdateDate;
+        
+        this.logger.log(`[updateExperiences] Updating experience ID ${exp.id} at index ${i} with forced date ${forcedUpdateDate.toISOString()}`);
         await this.experienceRepo.update(exp.id, updateData);
       } else {
         // Create new
@@ -619,7 +643,12 @@ export class ResumeBuilderService {
         }
         newExp.is_current = exp.is_current || false;
         newExp.description = exp.description || '';
-        await this.experienceRepo.save(newExp);
+        
+        const forcedCreateDate = new Date(Date.now() + i * 10);
+        newExp.updated_on = forcedCreateDate;
+        
+        const savedExp = await this.experienceRepo.save(newExp);
+        this.logger.log(`[updateExperiences] Created new experience ID ${savedExp.id} at index ${i} with forced date ${forcedCreateDate.toISOString()}`);
       }
     }
   }
@@ -647,7 +676,8 @@ export class ResumeBuilderService {
     }
 
     // Update or create educations
-    for (const edu of educations) {
+    for (let i = 0; i < educations.length; i++) {
+      const edu = educations[i];
       let fosId: number | null = null;
       if (edu.field_of_study) {
         const trimmedFos = edu.field_of_study.trim();
@@ -684,6 +714,9 @@ export class ResumeBuilderService {
         const eduEnd = this.parseValidDate(edu.end_date);
         if (eduStart) updateData.start_date = eduStart;
         if (eduEnd) updateData.end_date = eduEnd;
+        
+        updateData.updated_on = new Date(Date.now() + i * 10);
+        
         await this.educationRepo.update(edu.id, updateData);
       } else {
         const newEdu = new Education();
@@ -698,6 +731,9 @@ export class ResumeBuilderService {
         const eduEnd = this.parseValidDate(edu.end_date);
         if (eduStart) newEdu.start_date = eduStart;
         if (eduEnd) newEdu.end_date = eduEnd;
+        
+        newEdu.updated_on = new Date(Date.now() + i * 10);
+        
         await this.educationRepo.save(newEdu);
       }
     }
@@ -820,7 +856,8 @@ export class ResumeBuilderService {
     }
 
     // Update or create projects
-    for (const proj of projects) {
+    for (let i = 0; i < projects.length; i++) {
+      const proj = projects[i];
       if (proj.id && existingIds.includes(Number(proj.id))) {
         const updateData: Partial<Project> = {
           title: proj.name || '',
@@ -831,6 +868,9 @@ export class ResumeBuilderService {
         if (proj.end_date) {
           updateData.end_date = new Date(proj.end_date);
         }
+        
+        updateData.updated_on = new Date(Date.now() + i * 10);
+        
         await this.projectRepo.update(proj.id, updateData);
       } else {
         const newProj = new Project();
@@ -844,6 +884,9 @@ export class ResumeBuilderService {
         if (proj.end_date) {
           newProj.end_date = new Date(proj.end_date);
         }
+        
+        newProj.updated_on = new Date(Date.now() + i * 10);
+        
         await this.projectRepo.save(newProj);
       }
     }
@@ -874,7 +917,8 @@ export class ResumeBuilderService {
     }
 
     // Update or create certifications
-    for (const cert of certifications) {
+    for (let i = 0; i < certifications.length; i++) {
+      const cert = certifications[i];
       if (cert.id && existingIds.includes(Number(cert.id))) {
         const updateData: Partial<Certification> = {
           name: cert.name || '',
@@ -889,6 +933,10 @@ export class ResumeBuilderService {
         if (cert.expiry_date) {
           updateData.expiry_date = new Date(cert.expiry_date);
         }
+        
+        // Force sequential updated_on to preserve order
+        updateData.updated_on = new Date(Date.now() + i * 10);
+        
         await this.certificationRepo.update(cert.id, updateData);
       } else {
         const newCert = new Certification();
@@ -905,6 +953,9 @@ export class ResumeBuilderService {
         if (cert.expiry_date) {
           newCert.expiry_date = new Date(cert.expiry_date);
         }
+        
+        newCert.updated_on = new Date(Date.now() + i * 10);
+        
         await this.certificationRepo.save(newCert);
       }
     }
@@ -935,7 +986,8 @@ export class ResumeBuilderService {
     }
 
     // Update or create publications
-    for (const pub of publications) {
+    for (let i = 0; i < publications.length; i++) {
+      const pub = publications[i];
       if (pub.id && existingIds.includes(Number(pub.id))) {
         const updateData: Partial<Publication> = {
           title: pub.title || '',
@@ -946,6 +998,9 @@ export class ResumeBuilderService {
         if (pub.publication_date) {
           updateData.issue_date = new Date(pub.publication_date);
         }
+        
+        updateData.updated_on = new Date(Date.now() + i * 10);
+        
         await this.publicationRepo.update(pub.id, updateData);
       } else {
         const newPub = new Publication();
@@ -958,6 +1013,9 @@ export class ResumeBuilderService {
         if (pub.publication_date) {
           newPub.issue_date = new Date(pub.publication_date);
         }
+        
+        newPub.updated_on = new Date(Date.now() + i * 10);
+        
         await this.publicationRepo.save(newPub);
       }
     }
@@ -1543,7 +1601,10 @@ export class ResumeBuilderService {
           groupedSkills = [...groupedSkills].sort((a, b) => {
             const ai = nameOrder.indexOf(a.skill?.name || '');
             const bi = nameOrder.indexOf(b.skill?.name || '');
-            return (ai === -1 ? Infinity : ai) - (bi === -1 ? Infinity : bi);
+            const aiEff = ai === -1 ? Number.MAX_SAFE_INTEGER : ai;
+            const biEff = bi === -1 ? Number.MAX_SAFE_INTEGER : bi;
+            if (aiEff !== biEff) return aiEff - biEff;
+            return Number((a as any).id || 0) - Number((b as any).id || 0);
           });
         }
         if (!groupedSkills) continue;
@@ -1773,11 +1834,59 @@ export class ResumeBuilderService {
     const sortById = <T extends { id?: any }>(arr: T[]): T[] =>
       [...arr].sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
 
-    const sortedExperiences = sortById(resume.experiences || []);
-    const sortedEducations = sortById(resume.educations || []);
-    const sortedProjects = sortById(resume.projects || []);
-    const sortedCertifications = sortById(resume.certifications || []);
-    const sortedPublications = sortById(resume.publications || []);
+    const isTemplate201 = [201, 202].includes(Number(resume.template_id));
+    const isTemplate204 = Number(resume.template_id) === 204;
+
+    const sortedExperiences = [...(resume.experiences || [])].sort((a, b) => {
+      if (isTemplate201 || isTemplate204) {
+        // Respect the user's dragged order (which corresponds to sequential updated_on timestamps)
+        const aTime = a.updated_on ? new Date(a.updated_on).getTime() : 0;
+        const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
+        return aTime - bTime;
+      }
+      
+      // Fallback for other templates: newest-first
+      if (a.is_current && !b.is_current) return -1;
+      if (!a.is_current && b.is_current) return 1;
+      const aDate = a.start_date ? new Date(a.start_date).getTime() : 0;
+      const bDate = b.start_date ? new Date(b.start_date).getTime() : 0;
+      return bDate - aDate;
+    });
+    const sortedCertifications = [...(resume.certifications || [])].sort((a, b) => {
+      if (isTemplate201 || isTemplate204) {
+        const aTime = a.updated_on ? new Date(a.updated_on).getTime() : 0;
+        const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
+        return aTime - bTime;
+      }
+      return Number(a.id || 0) - Number(b.id || 0);
+    });
+
+    const sortedEducations = [...(resume.educations || [])].sort((a, b) => {
+      if (isTemplate201 || isTemplate204) {
+        const aTime = a.updated_on ? new Date(a.updated_on).getTime() : 0;
+        const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
+        return aTime - bTime;
+      }
+      return Number(a.id || 0) - Number(b.id || 0);
+    });
+
+    const sortedProjects = [...(resume.projects || [])].sort((a, b) => {
+      if (isTemplate201 || isTemplate204) {
+        const aTime = a.updated_on ? new Date(a.updated_on).getTime() : 0;
+        const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
+        return aTime - bTime;
+      }
+      return Number(a.id || 0) - Number(b.id || 0);
+    });
+
+    const sortedPublications = [...(resume.publications || [])].sort((a, b) => {
+      if (isTemplate201 || isTemplate204) {
+        const aTime = a.updated_on ? new Date(a.updated_on).getTime() : 0;
+        const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
+        return aTime - bTime;
+      }
+      return Number(a.id || 0) - Number(b.id || 0);
+    });
 
     return {
       personal_info: {
@@ -1833,7 +1942,15 @@ export class ResumeBuilderService {
           const catOrder = skillOrderMap[aCategory] || [];
           const aSkillIdx = catOrder.indexOf(a.skill?.name || '');
           const bSkillIdx = catOrder.indexOf(b.skill?.name || '');
-          return (aSkillIdx === -1 ? Infinity : aSkillIdx) - (bSkillIdx === -1 ? Infinity : bSkillIdx);
+          const aEffSkillIdx = aSkillIdx === -1 ? Number.MAX_SAFE_INTEGER : aSkillIdx;
+          const bEffSkillIdx = bSkillIdx === -1 ? Number.MAX_SAFE_INTEGER : bSkillIdx;
+
+          if (aEffSkillIdx !== bEffSkillIdx) {
+            return aEffSkillIdx - bEffSkillIdx;
+          }
+          
+          // Fallback to stable ID sort to prevent random swapping for unmapped skills
+          return Number((a as any).id || 0) - Number((b as any).id || 0);
         })
         .map((ps) => ({
           name: ps.skill?.name || '',

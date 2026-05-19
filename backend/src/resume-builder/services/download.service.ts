@@ -767,12 +767,12 @@ export class DownloadService {
                The template uses 14px and list-style-position:outside — restore that here. */
             html body.t201 ul.r-exp-bullets {
                 margin: 3px 0 0 0 !important;
-                padding-left: 14px !important;
+                padding-left: 18px !important;
                 list-style: disc !important;
                 list-style-position: outside !important;
             }
             html body.t201 ul.r-exp-bullets li {
-                font-size: 9.6pt !important;
+                font-size: 10.8pt !important;
                 margin-bottom: 2px !important;
                 padding-left: 0 !important;
                 margin-left: 0 !important;
@@ -800,11 +800,11 @@ export class DownloadService {
     // Use '20px 0 28px 0' (top right bottom left) so top/bottom spacing renders on every page.
     // Left/right is 0 here because body.t165 { padding: 0 36px } handles horizontal spacing.
     // For t167, use standard 10mm page margins; Computer Modern is loaded via CDN.
-    // For t201, use 53px 68px to match the template's own @media print { @page } rule exactly.
+    // For t201, use 46px 56px to match the template's own @media print { @page } rule exactly.
     const isT201 =
       /class=[\"'][^\"']*\bt201\b[^\"']*[\"']/i.test(html) ||
       /body\.t201\b/i.test(html);
-    const pageMargin = isT165 ? '20px 0 28px 0' : isT201 ? '53px 68px' : isT204 ? '13mm 16mm' : '10mm';
+    const pageMargin = isT165 ? '20px 0 28px 0' : isT201 ? '46px 56px' : isT204 ? '13mm 16mm' : '10mm';
     const pdfOnlyCss = !isDocx
       ? `
             ${baseParityCss}

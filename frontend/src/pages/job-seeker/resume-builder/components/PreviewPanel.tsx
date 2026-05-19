@@ -618,64 +618,80 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
 
     const paginateIframeDocument = useCallback((doc: Document): number => {
         const styleId = 'cp-resume-pagination-styles';
-        const existingStyle = doc.getElementById(styleId);
-        if (!existingStyle) {
-            const style = doc.createElement('style');
-            style.id = styleId;
-            style.textContent = `
-                html, body {
-                    width: 100% !important;
-                    min-height: 100% !important;
-                    margin: 0 !important;
-                    padding: 0 !important;
-                    background: #f3f1e4 !important;
-                    overflow: hidden !important;
-                    display: flex !important;
-                    justify-content: center !important;
-                    align-items: flex-start !important;
-                }
-                .cp-resume-pages-root {
-                    width: ${A4_WIDTH}px;
-                    margin: 0 auto;
-                    padding: 0;
-                    display: flex;
-                    flex-direction: column;
-                    gap: 24px;
-                }
-                .cp-resume-page {
-                    width: ${A4_WIDTH}px;
-                    height: ${A4_HEIGHT}px;
-                    background: #ffffff;
-                    border-radius: 4px;
-                    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12);
-                    position: relative;
-                    overflow: hidden;
-                }
-                .cp-resume-page-content {
-                    position: absolute;
-                    top: ${PAGE_MARGIN_PX}px;
-                    left: ${PAGE_MARGIN_PX}px;
-                    right: ${PAGE_MARGIN_PX}px;
-                    height: ${A4_CONTENT_HEIGHT}px;
-                    overflow: hidden;
-                }
-                .cp-oversized-item {
-                    break-inside: auto !important;
-                    page-break-inside: auto !important;
-                }
-                .cp-section-fragment {
-                    margin: 0 0 12px;
-                }
-                .cp-section-fragment:last-child {
-                    margin-bottom: 0;
-                }
-                .cp-fallback-slice {
-                    position: relative;
-                    width: 100%;
-                }
-            `;
-            doc.head.appendChild(style);
+        let styleEl = doc.getElementById(styleId);
+        if (!styleEl) {
+            styleEl = doc.createElement('style');
+            styleEl.id = styleId;
+            doc.head.appendChild(styleEl);
         }
+        
+        styleEl.textContent = `
+            html, body {
+                width: 100% !important;
+                min-height: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #f3f1e4 !important;
+                overflow: hidden !important;
+                display: flex !important;
+                justify-content: center !important;
+                align-items: flex-start !important;
+            }
+            .cp-resume-pages-root {
+                width: ${A4_WIDTH}px;
+                margin: 0 auto;
+                padding: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 24px;
+            }
+            .cp-resume-page {
+                width: ${A4_WIDTH}px;
+                height: ${A4_HEIGHT}px;
+                background: #ffffff;
+                border-radius: 4px;
+                box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12);
+                position: relative;
+                overflow: hidden;
+            }
+            .cp-resume-page-content {
+                position: absolute;
+                top: ${PAGE_MARGIN_PX}px;
+                left: ${PAGE_MARGIN_PX}px;
+                right: ${PAGE_MARGIN_PX}px;
+                height: ${A4_CONTENT_HEIGHT}px;
+                overflow: hidden;
+            }
+            .cp-oversized-item {
+                break-inside: auto !important;
+                page-break-inside: auto !important;
+            }
+            .cp-section-fragment {
+                margin: 0 0 12px;
+            }
+            .cp-section-fragment:last-child {
+                margin-bottom: 0;
+            }
+            .cp-continuation-chunk .r-exp-header,
+            .cp-continuation-chunk .r-exp-row,
+            .cp-continuation-chunk .r-exp-headline,
+            .cp-continuation-chunk .experience-header,
+            .cp-continuation-chunk .experience-dates,
+            .cp-continuation-chunk .r-exp-meta,
+            .cp-continuation-chunk .education-header,
+            .cp-continuation-chunk .education-dates,
+            .cp-continuation-chunk .project-header,
+            .cp-continuation-chunk .project-dates,
+            .cp-continuation-chunk .certification-header,
+            .cp-continuation-chunk .publication-header,
+            .cp-continuation-chunk .r-edu-row {
+                display: none !important;
+            }
+            .cp-fallback-slice {
+                position: relative;
+                width: 100%;
+            }
+        `;
 
         const body = doc.body;
         if (!body) {
@@ -902,6 +918,14 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
 
             while (cursor < bullets.length) {
                 const chunk = item.cloneNode(true) as HTMLElement;
+                if (cursor > 0) {
+                    chunk.classList.add('cp-continuation-chunk');
+                    // Explicitly remove headers from the DOM to guarantee they don't render on continuation pages
+                    const headersToRemove = chunk.querySelectorAll(
+                        '.r-exp-header, .r-exp-row, .r-exp-headline, .experience-header, .experience-dates, .r-exp-meta, .education-header, .education-dates, .project-header, .project-dates, .certification-header, .publication-header, .r-edu-row'
+                    );
+                    headersToRemove.forEach(h => h.remove());
+                }
                 const chunkLists = Array.from(chunk.querySelectorAll('ul, ol, .description-list')) as HTMLElement[];
                 chunkLists.forEach((list) => {
                     while (list.firstChild) {
@@ -981,7 +1005,19 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
             startSection.itemTarget.appendChild(firstItem);
 
             if (!canFitCandidate(startSection.shell) && !isCurrentPageEmpty()) {
-                startNewPage();
+                const allowSplit = firstItem.classList.contains('cp-allow-split');
+                let splitHandled = false;
+                if (allowSplit) {
+                    const hasBullets = Array.from(firstItem.querySelectorAll('ul, ol, .description-list'))
+                        .some((list) => list.querySelector('li'));
+                    if (hasBullets) {
+                        splitHandled = true;
+                    }
+                }
+                
+                if (!splitHandled) {
+                    startNewPage();
+                }
             }
 
             let currentTarget = startSection.itemTarget;
@@ -999,15 +1035,29 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 if (isPageOverflowing()) {
                     currentTarget.removeChild(item);
 
-                    startNewPage();
-                    const continuation = buildSectionShell(sectionSource, false);
-                    currentFlowContainer.appendChild(continuation.shell);
-                    currentTarget = continuation.itemTarget;
+                    const allowSplit = item.classList.contains('cp-allow-split');
+                    let splitHandled = false;
+                    
+                    if (allowSplit) {
+                        const hasBullets = Array.from(item.querySelectorAll('ul, ol, .description-list'))
+                            .some((list) => list.querySelector('li'));
+                        if (hasBullets) {
+                            currentTarget = appendOversizedItem(item, sectionSource, currentTarget);
+                            splitHandled = true;
+                        }
+                    }
 
-                    currentTarget.appendChild(item);
-                    if (isPageOverflowing()) {
-                        currentTarget.removeChild(item);
-                        currentTarget = appendOversizedItem(item, sectionSource, currentTarget);
+                    if (!splitHandled) {
+                        startNewPage();
+                        const continuation = buildSectionShell(sectionSource, false);
+                        currentFlowContainer.appendChild(continuation.shell);
+                        currentTarget = continuation.itemTarget;
+
+                        currentTarget.appendChild(item);
+                        if (isPageOverflowing()) {
+                            currentTarget.removeChild(item);
+                            currentTarget = appendOversizedItem(item, sectionSource, currentTarget);
+                        }
                     }
                 }
             }
