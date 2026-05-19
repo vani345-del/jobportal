@@ -36,6 +36,10 @@ export const TemplateSelection: React.FC = () => {
     const searchParams = new URLSearchParams(location.search);
     const isOptimizerMode = location.pathname === '/resume-builder/job-optimizer/select-template';
     const isDefaultPickerMode = !isOptimizerMode && searchParams.get('mode') === 'default';
+    // ATS-optimize mode: source=ats-optimize in query string
+    const isAtsOptimizeMode = searchParams.get('source') === 'ats-optimize';
+    const atsOptimizeResumeId = searchParams.get('resumeId');
+    const atsOptimizeRunId = searchParams.get('atsRunId');
     const isPopupLayout = true;
 
     const templates = useSelector(selectResumeTemplates);
@@ -68,7 +72,14 @@ export const TemplateSelection: React.FC = () => {
         if (isOptimizerMode && (!optimizerResumeId || !optimizerJobContext)) {
             navigate('/resume-builder/job-optimizer/input');
         }
-    }, [isOptimizerMode, optimizerResumeId, optimizerJobContext, navigate]);
+    }, [isOptimizerMode, optimizerResumeId, optimizerJobContext, navigate])
+
+    // Guard for ATS optimize mode — need resumeId from query
+    useEffect(() => {
+        if (isAtsOptimizeMode && !atsOptimizeResumeId) {
+            navigate('/ats-check');
+        }
+    }, [isAtsOptimizeMode, atsOptimizeResumeId, navigate]);
 
     const showToast = (type: 'success' | 'error', message: string) => {
         setToast({ type, message });
@@ -278,6 +289,21 @@ export const TemplateSelection: React.FC = () => {
     const handleContinue = async () => {
         if (!selectedTemplateId) return;
 
+        // ATS Optimize flow — navigate to processing page with params in location state
+        if (isAtsOptimizeMode && atsOptimizeResumeId) {
+            navigate(
+                `/ats-optimize/processing/${atsOptimizeResumeId}`,
+                {
+                    state: {
+                        resumeId: Number(atsOptimizeResumeId),
+                        templateId: selectedTemplateId,
+                        atsRunId: atsOptimizeRunId ? Number(atsOptimizeRunId) : undefined,
+                    },
+                },
+            );
+            return;
+        }
+
         if (isOptimizerMode) {
             dispatch(setOptimizerSelectedTemplateId(selectedTemplateId));
             navigate('/resume-builder/job-optimizer/progress');
@@ -292,6 +318,19 @@ export const TemplateSelection: React.FC = () => {
         dispatch(setSelectedTemplate(defaultTemplateId));
         setShowDefaultChoiceModal(false);
         setHasDismissedDefaultPrompt(true);
+        if (isAtsOptimizeMode && atsOptimizeResumeId) {
+            navigate(
+                `/ats-optimize/processing/${atsOptimizeResumeId}`,
+                {
+                    state: {
+                        resumeId: Number(atsOptimizeResumeId),
+                        templateId: defaultTemplateId,
+                        atsRunId: atsOptimizeRunId ? Number(atsOptimizeRunId) : undefined,
+                    },
+                },
+            );
+            return;
+        }
         if (isOptimizerMode) {
             dispatch(setOptimizerSelectedTemplateId(defaultTemplateId));
             navigate('/resume-builder/job-optimizer/progress');
@@ -303,6 +342,19 @@ export const TemplateSelection: React.FC = () => {
     const handleUseDefaultTemplateForResume = async () => {
         if (!defaultTemplateId || isCreating) return;
         dispatch(setSelectedTemplate(defaultTemplateId));
+        if (isAtsOptimizeMode && atsOptimizeResumeId) {
+            navigate(
+                `/ats-optimize/processing/${atsOptimizeResumeId}`,
+                {
+                    state: {
+                        resumeId: Number(atsOptimizeResumeId),
+                        templateId: defaultTemplateId,
+                        atsRunId: atsOptimizeRunId ? Number(atsOptimizeRunId) : undefined,
+                    },
+                },
+            );
+            return;
+        }
         if (isOptimizerMode) {
             dispatch(setOptimizerSelectedTemplateId(defaultTemplateId));
             navigate('/resume-builder/job-optimizer/progress');
@@ -339,6 +391,13 @@ export const TemplateSelection: React.FC = () => {
         }
     };
 
+    // Back button target — ATS optimize goes back to the report; optimizer goes to input
+    const backTarget = isAtsOptimizeMode && atsOptimizeResumeId
+        ? `/ats-check/report/${atsOptimizeResumeId}`
+        : isOptimizerMode
+        ? '/resume-builder/job-optimizer/input'
+        : '/resume-builder';
+
     return (
         <div className={isPopupLayout ? 'min-h-screen bg-black/45 flex items-center justify-center p-1 sm:p-3' : 'bg-white min-h-screen'}>
             <div className={isPopupLayout ? 'w-full max-w-[1600px] max-h-[98vh] sm:max-h-[94vh] overflow-hidden rounded-2xl bg-white shadow-2xl border border-gray-200 flex flex-col' : ''}>
@@ -355,12 +414,16 @@ export const TemplateSelection: React.FC = () => {
                             </div>
                             <div>
                                 <h1 className="text-2xl md:text-3xl font-bold text-gray-900 m-0">
-                                    {isOptimizerMode
+                                    {isAtsOptimizeMode
+                                        ? 'Choose a Template for Your ATS-Optimized Resume'
+                                        : isOptimizerMode
                                         ? 'Choose a Template for Your Tailored Resume'
                                         : (isDefaultPickerMode ? 'Set Default Resume Template' : 'Pick a Resume Template')}
                                 </h1>
                                 <p className="text-sm text-gray-500 mt-1">
-                                    {isOptimizerMode
+                                    {isAtsOptimizeMode
+                                        ? 'Pick a template and our AI will build an ATS-optimized resume addressing your flagged issues.'
+                                        : isOptimizerMode
                                         ? 'Our AI will generate your optimized resume using the template you pick below.'
                                         : (isDefaultPickerMode
                                             ? 'Choose a template and we will save it as your default immediately.'
@@ -407,7 +470,7 @@ export const TemplateSelection: React.FC = () => {
                             )}
                         </div>
 
-                        <button onClick={() => navigate(isOptimizerMode ? '/resume-builder/job-optimizer/input' : '/resume-builder')} className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors">
+                        <button onClick={() => navigate(backTarget)} className="p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors">
                             <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                             </svg>
@@ -517,7 +580,7 @@ export const TemplateSelection: React.FC = () => {
                                 {/* Mobile-only nav buttons — pinned below the list */}
                                 <div className="flex md:hidden justify-center gap-3 pt-4 pb-2 mt-4 border-t border-gray-100">
                                     <button
-                                        onClick={() => navigate(isOptimizerMode ? '/resume-builder/job-optimizer/input' : '/resume-builder')}
+                                        onClick={() => navigate(backTarget)}
                                         className="rounded-xl border-2 border-gray-300 bg-white px-8 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
                                     >
                                         {isDefaultPickerMode ? 'Close' : 'Back'}
@@ -542,7 +605,7 @@ export const TemplateSelection: React.FC = () => {
                                             className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
                                         >
                                             {isCreating && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
-                                            {isOptimizerMode ? 'Analyze & Tailor' : 'Next'}
+                                            {isAtsOptimizeMode ? 'Optimize with ATS' : isOptimizerMode ? 'Analyze & Tailor' : 'Next'}
                                         </button>
                                     )}
                                 </div>
@@ -653,7 +716,7 @@ export const TemplateSelection: React.FC = () => {
                     {!isInitialPageLoading && status === 'succeeded' && templates.length > 0 && (
                         <div className="hidden md:flex justify-center gap-4 pt-3 pb-1 border-t border-gray-100 mt-3 flex-shrink-0">
                             <button
-                                onClick={() => navigate(isOptimizerMode ? '/resume-builder/job-optimizer/input' : '/resume-builder')}
+                                onClick={() => navigate(backTarget)}
                                 className="rounded-xl border-2 border-gray-300 bg-white px-8 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
                             >
                                 {isDefaultPickerMode ? 'Close' : 'Back'}
@@ -678,7 +741,7 @@ export const TemplateSelection: React.FC = () => {
                                     className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
                                 >
                                     {isCreating && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
-                                    {isOptimizerMode ? 'Analyze & Tailor' : 'Continue'}
+                                    {isAtsOptimizeMode ? 'Optimize with ATS' : isOptimizerMode ? 'Analyze & Tailor' : 'Continue'}
                                 </button>
                             )}
                         </div>

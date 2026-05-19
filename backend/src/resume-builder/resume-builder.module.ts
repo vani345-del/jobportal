@@ -40,6 +40,7 @@ import { CompletenessService } from './services/completeness.service';
 import { AIOptimizerService } from './services/ai-optimizer.service';
 import { AiSummaryService } from './services/ai-summary.service';
 import { AtsScannerService } from './services/ats-scanner.service';
+import { AtsOptimizerService } from './services/ats-optimizer.service';
 import { EmailModule } from '../email/email.module';
 
 @Module({
@@ -83,6 +84,7 @@ import { EmailModule } from '../email/email.module';
     AIOptimizerService,
     AiSummaryService,
     AtsScannerService,
+    AtsOptimizerService,
   ],
   exports: [ResumeBuilderService, CompletenessService],
 })

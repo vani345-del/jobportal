@@ -728,7 +728,14 @@ export const AtsReportPage: React.FC = () => {
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => navigate(fixTarget)}
+                                    onClick={() => {
+                                        const params = new URLSearchParams({
+                                            source: 'ats-optimize',
+                                            resumeId: String(resumeId ?? ''),
+                                        });
+                                        if (selectedRunId) params.set('atsRunId', String(selectedRunId));
+                                        navigate(`/resume-builder/templates?${params.toString()}`);
+                                    }}
                                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700 transition-colors hover:bg-emerald-100"
                                 >
                                     <Sparkles size={15} /> Optimize My Resume

@@ -65,6 +65,7 @@ import {
   JobMatchResults,
   JobMatchHistory,
 } from './pages/job-seeker/job-match'
+import { AtsOptimizeProcessing, AtsOptimizeReview } from './pages/job-seeker/ats-optimize'
 
 // Resources — Author pages
 import AuthorDashboard from './pages/resources/author/dashboard/AuthorDashboard'
@@ -428,6 +429,10 @@ export default function App() {
               <Route path="/ats-check/analyze" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AtsAnalyzePage /></ScopedProtectedRoute>} />
               <Route path="/ats-check/generating" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AtsGeneratingPage /></ScopedProtectedRoute>} />
               <Route path="/ats-check/report/:resumeId" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AtsReportPage /></ScopedProtectedRoute>} />
+
+              {/* ATS Optimize Routes — new isolated flow, does NOT touch ATS scanning or job-optimizer */}
+              <Route path="/ats-optimize/processing/:resumeId" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><AtsOptimizeProcessing /></ScopedProtectedRoute>} />
+              <Route path="/ats-optimize/review/:optimizedResumeId" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><AtsOptimizeReview /></ScopedProtectedRoute>} />
               {/* Consultation Browse Pages - PUBLIC (no login required to view) */}
               <Route path="/consultations" element={<Navigate to="/consultation" replace />} />
               <Route path="/consultation" element={<BlockAgentGuard><ConsultantList /></BlockAgentGuard>} />
