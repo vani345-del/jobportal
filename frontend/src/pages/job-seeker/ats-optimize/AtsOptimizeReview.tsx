@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
-import { atsApi } from '../../../services/atsApi';
+import { atsApi, type AtsReport } from '../../../services/atsApi';
 import { atsOptimizeApi, type AtsImprovement } from '../../../services/atsOptimizeApi';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -13,6 +13,155 @@ interface ReviewLocationState {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+const ScoreRing: React.FC<{ score: number; size?: number }> = ({ score, size = 120 }) => {
+    const radius = 50;
+    const circumference = 2 * Math.PI * radius;
+    const strokeDashoffset = circumference - (score / 100) * circumference;
+    const color = score >= 60 ? '#10B981' : '#EF4444';
+
+    return (
+        <div className="relative flex items-center justify-center">
+            <svg width={size} height={size} className="transform -rotate-90">
+                <circle
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={radius}
+                    fill="none"
+                    stroke="#F3F4F6"
+                    strokeWidth="10"
+                />
+                <circle
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={radius}
+                    fill="none"
+                    stroke={color}
+                    strokeWidth="10"
+                    strokeLinecap="round"
+                    strokeDasharray={circumference}
+                    strokeDashoffset={strokeDashoffset}
+                    className="transition-all duration-1000 ease-out"
+                />
+            </svg>
+            <div className="absolute flex flex-col items-center">
+                <span className="text-3xl sm:text-4xl font-bold" style={{ color }}>
+                    {score}%
+                </span>
+                <span className="text-[10px] text-gray-500 uppercase tracking-wide font-semibold">Score</span>
+            </div>
+        </div>
+    );
+};
+
+const CATEGORY_MAX = {
+    resume_structure: 20,
+    formatting_compatibility: 15,
+    content_quality: 15,
+    grammar_spelling: 10,
+    work_experience: 15,
+    achievements_metrics: 10,
+    skills_section: 5,
+    readability: 5,
+    action_verbs: 3,
+    buzzwords: 2,
+} as const;
+
+const CATEGORY_LABELS: Record<keyof typeof CATEGORY_MAX, string> = {
+    resume_structure: 'Resume Structure',
+    formatting_compatibility: 'Formatting',
+    content_quality: 'Content Quality',
+    grammar_spelling: 'Grammar and Spelling',
+    work_experience: 'Work Experience',
+    achievements_metrics: 'Achievements and Metrics',
+    skills_section: 'Skills Section',
+    readability: 'Readability',
+    action_verbs: 'Action Verbs',
+    buzzwords: 'Buzzwords',
+};
+
+const normalizeSection = (value?: string) => (value || '').trim().toLowerCase();
+
+const METRIC_SIGNAL = /%|\b\d+\b|increase|decrease|reduced|improved|saved|grew|raised|cut|boosted|delivered|achieved/i;
+
+const buildImprovementStats = (improvements: AtsImprovement[]) => {
+    const byType = {
+        grammar: 0,
+        pronoun: 0,
+        buzzword: 0,
+        action_verb: 0,
+        summary: 0,
+        formatting: 0,
+        structure: 0,
+    } as Record<AtsImprovement['type'], number>;
+
+    const bySection = {
+        experiences: 0,
+        skills: 0,
+        educations: 0,
+        projects: 0,
+        certifications: 0,
+        publications: 0,
+        summary: 0,
+        headline: 0,
+    } as Record<string, number>;
+
+    let metrics = 0;
+
+    for (const imp of improvements) {
+        byType[imp.type] += 1;
+        const rawSection = normalizeSection(imp.section);
+        const section = rawSection === 'experience' ? 'experiences'
+            : rawSection === 'education' ? 'educations'
+                : rawSection;
+        if (section in bySection) {
+            bySection[section] += 1;
+        }
+
+        const text = `${imp.original || ''} ${imp.improved || ''} ${imp.reason || ''}`;
+        if (section === 'experiences' && METRIC_SIGNAL.test(text)) {
+            metrics += 1;
+        }
+    }
+
+    return { byType, bySection, metrics };
+};
+
+const applyCategoryBoost = (base: number, max: number, count: number) => {
+    if (count <= 0 || base >= max) return base;
+    const remaining = Math.max(0, max - base);
+    if (remaining === 0) return base;
+    const ratio = Math.min(0.75, 0.25 + 0.15 * Math.min(3, count));
+    const delta = Math.max(1, Math.ceil(remaining * ratio));
+    return Math.min(max, base + delta);
+};
+
+const estimateAfterScore = (report: AtsReport, improvements: AtsImprovement[]) => {
+    const stats = buildImprovementStats(improvements);
+    const base = report.category_scores;
+
+    const summaryCount = stats.byType.summary + stats.bySection.summary + stats.bySection.headline;
+    const contentCount = summaryCount + stats.bySection.experiences + stats.bySection.projects + stats.bySection.certifications + stats.bySection.publications + stats.bySection.educations;
+
+    const updated = {
+        ...base,
+        grammar_spelling: applyCategoryBoost(base.grammar_spelling, CATEGORY_MAX.grammar_spelling, stats.byType.grammar + stats.byType.pronoun),
+        action_verbs: applyCategoryBoost(base.action_verbs, CATEGORY_MAX.action_verbs, stats.byType.action_verb),
+        buzzwords: applyCategoryBoost(base.buzzwords, CATEGORY_MAX.buzzwords, stats.byType.buzzword),
+        formatting_compatibility: applyCategoryBoost(base.formatting_compatibility, CATEGORY_MAX.formatting_compatibility, stats.byType.formatting),
+        resume_structure: applyCategoryBoost(base.resume_structure, CATEGORY_MAX.resume_structure, stats.byType.structure + (summaryCount > 0 ? 1 : 0)),
+        content_quality: applyCategoryBoost(base.content_quality, CATEGORY_MAX.content_quality, contentCount),
+        work_experience: applyCategoryBoost(base.work_experience, CATEGORY_MAX.work_experience, stats.bySection.experiences),
+        skills_section: applyCategoryBoost(base.skills_section, CATEGORY_MAX.skills_section, stats.bySection.skills),
+        achievements_metrics: applyCategoryBoost(base.achievements_metrics, CATEGORY_MAX.achievements_metrics, stats.metrics),
+        readability: applyCategoryBoost(base.readability, CATEGORY_MAX.readability, stats.byType.grammar + stats.byType.pronoun + stats.byType.formatting + stats.byType.summary),
+    };
+
+    const total = (Object.keys(CATEGORY_MAX) as Array<keyof typeof CATEGORY_MAX>)
+        .reduce((sum, key) => sum + Math.min(CATEGORY_MAX[key], Math.max(0, Math.round(updated[key]))), 0);
+
+    return { total, updated };
+};
 
 const TYPE_LABELS: Record<AtsImprovement['type'], { label: string; color: string; bg: string; border: string }> = {
     grammar:      { label: 'Grammar',      color: 'text-blue-700',   bg: 'bg-blue-50',   border: 'border-blue-200' },
@@ -37,17 +186,6 @@ const SECTION_LABELS: Record<string, string> = {
 
 const clampScore = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
 
-const ScoreDeltaBadge: React.FC<{ before: number; after: number }> = ({ before, after }) => {
-    const delta = after - before;
-    if (delta === 0) return null;
-    const color = delta > 0 ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-rose-700 bg-rose-50 border-rose-200';
-    return (
-        <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold ${color}`}>
-            {delta > 0 ? '↑' : '↓'} {Math.abs(delta)} pts
-        </span>
-    );
-};
-
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export const AtsOptimizeReview: React.FC = () => {
@@ -65,11 +203,9 @@ export const AtsOptimizeReview: React.FC = () => {
     const [error, setError] = useState<string | null>(null);
     const [improvements, setImprovements] = useState<AtsImprovement[]>([]);
     const [beforeScore, setBeforeScore] = useState<number | null>(storedBeforeScore ?? null);
-    const [afterScore, setAfterScore] = useState<number | null>(null);
-    const [optimizedHeadline, setOptimizedHeadline] = useState('');
+    const [atsReport, setAtsReport] = useState<AtsReport | null>(null);
     const [sourceResumeId, setSourceResumeId] = useState<number | null>(storedSourceId ?? null);
     const [activeFilter, setActiveFilter] = useState<string>('all');
-    const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
 
     useEffect(() => {
         if (!optimizedResumeId) return;
@@ -89,7 +225,6 @@ export const AtsOptimizeReview: React.FC = () => {
 
                 const resultData = resultRes.data.data;
                 setImprovements(resultData.improvements || []);
-                setOptimizedHeadline(resultData.headline || '');
 
                 // Resolve sourceResumeId (from state or from result)
                 const srcId = storedSourceId ?? null;
@@ -98,27 +233,20 @@ export const AtsOptimizeReview: React.FC = () => {
                 // Fetch before score from ATS run if not in state
                 let bScore = storedBeforeScore ?? null;
                 const runId = storedAtsRunId ?? resultData.source_ats_run_id;
-                if (bScore == null && srcId && runId) {
+                if (srcId && runId) {
                     try {
                         const runRes = await atsApi.fetchReportRun(srcId, runId, token);
-                        bScore = clampScore(runRes.data.data.score);
-                        setBeforeScore(bScore);
+                        const report = runRes.data.data.report;
+                        setAtsReport(report || null);
+                        const runScore = clampScore(runRes.data.data.score);
+                        const effectiveBefore = bScore != null ? clampScore(bScore) : runScore;
+                        setBeforeScore(effectiveBefore);
                     } catch {
-                        // best-effort
+                        setAtsReport(null);
                     }
                 } else if (bScore != null) {
                     setBeforeScore(clampScore(bScore));
                 }
-
-                // Estimate after score from improvement count
-                // Real recalculation would require re-running the full ATS pipeline.
-                // We compute a conservative estimate: each meaningful improvement adds ~2-4 pts.
-                const improvementCount = (resultData.improvements || []).length;
-                const estimatedLift = Math.min(improvementCount * 3, 25);
-                const afterEst = bScore != null
-                    ? Math.min(100, clampScore(bScore + estimatedLift))
-                    : null;
-                setAfterScore(afterEst);
 
             } catch (err: any) {
                 setError(err?.response?.data?.message || err?.message || 'Failed to load review');
@@ -130,7 +258,7 @@ export const AtsOptimizeReview: React.FC = () => {
         void load();
     }, [optimizedResumeId, getToken, storedSourceId, storedAtsRunId, storedBeforeScore]);
 
-    const typeGroups = React.useMemo(() => {
+    const typeGroups = useMemo(() => {
         const groups: Record<string, AtsImprovement[]> = { all: improvements };
         for (const imp of improvements) {
             if (!groups[imp.type]) groups[imp.type] = [];
@@ -140,15 +268,59 @@ export const AtsOptimizeReview: React.FC = () => {
     }, [improvements]);
 
     const filteredImprovements = typeGroups[activeFilter] ?? improvements;
+    const uniqueTypes = Array.from(new Set(improvements.map((i) => i.type)));
+    const filterOptions = ['all', ...uniqueTypes];
 
-    const toggleExpand = (idx: number) => {
-        setExpandedIds((prev) => {
-            const next = new Set(prev);
-            if (next.has(idx)) next.delete(idx);
-            else next.add(idx);
-            return next;
-        });
-    };
+    const scoreEstimate = useMemo(() => {
+        if (!atsReport) return null;
+        return estimateAfterScore(atsReport, improvements);
+    }, [atsReport, improvements]);
+
+    const afterScore = useMemo(() => {
+        if (scoreEstimate) return clampScore(scoreEstimate.total);
+        return beforeScore != null ? clampScore(beforeScore) : null;
+    }, [scoreEstimate, beforeScore]);
+
+    const categoryImprovements = useMemo(() => {
+        if (!atsReport || !scoreEstimate) return [] as Array<{ key: keyof typeof CATEGORY_MAX; label: string; before: number; after: number; delta: number }>;
+        return (Object.keys(CATEGORY_MAX) as Array<keyof typeof CATEGORY_MAX>)
+            .map((key) => {
+                const before = atsReport.category_scores[key];
+                const after = scoreEstimate.updated[key];
+                const delta = Math.round(after - before);
+                return { key, label: CATEGORY_LABELS[key], before, after, delta };
+            })
+            .filter((item) => item.delta > 0)
+            .sort((a, b) => b.delta - a.delta);
+    }, [atsReport, scoreEstimate]);
+
+    const missingDetails = useMemo(() => {
+        if (!atsReport) return [] as string[];
+        const rc = atsReport.recruiter_check;
+        const must = atsReport.must_have_sections;
+        const items: string[] = [];
+
+        if (rc && !rc.linkedin_present) {
+            items.push('LinkedIn URL missing');
+        }
+        if (rc && !rc.phone_present) {
+            items.push('Phone number missing');
+        }
+        if (rc && !rc.address_present) {
+            items.push('Address missing');
+        }
+        if (must && must.professional_summary === false) {
+            items.push('Professional summary missing');
+        }
+        if (must && must.skills === false) {
+            items.push('Skills section missing');
+        }
+        if (must && must.work_experience === false) {
+            items.push('Work experience details missing');
+        }
+
+        return items;
+    }, [atsReport]);
 
     if (loading) {
         return (
@@ -175,251 +347,245 @@ export const AtsOptimizeReview: React.FC = () => {
         );
     }
 
-    const uniqueTypes = Array.from(new Set(improvements.map((i) => i.type)));
-    const filterOptions = ['all', ...uniqueTypes];
+    const scoreLabel = afterScore == null
+        ? 'Estimate Pending'
+        : afterScore >= 85
+            ? 'Excellent Score'
+            : afterScore >= 70
+                ? 'Good Match'
+                : 'Needs Work';
+    const scoreSublabel =
+        afterScore == null
+            ? 'Preparing your ATS improvement estimate.'
+            : afterScore >= 85
+                ? 'Your resume is now highly optimized for ATS systems and should perform exceptionally well.'
+                : afterScore >= 70
+                    ? 'Your resume is in great shape for ATS, having addressed several key formatting and content gaps.'
+                    : 'Your resume has been improved, though further refinements could help reach a top ATS score.';
+    const scoreNote = atsReport
+        ? 'Estimated from ATS report and resolved issues (no re-scan)'
+        : 'Estimated from resolved issues (no re-scan)';
 
     return (
-        <div className="min-h-screen bg-[#F3F1E4]">
-            <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8 md:py-10">
-
-                {/* Back */}
-                <button
-                    onClick={() => navigate(sourceResumeId ? `/ats-check/report/${sourceResumeId}` : '/ats-check')}
-                    className="inline-flex items-center gap-1.5 text-sm font-bold text-gray-700 hover:text-gray-900 transition-colors mb-6"
-                >
-                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                    </svg>
-                    Back to ATS Report
-                </button>
+        <div className="min-h-screen bg-[#FDFEFF] font-sans">
+            <main className="max-w-7xl mx-auto px-4 py-8">
 
                 {/* Header */}
-                <div className="rounded-2xl bg-white border border-gray-200 shadow-sm p-6 mb-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                        <div>
-                            <div className="flex items-center gap-2 mb-1">
-                                <span className="text-2xl">🐼</span>
-                                <h1 className="text-2xl font-extrabold text-gray-900">ATS Optimization Review</h1>
-                            </div>
-                            <p className="text-sm text-gray-500">
-                                {optimizedHeadline || 'Your AI-optimized resume is ready. Review every change below.'}
-                            </p>
-                        </div>
-                        <div className="flex gap-2">
-                            <button
-                                onClick={() => navigate(`/resume-builder/editor/${optimizedResumeId}`)}
-                                className="rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
-                            >
-                                Edit Resume
-                            </button>
-                            <button
-                                onClick={() => navigate(`/resume-builder/success/${optimizedResumeId}`)}
-                                className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition-colors flex items-center gap-2"
-                            >
-                                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                                </svg>
-                                Download Resume
-                            </button>
-                        </div>
-                    </div>
+                <div className="text-center mb-10 px-4">
+                    <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">
+                        ATS Optimization Review 🌟
+                    </h1>
+                    <p className="text-sm text-gray-500 max-w-xl mx-auto">
+                        We've analyzed and improved your resume to beat ATS filters. 
+                        Review the changes below and download your optimized version.
+                    </p>
                 </div>
 
-                {/* Score Comparison */}
-                {(beforeScore != null || afterScore != null) && (
-                    <div className="rounded-2xl bg-white border border-gray-200 shadow-sm p-6 mb-6">
-                        <h2 className="text-lg font-bold text-gray-900 mb-4">ATS Score Impact</h2>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
-                            {/* Before */}
-                            <div className="text-center rounded-xl border border-rose-200 bg-rose-50 p-4">
-                                <p className="text-xs font-bold uppercase tracking-wide text-rose-500 mb-1">Before</p>
-                                <p className="text-5xl font-black text-rose-700">
-                                    {beforeScore != null ? clampScore(beforeScore) : '—'}
-                                </p>
-                                <p className="text-xs text-rose-600 mt-1">Original Score</p>
+                {/* Main Content Layout */}
+                <div className="flex flex-col lg:flex-row gap-8">
+                    
+                    {/* Left: Score Panel */}
+                    <aside className="w-full lg:w-[350px] shrink-0 space-y-6">
+                        <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
+                            <div className="flex justify-center mb-6">
+                                <ScoreRing score={afterScore ?? (beforeScore ?? 0)} />
                             </div>
+                            <p className="text-[10px] text-gray-400 text-center mb-4">
+                                {scoreNote}
+                            </p>
 
-                            {/* Arrow + delta */}
-                            <div className="flex flex-col items-center gap-2">
-                                <svg className="h-8 w-8 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                                </svg>
-                                {beforeScore != null && afterScore != null && (
-                                    <ScoreDeltaBadge before={beforeScore} after={afterScore} />
-                                )}
-                                <p className="text-xs text-gray-500 text-center">
-                                    Estimated improvement based on {improvements.length} fix{improvements.length !== 1 ? 'es' : ''}
+                            <div className="text-center mb-6">
+                                <p className="text-lg font-bold text-emerald-600 mb-2">
+                                    {afterScore != null && afterScore >= 85
+                                        ? 'Ready for Submission!'
+                                        : 'Optimization Complete!'}
+                                </p>
+                                <p className="text-xs text-gray-500 leading-relaxed max-w-[220px] mx-auto">
+                                    {scoreSublabel}
                                 </p>
                             </div>
 
-                            {/* After */}
-                            <div className="text-center rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-                                <p className="text-xs font-bold uppercase tracking-wide text-emerald-500 mb-1">After</p>
-                                <p className="text-5xl font-black text-emerald-700">
-                                    {afterScore != null ? clampScore(afterScore) : '—'}
-                                </p>
-                                <p className="text-xs text-emerald-600 mt-1">Optimized Score</p>
+                            {/* Before / After Comparison */}
+                            <div className="grid grid-cols-2 gap-4 mb-6">
+                                <div className="bg-gray-50 rounded-xl p-4 text-center">
+                                    <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider mb-1">Before</p>
+                                    <p className="text-2xl font-bold text-gray-400">{beforeScore ?? '—'}%</p>
+                                    <p className="text-[10px] text-gray-400 font-medium">Original</p>
+                                </div>
+                                <div className="bg-emerald-50 rounded-xl p-4 text-center relative overflow-hidden ring-1 ring-emerald-100">
+                                    {afterScore != null && beforeScore != null && afterScore > beforeScore && (
+                                        <div className="absolute top-0 right-0 bg-emerald-200 text-emerald-800 text-[9px] font-bold px-1.5 py-0.5 rounded-bl-lg">
+                                            +{afterScore - beforeScore}%
+                                        </div>
+                                    )}
+                                    <p className="text-[10px] text-emerald-600 uppercase font-bold tracking-wider mb-1">After</p>
+                                    <p className="text-2xl font-bold text-emerald-700">
+                                        {afterScore ?? '—'}%
+                                    </p>
+                                    <p className="text-[10px] text-emerald-600 font-medium">{scoreLabel}</p>
+                                </div>
                             </div>
+
+                            {/* Info Banner */}
+                            <div className="rounded-xl bg-blue-50 border border-blue-100 p-4">
+                                <div className="flex gap-2.5">
+                                    <span className="text-lg shrink-0">💡</span>
+                                    <div>
+                                        <p className="text-xs font-bold text-blue-800 uppercase tracking-wide mb-1">What was fixed?</p>
+                                        <p className="text-[10.5px] text-blue-700 leading-relaxed">
+                                            AI corrected grammar, removed personal pronouns, replaced weak buzzwords with action verbs, and improved the professional summary for better ATS parsing.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {missingDetails.length > 0 && (
+                                <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50 p-4">
+                                    <p className="text-xs font-bold text-amber-800 uppercase tracking-wide mb-2">Missing details</p>
+                                    <ul className="space-y-1.5 text-xs text-amber-800">
+                                        {missingDetails.map((item) => (
+                                            <li key={item} className="flex items-center gap-2">
+                                                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                                                {item}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                    <button
+                                        onClick={() => navigate(`/resume-builder/editor/${optimizedResumeId}`)}
+                                        className="mt-2 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
+                                    >
+                                        Update resume details
+                                    </button>
+                                </div>
+                            )}
+
+                            {categoryImprovements.length > 0 && (
+                                <div className="mt-4">
+                                    <p className="text-sm font-semibold text-gray-800 mb-2">Category gains</p>
+                                    <div className="space-y-1.5">
+                                        {categoryImprovements.slice(0, 6).map((item) => (
+                                            <div key={item.key} className="flex items-center justify-between text-xs">
+                                                <span className="text-gray-600">{item.label}</span>
+                                                <span className="text-emerald-600 font-semibold">+{item.delta}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
                         </div>
+                    </aside>
 
-                        {/* Progress bars */}
-                        {beforeScore != null && afterScore != null && (
-                            <div className="mt-5 space-y-2">
-                                <div>
-                                    <div className="flex justify-between text-xs font-medium text-gray-500 mb-1">
-                                        <span>Before</span>
-                                        <span>{clampScore(beforeScore)}/100</span>
-                                    </div>
-                                    <div className="h-2.5 rounded-full bg-gray-100 overflow-hidden">
-                                        <div
-                                            className="h-full rounded-full bg-rose-400 transition-all duration-700"
-                                            style={{ width: `${clampScore(beforeScore)}%` }}
-                                        />
-                                    </div>
-                                </div>
-                                <div>
-                                    <div className="flex justify-between text-xs font-medium text-gray-500 mb-1">
-                                        <span>After (estimated)</span>
-                                        <span>{clampScore(afterScore)}/100</span>
-                                    </div>
-                                    <div className="h-2.5 rounded-full bg-gray-100 overflow-hidden">
-                                        <div
-                                            className="h-full rounded-full bg-emerald-500 transition-all duration-700"
-                                            style={{ width: `${clampScore(afterScore)}%` }}
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                )}
+                    {/* Right: Improvements Panel */}
+                    <div className="flex-1 space-y-6">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                            <h2 className="text-base font-semibold text-gray-900">
+                                Improvements Identified
+                                <span className="ml-2 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-500">
+                                    {improvements.length}
+                                </span>
+                            </h2>
 
-                {/* Improvements List */}
-                <div className="rounded-2xl bg-white border border-gray-200 shadow-sm p-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                        <h2 className="text-lg font-bold text-gray-900">
-                            Changes Made
-                            <span className="ml-2 rounded-full border border-gray-200 bg-gray-100 px-2.5 py-0.5 text-sm font-semibold text-gray-600">
-                                {improvements.length}
-                            </span>
-                        </h2>
-
-                        {/* Filter pills */}
-                        {filterOptions.length > 1 && (
-                            <div className="flex flex-wrap gap-2">
-                                {filterOptions.map((opt) => {
-                                    const info = opt === 'all' ? null : TYPE_LABELS[opt as AtsImprovement['type']];
-                                    const count = opt === 'all' ? improvements.length : (typeGroups[opt]?.length ?? 0);
-                                    return (
+                            {filterOptions.length > 1 && (
+                                <div className="flex flex-wrap gap-2">
+                                    {filterOptions.map((opt) => (
                                         <button
                                             key={opt}
                                             onClick={() => setActiveFilter(opt)}
-                                            className={`rounded-full border px-3 py-1 text-xs font-bold transition-colors ${
+                                            className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition-all ${
                                                 activeFilter === opt
-                                                    ? 'bg-gray-900 border-gray-900 text-white'
-                                                    : 'bg-white border-gray-200 text-gray-600 hover:border-gray-400'
+                                                    ? 'bg-emerald-600 text-white shadow-md'
+                                                    : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
                                             }`}
                                         >
-                                            {info ? info.label : 'All'} ({count})
+                                            {opt.charAt(0).toUpperCase() + opt.slice(1).replace('_', ' ')}
                                         </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        {filteredImprovements.length === 0 ? (
+                            <div className="text-center py-12 bg-white rounded-2xl border border-gray-100 shadow-sm">
+                                <p className="text-3xl mb-3">🐼</p>
+                                <p className="text-gray-500 font-medium">No results found for this filter.</p>
+                            </div>
+                        ) : (
+                            <div className="space-y-4">
+                                {filteredImprovements.map((imp, idx) => {
+                                    const info = TYPE_LABELS[imp.type] ?? TYPE_LABELS.grammar;
+                                    const sectionLabel = SECTION_LABELS[imp.section] || imp.section;
+
+                                    return (
+                                        <div
+                                            key={idx}
+                                            className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm"
+                                        >
+                                            <div className="flex flex-wrap items-center gap-2 mb-3">
+                                                <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${info.bg} ${info.border} ${info.color}`}>
+                                                    {info.label}
+                                                </span>
+                                                <span className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
+                                                    {sectionLabel}
+                                                </span>
+                                            </div>
+                                            <p className="text-sm font-medium text-gray-800 mb-4">
+                                                {imp.reason}
+                                            </p>
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                                <div className="rounded-xl border border-rose-100 bg-rose-50 p-4">
+                                                    <p className="text-[10px] font-bold uppercase text-rose-500 mb-1">Before</p>
+                                                    <p className="text-xs leading-relaxed text-rose-800">
+                                                        {imp.original || '—'}
+                                                    </p>
+                                                </div>
+                                                <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4">
+                                                    <p className="text-[10px] font-bold uppercase text-emerald-600 mb-1">After</p>
+                                                    <p className="text-xs leading-relaxed text-emerald-800">
+                                                        {imp.improved || '—'}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
                                     );
                                 })}
                             </div>
                         )}
                     </div>
+                </div>
 
-                    {filteredImprovements.length === 0 ? (
-                        <div className="text-center py-10">
-                            <p className="text-2xl mb-2">🐼</p>
-                            <p className="text-gray-500 font-medium">No improvements logged for this filter.</p>
-                            <p className="text-sm text-gray-400 mt-1">Try selecting a different category above.</p>
-                        </div>
-                    ) : (
-                        <div className="space-y-3">
-                            {filteredImprovements.map((imp, idx) => {
-                                const info = TYPE_LABELS[imp.type] ?? { label: imp.type, color: 'text-gray-700', bg: 'bg-gray-50', border: 'border-gray-200' };
-                                const sectionLabel = SECTION_LABELS[imp.section] || imp.section;
-                                const isExpanded = expandedIds.has(idx);
-
-                                return (
-                                    <div
-                                        key={idx}
-                                        className="rounded-xl border border-gray-200 overflow-hidden"
-                                    >
-                                        {/* Header row */}
-                                        <button
-                                            onClick={() => toggleExpand(idx)}
-                                            className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50 transition-colors"
-                                        >
-                                            <div className="flex items-center gap-3 min-w-0">
-                                                <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${info.bg} ${info.border} ${info.color}`}>
-                                                    {info.label}
-                                                </span>
-                                                <span className="text-xs font-semibold text-gray-500 shrink-0">
-                                                    {sectionLabel}
-                                                </span>
-                                                <p className="text-sm font-medium text-gray-700 truncate">
-                                                    {imp.reason}
-                                                </p>
-                                            </div>
-                                            <svg
-                                                className={`h-4 w-4 shrink-0 text-gray-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
-                                                fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                            >
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                                            </svg>
-                                        </button>
-
-                                        {/* Expanded before/after diff */}
-                                        {isExpanded && (
-                                            <div className="px-4 pb-4 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-gray-100 pt-3">
-                                                {/* Before */}
-                                                <div className="rounded-xl border border-rose-200 bg-rose-50 p-3">
-                                                    <p className="text-[10px] font-bold uppercase tracking-wider text-rose-500 mb-1.5">
-                                                        ✗ Before
-                                                    </p>
-                                                    <p className="text-xs leading-relaxed text-rose-800">
-                                                        {imp.original || '(no original text)'}
-                                                    </p>
-                                                </div>
-
-                                                {/* After */}
-                                                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-                                                    <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-500 mb-1.5">
-                                                        ✓ After
-                                                    </p>
-                                                    <p className="text-xs leading-relaxed text-emerald-800">
-                                                        {imp.improved || '(improved version)'}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        )}
+                {/* Sticky Bottom Actions Container */}
+                <div className="fixed bottom-0 left-0 right-0 z-10 bg-white/80 backdrop-blur-md border-t border-gray-100 p-4 sm:px-10">
+                    <div className="max-w-7xl mx-auto flex items-center justify-between">
+                        <div className="hidden sm:flex items-center gap-3">
+                             <div className="flex -space-x-1.5 h-6">
+                                {[1, 2, 3].map(i => (
+                                    <div key={i} className={`w-6 h-6 rounded-full border-2 border-white bg-emerald-100 flex items-center justify-center text-[10px] text-emerald-600 font-bold`}>
+                                        {i === 1 ? '✓' : i === 2 ? '📄' : '✨'}
                                     </div>
-                                );
-                            })}
+                                ))}
+                             </div>
+                             <span className="text-xs font-semibold text-gray-500">Analysis verified by CareerPanda AI</span>
                         </div>
-                    )}
+                        
+                        <div className="flex items-center gap-4 w-full sm:w-auto">
+                            <button
+                                onClick={() => navigate(sourceResumeId ? `/ats-check/report/${sourceResumeId}` : '/ats-check')}
+                                className="flex-1 sm:flex-none px-6 py-3 rounded-xl border border-gray-200 bg-white text-sm font-bold text-gray-600 hover:bg-gray-50 transition-all active:scale-95"
+                            >
+                                Back to Scan
+                            </button>
+                            <button
+                                onClick={() => navigate(`/resume-builder/success/${optimizedResumeId}`)}
+                                className="flex-1 sm:flex-none px-8 py-3 rounded-xl bg-emerald-600 text-sm font-bold text-white hover:bg-emerald-700 shadow-lg shadow-emerald-200 transition-all flex items-center justify-center gap-2 active:scale-95"
+                            >
+                                Continue to Download
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
                 </div>
-
-                {/* Bottom CTA */}
-                <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
-                    <button
-                        onClick={() => navigate(`/resume-builder/editor/${optimizedResumeId}`)}
-                        className="rounded-xl border-2 border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
-                    >
-                        Edit Further in Builder
-                    </button>
-                    <button
-                        onClick={() => navigate(`/resume-builder/success/${optimizedResumeId}`)}
-                        className="rounded-xl bg-emerald-600 px-8 py-3 text-sm font-bold text-white hover:bg-emerald-700 transition-colors shadow-md flex items-center gap-2 justify-center"
-                    >
-                        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                        </svg>
-                        Download Optimized Resume
-                    </button>
-                </div>
-
             </main>
         </div>
     );

@@ -14,6 +14,7 @@ export interface ResumeNameSource {
 
 const INVALID_FILENAME_CHARS = /[\\/:*?"<>|]+/g;
 const CONTROL_CHARS = /[\x00-\x1f]+/g;
+const NON_ASCII_CHARS = /[^\x20-\x7E]+/g;
 
 export function sanitizeFilenameBase(name?: string | null): string {
   const fallback = 'resume';
@@ -23,6 +24,7 @@ export function sanitizeFilenameBase(name?: string | null): string {
   const sanitized = raw
     .replace(INVALID_FILENAME_CHARS, '_')
     .replace(CONTROL_CHARS, '')
+    .replace(NON_ASCII_CHARS, '')
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/[.\s]+$/g, '');

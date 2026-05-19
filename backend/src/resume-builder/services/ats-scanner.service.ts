@@ -315,6 +315,31 @@ export class AtsScannerService {
   }
 
   private buildResumeText(resume: Resume): string {
+    const parseSkillsCategoryOrder = (
+      value?: string | null,
+    ): Array<{ cat: string; skills: string[] }> => {
+      if (!value) return [];
+      let parsed: any;
+      try {
+        parsed = JSON.parse(value);
+      } catch {
+        return [];
+      }
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .map((item) => {
+          if (!item || typeof item !== 'object') return null;
+          const catRaw = typeof item.cat === 'string' ? item.cat.trim() : '';
+          const cat = catRaw || 'Skills';
+          const skills = Array.isArray(item.skills)
+            ? item.skills.map((s: any) => String(s).trim()).filter(Boolean)
+            : [];
+          if (skills.length === 0) return null;
+          return { cat, skills };
+        })
+        .filter(Boolean) as Array<{ cat: string; skills: string[] }>;
+    };
+
     // Normalize garbled/unicode bullet characters to plain dash for ATS text
     const sanitizeDesc = (d: string): string =>
       d
@@ -322,12 +347,21 @@ export class AtsScannerService {
         .replace(/•\s*/g, '- ')
         .trim();
 
+    const fallbackSkills = parseSkillsCategoryOrder(
+      (resume as any).skills_category_order,
+    );
+    const fallbackSkillCount = fallbackSkills.reduce(
+      (sum, group) => sum + group.skills.length,
+      0,
+    );
+
     // Determine whether structured sections hold meaningful content.
     // We check actual array lengths — NOT resume_origin — so every resume type
     // (user_builder, user_upload, ai_generated) is handled the same way.
     const hasStructuredContent =
       (resume.experiences && resume.experiences.length > 0) ||
       (resume.profile_skills && resume.profile_skills.length > 0) ||
+      fallbackSkillCount > 0 ||
       (resume.educations && resume.educations.length > 0) ||
       (resume.projects && resume.projects.length > 0) ||
       (resume.certifications && resume.certifications.length > 0) ||
@@ -341,6 +375,7 @@ export class AtsScannerService {
       `[ATS buildResumeText] Resume ${resume.id} (${resume.resume_origin}) — ` +
         `hasStructured=${hasStructuredContent} ` +
         `skills=${resume.profile_skills?.length ?? 0} ` +
+        `fallback_skills=${fallbackSkillCount} ` +
         `exp=${resume.experiences?.length ?? 0} ` +
         `edu=${resume.educations?.length ?? 0} ` +
         `projects=${resume.projects?.length ?? 0} ` +
@@ -434,6 +469,18 @@ export class AtsScannerService {
           const allSkills = [...byCategory.values()].flat();
           if (allSkills.length > 0)
             parts.push(`Skills: ${allSkills.join(', ')}`);
+        }
+      } else if (fallbackSkills.length > 0) {
+        if (fallbackSkills.length > 1) {
+          parts.push('Skills:');
+          for (const group of fallbackSkills) {
+            parts.push(`  ${group.cat}: ${group.skills.join(', ')}`);
+          }
+        } else {
+          const group = fallbackSkills[0];
+          parts.push(
+            `Skills: ${group.skills.join(', ')}`,
+          );
         }
       }
 

@@ -298,12 +298,13 @@ export class AtsOptimizerService {
 3. NEVER add achievements or numbers not in the original resume
 4. NEVER create fake URLs or credentials
 5. ONLY work with content that exists in the original resume
+6. DO NOT introduce new buzzwords or vague claims (e.g., "hardworking", "motivated", "dynamic")
 
 === WHAT YOU MAY DO ===
 - Rewrite the professional summary from existing resume content
 - Fix all grammar and spelling errors
 - Remove personal pronouns (I, me, my, myself) — rewrite in third-person professional style
-- Replace buzzwords with stronger professional language
+- Replace buzzwords with specific, factual wording already implied by the resume
 - Add action verbs to bullet points (rewrite existing bullets, not invent new achievements)
 - Improve bullet point formatting and structure
 - Improve ATS readability (clear section headings, clean structure)
@@ -311,6 +312,25 @@ export class AtsOptimizerService {
 - Add missing headline using only information from the existing resume
 - Add professional summary if missing — generate ONLY from existing content (experience, skills, education)
 - Improve skills section formatting and completeness (based on what is actually in the resume)
+- Extract skills and keywords already present in the resume text/experience and include them in the skills section (do NOT invent new skills)
+- If a section exists in the resume text but is missing in structured data, rebuild that section from the existing content only
+- For every ATS issue you fix, add a matching entry in the "improvements" array with the correct type
+
+=== ANTI-ISSUE RULES ===
+- Avoid buzzwords entirely; if the source contains buzzwords, rewrite to neutral, factual phrasing
+- Ensure every experience bullet starts with a strong action verb and includes only factual details already in the resume
+- If content is too thin to improve quality without inventing facts, keep it concise instead of adding fluff
+
+=== CONSISTENCY WITH ATS SCANNER ===
+Buzzword list (NEVER use these words in the new resume):
+passionate, impactful, results-driven, hardworking, team player, self-starter, dynamic, motivated, dedicated, synergy, proactive, detail-oriented, go-getter, enthusiastic, eager
+If any of the above appear in the source, replace them with neutral, factual wording.
+
+Content quality rules (match ATS scoring):
+- No personal pronouns (I, me, my, myself)
+- No vague claims or fluff (do not say "hardworking" or "results-driven")
+- Use concise, concrete bullets with clear action verbs
+- Do not add long paragraphs; keep each bullet 1-2 lines when possible
 
 === ATS ISSUES TO FIX ===
 Category Scores (higher is better):
@@ -398,6 +418,7 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
 }
 
 The "improvements" array is CRITICAL — it powers the review page. Document every meaningful change.
+Each improvement must use the correct "type" so the ATS score estimator can credit the right category.
 `;
 
     const userMessage = `Here is the current resume content to optimize:\n\n${JSON.stringify(resumeContent, null, 2)}`;
@@ -535,7 +556,10 @@ The "improvements" array is CRITICAL — it powers the review page. Document eve
     );
 
     // Re-fetch updated resume
-    const updated = await this.resumeBuilderService.getResume(userId, newResume.id);
+    const updated = await this.resumeBuilderService.getResumeById(
+      userId,
+      newResume.id,
+    );
     return updated;
   }
 
