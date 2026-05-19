@@ -360,8 +360,8 @@ export const renderEducations = (
         typeof templateType === 'number'
           ? [201, 202].includes(Number(templateType))
           : /\b(t201|t202)\b/i.test(
-              templateHtml ?? String(templateType ?? ''),
-            );
+            templateHtml ?? String(templateType ?? ''),
+          );
       const isTemplate204 =
         typeof templateType === 'number'
           ? Number(templateType) === 204
@@ -386,16 +386,16 @@ export const renderEducations = (
         const schoolLabel = institutionName
           ? `, <span class="r-edu-school">${institutionName}</span>`
           : '';
-          
+
         const topRow = `
   <div class="r-edu-row">
     <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
     ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
   </div>`;
-        
+
         let bottomRow = '';
         if (location || gpa) {
-            bottomRow = `
+          bottomRow = `
   <div class="r-edu-row meta-row">
     <div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>
     ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
@@ -411,16 +411,16 @@ export const renderEducations = (
         const schoolLabel = institutionName
           ? `, <span class="r-edu-school">${institutionName}</span>`
           : '';
-        
+
         const topRow = `
   <div class="r-edu-row">
     <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
     ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
   </div>`;
-        
+
         let bottomRow = '';
         if (location || dateRange) {
-            bottomRow = `
+          bottomRow = `
   <div class="r-edu-row meta-row">
     <div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>
     ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
@@ -482,8 +482,8 @@ export const renderSkills = (
     typeof templateType === 'number'
       ? [201, 202, 204].includes(Number(templateType))
       : /\b(t169|t201|t202|t204)\b/i.test(
-          templateHtml ?? String(templateType ?? ''),
-        );
+        templateHtml ?? String(templateType ?? ''),
+      );
   const isTemplate165 =
     typeof templateType === 'number'
       ? Number(templateType) === 165
@@ -533,20 +533,20 @@ export const renderSkills = (
   const inferredOrder = Array.from(categoryMap.keys());
   const normalizedOrder = Array.isArray(categoryOrder)
     ? Array.from(
-        new Set(
-          categoryOrder
-            .filter((cat) => typeof cat === 'string')
-            .map((cat) => cat.trim())
-            .filter(Boolean),
-        ),
-      )
+      new Set(
+        categoryOrder
+          .filter((cat) => typeof cat === 'string')
+          .map((cat) => cat.trim())
+          .filter(Boolean),
+      ),
+    )
     : [];
   const orderedCategories =
     normalizedOrder.length > 0
       ? [
-          ...normalizedOrder.filter((cat) => categoryMap.has(cat)),
-          ...inferredOrder.filter((cat) => !normalizedOrder.includes(cat)),
-        ]
+        ...normalizedOrder.filter((cat) => categoryMap.has(cat)),
+        ...inferredOrder.filter((cat) => !normalizedOrder.includes(cat)),
+      ]
       : inferredOrder;
 
   for (const category of orderedCategories) {
@@ -560,9 +560,9 @@ export const renderSkills = (
     const avgRating =
       ratingsInCategory.length > 0
         ? Math.round(
-            ratingsInCategory.reduce((sum, r) => sum + r, 0) /
-              ratingsInCategory.length,
-          )
+          ratingsInCategory.reduce((sum, r) => sum + r, 0) /
+          ratingsInCategory.length,
+        )
         : 50; // Default to 50% if no ratings
 
     if (isTemplate165) {
@@ -661,7 +661,7 @@ export const renderSkills = (
           .slice(0, 3)
           .map((s) => s.replace(/\s+/g, ' ').substring(0, 120)),
       });
-    } catch (e) {}
+    } catch (e) { }
     return `
             <div class="skills-col skills-col-left">${leftItems.join('\n')}</div>
             <div class="skills-col skills-col-right">${rightItems.join('\n')}</div>
@@ -711,8 +711,8 @@ export const renderCertifications = (
     typeof templateType === 'number'
       ? [201, 202, 204].includes(Number(templateType))
       : /\b(t169|t201|t202|t204)\b/i.test(
-          templateHtml ?? String(templateType ?? ''),
-        );
+        templateHtml ?? String(templateType ?? ''),
+      );
 
   if (isTemplate201) {
     return certifications
@@ -1143,32 +1143,32 @@ export const removeEmptySections = (
 // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ Preview Styles (matching frontend exactly) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 const PREVIEW_FONT_MAP: Record<string, { family: string; importUrl?: string }> =
-  {
-    'Liberation Sans': { family: '"Liberation Sans", Arial, sans-serif' },
-    'Noto Sans': {
-      family: '"Noto Sans", sans-serif',
-      importUrl:
-        'https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&display=swap',
-    },
-    'DejaVu Sans': { family: '"DejaVu Sans", Helvetica, Arial, sans-serif' },
-    Roboto: {
-      family: '"Roboto", sans-serif',
-      importUrl:
-        'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap',
-    },
-    'Liberation Serif': {
-      family: '"Liberation Serif", "Times New Roman", serif',
-    },
-    'Noto Serif': {
-      family: '"Noto Serif", serif',
-      importUrl:
-        'https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;500;700&display=swap',
-    },
-    'DejaVu Serif': { family: '"DejaVu Serif", "Times New Roman", serif' },
-    'Latin Modern Roman': {
-      family: '"Latin Modern Roman", "Times New Roman", serif',
-    },
-  };
+{
+  'Liberation Sans': { family: '"Liberation Sans", Arial, sans-serif' },
+  'Noto Sans': {
+    family: '"Noto Sans", sans-serif',
+    importUrl:
+      'https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&display=swap',
+  },
+  'DejaVu Sans': { family: '"DejaVu Sans", Helvetica, Arial, sans-serif' },
+  Roboto: {
+    family: '"Roboto", sans-serif',
+    importUrl:
+      'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap',
+  },
+  'Liberation Serif': {
+    family: '"Liberation Serif", "Times New Roman", serif',
+  },
+  'Noto Serif': {
+    family: '"Noto Serif", serif',
+    importUrl:
+      'https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;500;700&display=swap',
+  },
+  'DejaVu Serif': { family: '"DejaVu Serif", "Times New Roman", serif' },
+  'Latin Modern Roman': {
+    family: '"Latin Modern Roman", "Times New Roman", serif',
+  },
+};
 
 const GARAMOND_FONT_URL =
   'https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Source+Sans+3:wght@300;400;600;700&display=swap';
@@ -1221,15 +1221,14 @@ const getPreviewStyles = (
             * {
                 box-sizing: border-box;
             }
-            ${
-              fontFamily
-                ? `html,
+            ${fontFamily
+      ? `html,
             body,
             body *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
                 font-family: ${fontFamily} !important;
             }`
-                : ''
-            }
+      : ''
+    }
             body {
                 line-height: 1.4;
                 color: var(--cp-preview-text-color) !important;
@@ -2279,94 +2278,94 @@ export function renderForDownload(
     placeholders: string[];
     buildHtml: () => string;
   }> = [
-    {
-      key: 'summary',
-      placeholders: ['{{summary}}'],
-      buildHtml: () => {
-        if (!resumeData.summary || resumeData.summary.trim().length === 0)
-          return '';
-        const inner = `<span class="resume-summary-text">${sanitizeUserInput(resumeData.summary)}</span>`;
-        return `<section data-section="summary"><h2>Summary</h2><div class="summary">${inner}</div></section>`;
+      {
+        key: 'summary',
+        placeholders: ['{{summary}}'],
+        buildHtml: () => {
+          if (!resumeData.summary || resumeData.summary.trim().length === 0)
+            return '';
+          const inner = `<span class="resume-summary-text">${sanitizeUserInput(resumeData.summary)}</span>`;
+          return `<section data-section="summary"><h2>Summary</h2><div class="summary">${inner}</div></section>`;
+        },
       },
-    },
-    {
-      key: 'experiences',
-      placeholders: ['{{experiences}}'],
-      buildHtml: () => {
-        if (!resumeData.experiences || resumeData.experiences.length === 0)
-          return '';
-        const inner = renderExperiences(resumeData.experiences);
-        return inner
-          ? `<section data-section="experiences"><h2>Work Experience</h2>${inner}</section>`
-          : '';
+      {
+        key: 'experiences',
+        placeholders: ['{{experiences}}'],
+        buildHtml: () => {
+          if (!resumeData.experiences || resumeData.experiences.length === 0)
+            return '';
+          const inner = renderExperiences(resumeData.experiences);
+          return inner
+            ? `<section data-section="experiences"><h2>Work Experience</h2>${inner}</section>`
+            : '';
+        },
       },
-    },
-    {
-      key: 'educations',
-      placeholders: ['{{educations}}'],
-      buildHtml: () => {
-        if (!resumeData.educations || resumeData.educations.length === 0)
-          return '';
-        const inner = renderEducations(resumeData.educations, templateHtml);
-        return inner
-          ? `<section data-section="educations"><h2>Education</h2>${inner}</section>`
-          : '';
+      {
+        key: 'educations',
+        placeholders: ['{{educations}}'],
+        buildHtml: () => {
+          if (!resumeData.educations || resumeData.educations.length === 0)
+            return '';
+          const inner = renderEducations(resumeData.educations, templateHtml);
+          return inner
+            ? `<section data-section="educations"><h2>Education</h2>${inner}</section>`
+            : '';
+        },
       },
-    },
-    {
-      key: 'skills',
-      placeholders: ['{{skills}}'],
-      buildHtml: () => {
-        if (!resumeData.skills || resumeData.skills.length === 0) return '';
-        const inner = renderSkills(
-          resumeData.skills,
-          templateHtml,
-          resumeData.skills_category_order,
-        );
-        return inner
-          ? `<section data-section="skills"><h2>Skills</h2>${inner}</section>`
-          : '';
+      {
+        key: 'skills',
+        placeholders: ['{{skills}}'],
+        buildHtml: () => {
+          if (!resumeData.skills || resumeData.skills.length === 0) return '';
+          const inner = renderSkills(
+            resumeData.skills,
+            templateHtml,
+            resumeData.skills_category_order,
+          );
+          return inner
+            ? `<section data-section="skills"><h2>Skills</h2>${inner}</section>`
+            : '';
+        },
       },
-    },
-    {
-      key: 'projects',
-      placeholders: ['{{projects}}', '{{project}}'],
-      buildHtml: () => {
-        if (!resumeData.projects || resumeData.projects.length === 0) return '';
-        const inner = renderProjects(resumeData.projects);
-        return inner
-          ? `<section data-section="projects"><h2>Projects</h2>${inner}</section>`
-          : '';
+      {
+        key: 'projects',
+        placeholders: ['{{projects}}', '{{project}}'],
+        buildHtml: () => {
+          if (!resumeData.projects || resumeData.projects.length === 0) return '';
+          const inner = renderProjects(resumeData.projects);
+          return inner
+            ? `<section data-section="projects"><h2>Projects</h2>${inner}</section>`
+            : '';
+        },
       },
-    },
-    {
-      key: 'certifications',
-      placeholders: ['{{certifications}}'],
-      buildHtml: () => {
-        if (
-          !resumeData.certifications ||
-          resumeData.certifications.length === 0
-        )
-          return '';
-        const inner = renderCertifications(resumeData.certifications);
-        return inner
-          ? `<section data-section="certifications"><h2>Certifications</h2>${inner}</section>`
-          : '';
+      {
+        key: 'certifications',
+        placeholders: ['{{certifications}}'],
+        buildHtml: () => {
+          if (
+            !resumeData.certifications ||
+            resumeData.certifications.length === 0
+          )
+            return '';
+          const inner = renderCertifications(resumeData.certifications);
+          return inner
+            ? `<section data-section="certifications"><h2>Certifications</h2>${inner}</section>`
+            : '';
+        },
       },
-    },
-    {
-      key: 'publications',
-      placeholders: ['{{publications}}'],
-      buildHtml: () => {
-        if (!resumeData.publications || resumeData.publications.length === 0)
-          return '';
-        const inner = renderPublications(resumeData.publications);
-        return inner
-          ? `<section data-section="publications"><h2>Publications</h2>${inner}</section>`
-          : '';
+      {
+        key: 'publications',
+        placeholders: ['{{publications}}'],
+        buildHtml: () => {
+          if (!resumeData.publications || resumeData.publications.length === 0)
+            return '';
+          const inner = renderPublications(resumeData.publications);
+          return inner
+            ? `<section data-section="publications"><h2>Publications</h2>${inner}</section>`
+            : '';
+        },
       },
-    },
-  ];
+    ];
 
   // Build the list of sections to inject as <section> blocks. A section is
   // eligible only when ALL of the following hold:

@@ -169,13 +169,13 @@ const formatDescriptionToT201Bullets = (text: unknown): string => {
 const renderExperiences = (experiences: Experience[], templateHtml?: string | null, templateType?: string | number): string => {
     if (!experiences || experiences.length === 0) return '';
 
-    const isTemplate201 = (typeof templateType === 'number')
-        ? ([201, 202].includes(Number(templateType)))
-        : /\b(t201|t202)\b/i.test(templateHtml ?? String(templateType ?? ''));
-    
-    const isTemplate204 = (typeof templateType === 'number')
-        ? Number(templateType) === 204
-        : /\b(t169|t204)\b/i.test(templateHtml ?? String(templateType ?? ''));
+    const parsedType = templateType ? Number(templateType) : null;
+
+    const isTemplate201 = (parsedType === 201 || parsedType === 202) || 
+        /\b(t201|t202)\b/i.test(templateHtml ?? '');
+
+    const isTemplate204 = (parsedType === 204 || parsedType === 169) || 
+        /\b(t169|t204)\b/i.test(templateHtml ?? '');
 
     return experiences.map(exp => {
         const dateRange = exp.is_current
@@ -200,15 +200,16 @@ const renderExperiences = (experiences: Experience[], templateHtml?: string | nu
 
         if (isTemplate204) {
             const bulletsHtml = formatDescriptionToT201Bullets(exp.description);
+            const role = sanitizeUserInput(exp.role);
+            const company = sanitizeUserInput(exp.company);
+            const rightText = [dateRange, location].filter(Boolean).join(' \u00a0|\u00a0 ');
+
             return `<div class="r-exp-item cp-allow-split" data-resume-item="experience">
-  <div class="r-exp-main">
-    <div class="r-exp-headline"><strong>${sanitizeUserInput(exp.role)},</strong> <span class="company">${sanitizeUserInput(exp.company)}</span></div>
-    ${bulletsHtml}
+  <div class="r-exp-header">
+    <span class="r-exp-role">${role},</span> <span class="r-exp-company">${company}</span>
   </div>
-  <div class="r-exp-meta">
-    <span class="r-exp-period">${sanitizeUserInput(dateRange)}</span>
-    ${location ? `<span class="r-exp-location">${location}</span>` : ''}
-  </div>
+  ${rightText ? `<div class="r-exp-right">${rightText}</div>` : ''}
+  ${bulletsHtml}
 </div>`;
         }
 
@@ -232,9 +233,11 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
     if (!educations || educations.length === 0) return '';
 
     return educations.map(edu => {
-        const isTemplate165 = (typeof templateType === 'number') ? Number(templateType) === 165 : /\bt165\b/i.test(templateHtml ?? '');
-        const isTemplate201 = (typeof templateType === 'number') ? ([201, 202].includes(Number(templateType))) : /\b(t201|t202)\b/i.test(templateHtml ?? String(templateType ?? ''));
-        const isTemplate204 = (typeof templateType === 'number') ? Number(templateType) === 204 : /\b(t169|t204)\b/i.test(templateHtml ?? String(templateType ?? ''));
+        const parsedType = templateType ? Number(templateType) : null;
+        const isTemplate165 = parsedType === 165 || /\bt165\b/i.test(templateHtml ?? '');
+        const isTemplate201 = (parsedType === 201 || parsedType === 202) || /\b(t201|t202)\b/i.test(templateHtml ?? '');
+        const isTemplate204 = (parsedType === 204 || parsedType === 169) || /\b(t169|t204)\b/i.test(templateHtml ?? '');
+        
         const start = formatDate(edu.start_date);
         const end = formatDate(edu.end_date);
         const dateRange = start && end ? `${start} - ${end}` : start || end || '';
@@ -251,13 +254,13 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
             // second row: left: "location" | right: "gpa"
             const degreeLabel = sanitizeUserInput(edu.degree);
             const schoolLabel = institutionName ? `, <span class="r-edu-school">${institutionName}</span>` : '';
-            
+
             const topRow = `
   <div class="r-edu-row">
     <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
     ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
   </div>`;
-            
+
             let bottomRow = '';
             if (location || gpa) {
                 bottomRow = `
@@ -273,19 +276,19 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
         if (isTemplate204) {
             const degreeLabel = sanitizeUserInput(edu.degree);
             const schoolLabel = institutionName ? `, <span class="r-edu-school">${institutionName}</span>` : '';
-            
+
             const topRow = `
   <div class="r-edu-row">
     <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
-    ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
+    ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
   </div>`;
-            
+
             let bottomRow = '';
-            if (location || dateRange) {
+            if (location || gpa) {
                 bottomRow = `
   <div class="r-edu-row meta-row">
     <div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>
-    ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
+    ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
   </div>`;
             }
 
@@ -341,9 +344,10 @@ const renderSkills = (skills: StructuredSkill[], templateHtml?: string, category
     };
 
     // Check template identity
-    const isTemplate201 = (typeof templateType === 'number') ? ([201, 202, 204].includes(Number(templateType))) : /\b(t169|t201|t202|t204)\b/i.test(templateHtml ?? String(templateType ?? ''));
-    const isTemplate165 = (typeof templateType === 'number') ? Number(templateType) === 165 : /\bt165\b/i.test(templateHtml ?? '');
-    const isTemplate167 = (typeof templateType === 'number') ? Number(templateType) === 167 : /\bt167\b/i.test(templateHtml ?? '');
+    const parsedType = templateType ? Number(templateType) : null;
+    const isTemplate201 = (parsedType === 201 || parsedType === 202 || parsedType === 204 || parsedType === 169) || /\b(t169|t201|t202|t204)\b/i.test(templateHtml ?? '');
+    const isTemplate165 = parsedType === 165 || /\bt165\b/i.test(templateHtml ?? '');
+    const isTemplate167 = parsedType === 167 || /\bt167\b/i.test(templateHtml ?? '');
 
     // ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ Template 201: flat bullet-grid items ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬
     // The t201 template wraps {{skills}} in <div class="r-skills-grid">.
@@ -415,7 +419,7 @@ const renderSkills = (skills: StructuredSkill[], templateHtml?: string, category
         const ratingsInCategory = groupedSkills
             .map(s => s.rating)
             .filter(r => r !== null && r !== undefined && r > 0) as number[];
-        
+
         const avgRating = ratingsInCategory.length > 0
             ? Math.round(ratingsInCategory.reduce((sum, r) => sum + r, 0) / ratingsInCategory.length)
             : 50; // Default to 50% if no ratings
@@ -503,10 +507,10 @@ const renderSkills = (skills: StructuredSkill[], templateHtml?: string, category
                 totalFragments: htmlFragments.length,
                 leftCount: leftItems.length,
                 rightCount: rightItems.length,
-                leftSample: leftItems.slice(0,3).map(s => s.replace(/\s+/g,' ').substring(0,120)),
-                rightSample: rightItems.slice(0,3).map(s => s.replace(/\s+/g,' ').substring(0,120)),
+                leftSample: leftItems.slice(0, 3).map(s => s.replace(/\s+/g, ' ').substring(0, 120)),
+                rightSample: rightItems.slice(0, 3).map(s => s.replace(/\s+/g, ' ').substring(0, 120)),
             });
-        } catch (e) {}
+        } catch (e) { }
         return `
             <div class="skills-col skills-col-left">${leftItems.join('\n')}</div>
             <div class="skills-col skills-col-right">${rightItems.join('\n')}</div>
@@ -550,7 +554,8 @@ const renderProjects = (projects: Project[]): string => {
 const renderCertifications = (certifications: Certification[], templateHtml?: string | null, templateType?: string | number): string => {
     if (!certifications || certifications.length === 0) return '';
 
-    const isTemplate201 = (typeof templateType === 'number') ? ([201, 202, 204].includes(Number(templateType))) : /\b(t169|t201|t202|t204)\b/i.test(templateHtml ?? String(templateType ?? ''));
+    const parsedType = templateType ? Number(templateType) : null;
+    const isTemplate201 = (parsedType === 201 || parsedType === 202 || parsedType === 204 || parsedType === 169) || /\b(t169|t201|t202|t204)\b/i.test(templateHtml ?? '');
 
     if (isTemplate201) {
         return certifications
@@ -714,15 +719,12 @@ const COMPUTER_MODERN_URL = 'https://cdn.jsdelivr.net/gh/dreampulse/computer-mod
 const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, templateType?: string | number): string => {
     // Detect template 201/202 (Garamond Classic) Ã¢â‚¬â€ check numeric ID first (reliable),
     // then fall back to scanning templateHtml for class="t201" or class="t202"
+    const parsedType = templateType ? Number(templateType) : null;
     const isGaramondTemplate =
-        (typeof templateType === 'number')
-            ? [201, 202].includes(Number(templateType))
-            : /\bt20[12]\b/i.test(templateHtml ?? '');
+        (parsedType === 201 || parsedType === 202) || /\bt20[12]\b/i.test(templateHtml ?? '');
     // t167 (Morgon) uses Computer Modern - detect so we can load the CDN font
     const isMorgonTemplate =
-        (typeof templateType === 'number')
-            ? Number(templateType) === 167
-            : /\bt167\b/i.test(templateHtml ?? '');
+        parsedType === 167 || /\bt167\b/i.test(templateHtml ?? '');
     // Only apply font override if a font is explicitly selected (not empty string)
     const hasSelectedFont = selectedFont && selectedFont.trim().length > 0;
     const fontConfig = hasSelectedFont ? PREVIEW_FONT_MAP[selectedFont] : undefined;
@@ -2211,18 +2213,20 @@ export const useTemplateRenderer = (
         // If no content is provided (e.g. Template Selection preview), use sample data
         if (!content) {
             console.log('useTemplateRenderer - No content, using sample data for type:', templateType);
-            const isTemplate201 = (typeof templateType === 'number')
-                ? ([201, 202].includes(Number(templateType)))
-                : /\bt201\b/i.test(templateHtml ?? String(templateType ?? ''));
+            const parsedType = templateType ? Number(templateType) : null;
+            const isTemplate201 = (parsedType === 201 || parsedType === 202) || /\bt20[12]\b/i.test(templateHtml ?? '');
+            const isTemplate204 = (parsedType === 204 || parsedType === 169) || /\b(t169|t204)\b/i.test(templateHtml ?? '');
 
             let sampleData = defaultSampleResumeData;
-            
+
             if (isTemplate201 && sampleResumesData['201']) {
                 sampleData = sampleResumesData['201'];
+            } else if (isTemplate204 && sampleResumesData['204']) {
+                sampleData = sampleResumesData['204'];
             } else if (templateType && sampleResumesData[templateType]) {
                 sampleData = sampleResumesData[templateType];
             }
-            
+
             placeholderMap = { ...sampleData };
         } else {
             // Build placeholder map from user content
@@ -2279,70 +2283,70 @@ export const useTemplateRenderer = (
             placeholders: string[];
             buildHtml: () => string;
         }> = [
-            {
-                key: 'summary',
-                placeholders: ['{{summary}}'],
-                buildHtml: () => {
-                    if (!content?.summary || content.summary.trim().length === 0) return '';
-                    const inner = `<span class="resume-summary-text">${sanitizeUserInput(content.summary)}</span>`;
-                    return `<section data-section="summary"><h2>Summary</h2><div class="summary">${inner}</div></section>`;
+                {
+                    key: 'summary',
+                    placeholders: ['{{summary}}'],
+                    buildHtml: () => {
+                        if (!content?.summary || content.summary.trim().length === 0) return '';
+                        const inner = `<span class="resume-summary-text">${sanitizeUserInput(content.summary)}</span>`;
+                        return `<section data-section="summary"><h2>Summary</h2><div class="summary">${inner}</div></section>`;
+                    },
                 },
-            },
-            {
-                key: 'experiences',
-                placeholders: ['{{experiences}}'],
-                buildHtml: () => {
-                    if (!content?.experiences || content.experiences.length === 0) return '';
-                    const inner = renderExperiences(content.experiences);
-                    return inner ? `<section data-section="experiences"><h2>Work Experience</h2>${inner}</section>` : '';
+                {
+                    key: 'experiences',
+                    placeholders: ['{{experiences}}'],
+                    buildHtml: () => {
+                        if (!content?.experiences || content.experiences.length === 0) return '';
+                        const inner = renderExperiences(content.experiences);
+                        return inner ? `<section data-section="experiences"><h2>Work Experience</h2>${inner}</section>` : '';
+                    },
                 },
-            },
-            {
-                key: 'educations',
-                placeholders: ['{{educations}}'],
-                buildHtml: () => {
-                    if (!content?.educations || content.educations.length === 0) return '';
-                    const inner = renderEducations(content.educations, templateHtml, templateType);
-                    return inner ? `<section data-section="educations"><h2>Education</h2>${inner}</section>` : '';
+                {
+                    key: 'educations',
+                    placeholders: ['{{educations}}'],
+                    buildHtml: () => {
+                        if (!content?.educations || content.educations.length === 0) return '';
+                        const inner = renderEducations(content.educations, templateHtml, templateType);
+                        return inner ? `<section data-section="educations"><h2>Education</h2>${inner}</section>` : '';
+                    },
                 },
-            },
-            {
-                key: 'skills',
-                placeholders: ['{{skills}}'],
-                buildHtml: () => {
-                    if (!content?.skills || content.skills.length === 0) return '';
-                    const inner = renderSkills(content.skills, templateHtml, content.skills_category_order, templateType);
-                    return inner ? `<section data-section="skills"><h2>Skills</h2>${inner}</section>` : '';
+                {
+                    key: 'skills',
+                    placeholders: ['{{skills}}'],
+                    buildHtml: () => {
+                        if (!content?.skills || content.skills.length === 0) return '';
+                        const inner = renderSkills(content.skills, templateHtml, content.skills_category_order, templateType);
+                        return inner ? `<section data-section="skills"><h2>Skills</h2>${inner}</section>` : '';
+                    },
                 },
-            },
-            {
-                key: 'projects',
-                placeholders: ['{{projects}}', '{{project}}'],
-                buildHtml: () => {
-                    if (!content?.projects || content.projects.length === 0) return '';
-                    const inner = renderProjects(content.projects);
-                    return inner ? `<section data-section="projects"><h2>Projects</h2>${inner}</section>` : '';
+                {
+                    key: 'projects',
+                    placeholders: ['{{projects}}', '{{project}}'],
+                    buildHtml: () => {
+                        if (!content?.projects || content.projects.length === 0) return '';
+                        const inner = renderProjects(content.projects);
+                        return inner ? `<section data-section="projects"><h2>Projects</h2>${inner}</section>` : '';
+                    },
                 },
-            },
-            {
-                key: 'certifications',
-                placeholders: ['{{certifications}}'],
-                buildHtml: () => {
-                    if (!content?.certifications || content.certifications.length === 0) return '';
-                    const inner = renderCertifications(content.certifications);
-                    return inner ? `<section data-section="certifications"><h2>Certifications</h2>${inner}</section>` : '';
+                {
+                    key: 'certifications',
+                    placeholders: ['{{certifications}}'],
+                    buildHtml: () => {
+                        if (!content?.certifications || content.certifications.length === 0) return '';
+                        const inner = renderCertifications(content.certifications);
+                        return inner ? `<section data-section="certifications"><h2>Certifications</h2>${inner}</section>` : '';
+                    },
                 },
-            },
-            {
-                key: 'publications',
-                placeholders: ['{{publications}}'],
-                buildHtml: () => {
-                    if (!content?.publications || content.publications.length === 0) return '';
-                    const inner = renderPublications(content.publications);
-                    return inner ? `<section data-section="publications"><h2>Publications</h2>${inner}</section>` : '';
+                {
+                    key: 'publications',
+                    placeholders: ['{{publications}}'],
+                    buildHtml: () => {
+                        if (!content?.publications || content.publications.length === 0) return '';
+                        const inner = renderPublications(content.publications);
+                        return inner ? `<section data-section="publications"><h2>Publications</h2>${inner}</section>` : '';
+                    },
                 },
-            },
-        ];
+            ];
 
         // Build the list of sections to inject as <section> blocks. A section
         // is eligible only when ALL of the following hold:
@@ -2517,7 +2521,7 @@ export const useTemplateRenderer = (
         const injectAfterTemplate = isTemplate165Preview || isGaramondPreview || isTemplate167Preview;
         try {
             console.debug('useTemplateRenderer - injecting styles', { isTemplate165Preview, templateStylesCount: templateStyles.length });
-        } catch (e) {}
+        } catch (e) { }
 
         if (rendered.includes('</head>')) {
             if (injectAfterTemplate) {

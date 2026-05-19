@@ -386,7 +386,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="r-exp-item">
                 <div class="r-exp-header">
                     <div class="r-exp-left">
-                        <span class="r-exp-role">, </span><span class="r-exp-company"></span>
+                        <span class="r-exp-role">Head of Customer Service, </span><span class="r-exp-company">BrightWave Mobile</span>
                     </div>
                     <div class="r-exp-right">2020 – Present | Sydney, Australia</div>
                 </div>
@@ -400,7 +400,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="r-exp-item">
                 <div class="r-exp-header">
                     <div class="r-exp-left">
-                        <span class="r-exp-role">, </span><span class="r-exp-company"></span>
+                        <span class="r-exp-role">Customer Service Director, </span><span class="r-exp-company">Southern Lane Retail Group</span>
                     </div>
                     <div class="r-exp-right">2016 – 2020 | Melbourne, Australia</div>
                 </div>
@@ -413,7 +413,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="r-exp-item">
                 <div class="r-exp-header">
                     <div class="r-exp-left">
-                        <span class="r-exp-role">, </span><span class="r-exp-company"></span>
+                        <span class="r-exp-role">Senior Customer Experience Manager, </span><span class="r-exp-company">Pacific Utility Services</span>
                     </div>
                     <div class="r-exp-right">2012 – 2016 | Brisbane, Australia</div>
                 </div>
@@ -426,7 +426,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="r-exp-item">
                 <div class="r-exp-header">
                     <div class="r-exp-left">
-                        <span class="r-exp-role">, </span><span class="r-exp-company"></span>
+                        <span class="r-exp-role">Customer Service Manager, </span><span class="r-exp-company">Eastshore Financial Services</span>
                     </div>
                     <div class="r-exp-right">2008 – 2012 | Sydney, Australia</div>
                 </div>
@@ -489,6 +489,84 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                 <div class="cert-item">Prosci Change Management Certification</div>
                 <div class="cert-item">Lean Six Sigma Green Belt</div>
                 <div class="cert-item">Certified Contact Centre Manager</div>
+        `,
+        publications: '',
+    },
+    '204': {
+        full_name: 'Charlotte Bennett',
+        first_name: 'Charlotte',
+        last_name: 'Bennett',
+        headline: 'Financial Analyst',
+        email: 'charlotte.b@email.com',
+        phone: '+1 (555) 123-4567',
+        location: 'New York, NY',
+        linkedin: 'linkedin.com/in/charlotte-bennett',
+        website: '',
+        github: '',
+        summary: 'Detail-oriented Financial Analyst with 5+ years of experience in corporate finance, financial modeling, and data analytics. Proven track record of delivering actionable insights to executive leadership, streamlining reporting processes, and optimizing financial performance across multiple divisions.',
+        experiences: `
+            <div class="r-exp-item cp-allow-split" data-resume-item="experience">
+                <div class="r-exp-header">
+                    <span class="r-exp-role">Senior Financial Analyst,</span> <span class="r-exp-company">Global Financial Services</span>
+                </div>
+                <div class="r-exp-right">Jan 2021 – Present | New York, NY</div>
+                <ul class="r-exp-bullets">
+                    <li>Led the annual budgeting and quarterly forecasting processes for a $500M business unit, improving forecast accuracy by 15% year-over-year.</li>
+                    <li>Developed complex financial models to evaluate potential M&A targets and strategic partnerships, presenting recommendations directly to the CFO.</li>
+                    <li>Automated key financial reporting processes using advanced Excel and Power BI, saving the team over 20 hours per week in manual data aggregation.</li>
+                    <li>Partnered with cross-functional teams to identify cost-saving opportunities, resulting in a 5% reduction in operating expenses.</li>
+                </ul>
+            </div>
+            <div class="r-exp-item cp-allow-split" data-resume-item="experience">
+                <div class="r-exp-header">
+                    <span class="r-exp-role">Financial Analyst,</span> <span class="r-exp-company">Peak Consulting Partners</span>
+                </div>
+                <div class="r-exp-right">Jun 2018 – Dec 2020 | Boston, MA</div>
+                <ul class="r-exp-bullets">
+                    <li>Conducted in-depth financial and operational analyses for Fortune 500 clients, delivering strategic recommendations to improve profitability.</li>
+                    <li>Created interactive dashboards in Tableau to visualize key performance indicators (KPIs), enabling faster decision-making for client leadership teams.</li>
+                    <li>Assisted in the preparation of board-level presentations, clearly communicating complex financial concepts and data-driven insights.</li>
+                </ul>
+            </div>
+        `,
+        educations: `
+            <div class="r-edu-item" data-resume-item="education">
+                <div class="r-edu-row">
+                    <div class="r-edu-left"><span class="r-edu-degree">Master of Business Administration (MBA)</span>, <span class="r-edu-school">Harvard Business School</span></div>
+                    <div class="r-edu-right">May 2018</div>
+                </div>
+                <div class="r-edu-row meta-row">
+                    <div class="r-edu-left">Boston, MA</div>
+                    <div class="r-edu-right">GPA: 3.9</div>
+                </div>
+            </div>
+            <div class="r-edu-item" data-resume-item="education">
+                <div class="r-edu-row">
+                    <div class="r-edu-left"><span class="r-edu-degree">Bachelor of Science in Finance</span>, <span class="r-edu-school">University of Pennsylvania</span></div>
+                    <div class="r-edu-right">May 2016</div>
+                </div>
+                <div class="r-edu-row meta-row">
+                    <div class="r-edu-left">Philadelphia, PA</div>
+                    <div class="r-edu-right">GPA: 3.8</div>
+                </div>
+            </div>
+        `,
+        skills: `
+            <div class="skill-item">Financial Modeling</div>
+            <div class="skill-item">Data Analytics</div>
+            <div class="skill-item">Budgeting & Forecasting</div>
+            <div class="skill-item">Advanced Excel</div>
+            <div class="skill-item">Power BI</div>
+            <div class="skill-item">Tableau</div>
+            <div class="skill-item">SQL</div>
+            <div class="skill-item">Strategic Planning</div>
+            <div class="skill-item">Corporate Finance</div>
+            <div class="skill-item">M&A Analysis</div>
+        `,
+        projects: '',
+        certifications: `
+            <div class="skill-item">Chartered Financial Analyst (CFA) Level II Candidate</div>
+            <div class="skill-item">Financial Modeling & Valuation Analyst (FMVA)</div>
         `,
         publications: '',
     }
