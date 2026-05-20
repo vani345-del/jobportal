@@ -48,7 +48,7 @@ export const atsOptimizeApi = {
             dto,
             {
                 headers: { Authorization: `Bearer ${token}` },
-                timeout: 120_000, // 2 min — AI can be slow
+                timeout: 180_000, // 3 min — AI optimization with large resumes can be slow
             },
         );
     },

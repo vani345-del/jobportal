@@ -345,8 +345,8 @@ export class AtsScannerController {
       const { resume, templateSections, beforeScore } =
         await this.atsOptimizerService.optimizeForAts(delegation.userId, dto);
 
-      // Consume the tailor limit
-      await this.subscriptionsService.consumeLimit(delegation.userId, 'tailor');
+      // Consume the tailor limit - pass 'ai_generated' since ATS-optimized resumes are AI-generated
+      await this.subscriptionsService.consumeLimit(delegation.userId, 'tailor', 'ai_generated');
 
       return {
         success: true,

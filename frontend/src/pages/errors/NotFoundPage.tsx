@@ -16,7 +16,6 @@
  */
 
 import ErrorPageLayout from './ErrorPageLayout';
-import { ButtonConfig } from '../../types/error.types';
 
 // 404-specific panda image from Cloudinary
 const PANDA_IMAGE_URL = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1778485882/Untitled_16_1_njy2lw.png';
@@ -25,16 +24,16 @@ const PANDA_IMAGE_URL = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1778
 const BACKGROUND_IMAGE_URL = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1778485885/Empty_404_Landscape_1_1_crxggy.png';
 
 // Primary button: Navigate to home/dashboard
-const primaryButton: ButtonConfig = {
+const primaryButton = {
   label: 'Take me home 🏠',
-  action: 'navigate',
+  action: 'navigate' as const,
   target: '/',
 };
 
 // Secondary button: Navigate to jobs search page
-const secondaryButton: ButtonConfig = {
+const secondaryButton = {
   label: 'Let me search 🔍',
-  action: 'navigate',
+  action: 'navigate' as const,
   target: '/jobs',
 };
 

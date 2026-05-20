@@ -33,6 +33,7 @@ import {
     setUserAddedSections,
     syncTemplateHtml,
     markDirty,
+    selectResumeOrigin,
     type ResumeContent,
 } from '../../../store/slices/resume-builder/editorSlice';
 import {
@@ -380,6 +381,7 @@ export const ResumeEditor: React.FC = () => {
     const hiddenSections = useSelector((state: RootState) => selectHiddenSections(state));
     const userAddedSections = useSelector((state: RootState) => selectUserAddedSections(state));
     const resumeLoadedAt = useSelector((state: RootState) => selectResumeLoadedAt(state));
+    const resumeOrigin = useSelector((state: RootState) => selectResumeOrigin(state));
     const hasOpenOverlay = showSaveVersionModal || showLoadExampleModal || showVersionHistoryPanel;
     const isActionBusy = Boolean(isPreparingDownload || isPreviewLoading || isSaveInProgress || isSavingCompletedManual || hasOpenOverlay);
     const isDownloadActionBusy = Boolean(isPreparingDownload || isPreviewLoading || isSavingCompletedManual || hasOpenOverlay);
@@ -828,7 +830,17 @@ export const ResumeEditor: React.FC = () => {
                     if (isInitialLoad) {
                         lastProcessedResumeIdRef.current = resumeId;
                         const savedOrder = sectionOrderRef.current;
-                        if (savedOrder.length > 0) {
+
+                        // CRITICAL: For ATS-optimized resumes, ALWAYS use the stored section
+                        // order without modification. The backend locked this order from the
+                        // template at optimization time, and it must match the downloaded PDF.
+                        if (resumeOrigin === 'ai_generated' && savedOrder.length > 0) {
+                            // ATS-optimized: trust the stored order completely, skip reconciliation
+                            const userAdded = savedOrder.filter((s) => !fromHtml.includes(s));
+                            if (userAdded.length > 0) {
+                                dispatch(setUserAddedSections(userAdded));
+                            }
+                        } else if (savedOrder.length > 0) {
                             // Sections in savedOrder that are also in the template (user's ordering)
                             const savedTemplateNative = savedOrder.filter((s) => fromHtml.includes(s));
                             // Template-native sections missing from savedOrder — lost by a
@@ -894,7 +906,7 @@ export const ResumeEditor: React.FC = () => {
     // resumeLoadedAt is included so the effect ALSO re-runs when the user navigates
     // back to the *same* resume (same resumeId/templateId already in Redux) — preventing
     // the empty-panel bug where loadResume resets sectionOrder=[] but the effect skips.
-    }, [templateId, templates, resumeId, resumeLoadedAt]);
+    }, [templateId, templates, resumeId, resumeLoadedAt, resumeOrigin]);
 
     /**
      * Handle undo action.

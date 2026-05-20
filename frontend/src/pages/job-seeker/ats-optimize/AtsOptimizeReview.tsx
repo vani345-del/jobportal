@@ -80,6 +80,42 @@ const CATEGORY_LABELS: Record<keyof typeof CATEGORY_MAX, string> = {
     buzzwords: 'Buzzwords',
 };
 
+/**
+ * Format improvement text — handles both plain text and JSON-stringified skill arrays.
+ * Converts [{"name": "X", "category": "Y"}, ...] to "Y: X1, X2, X3" grouped by category.
+ */
+const formatImprovementText = (text: string): string => {
+    if (!text) return '—';
+    const trimmed = text.trim();
+    
+    // Detect JSON-like content (starts with [ and contains "name" or "category")
+    if ((trimmed.startsWith('[') || trimmed.startsWith('{')) && 
+        (trimmed.includes('"name"') || trimmed.includes('"category"'))) {
+        try {
+            const parsed = JSON.parse(trimmed);
+            if (Array.isArray(parsed)) {
+                // Group by category
+                const grouped: Record<string, string[]> = {};
+                for (const item of parsed) {
+                    if (item && typeof item === 'object' && item.name) {
+                        const cat = item.category || 'Skills';
+                        if (!grouped[cat]) grouped[cat] = [];
+                        grouped[cat].push(item.name);
+                    }
+                }
+                const formatted = Object.entries(grouped)
+                    .map(([cat, items]) => `${cat}: ${items.join(', ')}`)
+                    .join('\n');
+                return formatted || trimmed;
+            }
+        } catch {
+            // Not valid JSON, return as-is
+        }
+    }
+    
+    return trimmed;
+};
+
 const normalizeSection = (value?: string) => (value || '').trim().toLowerCase();
 
 const METRIC_SIGNAL = /%|\b\d+\b|increase|decrease|reduced|improved|saved|grew|raised|cut|boosted|delivered|achieved/i;
@@ -534,14 +570,14 @@ export const AtsOptimizeReview: React.FC = () => {
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                                 <div className="rounded-xl border border-rose-100 bg-rose-50 p-4">
                                                     <p className="text-[10px] font-bold uppercase text-rose-500 mb-1">Before</p>
-                                                    <p className="text-xs leading-relaxed text-rose-800">
-                                                        {imp.original || '—'}
+                                                    <p className="text-xs leading-relaxed text-rose-800 whitespace-pre-line">
+                                                        {formatImprovementText(imp.original || '')}
                                                     </p>
                                                 </div>
                                                 <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4">
                                                     <p className="text-[10px] font-bold uppercase text-emerald-600 mb-1">After</p>
-                                                    <p className="text-xs leading-relaxed text-emerald-800">
-                                                        {imp.improved || '—'}
+                                                    <p className="text-xs leading-relaxed text-emerald-800 whitespace-pre-line">
+                                                        {formatImprovementText(imp.improved || '')}
                                                     </p>
                                                 </div>
                                             </div>

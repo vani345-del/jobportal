@@ -1,31 +1,29 @@
 /**
  * Axios Interceptors for Global Error Handling
  * 
- * Configures axios interceptors for handling common HTTP errors:
- * - 401: Redirect to login
- * - 403: Show access denied message
- * - 5xx: Show generic error toast
- * - Network timeout: 15 seconds
+ * NOTE: Error page redirects are now handled in config/axios.ts on the `api` instance.
+ * This file only sets up a default timeout on the global axios instance for any
+ * code that uses `axios` directly (not the `api` instance).
  * 
- * Task 23.1: Implement global error handling (axios interceptors)
- * Requirements: 14.1-14.12
+ * The `api` instance (config/axios.ts) has its own 120s timeout and error page redirects.
  */
 
 import axios, { AxiosError } from 'axios';
-import { setErrorContext, logError } from './errorContext';
-import type { ErrorContext } from '../types/error.types';
 
 /**
  * Setup axios interceptors for global error handling
  * Should be called once during app initialization
+ * 
+ * NOTE: This does NOT redirect to error pages - that's handled by the api instance.
+ * This only sets a fallback timeout for direct axios usage.
  */
 export function setupAxiosInterceptors() {
-  // Request interceptor - set timeout
+  // Request interceptor - set timeout only for direct axios usage
   axios.interceptors.request.use(
     (config) => {
-      // Set default timeout to 15 seconds
+      // Set default timeout to 30 seconds for direct axios calls
       if (!config.timeout) {
-        config.timeout = 15000;
+        config.timeout = 30000;
       }
       return config;
     },
@@ -33,148 +31,10 @@ export function setupAxiosInterceptors() {
       return Promise.reject(error);
     }
   );
-
-  // Response interceptor - handle errors
-  axios.interceptors.response.use(
-    (response) => {
-      return response;
-    },
-    (error: AxiosError) => {
-      if (error.response) {
-        const status = error.response.status;
-
-        switch (status) {
-          case 401:
-            // Silently handled by the api instance interceptor in axios.ts
-            // Do NOT show a toast or redirect here — that causes duplicate toasts
-            break;
-
-          case 404:
-            handleNotFound(error);
-            break;
-
-          case 403:
-            handleForbidden(error);
-            break;
-
-          case 500:
-          case 502:
-          case 503:
-          case 504:
-            handleServerError(status, error);
-            break;
-
-          default:
-            break;
-        }
-      } else if (error.code === 'ECONNABORTED') {
-        // Only show timeout toast for non-auth requests
-        // Auth retries are handled silently in axios.ts
-        const isAuthRequest = error.config?.headers?.Authorization;
-        if (!isAuthRequest) {
-          handleTimeout(error);
-        }
-      } else if (error.message === 'Network Error') {
-        // Only show network error for non-auth requests
-        const isAuthRequest = error.config?.headers?.Authorization;
-        if (!isAuthRequest) {
-          handleNetworkError(error);
-        }
-      }
-
-      return Promise.reject(error);
-    }
-  );
-}
-
-/**
- * Handle 404 Not Found errors
- * Stores error context and navigates to 404 error page
- */
-function handleNotFound(error: AxiosError) {
-  const context: ErrorContext = {
-    statusCode: 404,
-    message: getErrorMessage(error),
-    requestUrl: error.config?.url || 'unknown',
-    timestamp: Date.now(),
-  };
-  
-  setErrorContext(context);
-  logError(context);
-  window.location.href = '/error/404';
-}
-
-/**
- * Handle 403 Forbidden errors
- * Stores error context and navigates to 403 error page
- */
-function handleForbidden(error: AxiosError) {
-  const context: ErrorContext = {
-    statusCode: 403,
-    message: getErrorMessage(error),
-    requestUrl: error.config?.url || 'unknown',
-    timestamp: Date.now(),
-  };
-  
-  setErrorContext(context);
-  logError(context);
-  window.location.href = '/error/403';
-}
-
-/**
- * Handle 5xx Server errors
- * Stores error context and navigates to 500 error page
- */
-function handleServerError(status: number, error: AxiosError) {
-  const context: ErrorContext = {
-    statusCode: status,
-    message: getErrorMessage(error),
-    requestUrl: error.config?.url || 'unknown',
-    timestamp: Date.now(),
-  };
-  
-  setErrorContext(context);
-  logError(context);
-  window.location.href = '/error/500';
-}
-
-/**
- * Handle timeout errors
- * Stores error context and navigates to 407 error page
- */
-function handleTimeout(error: AxiosError) {
-  const context: ErrorContext = {
-    statusCode: 407,
-    message: 'Request timed out',
-    requestUrl: error.config?.url || 'unknown',
-    timestamp: Date.now(),
-  };
-  
-  setErrorContext(context);
-  logError(context);
-  window.location.href = '/error/407';
-}
-
-/**
- * Handle network errors
- * Stores error context and navigates to 407 error page
- */
-function handleNetworkError(error: AxiosError) {
-  const context: ErrorContext = {
-    statusCode: 407,
-    message: 'Network error',
-    requestUrl: error.config?.url || 'unknown',
-    timestamp: Date.now(),
-  };
-  
-  setErrorContext(context);
-  logError(context);
-  window.location.href = '/error/407';
 }
 
 /**
  * Check if an error is a specific HTTP status code
- * Useful for conditional error handling in components
  */
 export function isHttpError(error: unknown, status: number): boolean {
   return (
@@ -205,32 +65,23 @@ export function isNetworkError(error: unknown): boolean {
 
 /**
  * Extract error message from axios error
- * Returns a user-friendly error message
  */
 export function getErrorMessage(error: unknown): string {
   if (error instanceof AxiosError) {
-    // Try to get error message from response
     if (error.response?.data?.message) {
       return error.response.data.message;
     }
     if (error.response?.data?.error?.message) {
       return error.response.data.error.message;
     }
-
-    // Fallback to status text
     if (error.response?.statusText) {
       return error.response.statusText;
     }
-
-    // Fallback to error message
     return error.message;
   }
-
-  // Generic error
   if (error instanceof Error) {
     return error.message;
   }
-
   return 'An unexpected error occurred';
 }
 

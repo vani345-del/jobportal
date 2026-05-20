@@ -83,7 +83,13 @@ export function buildDefaultResumeFileName(resume: ResumeNameSource): string {
   const fullName = normalizeNameSegment(fullNameRaw, 'User');
 
   const headlineRaw = (resume.headline || '').trim();
-  const roleSource = isPlaceholderResumeName(headlineRaw) ? '' : headlineRaw;
+  // Extract just the role title — remove "with X years..." and similar suffixes
+  const roleClean = headlineRaw
+    .replace(/\s+with\s+\d+.*$/i, '')  // Remove "with 8+ years of experience"
+    .replace(/\s*[-–—]\s*.*$/, '')      // Remove anything after dash
+    .replace(/\s*\|.*$/, '')            // Remove anything after pipe
+    .trim();
+  const roleSource = isPlaceholderResumeName(roleClean) ? '' : roleClean;
   const role = normalizeNameSegment(roleSource, 'Resume');
 
   const companyRaw =
@@ -101,7 +107,9 @@ export function buildDefaultResumeFileName(resume: ResumeNameSource): string {
     parts.push(company);
   }
 
-  return parts.join('_');
+  // Cap total length at 60 characters
+  const result = parts.join('_');
+  return result.length > 60 ? result.slice(0, 60).replace(/_+$/, '') : result;
 }
 
 export function resolveResumeFileName(resume: ResumeNameSource): string {

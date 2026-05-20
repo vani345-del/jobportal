@@ -122,8 +122,12 @@ export const formatDescriptionToHtml = (text: unknown): string => {
 const formatDate = (dateStr: unknown): string => {
     const raw = toSafeText(dateStr);
     if (!raw) return '';
+    // Treat sentinel "no date" markers as empty
+    if (raw.startsWith('1970-01-01') || raw === '1970-01-01T00:00:00.000Z') return '';
     try {
         const date = new Date(raw);
+        // Also check if parsed date is the sentinel
+        if (date.getFullYear() === 1970 && date.getMonth() === 0 && date.getDate() === 1) return '';
         return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
     } catch {
         return raw;
@@ -214,7 +218,7 @@ const renderExperiences = (experiences: Experience[], templateHtml?: string | nu
         }
 
         return `
-            <div class="experience-item" data-resume-item="experience">
+            <div class="experience-item cp-allow-split" data-resume-item="experience">
                 <div class="experience-header">
                     <strong>${sanitizeUserInput(exp.role)}</strong>
                     <span class="company">${sanitizeUserInput(exp.company)}</span>
@@ -536,7 +540,7 @@ const renderProjects = (projects: Project[]): string => {
             : '';
 
         return `
-            <div class="project-item" data-resume-item="project">
+            <div class="project-item cp-allow-split" data-resume-item="project">
                 <div class="project-header">
                     <strong>${projectName}</strong>
                     ${projectUrl ? `<a href="${projectUrl}" class="project-link">${projectUrl}</a>` : ''}
@@ -1012,14 +1016,18 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 color: #0066cc !important;
             }
             [data-resume-item],
-            .experience-item,
             .education-item,
-            .project-item,
             .certification-item,
             .publication-item,
             .skill-category-group {
                 break-inside: avoid;
                 page-break-inside: avoid;
+            }
+            /* Allow large experience/project items to break across pages so we don't leave blank space */
+            .experience-item,
+            .project-item {
+                break-inside: auto;
+                page-break-inside: auto;
             }
             h1, h2, h3, h4 {
                 break-after: avoid-page;
@@ -1207,14 +1215,18 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 color: #0066cc !important;
             }
             [data-resume-item],
-            .experience-item,
             .education-item,
-            .project-item,
             .certification-item,
             .publication-item,
             .skill-category-group {
                 break-inside: avoid;
                 page-break-inside: avoid;
+            }
+            /* Allow large experience/project items to break across pages so we don't leave blank space */
+            .experience-item,
+            .project-item {
+                break-inside: auto;
+                page-break-inside: auto;
             }
             h1, h2, h3, h4 {
                 break-after: avoid-page;

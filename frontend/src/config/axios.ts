@@ -1,4 +1,6 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { setErrorContext, logError } from '../utils/errorContext';
+import type { ErrorContext } from '../types/error.types';
 
 const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 export const API_BASE_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl.replace(/\/$/, '')}/api`;
@@ -161,5 +163,84 @@ async function getClerkToken(options?: { forceRefresh?: boolean }): Promise<stri
     }
     return null;
 }
+
+// Second response interceptor: redirect to error pages for 403, 404, 500, network errors
+// Requests can opt-out by setting config.skipErrorPage = true
+api.interceptors.response.use(
+    (response) => response,
+    (error: AxiosError) => {
+        // Allow requests to opt-out of error page redirect
+        const skipErrorPage = (error.config as any)?.skipErrorPage === true;
+        if (skipErrorPage) {
+            return Promise.reject(error);
+        }
+
+        // Skip redirect if the request URL contains known self-handling paths
+        const url = error.config?.url || '';
+        const selfHandlingPaths = [
+            '/optimize',
+            '/generate',
+            '/upload',
+            '/parse',
+            '/download',
+            '/ats-optimize',
+            '/job-optimizer',
+        ];
+        const isSelfHandling = selfHandlingPaths.some(path => url.includes(path));
+        if (isSelfHandling) {
+            return Promise.reject(error);
+        }
+
+        if (error.response) {
+            const status = error.response.status;
+
+            // Skip 401 - already handled above
+            if (status === 401) {
+                return Promise.reject(error);
+            }
+
+            const context: ErrorContext = {
+                statusCode: status,
+                message: (error.response.data as any)?.message || error.message || 'Unknown error',
+                requestUrl: error.config?.url || 'unknown',
+                timestamp: Date.now(),
+            };
+
+            switch (status) {
+                case 404:
+                    setErrorContext(context);
+                    logError(context);
+                    window.location.href = '/error/404';
+                    break;
+                case 403:
+                    setErrorContext(context);
+                    logError(context);
+                    window.location.href = '/error/403';
+                    break;
+                case 500:
+                case 502:
+                case 503:
+                case 504:
+                    setErrorContext(context);
+                    logError(context);
+                    window.location.href = '/error/500';
+                    break;
+            }
+        } else if (error.code === 'ECONNABORTED' || error.message === 'Network Error') {
+            // Timeout or network error
+            const context: ErrorContext = {
+                statusCode: 407,
+                message: error.code === 'ECONNABORTED' ? 'Request timed out' : 'Network error',
+                requestUrl: error.config?.url || 'unknown',
+                timestamp: Date.now(),
+            };
+            setErrorContext(context);
+            logError(context);
+            window.location.href = '/error/407';
+        }
+
+        return Promise.reject(error);
+    }
+);
 
 export default api;

@@ -64,6 +64,39 @@ export class AtsOptimizerService {
   }
 
   /**
+   * Wraps an operation with retry logic for connection drops.
+   * Retries up to 3 times with delays of 500ms, 1500ms, 3000ms.
+   */
+  private async retryOnConnDrop<T>(fn: () => Promise<T>): Promise<T> {
+    const MAX_RETRIES = 3;
+    const DELAYS = [500, 1500, 3000];
+
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        return await fn();
+      } catch (err: any) {
+        const msg = `${err?.message || ''} ${err?.driverError?.message || ''}`;
+        const isConnDrop =
+          msg.includes('Connection terminated') ||
+          msg.includes('connection terminated') ||
+          msg.includes('ECONNRESET') ||
+          msg.includes('terminating connection');
+
+        if (isConnDrop && attempt < MAX_RETRIES) {
+          const delay = DELAYS[attempt];
+          this.logger.warn(
+            `[ATS-OPT] DB connection terminated, retrying in ${delay}ms... (attempt ${attempt + 1}/${MAX_RETRIES})`,
+          );
+          await new Promise((r) => setTimeout(r, delay));
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw new Error('retryOnConnDrop: exhausted retries');
+  }
+
+  /**
    * Main entry point.
    * Reads the ATS run report, fetches the resume, calls AI to fix ATS issues,
    * and stores the result as a new cp.resumes row.
@@ -223,6 +256,18 @@ export class AtsOptimizerService {
     // Never trust AI-provided dates; always use source dates
     this.preserveSourceDates(optimizedContent, sourceResume);
 
+    // ── 7b. Fix "May 2026" dates for uploaded resumes ─────────────────────────
+    // If source has no structured experiences but has parsed_text, extract dates from text
+    if (
+      (!sourceResume.experiences || sourceResume.experiences.length === 0) &&
+      sourceResume.parsed_text
+    ) {
+      this.fixDatesFromParsedText(optimizedContent, sourceResume.parsed_text);
+    }
+
+    // ── 7c. Ensure bullet points are preserved in descriptions ────────────────
+    this.ensureBulletPoints(optimizedContent);
+
     // ── 8. Create new resume row with LOCKED section order ────────────────────
     // Pass the locked section order directly - do NOT compute or modify it
     const newResume = await this.createOptimizedResume(
@@ -253,31 +298,94 @@ export class AtsOptimizerService {
     optimizedContent: any,
     sourceResume: Resume,
   ): void {
+    // Summary/about preservation - if AI returned empty, use source
+    if (!optimizedContent.about && sourceResume.about) {
+      this.logger.warn(
+        `[ATS-OPT] AI dropped summary/about — restoring from source`,
+      );
+      optimizedContent.about = sourceResume.about;
+    }
+
     // Skills preservation
     const srcSkillNames = (sourceResume.profile_skills || [])
       .map((ps: any) => ((ps.skill?.name || ps.name || '') as string).trim())
       .filter(Boolean);
 
+    // For uploaded resumes with no structured skills, extract from parsed_text
+    let parsedTextSkills: string[] = [];
+    let parsedTextSkillsWithCategories: Array<{ name: string; category: string }> = [];
+    if (srcSkillNames.length === 0 && sourceResume.parsed_text) {
+      // Extract skills section from parsed text
+      const text = sourceResume.parsed_text;
+      const skillsMatch = text.match(/(?:SKILLS|TECHNICAL SKILLS|CORE COMPETENCIES)[:\s]*\n([\s\S]*?)(?:\n(?:PROFESSIONAL EXPERIENCE|EXPERIENCE|EDUCATION|CERTIFICATIONS|PROJECTS|$))/i);
+      if (skillsMatch) {
+        const skillsBlock = skillsMatch[1];
+        // Try to extract categorized skills (e.g., "Hardware: Dell, HPE, Cisco")
+        const categoryLines = skillsBlock.split('\n').filter((l: string) => l.includes(':'));
+        if (categoryLines.length > 0) {
+          for (const line of categoryLines) {
+            const colonIdx = line.indexOf(':');
+            if (colonIdx > 0) {
+              const category = line.slice(0, colonIdx).replace(/^[-•·*]\s*/, '').trim();
+              const skills = line.slice(colonIdx + 1)
+                .split(/[,;]+/)
+                .map((s: string) => s.trim())
+                .filter((s: string) => s.length > 1 && s.length < 60);
+              for (const skill of skills) {
+                parsedTextSkillsWithCategories.push({ name: skill, category: category || 'Skills' });
+                parsedTextSkills.push(skill);
+              }
+            }
+          }
+        }
+        // Also extract non-categorized skills
+        if (parsedTextSkills.length === 0) {
+          const rawSkills = skillsBlock
+            .split(/[,•·\n|]+/)
+            .map((s: string) => s.replace(/^[-•·*]\s*/, '').trim())
+            .filter((s: string) => s.length > 1 && s.length < 60 && !s.includes(':'));
+          parsedTextSkills = rawSkills;
+          parsedTextSkillsWithCategories = rawSkills.map((name: string) => ({ name, category: 'Skills' }));
+        }
+      }
+    }
+
+    const effectiveSrcSkills = srcSkillNames.length > 0 ? srcSkillNames : parsedTextSkills;
+
     const aiSkillNames = (optimizedContent.skills || []).map((s: any) =>
       (typeof s === 'string' ? s : s.name || '').trim(),
     );
 
-    if (aiSkillNames.length < srcSkillNames.length) {
+    if (effectiveSrcSkills.length > 0 && aiSkillNames.length < effectiveSrcSkills.length) {
       this.logger.warn(
-        `[ATS-OPT] AI dropped skills (${aiSkillNames.length} < ${srcSkillNames.length}) — restoring from source`,
+        `[ATS-OPT] AI dropped skills (${aiSkillNames.length} < ${effectiveSrcSkills.length}) — restoring from source`,
       );
-      // Merge: keep AI improvements but add back missing skills
-      const aiSkillSet = new Set(aiSkillNames.map((n: string) => n.toLowerCase()));
-      const missingSkills = srcSkillNames
-        .filter((name: string) => !aiSkillSet.has(name.toLowerCase()))
-        .map((name: string) => ({ name, category: 'Skills' }));
-      optimizedContent.skills = [...(optimizedContent.skills || []), ...missingSkills];
+      // For uploaded resumes with categories, use the categorized version
+      if (parsedTextSkillsWithCategories.length > 0 && srcSkillNames.length === 0) {
+        // Merge: keep AI output but add back ALL missing skills with proper categories
+        const aiSkillSet = new Set(aiSkillNames.map((n: string) => n.toLowerCase()));
+        const missingSkills = parsedTextSkillsWithCategories
+          .filter(s => !aiSkillSet.has(s.name.toLowerCase()));
+        optimizedContent.skills = [...(optimizedContent.skills || []), ...missingSkills];
+      } else {
+        // Merge: keep AI output but add back missing skills
+        const aiSkillSet = new Set(aiSkillNames.map((n: string) => n.toLowerCase()));
+        const missingSkills = effectiveSrcSkills
+          .filter((name: string) => !aiSkillSet.has(name.toLowerCase()))
+          .map((name: string) => ({ name, category: 'Skills' }));
+        optimizedContent.skills = [...(optimizedContent.skills || []), ...missingSkills];
+      }
     }
     if (!optimizedContent.skills || optimizedContent.skills.length === 0) {
-      optimizedContent.skills = srcSkillNames.map((name: string) => ({
-        name,
-        category: 'Skills',
-      }));
+      // Use categorized skills if available
+      if (parsedTextSkillsWithCategories.length > 0) {
+        optimizedContent.skills = parsedTextSkillsWithCategories;
+      } else {
+        optimizedContent.skills = effectiveSrcSkills.map((name: string) => ({
+          name,
+          category: 'Skills',
+        }));
+      }
     }
 
     // Experiences preservation
@@ -374,41 +482,187 @@ export class AtsOptimizerService {
     const srcExperiences = sourceResume.experiences || [];
     const aiExperiences = optimizedContent.experiences || [];
     
-    // Match experiences by index and overwrite dates
-    for (let i = 0; i < aiExperiences.length && i < srcExperiences.length; i++) {
-      const srcExp = srcExperiences[i] as any;
-      aiExperiences[i].start_date = srcExp.start_date || null;
-      aiExperiences[i].end_date = srcExp.end_date || null;
-      aiExperiences[i].is_current = srcExp.is_current || false;
+    // Only overwrite dates if source has structured experiences
+    // For uploaded resumes with no structured data, trust AI-extracted dates from parsed_text
+    if (srcExperiences.length > 0) {
+      // Match experiences by index and overwrite dates
+      for (let i = 0; i < aiExperiences.length && i < srcExperiences.length; i++) {
+        const srcExp = srcExperiences[i] as any;
+        if (srcExp.start_date) aiExperiences[i].start_date = srcExp.start_date;
+        if (srcExp.end_date) aiExperiences[i].end_date = srcExp.end_date;
+        aiExperiences[i].is_current = srcExp.is_current || false;
+      }
     }
 
     const srcEducations = sourceResume.educations || [];
     const aiEducations = optimizedContent.educations || [];
     
-    for (let i = 0; i < aiEducations.length && i < srcEducations.length; i++) {
-      const srcEdu = srcEducations[i] as any;
-      aiEducations[i].start_year = srcEdu.start_year || null;
-      aiEducations[i].end_year = srcEdu.end_year || null;
-      aiEducations[i].start_date = srcEdu.start_date || null;
-      aiEducations[i].end_date = srcEdu.end_date || null;
+    if (srcEducations.length > 0) {
+      for (let i = 0; i < aiEducations.length && i < srcEducations.length; i++) {
+        const srcEdu = srcEducations[i] as any;
+        if (srcEdu.start_year) aiEducations[i].start_year = srcEdu.start_year;
+        if (srcEdu.end_year) aiEducations[i].end_year = srcEdu.end_year;
+        if (srcEdu.start_date) aiEducations[i].start_date = srcEdu.start_date;
+        if (srcEdu.end_date) aiEducations[i].end_date = srcEdu.end_date;
+      }
     }
 
     const srcProjects = sourceResume.projects || [];
     const aiProjects = optimizedContent.projects || [];
     
-    for (let i = 0; i < aiProjects.length && i < srcProjects.length; i++) {
-      const srcProj = srcProjects[i] as any;
-      aiProjects[i].start_date = srcProj.start_date || null;
-      aiProjects[i].end_date = srcProj.end_date || null;
+    if (srcProjects.length > 0) {
+      for (let i = 0; i < aiProjects.length && i < srcProjects.length; i++) {
+        const srcProj = srcProjects[i] as any;
+        if (srcProj.start_date) aiProjects[i].start_date = srcProj.start_date;
+        if (srcProj.end_date) aiProjects[i].end_date = srcProj.end_date;
+      }
     }
 
     const srcCertifications = sourceResume.certifications || [];
     const aiCertifications = optimizedContent.certifications || [];
     
-    for (let i = 0; i < aiCertifications.length && i < srcCertifications.length; i++) {
-      const srcCert = srcCertifications[i] as any;
-      aiCertifications[i].issue_date = srcCert.issue_date || null;
-      aiCertifications[i].expiry_date = srcCert.expiry_date || null;
+    if (srcCertifications.length > 0) {
+      for (let i = 0; i < aiCertifications.length && i < srcCertifications.length; i++) {
+        const srcCert = srcCertifications[i] as any;
+        if (srcCert.issue_date) aiCertifications[i].issue_date = srcCert.issue_date;
+        if (srcCert.expiry_date) aiCertifications[i].expiry_date = srcCert.expiry_date;
+      }
+    }
+  }
+
+  /**
+   * Extract dates from parsed text and fix placeholder dates.
+   * For uploaded resumes where we have no structured date data.
+   */
+  private fixDatesFromParsedText(optimizedContent: any, parsedText: string): void {
+    // Extract date patterns from parsed text - covers many common formats:
+    // "02/2024 – present", "09/2021 – 07/2022", "08/2022 - 04/2024"
+    // "Feb 2024 – Present", "Jan 2021 - Dec 2023"
+    // "2021 – 2024"
+    const datePatterns = [
+      // MM/YYYY – MM/YYYY or MM/YYYY – Present
+      /(\d{1,2}\/\d{4})\s*[-–—to]+\s*(\d{1,2}\/\d{4}|[Pp]resent|[Cc]urrent)/g,
+      // Month YYYY – Month YYYY or Month YYYY – Present  
+      /([A-Za-z]{3,9}\s+\d{4})\s*[-–—to]+\s*([A-Za-z]{3,9}\s+\d{4}|[Pp]resent|[Cc]urrent)/g,
+      // YYYY – YYYY or YYYY – Present
+      /(\d{4})\s*[-–—to]+\s*(\d{4}|[Pp]resent|[Cc]urrent)/g,
+    ];
+    
+    const foundDates: Array<{ start: string; end: string }> = [];
+    
+    for (const pattern of datePatterns) {
+      let match: RegExpExecArray | null;
+      pattern.lastIndex = 0; // Reset
+      while ((match = pattern.exec(parsedText)) !== null) {
+        // Avoid duplicates from overlapping patterns
+        const exists = foundDates.some(d => d.start === match![1] && d.end === match![2]);
+        if (!exists) {
+          foundDates.push({ start: match[1], end: match[2] });
+        }
+      }
+    }
+
+    if (foundDates.length === 0) {
+      this.logger.warn(`[ATS-OPT] No dates found in parsed text`);
+      return;
+    }
+
+    this.logger.log(
+      `[ATS-OPT] Extracted ${foundDates.length} date ranges from parsed text: ${JSON.stringify(foundDates)}`,
+    );
+
+    // Apply extracted dates to experiences (in order)
+    const aiExperiences = optimizedContent.experiences || [];
+    for (let i = 0; i < aiExperiences.length && i < foundDates.length; i++) {
+      const exp = aiExperiences[i];
+      const dates = foundDates[i];
+      
+      // ALWAYS overwrite with extracted dates from parsed text
+      // (AI dates are unreliable for uploaded resumes)
+      exp.start_date = dates.start;
+      const isCurrent = /^(present|current)$/i.test(dates.end);
+      if (isCurrent) {
+        exp.end_date = null;
+        exp.is_current = true;
+      } else {
+        exp.end_date = dates.end;
+        exp.is_current = false;
+      }
+    }
+  }
+
+  /**
+   * Ensure experience/project descriptions use bullet points (newline-separated with • prefix).
+   * Same logic as the job optimizer flow which works correctly.
+   */
+  private ensureBulletPoints(optimizedContent: any): void {
+    // Strip any existing bullet prefix and re-wrap with clean • U+2022
+    const toBulletLine = (line: string): string => {
+      const stripped = line.replace(/^(â€¢|•|\*|-)\s*/, '').trim();
+      return stripped ? `• ${stripped}` : '';
+    };
+
+    const ensureBullets = (desc: string | string[] | undefined | null): string => {
+      // Handle array format (some models return bullets as array)
+      if (Array.isArray(desc)) {
+        return desc
+          .map((line: any) =>
+            typeof line === 'string' ? line.trim() : String(line ?? '').trim(),
+          )
+          .filter((line) => line.length > 0)
+          .map(toBulletLine)
+          .filter((line) => line.length > 0)
+          .join('\n');
+      }
+      // Normalize non-string primitives
+      if (desc !== null && desc !== undefined && typeof desc !== 'string') {
+        desc = String(desc);
+      }
+      if (!desc || !desc.trim()) return '';
+      
+      const text = desc.trim();
+      
+      // If it's a single long paragraph (no newlines), split it on sentence boundaries
+      if (!text.includes('\n') && text.length > 150) {
+        const sentences = text.split(/\.\s+(?=[A-Z])/);
+        if (sentences.length >= 2) {
+          return sentences
+            .map(s => s.trim())
+            .filter(s => s.length > 0)
+            .map(s => s.endsWith('.') ? s : s + '.')
+            .map(toBulletLine)
+            .filter((line) => line.length > 0)
+            .join('\n');
+        }
+      }
+      
+      // Split on newlines and wrap each line with •
+      return text
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0)
+        .map(toBulletLine)
+        .filter((line) => line.length > 0)
+        .join('\n');
+    };
+
+    // Fix experience descriptions
+    for (const exp of (optimizedContent.experiences || [])) {
+      // Handle array bullets format
+      if (Array.isArray(exp.bullets) && exp.bullets.length > 0 && (!exp.description || !exp.description.trim())) {
+        exp.description = ensureBullets(exp.bullets);
+      } else if (exp.description) {
+        exp.description = ensureBullets(exp.description);
+      }
+    }
+
+    // Fix project descriptions
+    for (const proj of (optimizedContent.projects || [])) {
+      if (Array.isArray(proj.bullets) && proj.bullets.length > 0 && (!proj.description || !proj.description.trim())) {
+        proj.description = ensureBullets(proj.bullets);
+      } else if (proj.description) {
+        proj.description = ensureBullets(proj.description);
+      }
     }
   }
 
@@ -486,6 +740,14 @@ The system will merge your improvements with the original resume, preserving eve
 - If the source has 10 skills, your output MUST have at least 10 skills
 - NEVER drop or omit any items from any section
 - You may IMPROVE text quality but NEVER REMOVE content
+- PRESERVE ALL BULLET POINTS: If a job has 12 bullet points, your output MUST have 12 bullet points for that job
+- Each bullet point in the description MUST be separated by a newline character (\n)
+- Do NOT merge multiple bullet points into a single paragraph
+- Do NOT summarize or condense bullet points — keep each one as a separate line
+- PRESERVE ALL SKILLS: Include every skill category and every skill from the source
+- PRESERVE ALL DATES: Copy start_date, end_date exactly as they appear (e.g., "09/2021", "04/2024", "Present")
+- If the source has certifications, projects, or publications sections, your output MUST include them
+- NEVER output "May 2026" or current date — use the EXACT dates from the source resume
 
 === TEMPLATE LAYOUT CONSTRAINTS ===
 - Keep bullet points under 150 characters to fit template column width
@@ -554,10 +816,11 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
     {
       "role": "exact role from source",
       "company": "exact company from source",
-      "start_date": "exact from source",
-      "end_date": "exact from source or null",
-      "is_current": boolean,
-      "description": "rewritten bullets using action verbs, removing passive voice and pronouns. Keep factual accuracy. Separate bullets with newline."
+      "start_date": "REQUIRED: exact date from source in MM/YYYY format (e.g., '02/2024', '09/2021'). Extract from parsed_text if structured data missing. NEVER use today's date or 2026.",
+      "end_date": "exact date from source in MM/YYYY format, or null if current job",
+      "is_current": "boolean: true if 'Present' or 'Current' in source, false otherwise",
+      "description": "REQUIRED: bullet points joined with \\n newlines. Each line starts with • U+2022. Example: '• Managed backup operations for 500+ VMs achieving 99.99% uptime\\n• Deployed VMware vSphere environments including vCenter Server and ESXi hosts\\n• Monitored system performance using vRealize Operations'. NEVER return as a single paragraph. NEVER merge bullets. ALWAYS separate with \\n.",
+      "bullets": ["alternative format: array of bullet strings (without • prefix). System will join them. Use this if you find it easier."]
     }
   ],
   "educations": [
@@ -576,7 +839,8 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
   "projects": [
     {
       "title": "exact title from source",
-      "description": "improved description using action verbs, factual only",
+      "description": "REQUIRED: bullet points joined with \\n newlines. Each line starts with • U+2022. NEVER return as a paragraph. ALWAYS separate bullets with \\n.",
+      "bullets": ["alternative: array of bullet strings"],
       "start_date": "exact from source",
       "end_date": "exact from source"
     }
@@ -585,7 +849,7 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
     {
       "name": "exact from source",
       "issuer": "exact from source",
-      "issue_date": "exact from source"
+      "issue_date": "EXACT from source. If source has NO date, return empty string ''. NEVER invent or guess dates."
     }
   ],
   "publications": [
@@ -606,7 +870,19 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
   ]
 }
 
-The "improvements" array is CRITICAL — it powers the review page. Document every meaningful change.
+The "improvements" array is CRITICAL — it powers the review page and shows the user exactly what changed.
+RULES FOR IMPROVEMENTS:
+1. You MUST document EVERY change you make — not just 2-3 examples
+2. For EACH experience bullet you rewrite, add an improvement entry with type "action_verb" or "grammar"
+3. For EACH buzzword you remove, add an improvement entry with type "buzzword"
+4. For EACH pronoun you remove, add an improvement entry with type "pronoun"
+5. If you improve/add a summary, add an improvement entry with type "summary"
+6. If you categorize skills, add an improvement entry with type "formatting"
+7. If you improve structure, add an improvement entry with type "structure"
+8. The "original" field must show the ACTUAL original text (not a description)
+9. The "improved" field must show the ACTUAL improved text (not a description)
+10. NEVER have original === improved — if they're the same, don't include it
+11. Aim for 5-15 improvements minimum for a typical resume optimization
 Each improvement must use the correct "type" so the ATS score estimator can credit the right category.
 `;
 
@@ -620,7 +896,7 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
           { role: 'user', content: userMessage },
         ],
         temperature: 0.2,
-        max_tokens: 6000,
+        max_tokens: 8000,
         response_format: { type: 'json_object' },
       });
 
@@ -681,30 +957,33 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     const updateResumeDto: any = {
       template_id: templateId,
       headline: optimizedContent.headline || sourceResume.headline || '',
-      about: optimizedContent.about || '',
+      about: optimizedContent.about || sourceResume.about || '',
       // Personal info: ALWAYS carry through from source (never override contact from AI)
-      first_name:
-        sourceResume.first_name || (sourceResume.user as any)?.first_name || '',
-      last_name:
-        sourceResume.last_name || (sourceResume.user as any)?.last_name || '',
-      email: sourceResume.email || (sourceResume.user as any)?.email || '',
-      mobile_no:
-        sourceResume.mobile_no ||
-        (sourceResume.user as any)?.contact_number ||
-        '',
-      city: sourceResume.city || (sourceResume.user as any)?.city || '',
-      linkedin_url:
-        sourceResume.linkedin_url ||
-        (sourceResume.user as any)?.linkedin_url ||
-        '',
-      website_url:
-        sourceResume.website_url ||
-        (sourceResume.user as any)?.website_url ||
-        '',
-      github_url:
-        sourceResume.github_url || (sourceResume.user as any)?.github_url || '',
+      // Must be in personal_info nested object for updateResume to process it
+      personal_info: {
+        first_name:
+          sourceResume.first_name || (sourceResume.user as any)?.first_name || '',
+        last_name:
+          sourceResume.last_name || (sourceResume.user as any)?.last_name || '',
+        email: sourceResume.email || (sourceResume.user as any)?.email || '',
+        phone:
+          sourceResume.mobile_no ||
+          (sourceResume.user as any)?.contact_number ||
+          '',
+        address: sourceResume.city || (sourceResume.user as any)?.city || '',
+        linkedin:
+          sourceResume.linkedin_url ||
+          (sourceResume.user as any)?.linkedin_url ||
+          '',
+        website:
+          sourceResume.website_url ||
+          (sourceResume.user as any)?.website_url ||
+          '',
+        github:
+          sourceResume.github_url || (sourceResume.user as any)?.github_url || '',
+      },
       // Use LOCKED section order - do NOT allow AI to override
-      section_order: lockedSectionOrder.join(','),
+      section_order: lockedSectionOrder,
       experiences: (optimizedContent.experiences || []).map((exp: any) => ({
         role: exp.role || '',
         company: exp.company || '',
@@ -744,15 +1023,19 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     };
 
     // Use the existing createResume-then-updateResume pattern from the codebase
-    const newResume = await this.resumeBuilderService.createResume(userId, {
-      template_id: templateId,
-    });
+    const newResume = await this.retryOnConnDrop(() =>
+      this.resumeBuilderService.createResume(userId, {
+        template_id: templateId,
+      }),
+    );
 
-    // Update with all optimized content
-    await this.resumeBuilderService.updateResume(
-      userId,
-      newResume.id,
-      updateResumeDto,
+    // Update with all optimized content (retry on dropped connection after long AI call)
+    await this.retryOnConnDrop(() =>
+      this.resumeBuilderService.updateResume(
+        userId,
+        newResume.id,
+        updateResumeDto,
+      ),
     );
 
     // Set the file_name and origin after creation
@@ -765,7 +1048,29 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         // Store improvements + source run ID in ats_report field (repurposed as metadata store)
         ats_report: JSON.stringify({
           _type: 'ats_optimizer_meta',
-          improvements: optimizedContent.improvements || [],
+          improvements: (optimizedContent.improvements || []).filter((imp: any) => {
+            // Filter out fake/trivial improvements
+            if (!imp || !imp.original || !imp.improved) return false;
+            const before = (imp.original || '').trim();
+            const after = (imp.improved || '').trim();
+            // Exact same text
+            if (before.toLowerCase() === after.toLowerCase()) return false;
+            // Normalize whitespace and compare — filter out "removed spaces" type changes
+            const normalizedBefore = before.replace(/\s+/g, ' ').replace(/[^\w\s]/g, '').toLowerCase();
+            const normalizedAfter = after.replace(/\s+/g, ' ').replace(/[^\w\s]/g, '').toLowerCase();
+            if (normalizedBefore === normalizedAfter) return false;
+            // Filter out changes that only remove version numbers or parenthetical details
+            // (these are not meaningful ATS improvements)
+            const beforeWords = normalizedBefore.split(' ').filter(Boolean);
+            const afterWords = normalizedAfter.split(' ').filter(Boolean);
+            const wordDiff = Math.abs(beforeWords.length - afterWords.length);
+            // If the only change is removing 1-2 words from a long sentence, it's trivial
+            if (beforeWords.length > 10 && wordDiff <= 2) {
+              const commonWords = afterWords.filter(w => beforeWords.includes(w));
+              if (commonWords.length / Math.max(beforeWords.length, afterWords.length) > 0.9) return false;
+            }
+            return true;
+          }),
           source_ats_run_id: atsRunId,
         }),
       },

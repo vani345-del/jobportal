@@ -102,6 +102,62 @@ export class ResumeBuilderService {
       '—',
     ];
     if (INVALID_STRINGS.includes(trimmed.toLowerCase())) return null;
+
+    // Handle MM/YYYY format (e.g., "02/2024")
+    const mmYYYY = trimmed.match(/^(\d{1,2})\/(\d{4})$/);
+    if (mmYYYY) {
+      const month = parseInt(mmYYYY[1], 10) - 1;
+      const year = parseInt(mmYYYY[2], 10);
+      if (month >= 0 && month <= 11 && year >= 1900 && year <= 2100) {
+        return new Date(year, month, 1);
+      }
+    }
+
+    // Handle MM-YYYY format
+    const mmDashYYYY = trimmed.match(/^(\d{1,2})-(\d{4})$/);
+    if (mmDashYYYY) {
+      const month = parseInt(mmDashYYYY[1], 10) - 1;
+      const year = parseInt(mmDashYYYY[2], 10);
+      if (month >= 0 && month <= 11 && year >= 1900 && year <= 2100) {
+        return new Date(year, month, 1);
+      }
+    }
+
+    // Handle YYYY-MM format (e.g., "2024-02")
+    const yyyyMM = trimmed.match(/^(\d{4})-(\d{1,2})$/);
+    if (yyyyMM) {
+      const year = parseInt(yyyyMM[1], 10);
+      const month = parseInt(yyyyMM[2], 10) - 1;
+      if (month >= 0 && month <= 11 && year >= 1900 && year <= 2100) {
+        return new Date(year, month, 1);
+      }
+    }
+
+    // Handle YYYY only (e.g., "2024")
+    const yyyy = trimmed.match(/^(\d{4})$/);
+    if (yyyy) {
+      const year = parseInt(yyyy[1], 10);
+      if (year >= 1900 && year <= 2100) {
+        return new Date(year, 0, 1);
+      }
+    }
+
+    // Handle "Month YYYY" format (e.g., "Feb 2024", "February 2024")
+    const monthYear = trimmed.match(/^([A-Za-z]+)\s+(\d{4})$/);
+    if (monthYear) {
+      const months: Record<string, number> = {
+        jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2,
+        apr: 3, april: 3, may: 4, jun: 5, june: 5, jul: 6, july: 6,
+        aug: 7, august: 7, sep: 8, september: 8, sept: 8,
+        oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11,
+      };
+      const month = months[monthYear[1].toLowerCase()];
+      const year = parseInt(monthYear[2], 10);
+      if (month !== undefined && year >= 1900 && year <= 2100) {
+        return new Date(year, month, 1);
+      }
+    }
+
     const d = new Date(trimmed);
     if (isNaN(d.getTime())) return null;
     return d;
@@ -651,10 +707,13 @@ export class ResumeBuilderService {
         const updateData: Partial<Experience> = {
           company_name: exp.company || '',
           job_role_id: roleId,
-          start_date: parsedStart ?? new Date(),
           is_current: exp.is_current || false,
           description: exp.description || '',
         };
+        // Only update start_date if we have a valid one (preserve existing date)
+        if (parsedStart) {
+          updateData.start_date = parsedStart;
+        }
         if (parsedEnd) {
           updateData.end_date = parsedEnd;
         }
@@ -676,7 +735,9 @@ export class ResumeBuilderService {
         newExp.resume_id = resumeId;
         newExp.company_name = exp.company || '';
         newExp.job_role_id = roleId;
-        newExp.start_date = parsedStart ?? new Date();
+        // Use parsed date if available, otherwise use a placeholder (Jan 2020) instead of today
+        // This makes it obvious the date needs to be filled in by the user
+        newExp.start_date = parsedStart ?? new Date(2020, 0, 1);
         if (parsedEnd) {
           newExp.end_date = parsedEnd;
         }
@@ -721,7 +782,13 @@ export class ResumeBuilderService {
       const edu = educations[i];
       let fosId: number | null = null;
       if (edu.field_of_study) {
-        const trimmedFos = edu.field_of_study.trim();
+        // Handle both string and object (relation) formats
+        const fosValue = typeof edu.field_of_study === 'string'
+          ? edu.field_of_study
+          : (edu.field_of_study as any)?.name || '';
+        const trimmedFos = fosValue.trim();
+
+        if (trimmedFos) {
         const fosSlug = trimmedFos.toLowerCase().replace(/\s+/g, '-');
 
         // Upsert - avoids duplicate key race condition (same pattern as skills)
@@ -739,6 +806,7 @@ export class ResumeBuilderService {
         });
         if (fos) {
           fosId = fos.id;
+        }
         }
       }
 
@@ -818,34 +886,44 @@ export class ResumeBuilderService {
     }
 
     // Find or upsert skills and link them
+    // Use try/catch to handle transient connection errors gracefully
     for (const [slug, { name: trimmedName, category, rating }] of seenSlugs) {
-      // Upsert skill master record - avoids duplicate key race condition
-      await this.skillRepo
-        .createQueryBuilder()
-        .insert()
-        .into('md.skills')
-        .values({ name: trimmedName, slug })
-        .orUpdate(['name'], ['slug'])
-        .execute();
+      try {
+        // Upsert skill master record - avoids duplicate key race condition
+        await this.skillRepo
+          .createQueryBuilder()
+          .insert()
+          .into('md.skills')
+          .values({ name: trimmedName, slug })
+          .orUpdate(['name'], ['slug'])
+          .execute();
 
-      // Now fetch the skill (guaranteed to exist after upsert)
-      const skill = await this.skillRepo.findOne({ where: { slug } });
-      if (!skill) continue;
+        // Now fetch the skill (guaranteed to exist after upsert)
+        const skill = await this.skillRepo.findOne({ where: { slug } });
+        if (!skill) continue;
 
-      // Insert profile skill link — use orIgnore as a safety net against any
-      // remaining concurrent-save race conditions on the composite PK.
-      await this.profileSkillRepo
-        .createQueryBuilder()
-        .insert()
-        .into('cp.profile_skills')
-        .values({
-          resume_id: resumeId,
-          skill_id: skill.id,
-          resume_category: category,
-          proficiency: rating,
-        })
-        .orIgnore()
-        .execute();
+        // Insert profile skill link — use orIgnore as a safety net against any
+        // remaining concurrent-save race conditions on the composite PK.
+        await this.profileSkillRepo
+          .createQueryBuilder()
+          .insert()
+          .into('cp.profile_skills')
+          .values({
+            resume_id: resumeId,
+            skill_id: skill.id,
+            resume_category: category,
+            proficiency: rating,
+          })
+          .orIgnore()
+          .execute();
+      } catch (err: any) {
+        // Log and continue - don't fail the entire optimization for one skill
+        this.logger.warn(
+          `[updateSkills] Failed to save skill "${trimmedName}" for resume ${resumeId}: ${err?.message || err}`,
+        );
+        // Brief pause to allow connection to recover
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
     }
 
     // Derive extended skills_category_order from the ordered input and persist it.
@@ -901,30 +979,35 @@ export class ResumeBuilderService {
     for (let i = 0; i < projects.length; i++) {
       const proj = projects[i];
       if (proj.id && existingIds.includes(Number(proj.id))) {
+        const parsedStart = this.parseValidDate(proj.start_date);
+        const parsedEnd = this.parseValidDate(proj.end_date);
         const updateData: Partial<Project> = {
           title: proj.name || '',
           description: proj.description || '',
           project_url: proj.url || '',
-          start_date: proj.start_date ? new Date(proj.start_date) : new Date(),
         };
-        if (proj.end_date) {
-          updateData.end_date = new Date(proj.end_date);
+        if (parsedStart) {
+          updateData.start_date = parsedStart;
+        }
+        if (parsedEnd) {
+          updateData.end_date = parsedEnd;
         }
 
         updateData.updated_on = new Date(Date.now() + i * 10);
 
         await this.projectRepo.update(proj.id, updateData);
       } else {
+        const parsedStart = this.parseValidDate(proj.start_date);
+        const parsedEnd = this.parseValidDate(proj.end_date);
         const newProj = new Project();
         newProj.resume_id = resumeId;
         newProj.title = proj.name || '';
         newProj.description = proj.description || '';
         newProj.project_url = proj.url || '';
-        newProj.start_date = proj.start_date
-          ? new Date(proj.start_date)
-          : new Date();
-        if (proj.end_date) {
-          newProj.end_date = new Date(proj.end_date);
+        // Only set dates if valid - placeholder Jan 2020 if start_date is required
+        newProj.start_date = parsedStart ?? new Date(2020, 0, 1);
+        if (parsedEnd) {
+          newProj.end_date = parsedEnd;
         }
 
         newProj.updated_on = new Date(Date.now() + i * 10);
@@ -962,6 +1045,8 @@ export class ResumeBuilderService {
     for (let i = 0; i < certifications.length; i++) {
       const cert = certifications[i];
       if (cert.id && existingIds.includes(Number(cert.id))) {
+        const parsedIssue = this.parseValidDate(cert.issue_date);
+        const parsedExpiry = this.parseValidDate(cert.expiry_date);
         const updateData: Partial<Certification> = {
           name: cert.name || '',
           issuer: cert.issuer || '',
@@ -969,11 +1054,11 @@ export class ResumeBuilderService {
           credential_url: cert.credential_url || '',
           description: cert.description || '',
         };
-        if (cert.issue_date) {
-          updateData.issue_date = new Date(cert.issue_date);
+        if (parsedIssue) {
+          updateData.issue_date = parsedIssue;
         }
-        if (cert.expiry_date) {
-          updateData.expiry_date = new Date(cert.expiry_date);
+        if (parsedExpiry) {
+          updateData.expiry_date = parsedExpiry;
         }
 
         // Force sequential updated_on to preserve order
@@ -981,6 +1066,8 @@ export class ResumeBuilderService {
 
         await this.certificationRepo.update(cert.id, updateData);
       } else {
+        const parsedIssue = this.parseValidDate(cert.issue_date);
+        const parsedExpiry = this.parseValidDate(cert.expiry_date);
         const newCert = new Certification();
         newCert.resume_id = resumeId;
         newCert.name = cert.name || '';
@@ -988,12 +1075,12 @@ export class ResumeBuilderService {
         newCert.credential_id = cert.credential_id || '';
         newCert.credential_url = cert.credential_url || '';
         newCert.description = cert.description || '';
-        // issue_date is NOT NULL in DB — fall back to today if omitted
-        newCert.issue_date = cert.issue_date
-          ? new Date(cert.issue_date)
-          : new Date();
-        if (cert.expiry_date) {
-          newCert.expiry_date = new Date(cert.expiry_date);
+        // issue_date is NOT NULL in DB. If user didn't provide a date,
+        // use a sentinel date that the frontend renders as empty/blank
+        // (1970-01-01 is a known "no date" marker)
+        newCert.issue_date = parsedIssue ?? new Date(1970, 0, 1);
+        if (parsedExpiry) {
+          newCert.expiry_date = parsedExpiry;
         }
 
         newCert.updated_on = new Date(Date.now() + i * 10);
@@ -1031,20 +1118,22 @@ export class ResumeBuilderService {
     for (let i = 0; i < publications.length; i++) {
       const pub = publications[i];
       if (pub.id && existingIds.includes(Number(pub.id))) {
+        const parsedDate = this.parseValidDate(pub.publication_date);
         const updateData: Partial<Publication> = {
           title: pub.title || '',
           journal: pub.publisher || '',
           abstract: pub.description || '',
           url: pub.url || '',
         };
-        if (pub.publication_date) {
-          updateData.issue_date = new Date(pub.publication_date);
+        if (parsedDate) {
+          updateData.issue_date = parsedDate;
         }
 
         updateData.updated_on = new Date(Date.now() + i * 10);
 
         await this.publicationRepo.update(pub.id, updateData);
       } else {
+        const parsedDate = this.parseValidDate(pub.publication_date);
         const newPub = new Publication();
         newPub.resume_id = resumeId;
         newPub.type = 'publication';
@@ -1052,8 +1141,8 @@ export class ResumeBuilderService {
         newPub.journal = pub.publisher || '';
         newPub.abstract = pub.description || '';
         newPub.url = pub.url || '';
-        if (pub.publication_date) {
-          newPub.issue_date = new Date(pub.publication_date);
+        if (parsedDate) {
+          newPub.issue_date = parsedDate;
         }
 
         newPub.updated_on = new Date(Date.now() + i * 10);

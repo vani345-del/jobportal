@@ -10,8 +10,18 @@
  */
 
 import toast from 'react-hot-toast';
-import { NavigationHandlerConfig } from '../types/error.types';
+import type { ButtonAction, EmailConfig } from '../types/error.types';
 import { clearErrorContext } from './errorContext';
+
+/**
+ * NavigationHandlerConfig - Configuration for button action handlers
+ * Defined locally to avoid module resolution issues
+ */
+export interface NavigationHandlerConfig {
+  action: ButtonAction;
+  target?: string;
+  email?: EmailConfig;
+}
 
 /**
  * Handle button action based on configuration

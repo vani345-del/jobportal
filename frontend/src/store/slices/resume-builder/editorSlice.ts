@@ -109,6 +109,9 @@ interface EditorState {
     // effect in ResumeEditor re-runs even when resumeId and templateId haven't
     // changed (e.g. navigating back to the same resume that's still in Redux).
     resumeLoadedAt: number | null;
+    // Tracks the origin of the resume (e.g. 'ai_generated' for ATS-optimized resumes)
+    // Used by the template effect to skip section order reconciliation for ATS resumes.
+    resumeOrigin: string | null;
 }
 
 const initialContent: ResumeContent = {
@@ -155,6 +158,7 @@ const initialState: EditorState = {
     completenessPercent: 0,
     selectedFont: '',
     resumeLoadedAt: null,
+    resumeOrigin: null,
 };
 
 
@@ -249,6 +253,9 @@ const editorSlice = createSlice({
             // Reset hidden sections so a previous resume's choices don't bleed into
             // the newly loaded resume (hiddenSections is not persisted to the DB).
             state.hiddenSections = [];
+            // Store resume origin so the template effect can skip section order
+            // reconciliation for ATS-optimized resumes.
+            state.resumeOrigin = action.payload.resumeOrigin || null;
             // Bump timestamp so the template effect in ResumeEditor always re-runs
             // after a loadResume dispatch — even when resumeId and templateId are
             // unchanged (e.g. user navigated away and back to the same resume).
@@ -662,5 +669,6 @@ export const selectCompleteness = (state: { resumeEditor: EditorState }) => stat
 export const selectSelectedFont = (state: { resumeEditor: EditorState }) => state.resumeEditor.selectedFont;
 export const selectPreviewContent = (state: { resumeEditor: EditorState }) => state.resumeEditor.previewContent;
 export const selectIsPreviewLoading = (state: { resumeEditor: EditorState }) => state.resumeEditor.isPreviewLoading;
+export const selectResumeOrigin = (state: { resumeEditor: EditorState }) => state.resumeEditor.resumeOrigin;
 
 export default editorSlice.reducer;

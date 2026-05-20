@@ -958,80 +958,224 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
 
     return (
         <CollapsibleSection title="Skills & Expertise" icon={<SkillsIcon />} defaultOpen={defaultOpen}>
-            {/* Add skill row */}
-            <div style={{ marginBottom: '20px', padding: '14px', background: '#f9fafb', borderRadius: '8px', border: '1px solid #e5e7eb' }}>
-                <div style={{ fontSize: '13px', color: '#374151', marginBottom: '10px', fontWeight: 600 }}>
-                    Beginner-friendly skill entry
-                </div>
-                <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '12px', lineHeight: 1.5 }}>
-                    Add one or multiple skills (comma/new line). Category and level are optional.
-                </div>
+            <SkillsCategoryManager
+                skills={skills}
+                effectiveCategoryOrder={effectiveCategoryOrder}
+                groupedSkills={groupedSkills}
+                isTemplate165={isTemplate165}
+                draggingCategory={draggingCategory}
+                dragOverCategory={dragOverCategory}
+                searchResults={searchResults}
+                showResults={showResults}
+                addCategory={addCategory}
+                skillInput={skillInput}
+                searchRef={searchRef}
+                LEVEL_OPTIONS={LEVEL_OPTIONS}
+                DEFAULT_CATEGORY={DEFAULT_CATEGORY}
+                setAddCategory={setAddCategory}
+                setSkillInput={setSkillInput}
+                setShowResults={setShowResults}
+                setDraggingCategory={setDraggingCategory}
+                setDragOverCategory={setDragOverCategory}
+                addSkillsFromInput={addSkillsFromInput}
+                handleSkillLevelChange={handleSkillLevelChange}
+                handleCategoryRatingChange={handleCategoryRatingChange}
+                handleRemoveSkill={handleRemoveSkill}
+                handleCategoryReorder={handleCategoryReorder}
+                getCategoryRating={getCategoryRating}
+                ratingToLevel={ratingToLevel}
+                stopSliderDrag={stopSliderDrag}
+                dispatchSetSkills={(s) => dispatch(setSkills(s))}
+            />
+        </CollapsibleSection>
+    );
+};
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px', marginBottom: '10px' }}>
-                    <div>
-                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#6b7280', marginBottom: '4px' }}>Category (optional)</label>
-                        <input type="text" value={addCategory} onChange={(e) => setAddCategory(e.target.value)} placeholder="Leave empty for General Skills" style={{ ...inputStyle, height: '38px', fontSize: '13px', background: '#fff' }} onFocus={(e) => (e.target.style.borderColor = '#10B981')} onBlur={(e) => (e.target.style.borderColor = '#e5e7eb')} />
+// ─── Skills Category Manager — User-friendly card-based UI ─────────────────────
+interface SkillsCategoryManagerProps {
+    skills: StructuredSkill[];
+    effectiveCategoryOrder: string[];
+    groupedSkills: Record<string, Array<{ skill: StructuredSkill; index: number }>>;
+    isTemplate165: boolean;
+    draggingCategory: string | null;
+    dragOverCategory: string | null;
+    searchResults: any[];
+    showResults: boolean;
+    addCategory: string;
+    skillInput: string;
+    searchRef: React.RefObject<HTMLDivElement>;
+    LEVEL_OPTIONS: readonly string[];
+    DEFAULT_CATEGORY: string;
+    setAddCategory: (v: string) => void;
+    setSkillInput: (v: string) => void;
+    setShowResults: (v: boolean) => void;
+    setDraggingCategory: (v: string | null) => void;
+    setDragOverCategory: (v: string | null) => void;
+    addSkillsFromInput: (input: string) => void;
+    handleSkillLevelChange: (index: number, level: string) => void;
+    handleCategoryRatingChange: (category: string, rating: number) => void;
+    handleRemoveSkill: (index: number) => void;
+    handleCategoryReorder: (source: string, target: string) => void;
+    getCategoryRating: (categorySkills: Array<{ skill: StructuredSkill }>) => number;
+    ratingToLevel: (rating?: number) => string;
+    stopSliderDrag: (event: React.SyntheticEvent) => void;
+    dispatchSetSkills: (skills: StructuredSkill[]) => void;
+}
+
+const SkillsCategoryManager: React.FC<SkillsCategoryManagerProps> = ({
+    skills,
+    effectiveCategoryOrder,
+    groupedSkills,
+    isTemplate165,
+    draggingCategory,
+    dragOverCategory,
+    searchResults,
+    showResults,
+    skillInput,
+    searchRef,
+    LEVEL_OPTIONS,
+    DEFAULT_CATEGORY,
+    setAddCategory,
+    setSkillInput,
+    setShowResults,
+    setDraggingCategory,
+    setDragOverCategory,
+    addSkillsFromInput,
+    handleSkillLevelChange,
+    handleCategoryRatingChange,
+    handleRemoveSkill,
+    handleCategoryReorder,
+    getCategoryRating,
+    ratingToLevel,
+    stopSliderDrag,
+    dispatchSetSkills,
+}) => {
+    // Modal state — purely UI, no business logic changes
+    const [modalState, setModalState] = useState<{
+        open: boolean;
+        mode: 'create' | 'edit';
+        category: string; // for edit mode: the original category name
+    }>({ open: false, mode: 'create', category: '' });
+
+    const [editCategoryName, setEditCategoryName] = useState('');
+
+    const openCreateModal = () => {
+        setModalState({ open: true, mode: 'create', category: '' });
+        setEditCategoryName('');
+        setAddCategory('');
+        setSkillInput('');
+    };
+
+    const openEditModal = (category: string) => {
+        setModalState({ open: true, mode: 'edit', category });
+        setEditCategoryName(category === DEFAULT_CATEGORY ? '' : category);
+        setAddCategory(category === DEFAULT_CATEGORY ? '' : category);
+        setSkillInput('');
+    };
+
+    const closeModal = () => {
+        setModalState({ open: false, mode: 'create', category: '' });
+        setEditCategoryName('');
+        setSkillInput('');
+        setShowResults(false);
+    };
+
+    const handleRenameCategory = () => {
+        const trimmed = editCategoryName.trim();
+        if (!trimmed || modalState.mode !== 'edit') return;
+        if (trimmed === modalState.category) return;
+        // Update all skills in the old category to the new name
+        const updated = skills.map((s) => {
+            const cat = (s.category || DEFAULT_CATEGORY).trim() || DEFAULT_CATEGORY;
+            if (cat === modalState.category) return { ...s, category: trimmed };
+            return s;
+        });
+        dispatchSetSkills(updated);
+        setModalState({ ...modalState, category: trimmed });
+    };
+
+    const handleDeleteCategory = (category: string) => {
+        if (!confirm(`Delete the "${category === DEFAULT_CATEGORY ? 'General Skills' : category}" category and all its skills?`)) return;
+        const updated = skills.filter((s) => {
+            const cat = (s.category || DEFAULT_CATEGORY).trim() || DEFAULT_CATEGORY;
+            return cat !== category;
+        });
+        dispatchSetSkills(updated);
+        if (modalState.open && modalState.category === category) closeModal();
+    };
+
+    const modalCategory = modalState.mode === 'edit' ? modalState.category : '';
+    const modalCategorySkills = modalCategory ? (groupedSkills[modalCategory] || []) : [];
+
+    return (
+        <div>
+            {/* ─── Header with Add Category button ─────────────────────────────── */}
+            <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: '16px',
+                padding: '14px 16px',
+                background: 'linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%)',
+                border: '1px solid #d1fae5',
+                borderRadius: '12px',
+            }}>
+                <div>
+                    <div style={{ fontSize: '14px', fontWeight: 700, color: '#065f46' }}>
+                        Skill Categories
+                    </div>
+                    <div style={{ fontSize: '12px', color: '#059669', marginTop: '2px' }}>
+                        Organize your skills into categories like "Technical", "Languages", or "Tools"
                     </div>
                 </div>
-
-                <div style={{ marginBottom: '12px' }}>
-                    <div style={{ marginTop: '8px', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                        {existingCategories.slice(0, 6).map((cat) => (
-                            <button
-                                key={cat}
-                                type="button"
-                                onClick={() => setAddCategory(cat === DEFAULT_CATEGORY ? '' : cat)}
-                                style={{
-                                    fontSize: '11px',
-                                    fontWeight: 600,
-                                    color: '#374151',
-                                    background: '#fff',
-                                    border: '1px solid #d1d5db',
-                                    borderRadius: '999px',
-                                    padding: '4px 8px',
-                                    cursor: 'pointer',
-                                }}
-                            >
-                                {cat === DEFAULT_CATEGORY ? 'General Skills' : cat}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px' }}>
-                    <div style={{ position: 'relative' }} ref={searchRef}>
-                        <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#6b7280', marginBottom: '4px' }}>Skills</label>
-                        <div style={{ position: 'relative' }}>
-                            <Search style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', width: '15px', height: '15px' }} />
-                            <input type="text" value={skillInput} onChange={(e) => { setSkillInput(e.target.value); setShowResults(true); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSkillsFromInput(skillInput); } }} onFocus={() => setShowResults(true)} placeholder="Type one or many skills. Example: React, HTML, CSS" style={{ ...inputStyle, paddingLeft: '32px', height: '38px', fontSize: '13px', background: '#fff', paddingRight: '110px' }} onBlur={(e) => (e.target.style.borderColor = '#e5e7eb')} />
-                            <button type="button" onClick={() => addSkillsFromInput(skillInput)} disabled={!skillInput.trim()} style={{ position: 'absolute', right: '5px', top: '5px', height: '28px', padding: '0 12px', background: skillInput.trim() ? '#10B981' : '#d1d5db', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: skillInput.trim() ? 'pointer' : 'not-allowed' }}>
-                                Add
-                            </button>
-                            {showResults && searchResults.length > 0 && (
-                                <div style={{ position: 'absolute', zIndex: 20, width: '100%', top: '100%', marginTop: '4px', background: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.08)', maxHeight: '200px', overflowY: 'auto' }}>
-                                    {searchResults.map((s) => (
-                                        <button key={s.id} type="button" onMouseDown={(e) => { e.preventDefault(); addSkillsFromInput(s.name); }} style={{ width: '100%', textAlign: 'left', padding: '8px 14px', background: 'transparent', border: 'none', borderBottom: '1px solid #f3f4f6', cursor: 'pointer', fontSize: '13px', color: '#374151' }} onMouseOver={(e) => (e.currentTarget.style.background = '#f9fafb')} onMouseOut={(e) => (e.currentTarget.style.background = 'transparent')}>
-                                            {s.name}
-                                        </button>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </div>
-
-                <div style={{ marginTop: '8px', fontSize: '11px', color: '#6b7280' }}>
-                    Adding to category: <strong>{resolvedCategory() === DEFAULT_CATEGORY ? 'General Skills' : resolvedCategory()}</strong>
-                </div>
+                <button
+                    type="button"
+                    onClick={openCreateModal}
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        background: '#10B981',
+                        color: '#fff',
+                        border: 'none',
+                        borderRadius: '8px',
+                        padding: '8px 14px',
+                        fontSize: '13px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        boxShadow: '0 1px 2px rgba(16,185,129,0.3)',
+                    }}
+                    onMouseOver={(e) => (e.currentTarget.style.background = '#059669')}
+                    onMouseOut={(e) => (e.currentTarget.style.background = '#10B981')}
+                    title="Create a new category"
+                >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <line x1="12" y1="5" x2="12" y2="19"></line>
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                    Add Category
+                </button>
             </div>
 
-            {/* Skills grouped by category as chips */}
+            {/* ─── Category Cards ─────────────────────────────────────────────── */}
             {skills.length === 0 ? (
-                <p style={{ color: '#9ca3af', fontSize: '14px', textAlign: 'center', padding: '20px', background: '#f9fafb', borderRadius: '8px', margin: 0, border: '1px dashed #e5e7eb' }}>
-                    No skills added yet. Search for a skill above to get started.
-                </p>
+                <div style={{
+                    textAlign: 'center',
+                    padding: '32px 20px',
+                    background: '#f9fafb',
+                    border: '2px dashed #e5e7eb',
+                    borderRadius: '12px',
+                }}>
+                    <div style={{ fontSize: '32px', marginBottom: '8px' }}>🎯</div>
+                    <p style={{ color: '#6b7280', fontSize: '14px', margin: 0, fontWeight: 500 }}>
+                        No skills added yet
+                    </p>
+                    <p style={{ color: '#9ca3af', fontSize: '12px', margin: '4px 0 0 0' }}>
+                        Click "Add Category" above to start organizing your skills
+                    </p>
+                </div>
             ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                     {effectiveCategoryOrder.map((category) => {
                         const categorySkills = groupedSkills[category];
                         if (!categorySkills) return null;
@@ -1039,77 +1183,147 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
                         const categoryPercent = categoryRating * 10;
                         const isDragging = draggingCategory === category;
                         const isDragOver = dragOverCategory === category && draggingCategory !== category;
+
                         return (
-                        <div
-                            key={category}
-                            onDragOver={(e) => {
-                                e.preventDefault();
-                                e.dataTransfer.dropEffect = 'move';
-                                if (dragOverCategory !== category) setDragOverCategory(category);
-                            }}
-                            onDragEnter={(e) => {
-                                e.preventDefault();
-                                setDragOverCategory(category);
-                            }}
-                            onDragLeave={(e) => {
-                                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                            <div
+                                key={category}
+                                onDragOver={(e) => {
+                                    e.preventDefault();
+                                    e.dataTransfer.dropEffect = 'move';
+                                    if (dragOverCategory !== category) setDragOverCategory(category);
+                                }}
+                                onDragEnter={(e) => {
+                                    e.preventDefault();
+                                    setDragOverCategory(category);
+                                }}
+                                onDragLeave={(e) => {
+                                    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                                        setDragOverCategory(null);
+                                    }
+                                }}
+                                onDrop={(e) => {
+                                    e.preventDefault();
+                                    if (draggingCategory && draggingCategory !== category) {
+                                        handleCategoryReorder(draggingCategory, category);
+                                    }
+                                    setDraggingCategory(null);
                                     setDragOverCategory(null);
-                                }
-                            }}
-                            onDrop={(e) => {
-                                e.preventDefault();
-                                if (draggingCategory && draggingCategory !== category) {
-                                    handleCategoryReorder(draggingCategory, category);
-                                }
-                                setDraggingCategory(null);
-                                setDragOverCategory(null);
-                            }}
-                            style={{
-                                border: isDragOver ? '2px dashed #10B981' : '2px dashed transparent',
-                                borderRadius: '12px',
-                                padding: '8px 10px',
-                                background: isDragOver ? 'rgba(16,185,129,0.04)' : 'transparent',
-                                transition: 'border-color 0.15s ease, background 0.15s ease',
-                                opacity: isDragging ? 0.55 : 1,
-                            }}
-                        >
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '8px' }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                    <span
-                                        draggable
-                                        onDragStart={(e) => {
-                                            e.dataTransfer.effectAllowed = 'move';
-                                            e.dataTransfer.setData('text/plain', category);
-                                            setDraggingCategory(category);
-                                        }}
-                                        onDragEnd={() => {
-                                            setDraggingCategory(null);
-                                            setDragOverCategory(null);
-                                        }}
-                                        title="Drag to reorder categories"
-                                        style={{
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            color: '#9ca3af',
-                                            cursor: 'grab',
-                                            userSelect: 'none',
-                                        }}
-                                    >
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                            <circle cx="9" cy="5" r="1"></circle>
-                                            <circle cx="9" cy="12" r="1"></circle>
-                                            <circle cx="9" cy="19" r="1"></circle>
-                                            <circle cx="15" cy="5" r="1"></circle>
-                                            <circle cx="15" cy="12" r="1"></circle>
-                                            <circle cx="15" cy="19" r="1"></circle>
-                                        </svg>
-                                    </span>
-                                    <span style={{ fontSize: '12px', fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                                        {category === DEFAULT_CATEGORY ? 'General Skills' : category}
-                                    </span>
+                                }}
+                                style={{
+                                    background: '#ffffff',
+                                    border: isDragOver ? '2px solid #10B981' : '1px solid #e5e7eb',
+                                    borderRadius: '12px',
+                                    padding: '14px 16px',
+                                    transition: 'all 0.15s ease',
+                                    opacity: isDragging ? 0.55 : 1,
+                                    boxShadow: isDragOver ? '0 4px 12px rgba(16,185,129,0.15)' : '0 1px 2px rgba(0,0,0,0.04)',
+                                }}
+                            >
+                                {/* Category Header */}
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, minWidth: 0 }}>
+                                        <span
+                                            draggable
+                                            onDragStart={(e) => {
+                                                e.dataTransfer.effectAllowed = 'move';
+                                                e.dataTransfer.setData('text/plain', category);
+                                                setDraggingCategory(category);
+                                            }}
+                                            onDragEnd={() => {
+                                                setDraggingCategory(null);
+                                                setDragOverCategory(null);
+                                            }}
+                                            title="Drag to reorder"
+                                            style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                color: '#9ca3af',
+                                                cursor: 'grab',
+                                                userSelect: 'none',
+                                                padding: '2px',
+                                            }}
+                                        >
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                                <circle cx="9" cy="5" r="1"></circle>
+                                                <circle cx="9" cy="12" r="1"></circle>
+                                                <circle cx="9" cy="19" r="1"></circle>
+                                                <circle cx="15" cy="5" r="1"></circle>
+                                                <circle cx="15" cy="12" r="1"></circle>
+                                                <circle cx="15" cy="19" r="1"></circle>
+                                            </svg>
+                                        </span>
+                                        <span style={{ fontSize: '14px', fontWeight: 700, color: '#111827' }}>
+                                            {category === DEFAULT_CATEGORY ? 'General Skills' : category}
+                                        </span>
+                                        <span style={{
+                                            fontSize: '11px',
+                                            fontWeight: 600,
+                                            color: '#10B981',
+                                            background: '#d1fae5',
+                                            padding: '2px 8px',
+                                            borderRadius: '999px',
+                                        }}>
+                                            {categorySkills.length}
+                                        </span>
+                                    </div>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <button
+                                            type="button"
+                                            onClick={() => openEditModal(category)}
+                                            title="Edit category & skills"
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '4px',
+                                                background: '#f3f4f6',
+                                                color: '#374151',
+                                                border: '1px solid #e5e7eb',
+                                                borderRadius: '6px',
+                                                padding: '5px 10px',
+                                                fontSize: '12px',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                                transition: 'all 0.15s ease',
+                                            }}
+                                            onMouseOver={(e) => { e.currentTarget.style.background = '#10B981'; e.currentTarget.style.color = '#fff'; e.currentTarget.style.borderColor = '#10B981'; }}
+                                            onMouseOut={(e) => { e.currentTarget.style.background = '#f3f4f6'; e.currentTarget.style.color = '#374151'; e.currentTarget.style.borderColor = '#e5e7eb'; }}
+                                        >
+                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                                <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"></path>
+                                                <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                            </svg>
+                                            Edit
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleDeleteCategory(category)}
+                                            title="Delete category"
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                background: '#fff',
+                                                color: '#9ca3af',
+                                                border: '1px solid #e5e7eb',
+                                                borderRadius: '6px',
+                                                padding: '5px 8px',
+                                                cursor: 'pointer',
+                                                transition: 'all 0.15s ease',
+                                            }}
+                                            onMouseOver={(e) => { e.currentTarget.style.background = '#fef2f2'; e.currentTarget.style.color = '#ef4444'; e.currentTarget.style.borderColor = '#fecaca'; }}
+                                            onMouseOut={(e) => { e.currentTarget.style.background = '#fff'; e.currentTarget.style.color = '#9ca3af'; e.currentTarget.style.borderColor = '#e5e7eb'; }}
+                                        >
+                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                                <polyline points="3 6 5 6 21 6"></polyline>
+                                                <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"></path>
+                                            </svg>
+                                        </button>
+                                    </div>
                                 </div>
+
+                                {/* Template 165 rating slider */}
                                 {isTemplate165 && (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: '220px' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px', padding: '8px 10px', background: '#f9fafb', borderRadius: '8px' }}>
+                                        <span style={{ fontSize: '11px', fontWeight: 600, color: '#6b7280', minWidth: '50px' }}>Level</span>
                                         <input
                                             type="range"
                                             min="1"
@@ -1120,80 +1334,418 @@ const SkillsSection: React.FC<{ defaultOpen?: boolean }> = ({ defaultOpen = true
                                             onMouseDown={stopSliderDrag}
                                             onPointerDown={stopSliderDrag}
                                             onTouchStart={stopSliderDrag}
-                                            onDragStart={(e) => {
-                                                e.preventDefault();
-                                                e.stopPropagation();
-                                            }}
+                                            onDragStart={(e) => { e.preventDefault(); e.stopPropagation(); }}
                                             style={{
                                                 flex: 1,
                                                 height: '4px',
                                                 borderRadius: '2px',
                                                 outline: 'none',
-                                                background: `linear-gradient(to right, #000 0%, #000 ${categoryPercent}%, #e5e7eb ${categoryPercent}%, #e5e7eb 100%)`,
+                                                background: `linear-gradient(to right, #10B981 0%, #10B981 ${categoryPercent}%, #e5e7eb ${categoryPercent}%, #e5e7eb 100%)`,
                                                 WebkitAppearance: 'none',
                                                 cursor: 'pointer',
-                                                accentColor: '#000',
-                                            }}
-                                            onInput={(e) => {
-                                                const target = e.target as HTMLInputElement;
-                                                const value = parseInt(target.value);
-                                                const percentage = value * 10;
-                                                target.style.background = `linear-gradient(to right, #000 0%, #000 ${percentage}%, #e5e7eb ${percentage}%, #e5e7eb 100%)`;
+                                                accentColor: '#10B981',
                                             }}
                                         />
-                                        <span style={{ fontSize: '12px', fontWeight: 600, color: '#000', minWidth: '70px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                        <span style={{ fontSize: '11px', fontWeight: 600, color: '#10B981', minWidth: '90px', textAlign: 'right' }}>
                                             {categoryRating}/10 · {ratingToLevel(categoryPercent)}
                                         </span>
                                     </div>
                                 )}
-                            </div>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                                {categorySkills.map(({ skill, index }) => (
-                                    <div key={index} style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: '260px', flex: '1 1 260px' }}>
-                                        <div style={chipStyle}>
-                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1 }}>
-                                                <span>{skill.name}</span>
-                                                {/* For non-Template-165: show per-skill level label */}
-                                                {!isTemplate165 && ratingToLevel(skill.rating) && (
-                                                    <span style={{ fontSize: '11px', color: '#0f766e', fontWeight: 600 }}>
-                                                        {ratingToLevel(skill.rating)}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                {!isTemplate165 && (
-                                                    <select
-                                                        value={ratingToLevel(skill.rating)}
-                                                        onChange={(e) => handleSkillLevelChange(index, e.target.value)}
-                                                        style={{
-                                                            fontSize: '11px',
-                                                            border: '1px solid #d1d5db',
-                                                            borderRadius: '6px',
-                                                            padding: '3px 6px',
-                                                            background: '#fff',
-                                                            color: '#374151',
-                                                        }}
-                                                    >
-                                                        <option value="">No level</option>
-                                                        {LEVEL_OPTIONS.map((level) => (
-                                                            <option key={level} value={level}>{level}</option>
-                                                        ))}
-                                                    </select>
-                                                )}
-                                                <button type="button" onClick={() => handleRemoveSkill(index)} title="Remove" style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6b7280', padding: '0', lineHeight: 1, display: 'flex', alignItems: 'center' }} onMouseOver={(e) => (e.currentTarget.style.color = '#ef4444')} onMouseOut={(e) => (e.currentTarget.style.color = '#6b7280')}>
-                                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-                                                </button>
-                                            </div>
+
+                                {/* Skill chips */}
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                                    {categorySkills.map(({ skill, index }) => (
+                                        <div key={index} style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: '6px',
+                                            background: '#f0fdf4',
+                                            border: '1px solid #d1fae5',
+                                            borderRadius: '999px',
+                                            padding: '5px 10px 5px 12px',
+                                            fontSize: '12px',
+                                            color: '#065f46',
+                                            fontWeight: 500,
+                                        }}>
+                                            <span>{skill.name}</span>
+                                            {!isTemplate165 && ratingToLevel(skill.rating) && (
+                                                <span style={{
+                                                    fontSize: '10px',
+                                                    color: '#059669',
+                                                    background: '#fff',
+                                                    padding: '1px 6px',
+                                                    borderRadius: '999px',
+                                                    fontWeight: 600,
+                                                }}>
+                                                    {ratingToLevel(skill.rating)}
+                                                </span>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => handleRemoveSkill(index)}
+                                                title="Remove skill"
+                                                style={{
+                                                    background: 'none',
+                                                    border: 'none',
+                                                    cursor: 'pointer',
+                                                    color: '#10B981',
+                                                    padding: '0',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    transition: 'color 0.15s ease',
+                                                }}
+                                                onMouseOver={(e) => (e.currentTarget.style.color = '#ef4444')}
+                                                onMouseOut={(e) => (e.currentTarget.style.color = '#10B981')}
+                                            >
+                                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                                </svg>
+                                            </button>
                                         </div>
-                                    </div>
-                                ))}
+                                    ))}
+                                </div>
                             </div>
-                        </div>
-                    );
+                        );
                     })}
                 </div>
             )}
-        </CollapsibleSection>
+
+            {/* ─── Modal: Create / Edit Category ──────────────────────────────── */}
+            {modalState.open && (
+                <div
+                    onClick={closeModal}
+                    style={{
+                        position: 'fixed',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        background: 'rgba(15, 23, 42, 0.5)',
+                        zIndex: 99999,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '20px',
+                        backdropFilter: 'blur(2px)',
+                    }}
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                            background: '#fff',
+                            borderRadius: '16px',
+                            width: '100%',
+                            maxWidth: '520px',
+                            maxHeight: '90vh',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            boxShadow: '0 25px 50px rgba(0,0,0,0.25)',
+                            overflow: 'hidden',
+                        }}
+                    >
+                        {/* Modal Header */}
+                        <div style={{
+                            padding: '18px 20px',
+                            background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+                            color: '#fff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            flexShrink: 0,
+                        }}>
+                            <div>
+                                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 700 }}>
+                                    {modalState.mode === 'create' ? 'Add New Category' : 'Edit Category'}
+                                </h3>
+                                <p style={{ margin: '2px 0 0 0', fontSize: '12px', opacity: 0.9 }}>
+                                    {modalState.mode === 'create'
+                                        ? 'Create a new category and add skills to it'
+                                        : 'Rename, add or remove skills from this category'}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={closeModal}
+                                style={{
+                                    background: 'rgba(255,255,255,0.2)',
+                                    border: 'none',
+                                    borderRadius: '8px',
+                                    width: '32px',
+                                    height: '32px',
+                                    color: '#fff',
+                                    cursor: 'pointer',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    flexShrink: 0,
+                                }}
+                            >
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        {/* Modal Body — scrollable */}
+                        <div style={{ padding: '20px', overflowY: 'auto', flex: 1, minHeight: 0 }}>
+                            {/* Category Name Input */}
+                            <div style={{ marginBottom: '16px' }}>
+                                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
+                                    Category Name {modalState.mode === 'create' && <span style={{ color: '#9ca3af', fontWeight: 400 }}>(optional — leave blank for "General Skills")</span>}
+                                </label>
+                                <div style={{ display: 'flex', gap: '8px' }}>
+                                    <input
+                                        type="text"
+                                        value={modalState.mode === 'create' ? '' : editCategoryName}
+                                        onChange={(e) => {
+                                            if (modalState.mode === 'create') {
+                                                setAddCategory(e.target.value);
+                                            } else {
+                                                setEditCategoryName(e.target.value);
+                                                setAddCategory(e.target.value);
+                                            }
+                                        }}
+                                        placeholder="e.g., Programming Languages, Tools, Frameworks"
+                                        style={{
+                                            flex: 1,
+                                            height: '40px',
+                                            padding: '0 12px',
+                                            border: '1px solid #d1d5db',
+                                            borderRadius: '8px',
+                                            fontSize: '13px',
+                                            outline: 'none',
+                                            transition: 'border-color 0.15s ease',
+                                        }}
+                                        onFocus={(e) => (e.target.style.borderColor = '#10B981')}
+                                        onBlur={(e) => (e.target.style.borderColor = '#d1d5db')}
+                                    />
+                                    {modalState.mode === 'edit' && editCategoryName.trim() && editCategoryName.trim() !== modalState.category && (
+                                        <button
+                                            type="button"
+                                            onClick={handleRenameCategory}
+                                            style={{
+                                                padding: '0 14px',
+                                                background: '#10B981',
+                                                color: '#fff',
+                                                border: 'none',
+                                                borderRadius: '8px',
+                                                fontSize: '12px',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            Rename
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Skill Search & Add */}
+                            <div style={{ marginBottom: '16px' }}>
+                                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '6px' }}>
+                                    Add Skills <span style={{ color: '#9ca3af', fontWeight: 400 }}>(search or type, separate with commas)</span>
+                                </label>
+                                <div style={{ position: 'relative' }} ref={searchRef}>
+                                    <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', width: '15px', height: '15px' }} />
+                                    <input
+                                        type="text"
+                                        value={skillInput}
+                                        onChange={(e) => { setSkillInput(e.target.value); setShowResults(true); }}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                                e.preventDefault();
+                                                addSkillsFromInput(skillInput);
+                                            }
+                                        }}
+                                        onFocus={() => setShowResults(true)}
+                                        placeholder="Search and add skills..."
+                                        style={{
+                                            width: '100%',
+                                            height: '40px',
+                                            padding: '0 100px 0 36px',
+                                            border: '1px solid #d1d5db',
+                                            borderRadius: '8px',
+                                            fontSize: '13px',
+                                            outline: 'none',
+                                            transition: 'border-color 0.15s ease',
+                                        }}
+                                        onBlur={(e) => (e.target.style.borderColor = '#d1d5db')}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => addSkillsFromInput(skillInput)}
+                                        disabled={!skillInput.trim()}
+                                        style={{
+                                            position: 'absolute',
+                                            right: '5px',
+                                            top: '5px',
+                                            height: '30px',
+                                            padding: '0 14px',
+                                            background: skillInput.trim() ? '#10B981' : '#d1d5db',
+                                            color: '#fff',
+                                            border: 'none',
+                                            borderRadius: '6px',
+                                            fontSize: '12px',
+                                            fontWeight: 700,
+                                            cursor: skillInput.trim() ? 'pointer' : 'not-allowed',
+                                        }}
+                                    >
+                                        Add
+                                    </button>
+                                    {showResults && searchResults.length > 0 && (
+                                        <div style={{
+                                            position: 'absolute',
+                                            zIndex: 20,
+                                            width: '100%',
+                                            top: '100%',
+                                            marginTop: '4px',
+                                            background: '#fff',
+                                            border: '1px solid #e5e7eb',
+                                            borderRadius: '8px',
+                                            boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+                                            maxHeight: '200px',
+                                            overflowY: 'auto',
+                                        }}>
+                                            {searchResults.map((s) => (
+                                                <button
+                                                    key={s.id}
+                                                    type="button"
+                                                    onMouseDown={(e) => { e.preventDefault(); addSkillsFromInput(s.name); }}
+                                                    style={{
+                                                        width: '100%',
+                                                        textAlign: 'left',
+                                                        padding: '8px 14px',
+                                                        background: 'transparent',
+                                                        border: 'none',
+                                                        borderBottom: '1px solid #f3f4f6',
+                                                        cursor: 'pointer',
+                                                        fontSize: '13px',
+                                                        color: '#374151',
+                                                    }}
+                                                    onMouseOver={(e) => (e.currentTarget.style.background = '#f0fdf4')}
+                                                    onMouseOut={(e) => (e.currentTarget.style.background = 'transparent')}
+                                                >
+                                                    {s.name}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Existing skills in this category (edit mode only) */}
+                            {modalState.mode === 'edit' && modalCategorySkills.length > 0 && (
+                                <div style={{ marginBottom: '16px' }}>
+                                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '8px' }}>
+                                        Skills in this category ({modalCategorySkills.length})
+                                    </label>
+                                    <div style={{
+                                        background: '#f9fafb',
+                                        border: '1px solid #e5e7eb',
+                                        borderRadius: '8px',
+                                        padding: '10px',
+                                        maxHeight: '200px',
+                                        overflowY: 'auto',
+                                    }}>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                                            {modalCategorySkills.map(({ skill, index }) => (
+                                                <div
+                                                    key={index}
+                                                    style={{
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'space-between',
+                                                        gap: '8px',
+                                                        padding: '8px 10px',
+                                                        background: '#fff',
+                                                        border: '1px solid #e5e7eb',
+                                                        borderRadius: '8px',
+                                                        fontSize: '13px',
+                                                    }}
+                                                >
+                                                    <span style={{ color: '#111827', fontWeight: 500 }}>{skill.name}</span>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                        {!isTemplate165 && (
+                                                            <select
+                                                                value={ratingToLevel(skill.rating)}
+                                                                onChange={(e) => handleSkillLevelChange(index, e.target.value)}
+                                                                style={{
+                                                                    fontSize: '11px',
+                                                                    border: '1px solid #d1d5db',
+                                                                    borderRadius: '6px',
+                                                                    padding: '3px 6px',
+                                                                    background: '#fff',
+                                                                    color: '#374151',
+                                                                }}
+                                                            >
+                                                                <option value="">No level</option>
+                                                                {LEVEL_OPTIONS.map((level) => (
+                                                                    <option key={level} value={level}>{level}</option>
+                                                                ))}
+                                                            </select>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleRemoveSkill(index)}
+                                                            title="Remove skill"
+                                                            style={{
+                                                                background: 'none',
+                                                                border: 'none',
+                                                                cursor: 'pointer',
+                                                                color: '#9ca3af',
+                                                                padding: '4px',
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                borderRadius: '4px',
+                                                                transition: 'color 0.15s ease, background 0.15s ease',
+                                                            }}
+                                                            onMouseOver={(e) => { e.currentTarget.style.color = '#ef4444'; e.currentTarget.style.background = '#fef2f2'; }}
+                                                            onMouseOut={(e) => { e.currentTarget.style.color = '#9ca3af'; e.currentTarget.style.background = 'transparent'; }}
+                                                        >
+                                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                                                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                                            </svg>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Modal Footer */}
+                        <div style={{
+                            padding: '14px 20px',
+                            borderTop: '1px solid #e5e7eb',
+                            display: 'flex',
+                            justifyContent: 'flex-end',
+                            gap: '8px',
+                            background: '#f9fafb',
+                            flexShrink: 0,
+                        }}>
+                            <button
+                                type="button"
+                                onClick={closeModal}
+                                style={{
+                                    padding: '8px 16px',
+                                    background: '#fff',
+                                    color: '#374151',
+                                    border: '1px solid #d1d5db',
+                                    borderRadius: '8px',
+                                    fontSize: '13px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Done
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div>
     );
 };
 

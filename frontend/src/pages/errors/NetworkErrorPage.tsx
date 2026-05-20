@@ -15,7 +15,6 @@
  */
 
 import ErrorPageLayout from './ErrorPageLayout';
-import { ButtonConfig } from '../../types/error.types';
 
 // 407 Network Error page content configuration
 const HEADING = "LOOKS LIKE YOU'RE offline 📴";
@@ -27,14 +26,14 @@ const PANDA_IMAGE_URL = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1778
 const BACKGROUND_IMAGE_URL = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1778485885/Empty_404_Landscape_1_1_crxggy.png';
 
 // Button configurations
-const primaryButton: ButtonConfig = {
+const primaryButton = {
   label: 'Try again 🔄',
-  action: 'reload',
+  action: 'reload' as const,
 };
 
-const secondaryButton: ButtonConfig = {
+const secondaryButton = {
   label: 'Check connection 🔌',
-  action: 'connection-check',
+  action: 'connection-check' as const,
 };
 
 /**
