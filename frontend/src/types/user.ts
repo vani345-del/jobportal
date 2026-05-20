@@ -57,6 +57,7 @@ export interface User {
     };
     onboardingCompleted: boolean;
     contact_number?: string;
+    phone_number?: string;
     is_google?: boolean;
     is_linkedin?: boolean;
     isGoogle?: boolean;
@@ -87,5 +88,9 @@ export interface UpdateProfileData {
     linkedin_url?: string;
     about?: string;
     avatar?: string;
+    phone_number?: string;
+    city?: string;
+    state?: string;
+    country?: string;
     default_resume_template_id?: number | null;
 }

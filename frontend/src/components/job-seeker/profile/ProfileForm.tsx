@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Search, Plus, Calendar, GraduationCap, User, X, BookOpen } from 'lucide-react';
+import PhoneInput from 'react-phone-input-2';
+import 'react-phone-input-2/lib/style.css';
 import SearchableSelect from '../../common/SearchableSelect';
 import LocationInput from '../common/LocationInput';
 import FullAddressInput from '../common/FullAddressInput';
@@ -968,7 +970,8 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                 website_label: formData.website_label,
                 degree: formData.degree,
                 field_of_study: formData.field_of_study,
-                about: formData.about
+                about: formData.about,
+                phone_number: formData.phone_number,
             };
 
             await dispatch(updateUserProfile({ token, data: payload })).unwrap();
@@ -1921,6 +1924,30 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                         <option value="they/them">They/Them</option>
                                         <option value="other">Other</option>
                                     </select>
+                                </div>
+                            </div>
+
+                            {/* Phone Number row */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 2xl:gap-10">
+                                <div>
+                                    <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">Phone Number</label>
+                                    <div className="phone-input-redesign">
+                                        <PhoneInput
+                                            country={'us'}
+                                            value={(formData.phone_number || '').replace(/^\+/, '')}
+                                            onChange={(phone) => setFormData(prev => ({ ...prev, phone_number: phone ? `+${phone}` : '' }))}
+                                            containerClass="!w-full"
+                                            inputClass="!w-full !rounded-lg !border !border-gray-200 !bg-white !py-2.5 !text-sm !font-medium !placeholder-gray-400 focus:!border-[#059669] focus:!outline-none !h-[42px] 2xl:!h-[58px] !pl-12 2xl:!py-4 2xl:!text-base"
+                                            buttonClass="!rounded-l-lg !border-gray-200 !bg-transparent hover:!bg-transparent"
+                                            dropdownClass="!shadow-lg !rounded-xl !border-gray-200"
+                                            enableSearch={true}
+                                            inputProps={{
+                                                name: 'phone_number',
+                                                autoComplete: 'tel',
+                                                id: 'profile-phone-number',
+                                            }}
+                                        />
+                                    </div>
                                 </div>
                             </div>
                         </div>
