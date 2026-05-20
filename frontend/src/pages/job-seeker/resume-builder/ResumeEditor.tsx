@@ -725,6 +725,7 @@ export const ResumeEditor: React.FC = () => {
                     : navSectionOrder;
 
                 // Load resume into Redux
+                // CRITICAL: Pass resumeOrigin so editor knows to use stored section order for ATS-optimized resumes
                 dispatch(
                     loadResume({
                         resumeId,
@@ -733,6 +734,7 @@ export const ResumeEditor: React.FC = () => {
                         fileName: resolvedResumeName,
                         font: r.font_name || undefined,
                         savedSectionOrder,
+                        resumeOrigin: r.resume_origin || undefined,
                     })
                 );
 

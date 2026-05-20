@@ -100,9 +100,15 @@ export class AtsOptimizerService {
       `[ATS-OPT] ATS run ${atsRun.id} loaded — score=${beforeScore}`,
     );
 
-    // ── 3. Fetch template HTML ────────────────────────────────────────────────
+    // ── 3. Fetch template HTML and LOCK section order ─────────────────────────
+    // CRITICAL: Extract and lock section order BEFORE calling AI
+    // This ensures the template-defined order is immutable throughout the flow
     const templateHtml = await this.fetchTemplateHtml(dto.template_id);
-    const templateSections = this.detectTemplateSections(templateHtml);
+    const lockedSectionOrder = this.extractTemplateSectionOrder(templateHtml);
+    
+    this.logger.log(
+      `[ATS-OPT] Locked section order from template: ${lockedSectionOrder.join(', ')}`,
+    );
 
     // ── 4. Build resume text for AI ───────────────────────────────────────────
     const sanitize = (t: string | null | undefined): string =>
@@ -148,7 +154,7 @@ export class AtsOptimizerService {
 
     const sourceUser = sourceResume.user as any;
 
-    // ── 5. Call AI ────────────────────────────────────────────────────────────
+    // ── 5. Call AI (patch-based approach - AI returns ONLY fields to improve) ──
     const optimizedContent = await this.callAtsAI({
       atsReport,
       resumeContent: {
@@ -206,44 +212,25 @@ export class AtsOptimizerService {
           title: sanitize((pub as any).title),
         })),
       },
-      templateSections,
+      // NOTE: We no longer pass templateSections to AI - AI should not know about sections
     });
 
-    // ── 6. Skill fallback — preserve source skills if AI dropped them ─────────
-    {
-      const srcSkillNames = (sourceResume.profile_skills || [])
-        .map((ps: any) => ((ps.skill?.name || ps.name || '') as string).trim())
-        .filter(Boolean);
+    // ── 6. Content preservation — ensure ALL source content is preserved ──────
+    // Merge back any content that AI may have dropped
+    this.preserveSourceContent(optimizedContent, sourceResume);
 
-      const aiSkillNames = (optimizedContent.skills || []).map((s: any) =>
-        (typeof s === 'string' ? s : s.name || '').trim(),
-      );
+    // ── 7. Date preservation — overwrite ALL dates with source dates ──────────
+    // Never trust AI-provided dates; always use source dates
+    this.preserveSourceDates(optimizedContent, sourceResume);
 
-      if (aiSkillNames.length === 0 && srcSkillNames.length > 0) {
-        this.logger.warn(
-          `[ATS-OPT] AI dropped skills — restoring ${srcSkillNames.length} from source`,
-        );
-        optimizedContent.skills = srcSkillNames.map((name: string) => ({
-          name,
-          category: 'Skills',
-        }));
-      }
-    }
-
-    // ── 7. Compute template section order ─────────────────────────────────────
-    const userSections = this.detectUserSections(sourceResume, parsedText);
-    const effectiveSectionOrder = this.computeOptimizedSectionOrder(
-      templateSections,
-      userSections,
-    );
-
-    // ── 8. Create new resume row ───────────────────────────────────────────────
+    // ── 8. Create new resume row with LOCKED section order ────────────────────
+    // Pass the locked section order directly - do NOT compute or modify it
     const newResume = await this.createOptimizedResume(
       userId,
       dto.template_id,
       optimizedContent,
       sourceResume,
-      effectiveSectionOrder,
+      lockedSectionOrder, // Use locked order, not computed
       atsRun.id,
     );
 
@@ -253,9 +240,176 @@ export class AtsOptimizerService {
 
     return {
       resume: newResume,
-      templateSections: effectiveSectionOrder,
+      templateSections: lockedSectionOrder, // Return locked order
       beforeScore,
     };
+  }
+
+  /**
+   * Preserve all source content - merge back any items AI may have dropped.
+   * Ensures output has >= same number of items as source for all sections.
+   */
+  private preserveSourceContent(
+    optimizedContent: any,
+    sourceResume: Resume,
+  ): void {
+    // Skills preservation
+    const srcSkillNames = (sourceResume.profile_skills || [])
+      .map((ps: any) => ((ps.skill?.name || ps.name || '') as string).trim())
+      .filter(Boolean);
+
+    const aiSkillNames = (optimizedContent.skills || []).map((s: any) =>
+      (typeof s === 'string' ? s : s.name || '').trim(),
+    );
+
+    if (aiSkillNames.length < srcSkillNames.length) {
+      this.logger.warn(
+        `[ATS-OPT] AI dropped skills (${aiSkillNames.length} < ${srcSkillNames.length}) — restoring from source`,
+      );
+      // Merge: keep AI improvements but add back missing skills
+      const aiSkillSet = new Set(aiSkillNames.map((n: string) => n.toLowerCase()));
+      const missingSkills = srcSkillNames
+        .filter((name: string) => !aiSkillSet.has(name.toLowerCase()))
+        .map((name: string) => ({ name, category: 'Skills' }));
+      optimizedContent.skills = [...(optimizedContent.skills || []), ...missingSkills];
+    }
+    if (!optimizedContent.skills || optimizedContent.skills.length === 0) {
+      optimizedContent.skills = srcSkillNames.map((name: string) => ({
+        name,
+        category: 'Skills',
+      }));
+    }
+
+    // Experiences preservation
+    const srcExperiences = sourceResume.experiences || [];
+    const aiExperiences = optimizedContent.experiences || [];
+    if (aiExperiences.length < srcExperiences.length) {
+      this.logger.warn(
+        `[ATS-OPT] AI dropped experiences (${aiExperiences.length} < ${srcExperiences.length}) — restoring from source`,
+      );
+      // Use source experiences entirely if AI dropped any
+      optimizedContent.experiences = srcExperiences.map((exp: any) => ({
+        role: exp.role || exp.job_role?.name || '',
+        company: exp.company_name || exp.company || '',
+        start_date: exp.start_date || null,
+        end_date: exp.end_date || null,
+        is_current: exp.is_current || false,
+        description: exp.description || '',
+      }));
+    }
+
+    // Educations preservation
+    const srcEducations = sourceResume.educations || [];
+    const aiEducations = optimizedContent.educations || [];
+    if (aiEducations.length < srcEducations.length) {
+      this.logger.warn(
+        `[ATS-OPT] AI dropped educations (${aiEducations.length} < ${srcEducations.length}) — restoring from source`,
+      );
+      optimizedContent.educations = srcEducations.map((edu: any) => ({
+        degree: edu.degree || '',
+        field_of_study: edu.field_of_study || '',
+        school_name: edu.school_name || '',
+        start_year: edu.start_year || null,
+        end_year: edu.end_year || null,
+        start_date: edu.start_date || null,
+        end_date: edu.end_date || null,
+        description: edu.description || '',
+      }));
+    }
+
+    // Projects preservation
+    const srcProjects = sourceResume.projects || [];
+    const aiProjects = optimizedContent.projects || [];
+    if (aiProjects.length < srcProjects.length) {
+      this.logger.warn(
+        `[ATS-OPT] AI dropped projects (${aiProjects.length} < ${srcProjects.length}) — restoring from source`,
+      );
+      optimizedContent.projects = srcProjects.map((proj: any) => ({
+        title: proj.title || '',
+        description: proj.description || '',
+        start_date: proj.start_date || null,
+        end_date: proj.end_date || null,
+        project_url: proj.project_url || '',
+      }));
+    }
+
+    // Certifications preservation
+    const srcCertifications = sourceResume.certifications || [];
+    const aiCertifications = optimizedContent.certifications || [];
+    if (aiCertifications.length < srcCertifications.length) {
+      this.logger.warn(
+        `[ATS-OPT] AI dropped certifications (${aiCertifications.length} < ${srcCertifications.length}) — restoring from source`,
+      );
+      optimizedContent.certifications = srcCertifications.map((cert: any) => ({
+        name: cert.name || '',
+        issuer: cert.issuer || '',
+        issue_date: cert.issue_date || null,
+        expiry_date: cert.expiry_date || null,
+      }));
+    }
+
+    // Publications preservation
+    const srcPublications = sourceResume.publications || [];
+    const aiPublications = optimizedContent.publications || [];
+    if (aiPublications.length < srcPublications.length) {
+      this.logger.warn(
+        `[ATS-OPT] AI dropped publications (${aiPublications.length} < ${srcPublications.length}) — restoring from source`,
+      );
+      optimizedContent.publications = srcPublications.map((pub: any) => ({
+        title: pub.title || '',
+        publisher: pub.publisher || '',
+        publication_date: pub.publication_date || null,
+      }));
+    }
+  }
+
+  /**
+   * Preserve all dates from source resume - never trust AI-provided dates.
+   * Overwrites ALL date fields with source resume dates.
+   */
+  private preserveSourceDates(
+    optimizedContent: any,
+    sourceResume: Resume,
+  ): void {
+    const srcExperiences = sourceResume.experiences || [];
+    const aiExperiences = optimizedContent.experiences || [];
+    
+    // Match experiences by index and overwrite dates
+    for (let i = 0; i < aiExperiences.length && i < srcExperiences.length; i++) {
+      const srcExp = srcExperiences[i] as any;
+      aiExperiences[i].start_date = srcExp.start_date || null;
+      aiExperiences[i].end_date = srcExp.end_date || null;
+      aiExperiences[i].is_current = srcExp.is_current || false;
+    }
+
+    const srcEducations = sourceResume.educations || [];
+    const aiEducations = optimizedContent.educations || [];
+    
+    for (let i = 0; i < aiEducations.length && i < srcEducations.length; i++) {
+      const srcEdu = srcEducations[i] as any;
+      aiEducations[i].start_year = srcEdu.start_year || null;
+      aiEducations[i].end_year = srcEdu.end_year || null;
+      aiEducations[i].start_date = srcEdu.start_date || null;
+      aiEducations[i].end_date = srcEdu.end_date || null;
+    }
+
+    const srcProjects = sourceResume.projects || [];
+    const aiProjects = optimizedContent.projects || [];
+    
+    for (let i = 0; i < aiProjects.length && i < srcProjects.length; i++) {
+      const srcProj = srcProjects[i] as any;
+      aiProjects[i].start_date = srcProj.start_date || null;
+      aiProjects[i].end_date = srcProj.end_date || null;
+    }
+
+    const srcCertifications = sourceResume.certifications || [];
+    const aiCertifications = optimizedContent.certifications || [];
+    
+    for (let i = 0; i < aiCertifications.length && i < srcCertifications.length; i++) {
+      const srcCert = srcCertifications[i] as any;
+      aiCertifications[i].issue_date = srcCert.issue_date || null;
+      aiCertifications[i].expiry_date = srcCert.expiry_date || null;
+    }
   }
 
   // ──────────────────────────────────────────────────────────────────────────────
@@ -265,9 +419,8 @@ export class AtsOptimizerService {
   private async callAtsAI(payload: {
     atsReport: any;
     resumeContent: any;
-    templateSections: string[];
   }): Promise<any> {
-    const { atsReport, resumeContent, templateSections } = payload;
+    const { atsReport, resumeContent } = payload;
 
     // Build human-readable issues list for the prompt
     const issueLines: string[] = [];
@@ -311,7 +464,11 @@ export class AtsOptimizerService {
 
     const catScores = atsReport?.category_scores || {};
 
-    const systemPrompt = `You are an expert ATS resume optimizer. Your ONLY job is to fix real ATS issues detected in this resume.
+    const systemPrompt = `You are an expert ATS resume optimizer using a PATCH-BASED approach. Your job is to fix ONLY the specific ATS issues detected - NOT rebuild the entire resume.
+
+=== CRITICAL: PATCH-BASED APPROACH ===
+Return ONLY the fields that need improvement. Omit fields that don't need changes.
+The system will merge your improvements with the original resume, preserving everything you don't return.
 
 === ABSOLUTE RULES (NEVER VIOLATE) ===
 1. NEVER invent fake experience, companies, education, degrees, dates, or metrics
@@ -320,6 +477,20 @@ export class AtsOptimizerService {
 4. NEVER create fake URLs or credentials
 5. ONLY work with content that exists in the original resume
 6. DO NOT introduce new buzzwords or vague claims (e.g., "hardworking", "motivated", "dynamic")
+7. You MUST preserve ALL original content - never remove jobs, education, projects, skills, certifications, or achievements
+8. Copy ALL dates exactly as they appear in the source - never modify, omit, or replace dates
+
+=== CONTENT PRESERVATION RULES ===
+- If the source has 5 jobs, your output MUST have 5 jobs
+- If the source has 3 projects, your output MUST have 3 projects  
+- If the source has 10 skills, your output MUST have at least 10 skills
+- NEVER drop or omit any items from any section
+- You may IMPROVE text quality but NEVER REMOVE content
+
+=== TEMPLATE LAYOUT CONSTRAINTS ===
+- Keep bullet points under 150 characters to fit template column width
+- Use concise, impactful language that fits within template constraints
+- Do NOT add long paragraphs; keep each bullet 1-2 lines
 
 === WHAT YOU MAY DO ===
 - Rewrite the professional summary from existing resume content
@@ -372,9 +543,6 @@ Keyword balance: ${bestPracticesFeedback}
 
 Specific issues:
 ${issueLines.length > 0 ? issueLines.join('\n') : 'No specific grammar/readability issues flagged'}
-
-=== TEMPLATE SECTIONS ===
-Render sections in this order: ${templateSections.join(', ')}
 
 === OUTPUT FORMAT ===
 Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
@@ -489,25 +657,26 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     templateId: number,
     optimizedContent: any,
     sourceResume: Resume,
-    effectiveSectionOrder: string[],
+    lockedSectionOrder: string[],
     atsRunId: number,
   ): Promise<Resume> {
-    const buildFileName = () => {
-      const src: any = {
-        first_name:
-          optimizedContent.personal_info?.first_name ||
-          (sourceResume.user as any)?.first_name ||
-          '',
-        last_name:
-          optimizedContent.personal_info?.last_name ||
-          (sourceResume.user as any)?.last_name ||
-          '',
-        headline: optimizedContent.headline || sourceResume.headline || '',
-        resume_origin: 'ai_generated',
-      };
-      const base = buildDefaultResumeFileName(src);
-      return `${base} — ATS Optimized`;
+    // Use the same naming logic as normal resume builder - NO "ATS Optimized" suffix
+    const src: any = {
+      first_name:
+        optimizedContent.personal_info?.first_name ||
+        sourceResume.first_name ||
+        (sourceResume.user as any)?.first_name ||
+        '',
+      last_name:
+        optimizedContent.personal_info?.last_name ||
+        sourceResume.last_name ||
+        (sourceResume.user as any)?.last_name ||
+        '',
+      headline: optimizedContent.headline || sourceResume.headline || '',
+      resume_origin: 'ai_generated',
     };
+    // Clean file name - no suffix, no unicode characters
+    const fileName = buildDefaultResumeFileName(src);
 
     const updateResumeDto: any = {
       template_id: templateId,
@@ -534,7 +703,8 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         '',
       github_url:
         sourceResume.github_url || (sourceResume.user as any)?.github_url || '',
-      section_order: effectiveSectionOrder.join(','),
+      // Use LOCKED section order - do NOT allow AI to override
+      section_order: lockedSectionOrder.join(','),
       experiences: (optimizedContent.experiences || []).map((exp: any) => ({
         role: exp.role || '',
         company: exp.company || '',
@@ -589,7 +759,7 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     await this.resumeRepository.update(
       { id: newResume.id },
       {
-        file_name: buildFileName(),
+        file_name: fileName, // Clean file name without suffix
         is_manual: false,
         resume_origin: 'ai_generated',
         // Store improvements + source run ID in ats_report field (repurposed as metadata store)
@@ -652,38 +822,49 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     return html;
   }
 
-  private detectTemplateSections(templateHtml: string): string[] {
-    const sectionMap: Record<string, string> = {
-      'data-section="summary"': 'summary',
-      'data-section="about"': 'summary',
-      'id="summary"': 'summary',
-      'data-section="experiences"': 'experiences',
-      'data-section="experience"': 'experiences',
-      'id="experience"': 'experiences',
-      'data-section="educations"': 'educations',
-      'data-section="education"': 'educations',
-      'id="education"': 'educations',
-      'data-section="skills"': 'skills',
-      'id="skills"': 'skills',
-      'data-section="projects"': 'projects',
-      'id="projects"': 'projects',
-      'data-section="certifications"': 'certifications',
-      'id="certifications"': 'certifications',
-      'data-section="publications"': 'publications',
-      'id="publications"': 'publications',
-    };
-
-    const detected: string[] = [];
+  /**
+   * Extract section order from template HTML by finding data-section attributes
+   * in the order they appear in the HTML. This ensures the locked section order
+   * matches exactly what the template defines.
+   */
+  private extractTemplateSectionOrder(templateHtml: string): string[] {
+    // Match data-section attributes in order of appearance
+    const sectionRegex = /data-section="([^"]+)"/g;
+    const sections: string[] = [];
     const seen = new Set<string>();
-
-    for (const [marker, section] of Object.entries(sectionMap)) {
-      if (!seen.has(section) && templateHtml.includes(marker)) {
+    
+    let match;
+    while ((match = sectionRegex.exec(templateHtml)) !== null) {
+      const rawSection = match[1].toLowerCase();
+      // Normalize section names
+      let section = rawSection;
+      if (rawSection === 'about') section = 'summary';
+      if (rawSection === 'experience') section = 'experiences';
+      if (rawSection === 'education') section = 'educations';
+      
+      if (!seen.has(section)) {
         seen.add(section);
-        detected.push(section);
+        sections.push(section);
+      }
+    }
+    
+    // Fallback: also check for id attributes if no data-section found
+    if (sections.length === 0) {
+      const idRegex = /id="(summary|experiences?|educations?|skills|projects|certifications|publications)"/gi;
+      while ((match = idRegex.exec(templateHtml)) !== null) {
+        let section = match[1].toLowerCase();
+        if (section === 'experience') section = 'experiences';
+        if (section === 'education') section = 'educations';
+        
+        if (!seen.has(section)) {
+          seen.add(section);
+          sections.push(section);
+        }
       }
     }
 
-    if (detected.length === 0) {
+    // If still no sections found, return default order
+    if (sections.length === 0) {
       return [
         'summary',
         'experiences',
@@ -695,35 +876,6 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       ];
     }
 
-    return detected;
-  }
-
-  private detectUserSections(resume: Resume, parsedText: string): string[] {
-    const sections: string[] = [];
-    if (resume.headline || resume.about || parsedText) sections.push('summary');
-    if ((resume.experiences?.length || 0) > 0) sections.push('experiences');
-    if ((resume.educations?.length || 0) > 0) sections.push('educations');
-    if ((resume.profile_skills?.length || 0) > 0) sections.push('skills');
-    if ((resume.projects?.length || 0) > 0) sections.push('projects');
-    if ((resume.certifications?.length || 0) > 0)
-      sections.push('certifications');
-    if ((resume.publications?.length || 0) > 0) sections.push('publications');
     return sections;
-  }
-
-  private computeOptimizedSectionOrder(
-    templateSections: string[],
-    userSections: string[],
-  ): string[] {
-    const order = [...templateSections];
-    const inTemplate = new Set(templateSections);
-
-    for (const section of userSections) {
-      if (section !== 'summary' && !inTemplate.has(section)) {
-        order.push(section);
-      }
-    }
-
-    return order;
   }
 }

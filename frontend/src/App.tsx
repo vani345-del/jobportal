@@ -67,6 +67,12 @@ import {
 } from './pages/job-seeker/job-match'
 import { AtsOptimizeProcessing, AtsOptimizeReview } from './pages/job-seeker/ats-optimize'
 
+// Error Pages
+import NotFoundPage from './pages/errors/NotFoundPage'
+import ForbiddenPage from './pages/errors/ForbiddenPage'
+import ServerErrorPage from './pages/errors/ServerErrorPage'
+import NetworkErrorPage from './pages/errors/NetworkErrorPage'
+
 // Resources — Author pages
 import AuthorDashboard from './pages/resources/author/dashboard/AuthorDashboard'
 import ContentLibrary from './pages/resources/author/posts/ContentLibrary'
@@ -513,6 +519,12 @@ export default function App() {
               <Route path="/verify-email" element={<VerifyEmail />} />
               <Route path="/forgot-password" element={<ForgotPassword />} />
               <Route path="/change-password" element={<ProtectedRoute><ChangePassword /></ProtectedRoute>} />
+
+              {/* Error Pages - No authentication required */}
+              <Route path="/error/404" element={<NotFoundPage />} />
+              <Route path="/error/403" element={<ForbiddenPage />} />
+              <Route path="/error/500" element={<ServerErrorPage />} />
+              <Route path="/error/407" element={<NetworkErrorPage />} />
             </Routes>
             </SubscriptionProvider>
           </OnboardingProvider>

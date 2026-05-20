@@ -172,6 +172,7 @@ const editorSlice = createSlice({
                 templateHtml?: string;
                 font?: string;
                 savedSectionOrder?: string[];
+                resumeOrigin?: string;
             }>
         ) => {
             state.resumeId = action.payload.resumeId;
@@ -193,10 +194,17 @@ const editorSlice = createSlice({
             // from the DB-saved order if needed.
             state.sectionOrder = [];
             state.userAddedSections = [];
-            // Prefer DB-saved order (preserves user-added sections); fall back to template-derived
+            
+            // CRITICAL FIX: For ATS-optimized resumes (ai_generated), ALWAYS use the stored
+            // section order to ensure editor matches the downloaded PDF. Do NOT fall back
+            // to template extraction which can produce a different order.
+            const isAtsOptimized = action.payload.resumeOrigin === 'ai_generated';
+            
             if (action.payload.savedSectionOrder && action.payload.savedSectionOrder.length > 0) {
+                // Use DB-saved order (preserves template-locked order for ATS resumes)
                 state.sectionOrder = action.payload.savedSectionOrder;
-            } else if (action.payload.templateHtml) {
+            } else if (!isAtsOptimized && action.payload.templateHtml) {
+                // Only fall back to template extraction for user-created resumes
                 state.sectionOrder = extractSectionOrderFromTemplate(action.payload.templateHtml);
             }
 
