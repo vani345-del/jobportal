@@ -60,8 +60,8 @@ export class ResumeTemplatesController {
         default_resume_template_id:
           defaultTemplateId !== null &&
           HIDDEN_RESUME_TEMPLATE_IDS.includes(defaultTemplateId)
-          ? null
-          : defaultTemplateId,
+            ? null
+            : defaultTemplateId,
       },
     };
   }

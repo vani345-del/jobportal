@@ -804,7 +804,13 @@ export class DownloadService {
     const isT201 =
       /class=[\"'][^\"']*\bt201\b[^\"']*[\"']/i.test(html) ||
       /body\.t201\b/i.test(html);
-    const pageMargin = isT165 ? '20px 0 28px 0' : isT201 ? '46px 56px' : isT204 ? '13mm 16mm' : '10mm';
+    const pageMargin = isT165
+      ? '20px 0 28px 0'
+      : isT201
+        ? '46px 56px'
+        : isT204
+          ? '13mm 16mm'
+          : '10mm';
     const pdfOnlyCss = !isDocx
       ? `
             ${baseParityCss}

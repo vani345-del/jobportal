@@ -422,7 +422,9 @@ export class AtsScannerController {
       };
     } catch (error) {
       if (error instanceof HttpException) throw error;
-      throw new InternalServerErrorException('Failed to fetch optimization result');
+      throw new InternalServerErrorException(
+        'Failed to fetch optimization result',
+      );
     }
   }
 }

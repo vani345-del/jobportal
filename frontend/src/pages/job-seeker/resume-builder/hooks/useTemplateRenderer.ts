@@ -280,15 +280,15 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
             const topRow = `
   <div class="r-edu-row">
     <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
-    ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
+    ${location ? `<div class="r-edu-right"><strong>${sanitizeUserInput(location)}</strong></div>` : ''}
   </div>`;
 
             let bottomRow = '';
-            if (location || gpa) {
+            if (dateRange || gpa) {
                 bottomRow = `
-  <div class="r-edu-row meta-row">
-    <div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>
-    ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
+  <div class="r-edu-row">
+    <div class="r-edu-left">${gpa ? `GPA: ${sanitizeUserInput(gpa)}` : ''}</div>
+    ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
   </div>`;
             }
 

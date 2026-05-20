@@ -58,7 +58,9 @@ export class AtsOptimizerService {
     const baseURL = this.configService.get('OPENAI_BASE_URL');
     this.model = this.configService.get('OPENAI_MODEL') || 'gpt-4';
     this.openai = new OpenAI({ apiKey, baseURL: baseURL || undefined });
-    this.logger.log(`ATS Optimizer Service configured with model: ${this.model}`);
+    this.logger.log(
+      `ATS Optimizer Service configured with model: ${this.model}`,
+    );
   }
 
   /**
@@ -69,7 +71,11 @@ export class AtsOptimizerService {
   async optimizeForAts(
     userId: number,
     dto: AtsOptimizeDto,
-  ): Promise<{ resume: Resume; templateSections: string[]; beforeScore: number }> {
+  ): Promise<{
+    resume: Resume;
+    templateSections: string[];
+    beforeScore: number;
+  }> {
     this.logger.log(
       `[ATS-OPT] Starting ATS optimization for user=${userId} resume=${dto.resume_id} template=${dto.template_id}`,
     );
@@ -82,8 +88,12 @@ export class AtsOptimizerService {
     if (!sourceResume) throw new NotFoundException('Resume not found');
 
     // ── 2. Fetch ATS run ──────────────────────────────────────────────────────
-    const atsRun = await this.resolveAtsRun(userId, dto.resume_id, dto.ats_run_id);
-    const atsReport = atsRun.result_json as any;
+    const atsRun = await this.resolveAtsRun(
+      userId,
+      dto.resume_id,
+      dto.ats_run_id,
+    );
+    const atsReport = atsRun.result_json;
     const beforeScore = atsRun.score;
 
     this.logger.log(
@@ -143,7 +153,9 @@ export class AtsOptimizerService {
       atsReport,
       resumeContent: {
         personal_info: {
-          first_name: sanitize(sourceResume.first_name || sourceUser?.first_name),
+          first_name: sanitize(
+            sourceResume.first_name || sourceUser?.first_name,
+          ),
           last_name: sanitize(sourceResume.last_name || sourceUser?.last_name),
           email: sanitize(sourceResume.email || sourceUser?.email),
           phone: sanitize(sourceResume.mobile_no || sourceUser?.contact_number),
@@ -153,8 +165,12 @@ export class AtsOptimizerService {
                 .filter(Boolean)
                 .join(', '),
           ),
-          linkedin_url: sanitize(sourceResume.linkedin_url || sourceUser?.linkedin_url),
-          website_url: sanitize(sourceResume.website_url || sourceUser?.website_url),
+          linkedin_url: sanitize(
+            sourceResume.linkedin_url || sourceUser?.linkedin_url,
+          ),
+          website_url: sanitize(
+            sourceResume.website_url || sourceUser?.website_url,
+          ),
         },
         headline: sanitize(sourceResume.headline),
         about: sanitize(sourceResume.about),
@@ -199,12 +215,14 @@ export class AtsOptimizerService {
         .map((ps: any) => ((ps.skill?.name || ps.name || '') as string).trim())
         .filter(Boolean);
 
-      const aiSkillNames = (optimizedContent.skills || []).map(
-        (s: any) => (typeof s === 'string' ? s : s.name || '').trim(),
+      const aiSkillNames = (optimizedContent.skills || []).map((s: any) =>
+        (typeof s === 'string' ? s : s.name || '').trim(),
       );
 
       if (aiSkillNames.length === 0 && srcSkillNames.length > 0) {
-        this.logger.warn(`[ATS-OPT] AI dropped skills — restoring ${srcSkillNames.length} from source`);
+        this.logger.warn(
+          `[ATS-OPT] AI dropped skills — restoring ${srcSkillNames.length} from source`,
+        );
         optimizedContent.skills = srcSkillNames.map((name: string) => ({
           name,
           category: 'Skills',
@@ -249,11 +267,7 @@ export class AtsOptimizerService {
     resumeContent: any;
     templateSections: string[];
   }): Promise<any> {
-    const {
-      atsReport,
-      resumeContent,
-      templateSections,
-    } = payload;
+    const { atsReport, resumeContent, templateSections } = payload;
 
     // Build human-readable issues list for the prompt
     const issueLines: string[] = [];
@@ -261,7 +275,10 @@ export class AtsOptimizerService {
 
     const addIssues = (items: any[], prefix: string) => {
       (items || []).forEach((issue: any) => {
-        if (issue?.label) issueLines.push(`- [${prefix}] ${issue.label}: ${issue.explanation || ''}`);
+        if (issue?.label)
+          issueLines.push(
+            `- [${prefix}] ${issue.label}: ${issue.explanation || ''}`,
+          );
       });
     };
 
@@ -279,14 +296,18 @@ export class AtsOptimizerService {
     const recruiterIssues: string[] = [];
     const rc = atsReport?.recruiter_check || {};
     // Only report missing items — DO NOT invent them
-    if (!rc.phone_present) recruiterIssues.push('Phone number missing (DO NOT invent one)');
-    if (!rc.email_present) recruiterIssues.push('Email missing (DO NOT invent one)');
-    if (!rc.linkedin_present) recruiterIssues.push('LinkedIn URL missing (DO NOT invent one)');
+    if (!rc.phone_present)
+      recruiterIssues.push('Phone number missing (DO NOT invent one)');
+    if (!rc.email_present)
+      recruiterIssues.push('Email missing (DO NOT invent one)');
+    if (!rc.linkedin_present)
+      recruiterIssues.push('LinkedIn URL missing (DO NOT invent one)');
     if (!rc.headline_present) recruiterIssues.push('Headline missing');
 
     const pronouns = (atsReport?.personal_pronouns?.detected || []).join(', ');
     const buzzwords = (atsReport?.buzzwords?.detected || []).join(', ');
-    const bestPracticesFeedback = atsReport?.best_practices?.keyword_balance || '';
+    const bestPracticesFeedback =
+      atsReport?.best_practices?.keyword_balance || '';
 
     const catScores = atsReport?.category_scores || {};
 
@@ -440,15 +461,22 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         return JSON.parse(raw);
       } catch {
         // Strip markdown fences if present
-        const cleaned = raw.replace(/^```(?:json)?\n?/i, '').replace(/```\s*$/i, '').trim();
+        const cleaned = raw
+          .replace(/^```(?:json)?\n?/i, '')
+          .replace(/```\s*$/i, '')
+          .trim();
         return JSON.parse(cleaned);
       }
     } catch (err: any) {
       if (err?.status === 408 || err?.message?.includes('timeout')) {
-        throw new GatewayTimeoutException('ATS optimization timed out. Please try again.');
+        throw new GatewayTimeoutException(
+          'ATS optimization timed out. Please try again.',
+        );
       }
       this.logger.error(`[ATS-OPT] AI call failed: ${err.message}`);
-      throw new InternalServerErrorException('AI service failed to optimize resume');
+      throw new InternalServerErrorException(
+        'AI service failed to optimize resume',
+      );
     }
   }
 
@@ -466,8 +494,14 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
   ): Promise<Resume> {
     const buildFileName = () => {
       const src: any = {
-        first_name: optimizedContent.personal_info?.first_name || (sourceResume.user as any)?.first_name || '',
-        last_name: optimizedContent.personal_info?.last_name || (sourceResume.user as any)?.last_name || '',
+        first_name:
+          optimizedContent.personal_info?.first_name ||
+          (sourceResume.user as any)?.first_name ||
+          '',
+        last_name:
+          optimizedContent.personal_info?.last_name ||
+          (sourceResume.user as any)?.last_name ||
+          '',
         headline: optimizedContent.headline || sourceResume.headline || '',
         resume_origin: 'ai_generated',
       };
@@ -480,14 +514,26 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       headline: optimizedContent.headline || sourceResume.headline || '',
       about: optimizedContent.about || '',
       // Personal info: ALWAYS carry through from source (never override contact from AI)
-      first_name: sourceResume.first_name || (sourceResume.user as any)?.first_name || '',
-      last_name: sourceResume.last_name || (sourceResume.user as any)?.last_name || '',
+      first_name:
+        sourceResume.first_name || (sourceResume.user as any)?.first_name || '',
+      last_name:
+        sourceResume.last_name || (sourceResume.user as any)?.last_name || '',
       email: sourceResume.email || (sourceResume.user as any)?.email || '',
-      mobile_no: sourceResume.mobile_no || (sourceResume.user as any)?.contact_number || '',
+      mobile_no:
+        sourceResume.mobile_no ||
+        (sourceResume.user as any)?.contact_number ||
+        '',
       city: sourceResume.city || (sourceResume.user as any)?.city || '',
-      linkedin_url: sourceResume.linkedin_url || (sourceResume.user as any)?.linkedin_url || '',
-      website_url: sourceResume.website_url || (sourceResume.user as any)?.website_url || '',
-      github_url: sourceResume.github_url || (sourceResume.user as any)?.github_url || '',
+      linkedin_url:
+        sourceResume.linkedin_url ||
+        (sourceResume.user as any)?.linkedin_url ||
+        '',
+      website_url:
+        sourceResume.website_url ||
+        (sourceResume.user as any)?.website_url ||
+        '',
+      github_url:
+        sourceResume.github_url || (sourceResume.user as any)?.github_url || '',
       section_order: effectiveSectionOrder.join(','),
       experiences: (optimizedContent.experiences || []).map((exp: any) => ({
         role: exp.role || '',
@@ -598,7 +644,8 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     const template = await this.templateRepository.findOne({
       where: { id: templateId },
     });
-    if (!template) throw new NotFoundException(`Template ${templateId} not found`);
+    if (!template)
+      throw new NotFoundException(`Template ${templateId} not found`);
 
     const html = template.htmlCode || '';
     this.templateCache.set(templateId, { html, cachedAt: Date.now() });
@@ -637,7 +684,15 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     }
 
     if (detected.length === 0) {
-      return ['summary', 'experiences', 'educations', 'skills', 'projects', 'certifications', 'publications'];
+      return [
+        'summary',
+        'experiences',
+        'educations',
+        'skills',
+        'projects',
+        'certifications',
+        'publications',
+      ];
     }
 
     return detected;
@@ -650,7 +705,8 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     if ((resume.educations?.length || 0) > 0) sections.push('educations');
     if ((resume.profile_skills?.length || 0) > 0) sections.push('skills');
     if ((resume.projects?.length || 0) > 0) sections.push('projects');
-    if ((resume.certifications?.length || 0) > 0) sections.push('certifications');
+    if ((resume.certifications?.length || 0) > 0)
+      sections.push('certifications');
     if ((resume.publications?.length || 0) > 0) sections.push('publications');
     return sections;
   }

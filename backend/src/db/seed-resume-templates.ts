@@ -1346,8 +1346,6 @@ export async function seedResumeTemplates(dataSource: DataSource) {
 </body>
 </html>`.trim();
 
-    
-
     const templates = [
       {
         name: 'Classic Enterprise',
@@ -1405,8 +1403,6 @@ export async function seedResumeTemplates(dataSource: DataSource) {
         ],
       );
     }
-
-
 
     console.log('✅ Successfully seeded resume templates');
   } catch (error) {

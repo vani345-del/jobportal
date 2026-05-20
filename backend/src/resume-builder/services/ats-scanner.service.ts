@@ -478,9 +478,7 @@ export class AtsScannerService {
           }
         } else {
           const group = fallbackSkills[0];
-          parts.push(
-            `Skills: ${group.skills.join(', ')}`,
-          );
+          parts.push(`Skills: ${group.skills.join(', ')}`);
         }
       }
 

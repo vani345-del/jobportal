@@ -111,11 +111,19 @@ export class ResumeBuilderService {
     if (!value) return [];
     const arr: any[] = Array.isArray(value)
       ? value
-      : (() => { try { const p = JSON.parse(value as string); return Array.isArray(p) ? p : []; } catch { return []; } })();
+      : (() => {
+          try {
+            const p = JSON.parse(value);
+            return Array.isArray(p) ? p : [];
+          } catch {
+            return [];
+          }
+        })();
     return arr
       .map((item) => {
         if (typeof item === 'string') return item.trim();
-        if (item && typeof item === 'object' && 'cat' in item) return String((item as any).cat).trim();
+        if (item && typeof item === 'object' && 'cat' in item)
+          return String(item.cat).trim();
         return '';
       })
       .filter(Boolean);
@@ -125,12 +133,27 @@ export class ResumeBuilderService {
     if (!value) return {};
     const arr: any[] = Array.isArray(value)
       ? value
-      : (() => { try { const p = JSON.parse(value as string); return Array.isArray(p) ? p : []; } catch { return {}; } })() as any[];
+      : ((() => {
+          try {
+            const p = JSON.parse(value);
+            return Array.isArray(p) ? p : [];
+          } catch {
+            return {};
+          }
+        })() as any[]);
     const map: Record<string, string[]> = {};
     for (const item of arr) {
-      if (item && typeof item === 'object' && 'cat' in item && Array.isArray((item as any).skills)) {
-        const cat = String((item as any).cat).trim();
-        if (cat) map[cat] = ((item as any).skills as any[]).map((s) => String(s).trim()).filter(Boolean);
+      if (
+        item &&
+        typeof item === 'object' &&
+        'cat' in item &&
+        Array.isArray(item.skills)
+      ) {
+        const cat = String(item.cat).trim();
+        if (cat)
+          map[cat] = (item.skills as any[])
+            .map((s) => String(s).trim())
+            .filter(Boolean);
       }
     }
     return map;
@@ -484,24 +507,31 @@ export class ResumeBuilderService {
 
     // Use targeted update() — NOT save() — to avoid TypeORM cascading into relations
     // and nullifying resume_id on certifications/profile_skills.
-    await this.resumeRepo.update({ id: resumeId }, {
-      headline: resume.headline,
-      about: resume.about,
-      template_id: resume.template_id,
-      file_name: resume.file_name,
-      font_name: resume.font_name,
-      version: resume.version,
-      first_name: resume.first_name,
-      last_name: resume.last_name,
-      mobile_no: resume.mobile_no,
-      email: resume.email,
-      linkedin_url: resume.linkedin_url,
-      github_url: resume.github_url,
-      website_url: resume.website_url,
-      city: resume.city,
-      ...(((resume as any).section_order !== undefined) ? { section_order: (resume as any).section_order } : {}),
-      ...(((resume as any).skills_category_order !== undefined) ? { skills_category_order: (resume as any).skills_category_order } : {}),
-    });
+    await this.resumeRepo.update(
+      { id: resumeId },
+      {
+        headline: resume.headline,
+        about: resume.about,
+        template_id: resume.template_id,
+        file_name: resume.file_name,
+        font_name: resume.font_name,
+        version: resume.version,
+        first_name: resume.first_name,
+        last_name: resume.last_name,
+        mobile_no: resume.mobile_no,
+        email: resume.email,
+        linkedin_url: resume.linkedin_url,
+        github_url: resume.github_url,
+        website_url: resume.website_url,
+        city: resume.city,
+        ...((resume as any).section_order !== undefined
+          ? { section_order: (resume as any).section_order }
+          : {}),
+        ...((resume as any).skills_category_order !== undefined
+          ? { skills_category_order: (resume as any).skills_category_order }
+          : {}),
+      },
+    );
     try {
       this.logger.log(
         `Saved resume ${resumeId} personal fields: ${JSON.stringify({ first_name: resume.first_name, last_name: resume.last_name, mobile_no: resume.mobile_no, email: resume.email, linkedin_url: resume.linkedin_url, github_url: resume.github_url, website_url: resume.website_url, city: resume.city })}`,
@@ -550,7 +580,10 @@ export class ResumeBuilderService {
       await this.completenessService.calculateFromResume(updatedResume);
     updatedResume.completeness_percent = completenessPercent;
     // Targeted update — avoid cascading save that breaks certification resume_id
-    await this.resumeRepo.update({ id: resumeId }, { completeness_percent: completenessPercent });
+    await this.resumeRepo.update(
+      { id: resumeId },
+      { completeness_percent: completenessPercent },
+    );
 
     this.logger.log(
       `Updated resume ${resumeId} completeness to ${completenessPercent}%`,
@@ -569,7 +602,9 @@ export class ResumeBuilderService {
   ): Promise<void> {
     if (!experiences) return;
 
-    this.logger.log(`[updateExperiences] Received array of length ${experiences.length} for resume ${resumeId}. Incoming ID order: ${experiences.map(e => e.id).join(', ')}`);
+    this.logger.log(
+      `[updateExperiences] Received array of length ${experiences.length} for resume ${resumeId}. Incoming ID order: ${experiences.map((e) => e.id).join(', ')}`,
+    );
 
     // Get existing experiences
     const existingExperiences = await this.experienceRepo.find({
@@ -584,7 +619,9 @@ export class ResumeBuilderService {
     // Delete experiences that are no longer in the list
     const toDelete = existingIds.filter((id) => !incomingIds.includes(id));
     if (toDelete.length > 0) {
-      this.logger.log(`[updateExperiences] Deleting experiences: ${toDelete.join(', ')}`);
+      this.logger.log(
+        `[updateExperiences] Deleting experiences: ${toDelete.join(', ')}`,
+      );
       await this.experienceRepo.delete({ id: In(toDelete) });
     }
 
@@ -621,13 +658,15 @@ export class ResumeBuilderService {
         if (parsedEnd) {
           updateData.end_date = parsedEnd;
         }
-        
+
         // Force a unique updated_on timestamp in case of too-fast execution
         // using Date.now() + index so they are strictly sequential
         const forcedUpdateDate = new Date(Date.now() + i * 10);
         updateData.updated_on = forcedUpdateDate;
-        
-        this.logger.log(`[updateExperiences] Updating experience ID ${exp.id} at index ${i} with forced date ${forcedUpdateDate.toISOString()}`);
+
+        this.logger.log(
+          `[updateExperiences] Updating experience ID ${exp.id} at index ${i} with forced date ${forcedUpdateDate.toISOString()}`,
+        );
         await this.experienceRepo.update(exp.id, updateData);
       } else {
         // Create new
@@ -643,12 +682,14 @@ export class ResumeBuilderService {
         }
         newExp.is_current = exp.is_current || false;
         newExp.description = exp.description || '';
-        
+
         const forcedCreateDate = new Date(Date.now() + i * 10);
         newExp.updated_on = forcedCreateDate;
-        
+
         const savedExp = await this.experienceRepo.save(newExp);
-        this.logger.log(`[updateExperiences] Created new experience ID ${savedExp.id} at index ${i} with forced date ${forcedCreateDate.toISOString()}`);
+        this.logger.log(
+          `[updateExperiences] Created new experience ID ${savedExp.id} at index ${i} with forced date ${forcedCreateDate.toISOString()}`,
+        );
       }
     }
   }
@@ -714,9 +755,9 @@ export class ResumeBuilderService {
         const eduEnd = this.parseValidDate(edu.end_date);
         if (eduStart) updateData.start_date = eduStart;
         if (eduEnd) updateData.end_date = eduEnd;
-        
+
         updateData.updated_on = new Date(Date.now() + i * 10);
-        
+
         await this.educationRepo.update(edu.id, updateData);
       } else {
         const newEdu = new Education();
@@ -731,9 +772,9 @@ export class ResumeBuilderService {
         const eduEnd = this.parseValidDate(edu.end_date);
         if (eduStart) newEdu.start_date = eduStart;
         if (eduEnd) newEdu.end_date = eduEnd;
-        
+
         newEdu.updated_on = new Date(Date.now() + i * 10);
-        
+
         await this.educationRepo.save(newEdu);
       }
     }
@@ -762,7 +803,8 @@ export class ResumeBuilderService {
 
     for (const skillObj of skills) {
       const skillName = typeof skillObj === 'string' ? skillObj : skillObj.name;
-      const category = typeof skillObj === 'object' ? (skillObj.category ?? null) : null;
+      const category =
+        typeof skillObj === 'object' ? (skillObj.category ?? null) : null;
       const rating = typeof skillObj === 'object' ? skillObj.rating : null;
 
       if (!skillName || !skillName.trim()) continue;
@@ -813,7 +855,8 @@ export class ResumeBuilderService {
     const catMapForOrder = new Map<string, string[]>();
     for (const skillObj of skills) {
       const skillName = typeof skillObj === 'string' ? skillObj : skillObj.name;
-      const category = typeof skillObj === 'object' ? (skillObj.category ?? null) : null;
+      const category =
+        typeof skillObj === 'object' ? (skillObj.category ?? null) : null;
       if (!skillName || !skillName.trim()) continue;
       const cat = (category || 'Skills').trim() || 'Skills';
       if (!catMapForOrder.has(cat)) catMapForOrder.set(cat, []);
@@ -826,10 +869,9 @@ export class ResumeBuilderService {
       const extendedOrder = Array.from(catMapForOrder.entries()).map(
         ([cat, skillNames]) => ({ cat, skills: skillNames }),
       );
-      await this.resumeRepo.update(
-        { id: resumeId },
-        { skills_category_order: JSON.stringify(extendedOrder) } as any,
-      );
+      await this.resumeRepo.update({ id: resumeId }, {
+        skills_category_order: JSON.stringify(extendedOrder),
+      } as any);
     }
   }
 
@@ -868,9 +910,9 @@ export class ResumeBuilderService {
         if (proj.end_date) {
           updateData.end_date = new Date(proj.end_date);
         }
-        
+
         updateData.updated_on = new Date(Date.now() + i * 10);
-        
+
         await this.projectRepo.update(proj.id, updateData);
       } else {
         const newProj = new Project();
@@ -884,9 +926,9 @@ export class ResumeBuilderService {
         if (proj.end_date) {
           newProj.end_date = new Date(proj.end_date);
         }
-        
+
         newProj.updated_on = new Date(Date.now() + i * 10);
-        
+
         await this.projectRepo.save(newProj);
       }
     }
@@ -933,10 +975,10 @@ export class ResumeBuilderService {
         if (cert.expiry_date) {
           updateData.expiry_date = new Date(cert.expiry_date);
         }
-        
+
         // Force sequential updated_on to preserve order
         updateData.updated_on = new Date(Date.now() + i * 10);
-        
+
         await this.certificationRepo.update(cert.id, updateData);
       } else {
         const newCert = new Certification();
@@ -953,9 +995,9 @@ export class ResumeBuilderService {
         if (cert.expiry_date) {
           newCert.expiry_date = new Date(cert.expiry_date);
         }
-        
+
         newCert.updated_on = new Date(Date.now() + i * 10);
-        
+
         await this.certificationRepo.save(newCert);
       }
     }
@@ -998,9 +1040,9 @@ export class ResumeBuilderService {
         if (pub.publication_date) {
           updateData.issue_date = new Date(pub.publication_date);
         }
-        
+
         updateData.updated_on = new Date(Date.now() + i * 10);
-        
+
         await this.publicationRepo.update(pub.id, updateData);
       } else {
         const newPub = new Publication();
@@ -1013,9 +1055,9 @@ export class ResumeBuilderService {
         if (pub.publication_date) {
           newPub.issue_date = new Date(pub.publication_date);
         }
-        
+
         newPub.updated_on = new Date(Date.now() + i * 10);
-        
+
         await this.publicationRepo.save(newPub);
       }
     }
@@ -1844,7 +1886,7 @@ export class ResumeBuilderService {
         const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
         return aTime - bTime;
       }
-      
+
       // Fallback for other templates: newest-first
       if (a.is_current && !b.is_current) return -1;
       if (!a.is_current && b.is_current) return 1;
@@ -1852,14 +1894,16 @@ export class ResumeBuilderService {
       const bDate = b.start_date ? new Date(b.start_date).getTime() : 0;
       return bDate - aDate;
     });
-    const sortedCertifications = [...(resume.certifications || [])].sort((a, b) => {
-      if (isTemplate201 || isTemplate204) {
-        const aTime = a.updated_on ? new Date(a.updated_on).getTime() : 0;
-        const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
-        return aTime - bTime;
-      }
-      return Number(a.id || 0) - Number(b.id || 0);
-    });
+    const sortedCertifications = [...(resume.certifications || [])].sort(
+      (a, b) => {
+        if (isTemplate201 || isTemplate204) {
+          const aTime = a.updated_on ? new Date(a.updated_on).getTime() : 0;
+          const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
+          return aTime - bTime;
+        }
+        return Number(a.id || 0) - Number(b.id || 0);
+      },
+    );
 
     const sortedEducations = [...(resume.educations || [])].sort((a, b) => {
       if (isTemplate201 || isTemplate204) {
@@ -1929,8 +1973,8 @@ export class ResumeBuilderService {
         .filter((ps) => ps.skill?.name)
         .sort((a, b) => {
           // Primary sort: respect the user's drag-and-drop category order.
-          const aCategory = ((a.resume_category || '') as string).trim() || 'Skills';
-          const bCategory = ((b.resume_category || '') as string).trim() || 'Skills';
+          const aCategory = (a.resume_category || '').trim() || 'Skills';
+          const bCategory = (b.resume_category || '').trim() || 'Skills';
           const aCatIdx = skillsCategoryOrder.indexOf(aCategory);
           const bCatIdx = skillsCategoryOrder.indexOf(bCategory);
           const aEffIdx = aCatIdx === -1 ? Infinity : aCatIdx;
@@ -1942,13 +1986,15 @@ export class ResumeBuilderService {
           const catOrder = skillOrderMap[aCategory] || [];
           const aSkillIdx = catOrder.indexOf(a.skill?.name || '');
           const bSkillIdx = catOrder.indexOf(b.skill?.name || '');
-          const aEffSkillIdx = aSkillIdx === -1 ? Number.MAX_SAFE_INTEGER : aSkillIdx;
-          const bEffSkillIdx = bSkillIdx === -1 ? Number.MAX_SAFE_INTEGER : bSkillIdx;
+          const aEffSkillIdx =
+            aSkillIdx === -1 ? Number.MAX_SAFE_INTEGER : aSkillIdx;
+          const bEffSkillIdx =
+            bSkillIdx === -1 ? Number.MAX_SAFE_INTEGER : bSkillIdx;
 
           if (aEffSkillIdx !== bEffSkillIdx) {
             return aEffSkillIdx - bEffSkillIdx;
           }
-          
+
           // Fallback to stable ID sort to prevent random swapping for unmapped skills
           return Number((a as any).id || 0) - Number((b as any).id || 0);
         })

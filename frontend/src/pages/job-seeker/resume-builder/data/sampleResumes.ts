@@ -155,11 +155,11 @@ export const sampleResumesData: Record<string, string>[] = [
         '{{educations}}': `
             <div style="margin-bottom: 16px;">
                 <div style="font-weight: 600; font-size: 16px;">Master of Science in Computer Science | Computer Science</div>
-                <div style="color: #666; font-size: 14px;">Stevens Institute of Technology, New Jersey | GPA: 3.70/4.0 | May 2023</div>
+                <div style="color: #666; font-size: 14px;">Stevens Institute of Technology, New Jersey | GPA: 3.70 | May 2023</div>
             </div>
             <div style="margin-bottom: 16px;">
                 <div style="font-weight: 600; font-size: 16px;">Bachelor of Engineering | Electronics and Communication</div>
-                <div style="color: #666; font-size: 14px;">Sri Krishna College of Engineering and Technology, India | GPA: 8.00/10.0 | June 2020</div>
+                <div style="color: #666; font-size: 14px;">Sri Krishna College of Engineering and Technology, India | GPA: 8.00 | June 2020</div>
             </div>
         `,
         '{{skills}}': 'Python, JavaScript, TypeScript, Java, Docker, Kubernetes, Terraform, Linux, Dynatrace, Splunk, Kibana, Datadog, Git, Postman, VSCode, Jenkins, Node.js, React, Angular JS, RESTful Services, HTML, CSS, Bootstrap, AWS Services, Docker, Open Stack, RDS, GCP',
@@ -452,7 +452,7 @@ export const sampleResumeContents: ResumeContent[] = [
                 field_of_study: 'Computer Science',
                 start_date: '',
                 end_date: '2023-05',
-                gpa: '3.70/4.0',
+                gpa: '3.70',
                 description: '',
             },
             {
@@ -461,7 +461,7 @@ export const sampleResumeContents: ResumeContent[] = [
                 field_of_study: 'Electronics and Communication',
                 start_date: '',
                 end_date: '2020-06',
-                gpa: '8.00/10.0',
+                gpa: '8.00',
                 description: '',
             },
         ],
@@ -829,22 +829,22 @@ export const sampleResumeContents: ResumeContent[] = [
         ],
         educations: [
             {
-                institution: 'Stevens Institute of Technology',
-                degree: 'Master of Science',
-                field_of_study: 'Computer Science',
+                institution: 'Harvard Business School',
+                degree: 'Master of Business Administration (MBA)',
+                field_of_study: '',
                 start_date: '',
-                end_date: '2023-05',
-                gpa: '3.70/4.0',
-                description: 'New Jersey',
+                end_date: '2018-05',
+                gpa: '3.9',
+                location: 'Boston, MA',
             },
             {
-                institution: 'Sri Krishna College of Engineering and Technology',
-                degree: 'Bachelor of Engineering',
-                field_of_study: 'Electronics and Communication',
+                institution: 'University of Pennsylvania',
+                degree: 'Bachelor of Science in Finance',
+                field_of_study: '',
                 start_date: '',
-                end_date: '2020-06',
-                gpa: '8.00/10.0',
-                description: 'India',
+                end_date: '2016-05',
+                gpa: '3.8',
+                location: 'Philadelphia, PA',
             },
         ],
         skills: [

@@ -222,7 +222,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                     <strong>Master of Science</strong>
                     <span class="field">Computer Science</span>
                 </div>
-                <div class="education-gpa">GPA: 3.70/4.0</div>
+                <div class="education-gpa">GPA: 3.70</div>
                 <div class="institution">Stevens Institute of Technology<span class="education-location">, New Jersey</span></div>
                 <div class="education-dates">May 2023</div>
             </div>
@@ -231,7 +231,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                     <strong>Bachelor of Engineering</strong>
                     <span class="field">Electronics and Communication</span>
                 </div>
-                <div class="education-gpa">GPA: 8.00/10.0</div>
+                <div class="education-gpa">GPA: 8.00</div>
                 <div class="institution">Sri Krishna College of Engineering and Technology<span class="education-location">, India</span></div>
                 <div class="education-dates">June 2020</div>
             </div>
@@ -311,7 +311,7 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
                     <strong>M.S. Computer Science</strong>
                 </div>
                 <div class="institution">University of Dayton<span class="education-location">, Ohio</span></div>
-                <div class="education-gpa">GPA: 3.85/4.0</div>
+                <div class="education-gpa">GPA: 3.85</div>
                 <div class="education-dates">2023</div>
             </div>
         `,
@@ -533,21 +533,21 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
             <div class="r-edu-item" data-resume-item="education">
                 <div class="r-edu-row">
                     <div class="r-edu-left"><span class="r-edu-degree">Master of Business Administration (MBA)</span>, <span class="r-edu-school">Harvard Business School</span></div>
-                    <div class="r-edu-right">May 2018</div>
+                    <div class="r-edu-right">GPA: 3.9</div>
                 </div>
                 <div class="r-edu-row meta-row">
                     <div class="r-edu-left">Boston, MA</div>
-                    <div class="r-edu-right">GPA: 3.9</div>
+                    <div class="r-edu-right">May 2018</div>
                 </div>
             </div>
             <div class="r-edu-item" data-resume-item="education">
                 <div class="r-edu-row">
                     <div class="r-edu-left"><span class="r-edu-degree">Bachelor of Science in Finance</span>, <span class="r-edu-school">University of Pennsylvania</span></div>
-                    <div class="r-edu-right">May 2016</div>
+                    <div class="r-edu-right">GPA: 3.8</div>
                 </div>
                 <div class="r-edu-row meta-row">
                     <div class="r-edu-left">Philadelphia, PA</div>
-                    <div class="r-edu-right">GPA: 3.8</div>
+                    <div class="r-edu-right">May 2016</div>
                 </div>
             </div>
         `,

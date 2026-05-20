@@ -68,15 +68,47 @@ const normalizeSampleContentForEditor = (content: any, templateHtml?: string) =>
         // Backward compatibility for older sample data where GPA was stored in description.
         const gpaLineRegex = /^[\s\u2022\-*]*gpa\s*[:\-]?\s*(.+)$/im;
         const gpaMatch = gpaLineRegex.exec(rawDescription);
-        const inferredGpa = rawGpa || (gpaMatch ? gpaMatch[1].trim() : '');
+        let inferredGpa = rawGpa || (gpaMatch ? gpaMatch[1].trim() : '');
+        
+        // Remove /10, /4.0, /4, /10.0, etc from GPA
+        if (inferredGpa) {
+            inferredGpa = inferredGpa.replace(/\s*\/\s*\d+(?:\.\d+)?\s*$/, '').trim();
+        }
+
         const cleanedDescription = rawDescription
             .split('\n')
             .filter(line => !/^[\s\u2022\-*]*gpa\s*[:\-]?/i.test(line.trim()))
             .join('\n')
             .trim();
 
+        let finalInstitution = (edu?.institution || '').toString().trim();
+        let finalDegree = (edu?.degree || '').toString().trim();
+        let finalLocation = (edu?.location || '').toString().trim();
+
+        // If degree contains multiple commas, e.g., "B.Tech in Computer Science, KL University, machilipatnam"
+        if (finalDegree && finalDegree.includes(',')) {
+            const parts = finalDegree.split(',').map((p: string) => p.trim());
+            finalDegree = parts[0];
+            if (!finalInstitution && parts.length > 1) {
+                finalInstitution = parts[1];
+            }
+            if (!finalLocation && parts.length > 2) {
+                finalLocation = parts.slice(2).join(', ');
+            }
+        }
+
+        // If institution contains a comma and location is empty, e.g., "KL University, machilipatnam"
+        if (finalInstitution && !finalLocation && finalInstitution.includes(',')) {
+            const parts = finalInstitution.split(',').map((p: string) => p.trim());
+            finalInstitution = parts[0];
+            finalLocation = parts.slice(1).join(', ');
+        }
+
         return {
             ...edu,
+            institution: finalInstitution,
+            degree: finalDegree,
+            location: finalLocation,
             gpa: inferredGpa,
             description: cleanedDescription,
         };
