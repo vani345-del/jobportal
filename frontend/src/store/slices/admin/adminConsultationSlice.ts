@@ -18,6 +18,7 @@ export interface ConsultantDataRow {
     services: ConsultantServiceTag[];
     applicationStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
     created_at: string;
+    is_top_consultant?: boolean;
 }
 
 export interface ConsultationService {

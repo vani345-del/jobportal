@@ -4,11 +4,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as fc from 'fast-check';
 import { configureStore } from '@reduxjs/toolkit';
-import axios from 'axios';
+import api from '../../config/axios';
 import jobsReducer, { fetchJobById } from './jobsSlice';
 
-vi.mock('axios');
-const mockedAxios = vi.mocked(axios, true);
+vi.mock('../../config/axios', () => ({
+    default: {
+        get: vi.fn(),
+        post: vi.fn(),
+        patch: vi.fn(),
+        delete: vi.fn(),
+        put: vi.fn(),
+    },
+}));
+const mockedApi = vi.mocked(api, true);
 
 function makeStore() {
     return configureStore({ reducer: { jobs: jobsReducer } });
@@ -33,12 +41,12 @@ describe('Property 6: Frontend passes numeric id to API', () => {
                 async (id) => {
                     const store = makeStore();
                     const mockJob = { id: Number(id), job_title: 'Engineer' };
-                    mockedAxios.get = vi.fn().mockResolvedValue({ data: { job: mockJob } });
+                    mockedApi.get = vi.fn().mockResolvedValue({ data: { job: mockJob } });
 
                     await store.dispatch(fetchJobById({ id }) as any);
 
-                    expect(mockedAxios.get).toHaveBeenCalledTimes(1);
-                    const calledUrl: string = (mockedAxios.get as any).mock.calls[0][0];
+                    expect(mockedApi.get).toHaveBeenCalledTimes(1);
+                    const calledUrl: string = (mockedApi.get as any).mock.calls[0][0];
                     expect(calledUrl).toContain(id);
                     const urlSegments = calledUrl.split('/');
                     const lastSegment = urlSegments[urlSegments.length - 1];
@@ -55,11 +63,11 @@ describe('Property 6: Frontend passes numeric id to API', () => {
                 fc.integer({ min: 1, max: 999999 }).map(String),
                 async (id) => {
                     const store = makeStore();
-                    mockedAxios.get = vi.fn().mockResolvedValue({ data: { job: { id: Number(id) } } });
+                    mockedApi.get = vi.fn().mockResolvedValue({ data: { job: { id: Number(id) } } });
 
                     await store.dispatch(fetchJobById({ id }) as any);
 
-                    const calledUrl: string = (mockedAxios.get as any).mock.calls[0][0];
+                    const calledUrl: string = (mockedApi.get as any).mock.calls[0][0];
                     expect(calledUrl).not.toContain('NaN');
                     expect(calledUrl).toContain(id);
                 },
@@ -74,11 +82,11 @@ describe('Property 6: Frontend passes numeric id to API', () => {
                 fc.integer({ min: 1, max: 999999 }).map(String),
                 async (id) => {
                     const store = makeStore();
-                    mockedAxios.get = vi.fn().mockResolvedValue({ data: { job: { id: Number(id) } } });
+                    mockedApi.get = vi.fn().mockResolvedValue({ data: { job: { id: Number(id) } } });
 
                     await store.dispatch(fetchJobById({ id }) as any);
 
-                    const calledUrl: string = (mockedAxios.get as any).mock.calls[0][0];
+                    const calledUrl: string = (mockedApi.get as any).mock.calls[0][0];
                     expect(calledUrl).toContain(id);
                 },
             ),

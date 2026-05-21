@@ -1,8 +1,5 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
-import axios from 'axios';
-
-const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-const API_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl.replace(/\/$/, '')}/api`;
+import api from '../../config/axios';
 
 // Types
 export interface JobWithDetails {
@@ -83,7 +80,7 @@ export const fetchMyJobs = createAsyncThunk(
     async ({ tab, token }: { tab?: TabType; token: string }, { rejectWithValue }) => {
         try {
             const params = tab && tab !== 'all' ? { tab } : {};
-            const response = await axios.get(`${API_URL}/my-jobs`, {
+            const response = await api.get(`/my-jobs`, {
                 params,
                 headers: { Authorization: `Bearer ${token}` }
             });
@@ -98,7 +95,7 @@ export const fetchSummary = createAsyncThunk(
     'myJobs/fetchSummary',
     async (token: string, { rejectWithValue }) => {
         try {
-            const response = await axios.get(`${API_URL}/my-jobs/summary`, {
+            const response = await api.get(`/my-jobs/summary`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             return response.data.data;
@@ -112,7 +109,7 @@ export const fetchMyJobById = createAsyncThunk(
     'myJobs/fetchJobById',
     async ({ jobId, token }: { jobId: number; token: string }, { rejectWithValue }) => {
         try {
-            const response = await axios.get(`${API_URL}/my-jobs/${jobId}`, {
+            const response = await api.get(`/my-jobs/${jobId}`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             return response.data.data;
@@ -129,7 +126,7 @@ export const updateJobStatus = createAsyncThunk(
         { rejectWithValue }
     ) => {
         try {
-            const response = await axios.patch(`${API_URL}/my-jobs/${jobId}/status`, {
+            const response = await api.patch(`/my-jobs/${jobId}/status`, {
                 status,
             }, {
                 headers: { Authorization: `Bearer ${token}` }
@@ -147,7 +144,7 @@ export const createJobTracking = createAsyncThunk(
     'myJobs/createTracking',
     async ({ jobId, token }: { jobId: number; token: string }, { rejectWithValue }) => {
         try {
-            const response = await axios.post(`${API_URL}/my-jobs`, { jobId }, {
+            const response = await api.post(`/my-jobs`, { jobId }, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             return response.data.data;
@@ -164,7 +161,7 @@ export const ensureJobTracking = createAsyncThunk(
     'myJobs/ensureTracking',
     async ({ jobId, token }: { jobId: number; token: string }, { rejectWithValue }) => {
         try {
-            const response = await axios.post(`${API_URL}/my-jobs/ensure`, { jobId }, {
+            const response = await api.post(`/my-jobs/ensure`, { jobId }, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             return response.data.data;
@@ -181,7 +178,7 @@ export const deleteJobTracking = createAsyncThunk(
     'myJobs/deleteTracking',
     async ({ jobId, token }: { jobId: number; token: string }, { rejectWithValue }) => {
         try {
-            await axios.delete(`${API_URL}/my-jobs/${jobId}`, {
+            await api.delete(`/my-jobs/${jobId}`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             return jobId;
@@ -197,7 +194,7 @@ export const markJobViewed = createAsyncThunk(
     'myJobs/markViewed',
     async ({ jobId, token }: { jobId: number; token: string }, { rejectWithValue }) => {
         try {
-            await axios.patch(`${API_URL}/my-jobs/${jobId}/viewed`, {}, {
+            await api.patch(`/my-jobs/${jobId}/viewed`, {}, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             return jobId;

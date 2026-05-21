@@ -30,7 +30,7 @@
             background: #fff;
             font-family: var(--font-body) !important;
             color: var(--text) !important;
-            font-size: 11pt !important;
+            font-size: 12pt !important;
             line-height: 1.45 !important;
             width: var(--page-w);
             max-width: var(--page-w);
@@ -52,7 +52,7 @@
 
         .t169 .r-name {
             font-family: var(--font-head);
-            font-size: 24pt;
+            font-size: 26pt;
             font-weight: 700;
             color: var(--text);
             line-height: 1.1;
@@ -60,13 +60,13 @@
 
         .t169 .r-title {
             font-family: var(--font-body);
-            font-size: 13pt;
+            font-size: 14pt;
             font-weight: 400;
             color: var(--text);
         }
 
         .t169 .r-contact {
-            font-size: 10.2pt;
+            font-size: 11pt;
             color: var(--muted);
             margin-top: 3px;
             display: flex;
@@ -102,7 +102,7 @@
         .t169 h2,
         .t169 .r-section-title {
             font-family: var(--font-head) !important;
-            font-size: 13pt !important;
+            font-size: 14pt !important;
             font-weight: 700 !important;
             color: var(--text) !important;
             border-bottom: 1px solid var(--rule) !important;
@@ -116,7 +116,7 @@
 
         /* ─── Summary ──────────────────────────────────────────────────── */
         .t169 .r-summary {
-            font-size: 10.7pt;
+            font-size: 11.5pt;
         }
 
         /* ─── Experience ───────────────────────────────────────────────── */
@@ -132,20 +132,20 @@
         .t169 .r-exp-header {
             grid-column: 1 !important;
             display: block !important;
-            font-size: 10.9pt !important;
+            font-size: 11.5pt !important;
             line-height: 1.3 !important;
         }
 
         .t169 .r-exp-role {
             font-weight: 700 !important;
-            font-size: 10.9pt !important;
+            font-size: 11.5pt !important;
             color: var(--text) !important;
         }
 
         .t169 .r-exp-company {
             font-style: italic !important;
             font-weight: 400 !important;
-            font-size: 10.9pt !important;
+            font-size: 11.5pt !important;
             color: var(--text) !important;
             display: inline !important;
         }
@@ -153,13 +153,13 @@
         .t169 .r-exp-bullets {
             grid-column: 1 !important;
             margin-top: 2px !important;
-            font-size: 10.5pt !important;
+            font-size: 11pt !important;
             padding-left: 0 !important;
             list-style: none !important;
         }
 
         .t169 .r-exp-bullets li {
-            font-size: 10.5pt !important;
+            font-size: 11pt !important;
             padding-left: 10px !important;
             position: relative !important;
             margin-bottom: 1.5px !important;
@@ -170,7 +170,7 @@
             content: "•" !important;
             position: absolute !important;
             left: 0 !important;
-            font-size: 10.5pt !important;
+            font-size: 11pt !important;
             color: var(--text) !important;
         }
 
@@ -179,7 +179,7 @@
             grid-row: 1 / 3 !important;
             text-align: right !important;
             white-space: nowrap !important;
-            font-size: 10.2pt !important;
+            font-size: 11pt !important;
             color: var(--muted) !important;
             font-weight: 400 !important;
             font-style: normal !important;
@@ -190,49 +190,73 @@
 
         /* ─── Education ────────────────────────────────────────────────── */
         .t169 .r-edu-item {
+            display: grid !important;
+            grid-template-columns: 1fr auto !important;
+            grid-template-rows: auto auto !important;
+            gap: 0 12px !important;
             margin-bottom: 5px !important;
             page-break-inside: avoid;
         }
 
         .t169 .r-edu-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            gap: 0 12px;
+            display: contents;
         }
 
         .t169 .r-edu-left {
-            font-size: 10.9pt !important;
+            grid-column: 1 !important;
+            grid-row: 1 !important;
+            font-size: 11.5pt !important;
             color: var(--text) !important;
             font-style: normal !important;
-            flex: 1 1 0;
-            min-width: 0;
         }
 
         .t169 .r-edu-degree {
-            font-size: 10.9pt !important;
+            font-size: 11.5pt !important;
             font-weight: 700 !important;
             color: var(--text) !important;
             font-style: normal !important;
         }
 
         .t169 .r-edu-school {
-            font-size: 10.9pt !important;
+            font-size: 11.5pt !important;
             font-style: italic !important;
             font-weight: 400 !important;
             color: var(--text) !important;
             display: inline !important;
         }
 
-        .t169 .r-edu-right {
+        .t169 .r-edu-gpa {
+            grid-column: 2 !important;
+            grid-row: 1 !important;
             text-align: right !important;
             white-space: nowrap !important;
-            font-size: 10.2pt !important;
+            font-size: 11pt !important;
             color: var(--muted) !important;
             font-weight: 400 !important;
             font-style: normal !important;
             line-height: 1.5 !important;
-            flex-shrink: 0;
+        }
+
+        .t169 .r-edu-location {
+            grid-column: 1 !important;
+            grid-row: 2 !important;
+            font-size: 11pt !important;
+            color: var(--muted) !important;
+            font-weight: 400 !important;
+            font-style: normal !important;
+            line-height: 1.5 !important;
+        }
+
+        .t169 .r-edu-right {
+            grid-column: 2 !important;
+            grid-row: 2 !important;
+            text-align: right !important;
+            white-space: nowrap !important;
+            font-size: 11pt !important;
+            color: var(--muted) !important;
+            font-weight: 400 !important;
+            font-style: normal !important;
+            line-height: 1.5 !important;
         }
 
         /* ─── Skills ───────────────────────────────────────────────────── */
@@ -243,7 +267,7 @@
         }
 
         .t169 .skill-item {
-            font-size: 10.5pt !important;
+            font-size: 11pt !important;
             display: flex !important;
             align-items: flex-start !important;
             gap: 5px !important;
@@ -266,7 +290,7 @@
 
         .t169 .project-header {
             grid-column: 1 !important;
-            font-size: 10.9pt !important;
+            font-size: 11.5pt !important;
             font-weight: 700 !important;
             color: var(--text) !important;
         }
@@ -275,7 +299,7 @@
             grid-column: 2 !important;
             text-align: right !important;
             white-space: nowrap !important;
-            font-size: 10.2pt !important;
+            font-size: 11pt !important;
             color: var(--muted) !important;
             font-weight: 400 !important;
             font-style: normal !important;
@@ -285,7 +309,7 @@
         .t169 .project-description {
             grid-column: 1 !important;
             grid-column-end: 3 !important;
-            font-size: 10.5pt !important;
+            font-size: 11pt !important;
             margin-top: 2px !important;
         }
 
@@ -295,7 +319,7 @@
 
         /* ─── Certifications ───────────────────────────────────────────── */
         .t169 .cert-item {
-            font-size: 10.5pt !important;
+            font-size: 11pt !important;
             display: flex !important;
             align-items: flex-start !important;
             gap: 5px !important;
@@ -316,7 +340,7 @@
 
         /* ─── Publications ─────────────────────────────────────────────── */
         .t169 .publication-item {
-            font-size: 10.5pt !important;
+            font-size: 11pt !important;
             display: flex;
             align-items: flex-start;
             gap: 5px;
@@ -331,7 +355,7 @@
 
         .t169 .publication-header strong {
             font-weight: normal !important;
-            font-size: 10.5pt !important;
+            font-size: 11pt !important;
         }
 
         .t169 .publication-publisher,

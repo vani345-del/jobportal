@@ -2205,6 +2205,65 @@ export class ConsultationService {
     }
   }
 
+  async getTopConsultants() {
+    const profiles = await this.consultantProfileRepo.find({
+      where: { is_top_consultant: true },
+      relations: [
+        'consultant',
+        'services',
+        'services.service',
+        'services.category',
+        'feedback',
+        'feedback.user',
+      ],
+      order: {
+        top_consultant_sort_order: 'ASC',
+      },
+    });
+
+    return profiles
+      .filter((p) => p.services && p.services.some((s) => s.is_active && s.service?.status))
+      .map((p) => ({
+        id: p.id,
+        consultant_id: p.consultant_id,
+        about_me: p.about_me,
+        is_available: p.is_available,
+        is_top_consultant: p.is_top_consultant,
+        top_consultant_sort_order: p.top_consultant_sort_order,
+        rating: p.rating,
+        first_name: p.consultant?.first_name,
+        last_name: p.consultant?.last_name,
+        avatar: p.consultant?.avatar,
+        location: p.consultant?.location,
+        current_position: p.consultant?.current_position,
+        current_company: p.consultant?.current_company,
+        linkedin_url: p.consultant?.linkedin_url,
+        services: p.services
+          ?.filter((s) => s.is_active && Boolean(s.service?.status))
+          .map((s) => ({
+            id: s.id,
+            title: s.title,
+            description: s.description,
+            pricing: Number(s.pricing) || Number(s.service?.default_price) || 0,
+            currency: s.currency,
+            duration_min: s.duration_min,
+            service: s.service?.service,
+            category: s.category?.category,
+          })),
+        feedback: p.feedback?.map((f: any) => ({
+          id: f?.id,
+          rating: f?.rating,
+          feedback: f?.feedback,
+          created_on: f?.created_on,
+          user: {
+            first_name: f?.user?.first_name,
+            last_name: f?.user?.last_name,
+            avatar: f?.user?.avatar,
+          },
+        })),
+      }));
+  }
+
   async getConsultantById(id: number) {
     const profile = await this.consultantProfileRepo.findOne({
       where: { id },
@@ -2914,6 +2973,68 @@ export class ConsultationService {
 
     Object.assign(service, dto);
     return this.consultantServiceRepo.save(service);
+  }
+
+  async getTopConsultants() {
+    const profiles = await this.consultantProfileRepo.find({
+      where: { is_top_consultant: true },
+      relations: [
+        'consultant',
+        'services',
+        'services.service',
+        'services.category',
+        'feedback',
+      ],
+      order: {
+        top_consultant_sort_order: 'ASC',
+        rating: 'DESC',
+      },
+    });
+
+    const nowTs = Date.now();
+
+    return profiles.map((p) => ({
+      id: p.id,
+      consultant_id: p.consultant_id,
+      about_me: p.about_me,
+      carrer_journey: p.carrer_journey,
+      journey_through_resume: p.journey_through_resume,
+      is_available: p.is_available,
+      is_top_consultant: p.is_top_consultant,
+      top_consultant_sort_order: p.top_consultant_sort_order,
+      rating: p.rating,
+      first_name: p.consultant?.first_name,
+      last_name: p.consultant?.last_name,
+      avatar: p.consultant?.avatar,
+      location: p.consultant?.location,
+      current_position: p.consultant?.current_position,
+      current_company: p.consultant?.current_company,
+      linkedin_url: p.consultant?.linkedin_url,
+      services: p.services
+        ?.filter((s) => s.is_active && Boolean(s.service?.status))
+        .map((s) => ({
+          id: s.id,
+          title: s.title,
+          description: s.description,
+          pricing: Number(s.pricing) || Number(s.service?.default_price) || 0,
+          currency: s.currency,
+          duration_min: s.duration_min,
+          buffer_min: s.buffer_min,
+          service: s.service?.service,
+          category: s.category?.category,
+        })),
+      feedback: p.feedback?.map((f: any) => ({
+        id: f?.id,
+        rating: f?.rating,
+        feedback: f?.feedback,
+        created_on: f?.created_on,
+        user: {
+          first_name: f?.user?.first_name,
+          last_name: f?.user?.last_name,
+          avatar: f?.user?.avatar,
+        },
+      })),
+    }));
   }
 
   async listAllConsultantServicesForServiceAdmin(serviceId: number) {

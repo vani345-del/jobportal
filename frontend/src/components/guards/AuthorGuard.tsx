@@ -29,17 +29,7 @@ const AuthorGuard = ({ children }: { children: React.ReactNode }) => {
 
     const normalizedRole = String(profile?.role || '').trim().toLowerCase();
     if (normalizedRole !== 'author') {
-        const redirectMap: Record<string, string> = {
-            consultant: '/consultant/profile/dashboard',
-            recruiter: '/recruiter/dashboard',
-            agent: '/agent/dashboard',
-            admin: '/admin/dashboard',
-            'super admin': '/admin/dashboard',
-            superadmin: '/admin/dashboard',
-            'job seeker': '/dashboard',
-        };
-        const redirectPath = redirectMap[normalizedRole] || '/dashboard';
-        return <Navigate to={redirectPath} replace />;
+        return <Navigate to="/error/403" replace />;
     }
 
     return <>{children}</>;

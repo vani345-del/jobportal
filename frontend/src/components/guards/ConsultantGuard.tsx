@@ -29,7 +29,7 @@ const ConsultantGuard = ({ children }: { children: React.ReactNode }) => {
 
     if (profile?.role !== 'consultant') {
         console.warn('[ConsultantGuard] Unauthorized access. User role:', profile?.role);
-        return <Navigate to="/dashboard" replace />;
+        return <Navigate to="/error/403" replace />;
     }
 
     const consultantAccountEnabled =
@@ -37,7 +37,7 @@ const ConsultantGuard = ({ children }: { children: React.ReactNode }) => {
 
     if (consultantAccountEnabled === false) {
         console.warn('[ConsultantGuard] Consultant account disabled by admin. Blocking consultant routes.');
-        return <Navigate to="/dashboard" replace />;
+        return <Navigate to="/error/403" replace />;
     }
 
     return <>{children}</>;

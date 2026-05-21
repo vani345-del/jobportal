@@ -29,7 +29,7 @@ const AgentGuard = ({ children }: { children: React.ReactNode }) => {
 
     if (profile?.role !== 'agent') {
         console.warn('[AgentGuard] Unauthorized access. User role:', profile?.role);
-        return <Navigate to="/dashboard" replace />;
+        return <Navigate to="/error/403" replace />;
     }
 
     return <>{children}</>;

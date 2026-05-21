@@ -1572,23 +1572,22 @@ export const ResumeEditor: React.FC = () => {
                                             )}
                                         </button>
 
-                                        {/* DOCX Option */}
+                                        {/* DOCX Option — Coming Soon */}
                                         <button
-                                            onClick={() => {
-                                                showToast('Documents are coming soon, meanwhile download the PDF only', 'error');
-                                            }}
+                                            disabled
                                             style={{
                                                 width: '100%',
                                                 display: 'flex',
                                                 alignItems: 'center',
                                                 gap: '12px',
                                                 padding: '12px',
-                                                border: selectedDownloadFormat === 'docx' ? '2px solid #10B981' : '1px solid #e5e7eb',
+                                                border: '1px solid #e5e7eb',
                                                 borderRadius: '10px',
-                                                background: selectedDownloadFormat === 'docx' ? '#f0fdf4' : 'white',
-                                                cursor: 'pointer',
+                                                background: '#f9fafb',
+                                                cursor: 'not-allowed',
                                                 marginBottom: '14px',
                                                 textAlign: 'left',
+                                                opacity: 0.7,
                                             }}
                                         >
                                             <div style={{ width: '36px', height: '36px', background: '#dbeafe', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -1597,14 +1596,12 @@ export const ResumeEditor: React.FC = () => {
                                                 </svg>
                                             </div>
                                             <div style={{ flex: 1 }}>
-                                                <span style={{ fontSize: '13px', fontWeight: 700, color: '#111827', display: 'block' }}>Word (DOCX)</span>
-                                                <span style={{ fontSize: '11px', color: '#6b7280' }}>Editable in Microsoft Word</span>
+                                                <span style={{ fontSize: '13px', fontWeight: 700, color: '#9ca3af', display: 'block' }}>Coming Soon</span>
+                                                <span style={{ fontSize: '11px', color: '#9ca3af' }}>Word document — available soon</span>
                                             </div>
-                                            {selectedDownloadFormat === 'docx' && (
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10B981" strokeWidth="2.5">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                                                </svg>
-                                            )}
+                                            <span style={{ fontSize: '10px', fontWeight: 700, color: '#fff', background: '#f59e0b', padding: '2px 8px', borderRadius: '999px' }}>
+                                                Soon
+                                            </span>
                                         </button>
 
                                         {/* Download button — downloads selected format */}

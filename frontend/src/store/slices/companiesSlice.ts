@@ -1,7 +1,7 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
 
-import axios from 'axios';
-import { API_ENDPOINTS, getApiUrl } from '../../config/api';
+import api from '../../config/axios';
+import { API_ENDPOINTS } from '../../config/api';
 
 export interface Company {
     id: number;
@@ -159,8 +159,8 @@ export const fetchCompanies = createAsyncThunk(
             if (params.jobDomains?.length) queryParams.append('jobDomains', params.jobDomains.join(','));
             if (userId) queryParams.append('userId', userId.toString());
 
-            const response = await axios.get(
-                `${getApiUrl(API_ENDPOINTS.companies.all)}?${queryParams.toString()}`
+            const response = await api.get(
+                `${API_ENDPOINTS.companies.all.replace("/api", "")}?${queryParams.toString()}`
             );
 
             return response.data;
@@ -184,8 +184,8 @@ export const fetchFeaturedCompanies = createAsyncThunk(
             queryParams.append('limit', limit.toString());
             if (userId) queryParams.append('userId', userId.toString());
 
-            const response = await axios.get(
-                `${getApiUrl(API_ENDPOINTS.companies.featured)}?${queryParams.toString()}`
+            const response = await api.get(
+                `${API_ENDPOINTS.companies.featured.replace("/api", "")}?${queryParams.toString()}`
             );
             return response.data.data;
         } catch (error: any) {
@@ -213,8 +213,8 @@ export const searchCompanies = createAsyncThunk(
             if (params.limit) queryParams.append('limit', params.limit.toString());
             if (userId) queryParams.append('userId', userId.toString());
 
-            const response = await axios.get(
-                `${getApiUrl(API_ENDPOINTS.companies.search)}?${queryParams.toString()}`
+            const response = await api.get(
+                `${API_ENDPOINTS.companies.search.replace("/api", "")}?${queryParams.toString()}`
             );
             return response.data;
         } catch (error: any) {
@@ -230,7 +230,7 @@ export const fetchIndustries = createAsyncThunk(
     'companies/fetchIndustries',
     async (_, { rejectWithValue }) => {
         try {
-            const response = await axios.get(getApiUrl(API_ENDPOINTS.companies.industries));
+            const response = await api.get(API_ENDPOINTS.companies.industries.replace("/api", ""));
             return response.data.data;
         } catch (error: any) {
             return rejectWithValue(error.response?.data?.message || 'Failed to fetch industries');
@@ -252,8 +252,8 @@ export const fetchCompaniesByIndustry = createAsyncThunk(
             if (params.page) queryParams.append('page', params.page.toString());
             if (params.limit) queryParams.append('limit', params.limit.toString());
 
-            const response = await axios.get(
-                `${getApiUrl(API_ENDPOINTS.companies.byIndustry)}/${params.industry}?${queryParams.toString()}`
+            const response = await api.get(
+                `${API_ENDPOINTS.companies.byIndustry.replace("/api", "")}/${params.industry}?${queryParams.toString()}`
             );
             return response.data;
         } catch (error: any) {
@@ -269,7 +269,7 @@ export const fetchCompanyStatistics = createAsyncThunk(
     'companies/fetchStatistics',
     async (_, { rejectWithValue }) => {
         try {
-            const response = await axios.get(getApiUrl(API_ENDPOINTS.companies.statistics));
+            const response = await api.get(API_ENDPOINTS.companies.statistics.replace("/api", ""));
             return response.data.data;
         } catch (error: any) {
             return rejectWithValue(error.response?.data?.message || 'Failed to fetch statistics');
@@ -290,8 +290,8 @@ export const fetchCompanyDetails = createAsyncThunk(
             const queryParams = new URLSearchParams();
             if (userId) queryParams.append('userId', userId.toString());
 
-            const response = await axios.get(
-                `${getApiUrl(API_ENDPOINTS.companies.details)}/${companyId}?${queryParams.toString()}`
+            const response = await api.get(
+                `${API_ENDPOINTS.companies.details.replace("/api", "")}/${companyId}?${queryParams.toString()}`
             );
             const company = response.data.data;
             if (company && response.data.jobCount != null) {
@@ -311,8 +311,8 @@ export const fetchCompanyJobs = createAsyncThunk(
     'companies/fetchCompanyJobs',
     async ({ companyId }: { companyId: number }, { rejectWithValue }) => {
         try {
-            const response = await axios.get(
-                `${getApiUrl(API_ENDPOINTS.jobs.all)}/company/${companyId}`
+            const response = await api.get(
+                `${API_ENDPOINTS.jobs.all.replace("/api", "")}/company/${companyId}`
             );
             return response.data.jobs;
         } catch (error: any) {
@@ -328,7 +328,7 @@ export const fetchCompanyReviews = createAsyncThunk(
     'companies/fetchCompanyReviews',
     async (companyId: number, { rejectWithValue }) => {
         try {
-            const response = await axios.get(`${getApiUrl(API_ENDPOINTS.companies.details)}/${companyId}/reviews`);
+            const response = await api.get(`${API_ENDPOINTS.companies.details.replace("/api", "")}/${companyId}/reviews`);
             return response.data.data;
         } catch (error: any) {
             // Fallback or specific error handling
@@ -344,7 +344,7 @@ export const submitCompanyReview = createAsyncThunk(
     'companies/submitCompanyReview',
     async ({ companyId, reviewData }: { companyId: number; reviewData: any }, { rejectWithValue }) => {
         try {
-            const response = await axios.post(`${getApiUrl(API_ENDPOINTS.companies.details)}/${companyId}/reviews`, reviewData);
+            const response = await api.post(`${API_ENDPOINTS.companies.details.replace("/api", "")}/${companyId}/reviews`, reviewData);
             return response.data.data;
         } catch (error: any) {
             return rejectWithValue(error.response?.data?.message || 'Failed to submit review');
@@ -359,7 +359,7 @@ export const fetchCompanySalaries = createAsyncThunk(
     'companies/fetchCompanySalaries',
     async (companyId: number, { rejectWithValue }) => {
         try {
-            const response = await axios.get(`${getApiUrl(API_ENDPOINTS.companies.details)}/${companyId}/salaries`);
+            const response = await api.get(`${API_ENDPOINTS.companies.details.replace("/api", "")}/${companyId}/salaries`);
             return response.data;
         } catch (error: any) {
             return rejectWithValue(error.response?.data?.message || 'Failed to fetch company salaries');
@@ -374,7 +374,7 @@ export const submitCompanySalary = createAsyncThunk(
     'companies/submitCompanySalary',
     async ({ companyId, salaryData }: { companyId: number; salaryData: any }, { rejectWithValue }) => {
         try {
-            const response = await axios.post(`${getApiUrl(API_ENDPOINTS.companies.details)}/${companyId}/salaries`, salaryData);
+            const response = await api.post(`${API_ENDPOINTS.companies.details.replace("/api", "")}/${companyId}/salaries`, salaryData);
             return response.data;
         } catch (error: any) {
             return rejectWithValue(error.response?.data?.message || 'Failed to submit salary');
@@ -389,7 +389,7 @@ export const fetchCompanyBenefits = createAsyncThunk(
     'companies/fetchCompanyBenefits',
     async (companyId: number, { rejectWithValue }) => {
         try {
-            const response = await axios.get(`${getApiUrl(API_ENDPOINTS.companies.details)}/${companyId}/benefits`);
+            const response = await api.get(`${API_ENDPOINTS.companies.details.replace("/api", "")}/${companyId}/benefits`);
             return response.data.data;
         } catch (error: any) {
             return rejectWithValue(error.response?.data?.message || 'Failed to fetch company benefits');
@@ -404,7 +404,7 @@ export const submitCompanyBenefits = createAsyncThunk(
     'companies/submitCompanyBenefits',
     async ({ companyId, benefitsData }: { companyId: number; benefitsData: any }, { rejectWithValue }) => {
         try {
-            const response = await axios.post(`${getApiUrl(API_ENDPOINTS.companies.details)}/${companyId}/benefits`, benefitsData);
+            const response = await api.post(`${API_ENDPOINTS.companies.details.replace("/api", "")}/${companyId}/benefits`, benefitsData);
             return response.data.data;
         } catch (error: any) {
             return rejectWithValue(error.response?.data?.message || 'Failed to submit benefits review');
@@ -419,7 +419,7 @@ export const followCompany = createAsyncThunk(
     'companies/followCompany',
     async ({ companyId, userId }: { companyId: number; userId: number }, { rejectWithValue }) => {
         try {
-            const response = await axios.post(`${getApiUrl(API_ENDPOINTS.companies.details)}/${companyId}/follow`, { user_id: userId });
+            const response = await api.post(`${API_ENDPOINTS.companies.details.replace("/api", "")}/${companyId}/follow`, { user_id: userId });
             return response.data;
         } catch (error: any) {
             return rejectWithValue(error.response?.data?.message || 'Failed to follow company');
@@ -434,7 +434,7 @@ export const unfollowCompany = createAsyncThunk(
     'companies/unfollowCompany',
     async ({ companyId, userId }: { companyId: number; userId: number }, { rejectWithValue }) => {
         try {
-            const response = await axios.post(`${getApiUrl(API_ENDPOINTS.companies.details)}/${companyId}/unfollow`, { user_id: userId });
+            const response = await api.post(`${API_ENDPOINTS.companies.details.replace("/api", "")}/${companyId}/unfollow`, { user_id: userId });
             return response.data;
         } catch (error: any) {
             return rejectWithValue(error.response?.data?.message || 'Failed to unfollow company');
@@ -449,7 +449,7 @@ export const checkIsFollowing = createAsyncThunk(
     'companies/checkIsFollowing',
     async ({ companyId, userId }: { companyId: number; userId: number }, { rejectWithValue }) => {
         try {
-            const response = await axios.get(`${getApiUrl(API_ENDPOINTS.companies.details)}/${companyId}/is-following?userId=${userId}`);
+            const response = await api.get(`${API_ENDPOINTS.companies.details.replace("/api", "")}/${companyId}/is-following?userId=${userId}`);
             return response.data.isFollowing;
         } catch (error: any) {
             return rejectWithValue(error.response?.data?.message || 'Failed to check follow status');

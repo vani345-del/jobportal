@@ -89,6 +89,7 @@ export default function ConsultantList() {
   const [consultants, setConsultants] = useState<any[]>([]);
   const [allConsultants, setAllConsultants] = useState<any[]>([]);
   const [topMentors, setTopMentors] = useState<any[]>([]);
+  const [topConsultants, setTopConsultants] = useState<any[]>([]);
   const [services, setServices] = useState<any[]>([]);
   const [popularServiceIds, setPopularServiceIds] = useState<number[]>([]);
   const [expertiseOptions, setExpertiseOptions] = useState<string[]>([]);
@@ -161,6 +162,7 @@ export default function ConsultantList() {
           popularServicesResponse,
           categoriesResponse,
           allConsultantsResponse,
+          topConsultantsFeaturedResponse,
         ] = await Promise.all([
           axios.get(getApiUrl('/api/consultations/consultants'), {
             params: {
@@ -179,9 +181,11 @@ export default function ConsultantList() {
               limit: 200,
             },
           }),
+          axios.get(getApiUrl('/api/consultations/top-consultants')),
         ]);
 
         setTopMentors(topConsultantsResponse.data?.data || []);
+        setTopConsultants(topConsultantsFeaturedResponse.data || []);
         setServices(servicesResponse.data || []);
         setPopularServiceIds(
           (popularServicesResponse.data || [])
@@ -790,6 +794,87 @@ export default function ConsultantList() {
             </div>
           </div>
         </div>
+
+        {/* ─── Top Consultants Featured Section ─────────────────────────── */}
+        {topConsultants.length > 0 && (
+          <section className="mb-12 rounded-3xl border border-amber-100 bg-gradient-to-br from-amber-50 to-white p-6 lg:p-7">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
+              <div>
+                <h2 className="text-[24px] leading-tight font-bold text-gray-900 flex items-center gap-2">
+                  ⭐ Top Consultants
+                </h2>
+                <p className="text-sm text-gray-500 mt-1">Handpicked experts by our team — trusted by thousands of professionals.</p>
+              </div>
+            </div>
+
+            <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
+              {topConsultants.map((consultant: any) => {
+                const name = `${consultant.first_name || ''} ${consultant.last_name || ''}`.trim() || 'Consultant';
+                const initials = `${(consultant.first_name || '').charAt(0)}${(consultant.last_name || '').charAt(0)}`.toUpperCase() || 'C';
+                const rating = Number(consultant.rating) || 0;
+                const lowestPrice = consultant.services?.length
+                  ? Math.min(...consultant.services.map((s: any) => Number(s.pricing) || 0))
+                  : 0;
+
+                return (
+                  <div
+                    key={consultant.id}
+                    className="flex-shrink-0 w-56 bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all p-4 flex flex-col"
+                  >
+                    {/* Avatar */}
+                    <div className="flex justify-center mb-3">
+                      {consultant.avatar ? (
+                        <img
+                          src={consultant.avatar}
+                          alt={name}
+                          className="w-16 h-16 rounded-full object-cover border-2 border-amber-200"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).style.display = 'none';
+                          }}
+                        />
+                      ) : (
+                        <div className="w-16 h-16 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center font-bold text-xl border-2 border-amber-200">
+                          {initials}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Info */}
+                    <div className="text-center flex-1">
+                      <p className="text-sm font-bold text-gray-900 truncate">{name}</p>
+                      {consultant.current_position && (
+                        <p className="text-xs text-gray-500 truncate mt-0.5">{consultant.current_position}</p>
+                      )}
+
+                      {/* Rating */}
+                      <div className="flex items-center justify-center gap-1 mt-2">
+                        <Star size={12} className={rating > 0 ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'} />
+                        <span className="text-xs font-semibold text-gray-700">
+                          {rating > 0 ? rating.toFixed(1) : 'New'}
+                        </span>
+                      </div>
+
+                      {/* Price */}
+                      {lowestPrice > 0 && (
+                        <p className="text-xs text-emerald-600 font-semibold mt-1">
+                          From ${lowestPrice}/hr
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Book button */}
+                    <button
+                      onClick={() => navigate(`/consultation/profile/${consultant.id}`)}
+                      className="mt-3 w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-colors"
+                    >
+                      Book Now
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Expertise Distilled Service Categories */}
         <section className="mb-12 rounded-3xl border border-[#E3ECE6] bg-white p-6 lg:p-7">

@@ -391,10 +391,11 @@ export const JobOptimizerSuccess: React.FC = () => {
                             </p>
                             <button
                                 onClick={handleDownloadDOCX}
-                                disabled={isDownloadingDOCX}
-                                className="w-full py-3 rounded-xl border-2 border-gray-300 text-sm font-semibold text-gray-700 hover:border-emerald-500 hover:text-emerald-600 hover:bg-emerald-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                                disabled={true}
+                                className="w-full py-3 rounded-xl border-2 border-gray-200 text-sm font-semibold text-gray-400 bg-gray-50 cursor-not-allowed transition-all flex items-center justify-center gap-2"
                             >
-                                {isDownloadingDOCX ? 'Downloading...' : 'Get Word (1.5 MB)'}
+                                <span>Coming Soon</span>
+                                <span className="text-xs font-bold text-white bg-amber-400 px-2 py-0.5 rounded-full">Soon</span>
                             </button>
                         </div>
                     </div>

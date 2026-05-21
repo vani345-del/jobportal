@@ -868,6 +868,63 @@ export class AdminController {
     };
   }
 
+  @Get('consultant-profiles-all')
+  @Roles('admin', 'super admin')
+  async getAllConsultantProfiles(
+    @Query('search') search = '',
+  ) {
+    const searchText = (search || '').trim();
+    const searchLike = `%${searchText}%`;
+
+    const rows = await this.dataSource.query(
+      `
+      SELECT
+        cp.id AS profile_id,
+        u.id,
+        u.first_name,
+        u.last_name,
+        u.email,
+        u.avatar,
+        u.current_position,
+        COALESCE(cp.rating, 0)::float AS rating,
+        COALESCE(cp.is_top_consultant, false) AS is_top_consultant,
+        cp.is_available
+      FROM cp.consultant_profiles cp
+      JOIN cp.users u ON u.id = cp.consultant_id
+      WHERE cp.is_available = true
+        AND EXISTS (
+          SELECT 1 FROM cp.consultant_service cs
+          WHERE cs.consultant_id = cp.id
+        )
+        AND (
+          $1 = '' OR
+          COALESCE(u.first_name, '') ILIKE $2 OR
+          COALESCE(u.last_name, '') ILIKE $2 OR
+          COALESCE(u.email, '') ILIKE $2
+        )
+      ORDER BY u.first_name ASC, u.last_name ASC
+      LIMIT 500
+      `,
+      [searchText, searchLike],
+    );
+
+    return rows.map((row: any) => ({
+      id: Number(row.id),
+      profile_id: Number(row.profile_id),
+      first_name: row.first_name,
+      last_name: row.last_name,
+      email: row.email,
+      avatar: row.avatar,
+      current_position: row.current_position,
+      rating: Number(row.rating || 0),
+      is_top_consultant: this.parseDbBoolean(row.is_top_consultant) ?? false,
+      is_available: this.parseDbBoolean(row.is_available) ?? false,
+      services: [],
+      applicationStatus: null,
+      created_at: '',
+    }));
+  }
+
   @Get('consultant-data')
   @Roles('admin', 'super admin')
   async getConsultantData(
@@ -966,6 +1023,7 @@ export class AdminController {
           u.avatar,
           u.current_position,
           COALESCE(cp.rating, 0)::float AS rating,
+          COALESCE(cp.is_top_consultant, false) AS is_top_consultant,
           COALESCE(
             jsonb_agg(
               DISTINCT jsonb_build_object(
@@ -1000,6 +1058,7 @@ export class AdminController {
           u.avatar,
           u.current_position,
           cp.rating,
+          cp.is_top_consultant,
           la.status,
           la.created_at
         ORDER BY COALESCE(la.created_at, u.created_at) DESC
@@ -1028,6 +1087,7 @@ export class AdminController {
           u.avatar,
           u.current_position,
           0::float AS rating,
+          false AS is_top_consultant,
           '[]'::jsonb AS services,
           la.status::text AS application_status,
           COALESCE(la.created_at, u.created_at) AS created_at
@@ -1064,6 +1124,7 @@ export class AdminController {
         avatar: row.avatar,
         current_position: row.current_position,
         rating: Number(row.rating || 0),
+        is_top_consultant: this.parseDbBoolean(row.is_top_consultant) ?? false,
         services,
         applicationStatus: row.application_status || null,
         created_at: row.created_at,
@@ -1078,6 +1139,31 @@ export class AdminController {
         limit: pageSize,
         totalPages: Math.max(1, Math.ceil(total / pageSize)),
       },
+    };
+  }
+
+  @Patch('consultants/:id/top-consultant')
+  @Roles('admin', 'super admin')
+  async toggleTopConsultant(
+    @Param('id', ParseIntPipe) id: number,
+    @Body('is_top_consultant') isTopConsultant: boolean,
+  ) {
+    if (typeof isTopConsultant !== 'boolean') {
+      throw new BadRequestException('is_top_consultant must be a boolean');
+    }
+
+    const result = await this.dataSource.query(
+      `UPDATE "cp"."consultant_profiles" SET "is_top_consultant" = $1 WHERE "consultant_id" = $2 RETURNING "is_top_consultant"`,
+      [isTopConsultant, id],
+    );
+
+    if (!result.length) {
+      throw new NotFoundException('Consultant profile not found');
+    }
+
+    return {
+      success: true,
+      is_top_consultant: result[0].is_top_consultant,
     };
   }
 

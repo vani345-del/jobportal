@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import { useDispatch, useSelector } from 'react-redux';
+import axios from 'axios';
 import {
     Search,
     Filter,
@@ -16,6 +17,7 @@ import {
     Plus,
     Loader2,
     Tag,
+    Crown,
 } from 'lucide-react';
 import AddCategoryModal from './AddCategoryModal';
 import { useToast } from '../../../../context/ToastContext';
@@ -26,6 +28,7 @@ import {
     fetchAdminServices,
     type ConsultantDataRow,
 } from '../../../../store/slices/admin';
+import { getApiUrl } from '../../../../config/api';
 
 interface ConsultationDataTabProps {
     onAddConsultant?: () => void;
@@ -79,6 +82,12 @@ export default function ConsultationDataTab({ onAddConsultant }: ConsultationDat
     } = useSelector((state: RootState) => state.adminConsultation);
 
     const [searchQuery, setSearchQuery] = useState('');
+    const [topConsultantSearch, setTopConsultantSearch] = useState('');
+    const [topConsultantIds, setTopConsultantIds] = useState<Set<number>>(new Set());
+    const [togglingIds, setTogglingIds] = useState<Set<number>>(new Set());
+    const [isTopConsultantModalOpen, setIsTopConsultantModalOpen] = useState(false);
+    const [allConsultantsForModal, setAllConsultantsForModal] = useState<ConsultantDataRow[]>([]);
+    const [loadingModalConsultants, setLoadingModalConsultants] = useState(false);
 
     const [currentPage, setCurrentPage] = useState(1);
     const pageSize = 6;
@@ -147,12 +156,95 @@ export default function ConsultationDataTab({ onAddConsultant }: ConsultationDat
     useEffect(() => {
         void loadServices();
         void loadCategories();
+        // Fetch top consultant IDs on mount
+        void (async () => {
+            try {
+                const response = await axios.get(getApiUrl('/api/consultations/top-consultants'));
+                const ids = new Set<number>(
+                    (response.data || []).map((c: any) => Number(c.consultant_id))
+                );
+                setTopConsultantIds(ids);
+            } catch (err) {
+                console.error('Failed to fetch top consultants', err);
+            }
+        })();
     }, [loadCategories, loadServices]);
+
+    const handleToggleTopConsultant = useCallback(async (consultantId: number, newValue: boolean) => {
+        // Optimistic update
+        setTopConsultantIds((prev) => {
+            const next = new Set(prev);
+            if (newValue) {
+                next.add(consultantId);
+            } else {
+                next.delete(consultantId);
+            }
+            return next;
+        });
+        setTogglingIds((prev) => new Set(prev).add(consultantId));
+
+        try {
+            const token = await getRequiredToken();
+            await axios.patch(
+                getApiUrl(`/api/admin/consultants/${consultantId}/top-consultant`),
+                { is_top_consultant: newValue },
+                { headers: { Authorization: `Bearer ${token}` } },
+            );
+        } catch (err) {
+            // Revert on error
+            setTopConsultantIds((prev) => {
+                const next = new Set(prev);
+                if (newValue) {
+                    next.delete(consultantId);
+                } else {
+                    next.add(consultantId);
+                }
+                return next;
+            });
+            showToast('Failed to update top consultant status.', 'error');
+        } finally {
+            setTogglingIds((prev) => {
+                const next = new Set(prev);
+                next.delete(consultantId);
+                return next;
+            });
+        }
+    }, [getRequiredToken, showToast]);
 
     const pageNumbers = useMemo(
         () => Array.from({ length: Math.max(1, totalPages) }, (_, idx) => idx + 1),
         [totalPages],
     );
+
+    const openTopConsultantModal = useCallback(async () => {
+        setTopConsultantSearch('');
+        setIsTopConsultantModalOpen(true);
+        setLoadingModalConsultants(true);
+        try {
+            const token = await getRequiredToken();
+            // Use the dedicated endpoint that reads directly from cp.consultant_profiles
+            const response = await axios.get(
+                getApiUrl('/api/admin/consultant-profiles-all'),
+                { headers: { Authorization: `Bearer ${token}` } },
+            );
+            const data: ConsultantDataRow[] = (response.data || []);
+            setAllConsultantsForModal(data);
+        } catch (err) {
+            console.error('Failed to load consultants for modal:', err);
+            showToast('Failed to load consultants.', 'error');
+        } finally {
+            setLoadingModalConsultants(false);
+        }
+    }, [getRequiredToken, showToast]);
+
+    const filteredTopConsultantList = useMemo(() => {
+        if (!topConsultantSearch.trim()) return allConsultantsForModal;
+        const q = topConsultantSearch.toLowerCase();
+        return allConsultantsForModal.filter((c) => {
+            const name = `${c.first_name || ''} ${c.last_name || ''}`.toLowerCase();
+            return name.includes(q) || c.email.toLowerCase().includes(q);
+        });
+    }, [allConsultantsForModal, topConsultantSearch]);
 
     const handlePageChange = (newPage: number) => {
         if (newPage >= 1 && newPage <= totalPages) {
@@ -342,6 +434,192 @@ export default function ConsultationDataTab({ onAddConsultant }: ConsultationDat
                 </div>
             </div>
 
+            {/* Top Consultants Section */}
+            <div className="mb-8">
+                <div className="mb-5 flex items-center justify-between">
+                    <div>
+                        <h2 className="text-xl font-bold text-gray-900 mb-1 flex items-center gap-2">
+                            <Crown size={20} className="text-amber-500" />
+                            Top Consultants
+                        </h2>
+                        <p className="text-sm text-gray-500">Featured consultants shown on the public booking page.</p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => void openTopConsultantModal()}
+                        className="flex items-center gap-2 bg-[#0B9D6E] hover:bg-emerald-700 text-white px-5 py-2.5 rounded-lg text-sm font-bold shadow-sm transition-all active:scale-95"
+                    >
+                        <Plus size={16} strokeWidth={2.5} />
+                        Add Consultant
+                    </button>
+                </div>
+
+                {/* Featured consultant chips */}
+                {topConsultantIds.size === 0 ? (
+                    <div className="bg-white rounded-2xl border border-dashed border-gray-200 py-10 text-center">
+                        <Crown size={28} className="text-gray-300 mx-auto mb-2" />
+                        <p className="text-sm text-gray-400 font-medium">No featured consultants yet</p>
+                        <p className="text-xs text-gray-400 mt-1">Click "Add Consultant" to feature someone</p>
+                    </div>
+                ) : (
+                    <div className="flex flex-wrap gap-3">
+                        {consultants
+                            .filter((c) => topConsultantIds.has(c.id))
+                            .map((consultant) => {
+                                const initials = `${consultant.first_name?.charAt(0) || ''}${consultant.last_name?.charAt(0) || ''}`.toUpperCase() || 'U';
+                                const name = `${consultant.first_name || ''} ${consultant.last_name || ''}`.trim() || consultant.email;
+                                const isToggling = togglingIds.has(consultant.id);
+                                return (
+                                    <div key={consultant.id} className="flex items-center gap-2.5 bg-white border border-amber-200 rounded-xl px-3 py-2.5 shadow-sm">
+                                        {consultant.avatar ? (
+                                            <img src={consultant.avatar} alt={name} className="w-8 h-8 rounded-full object-cover shrink-0" />
+                                        ) : (
+                                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-400 text-white flex items-center justify-center font-bold text-xs shrink-0">
+                                                {initials}
+                                            </div>
+                                        )}
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-semibold text-gray-900 truncate max-w-[120px]">{name}</p>
+                                            {consultant.current_position && (
+                                                <p className="text-[10px] text-gray-500 truncate max-w-[120px]">{consultant.current_position}</p>
+                                            )}
+                                        </div>
+                                        <button
+                                            type="button"
+                                            disabled={isToggling}
+                                            onClick={() => void handleToggleTopConsultant(consultant.id, false)}
+                                            className="ml-1 text-gray-400 hover:text-red-500 transition-colors disabled:opacity-50"
+                                            title="Remove from featured"
+                                        >
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                );
+                            })}
+                    </div>
+                )}
+            </div>
+
+            {/* Top Consultant Picker Modal */}
+            {isTopConsultantModalOpen && (
+                <div
+                    className="fixed inset-0 z-[99999] flex items-center justify-center p-4"
+                    style={{ background: 'rgba(15,23,42,0.5)', backdropFilter: 'blur(2px)' }}
+                    onClick={() => setIsTopConsultantModalOpen(false)}
+                >
+                    <div
+                        className="bg-white rounded-2xl shadow-2xl w-full max-w-md flex flex-col overflow-hidden"
+                        style={{ maxHeight: '80vh' }}
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        {/* Modal Header */}
+                        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+                            <div>
+                                <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                                    <Crown size={16} className="text-amber-500" />
+                                    Select Top Consultants
+                                </h3>
+                                <p className="text-xs text-gray-500 mt-0.5">Toggle to feature on the public booking page</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setIsTopConsultantModalOpen(false)}
+                                className="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-500 transition-colors"
+                            >
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        {/* Search */}
+                        <div className="px-4 py-3 border-b border-gray-50">
+                            <div className="relative">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
+                                <input
+                                    type="text"
+                                    placeholder="Search by name or email..."
+                                    value={topConsultantSearch}
+                                    onChange={(e) => setTopConsultantSearch(e.target.value)}
+                                    autoFocus
+                                    className="w-full pl-9 pr-4 py-2 rounded-lg border border-gray-200 bg-gray-50 text-sm focus:ring-2 focus:ring-emerald-500 focus:bg-white outline-none placeholder-gray-400 transition-all"
+                                />
+                            </div>
+                        </div>
+
+                        {/* Consultant List */}
+                        <div className="overflow-y-auto flex-1">
+                            {loadingModalConsultants ? (
+                                <div className="flex items-center justify-center py-10">
+                                    <Loader2 className="w-6 h-6 text-[#0B9D6E] animate-spin mr-2" />
+                                    <span className="text-sm text-gray-500">Loading...</span>
+                                </div>
+                            ) : filteredTopConsultantList.length === 0 ? (
+                                <div className="py-10 text-center text-gray-400 text-sm">No consultants found.</div>
+                            ) : (
+                                <ul className="divide-y divide-gray-50">
+                                    {filteredTopConsultantList.map((consultant) => {
+                                        const isTop = topConsultantIds.has(consultant.id);
+                                        const isToggling = togglingIds.has(consultant.id);
+                                        const initials = `${consultant.first_name?.charAt(0) || ''}${consultant.last_name?.charAt(0) || ''}`.toUpperCase() || 'U';
+                                        const name = `${consultant.first_name || ''} ${consultant.last_name || ''}`.trim() || consultant.email;
+                                        return (
+                                            <li key={consultant.id} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50/60 transition-colors">
+                                                {consultant.avatar ? (
+                                                    <img src={consultant.avatar} alt={name} className="w-9 h-9 rounded-full object-cover bg-gray-100 shrink-0" />
+                                                ) : (
+                                                    <div className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 text-white flex items-center justify-center font-bold text-xs shrink-0">
+                                                        {initials}
+                                                    </div>
+                                                )}
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <p className="text-sm font-semibold text-gray-900 truncate">{name}</p>
+                                                        {isTop && (
+                                                            <span className="text-[9px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-full whitespace-nowrap">
+                                                                Featured
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    {consultant.current_position && (
+                                                        <p className="text-xs text-gray-500 truncate">{consultant.current_position}</p>
+                                                    )}
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    disabled={isToggling}
+                                                    onClick={() => void handleToggleTopConsultant(consultant.id, !isTop)}
+                                                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed ${
+                                                        isTop ? 'bg-[#0B9D6E]' : 'bg-gray-200'
+                                                    }`}
+                                                >
+                                                    <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 ${isTop ? 'translate-x-4' : 'translate-x-0'}`} />
+                                                </button>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            )}
+                        </div>
+
+                        {/* Footer */}
+                        <div className="px-5 py-3 border-t border-gray-100 bg-gray-50 flex items-center justify-between">
+                            <span className="text-xs text-gray-500">{topConsultantIds.size} consultant{topConsultantIds.size !== 1 ? 's' : ''} featured</span>
+                            <button
+                                type="button"
+                                onClick={() => setIsTopConsultantModalOpen(false)}
+                                className="px-4 py-2 bg-[#0B9D6E] hover:bg-emerald-700 text-white text-sm font-bold rounded-lg transition-colors"
+                            >
+                                Done
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ─── Service Management ─────────────────────────────────────────── */}
             <div className="mb-6 flex items-end justify-between">
                 <div>
                     <h2 className="text-xl font-bold text-gray-900 mb-1">Service Management</h2>

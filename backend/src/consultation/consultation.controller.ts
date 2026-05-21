@@ -79,6 +79,11 @@ export class ConsultationController {
     return this.consultationService.listAllConsultants(query || {});
   }
 
+  @Get('top-consultants')
+  async getTopConsultants() {
+    return this.consultationService.getTopConsultants();
+  }
+
   @Get('consultants/:id')
   async getConsultantById(@Param('id', ParseIntPipe) id: number) {
     return this.consultationService.getConsultantById(id);

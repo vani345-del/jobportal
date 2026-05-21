@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
-import axios from 'axios';
+import api from '../../config/axios';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -113,9 +113,6 @@ const initialState: JobsState = {
     filteredJobRolesStatus: 'idle',
 };
 
-const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-const API_URL = rawApiUrl.endsWith('/api') ? rawApiUrl : `${rawApiUrl.replace(/\/$/, '')}/api`;
-
 // ── Async Thunks ──────────────────────────────────────────────────────────────
 
 /** Fetch recent jobs (no filters, sorted by post_date DESC) */
@@ -127,7 +124,7 @@ export const fetchRecentJobs = createAsyncThunk(
             const headers: Record<string, string> = {};
             if (token) headers.Authorization = `Bearer ${token}`;
 
-            const response = await axios.get(`${API_URL}/jobs/search`, {
+            const response = await api.get(`/jobs/search`, {
                 params: {
                     sortColumn: 'post_date',
                     sortOrder: 'DESC',
@@ -180,7 +177,7 @@ export const searchJobsWithFilters = createAsyncThunk(
             const headers: Record<string, string> = {};
             if (token) headers.Authorization = `Bearer ${token}`;
 
-            const response = await axios.get(`${API_URL}/jobs/search`, { params, headers });
+            const response = await api.get(`/jobs/search`, { params, headers });
             return response.data;
         } catch (error: any) {
             return rejectWithValue(error.response?.data?.message || 'Failed to search jobs');
@@ -197,7 +194,7 @@ export const fetchJobsByCompany = createAsyncThunk(
         { rejectWithValue },
     ) => {
         try {
-            const response = await axios.get(`${API_URL}/jobs/company/${companyId}`, {
+            const response = await api.get(`/jobs/company/${companyId}`, {
                 params: { limit, offset },
             });
             return response.data;
@@ -211,7 +208,7 @@ export const fetchJobById = createAsyncThunk('jobs/fetchById', async ({ id, toke
     try {
         const headers: Record<string, string> = {};
         if (token) headers.Authorization = `Bearer ${token}`;
-        const response = await axios.get(`${API_URL}/jobs/${id}`, { headers });
+        const response = await api.get(`/jobs/${id}`, { headers });
         return response.data;
     } catch (error: any) {
         return rejectWithValue(error.response?.data?.message || 'Failed to fetch job');
@@ -222,7 +219,7 @@ export const fetchSimilarJobs = createAsyncThunk(
     'jobs/fetchSimilar',
     async ({ jobId, limit = 5 }: { jobId: number; limit?: number }, { rejectWithValue }) => {
         try {
-            const response = await axios.get(`${API_URL}/jobs/${jobId}/similar`, {
+            const response = await api.get(`/jobs/${jobId}/similar`, {
                 params: { limit },
             });
             return response.data;
@@ -236,7 +233,7 @@ export const fetchRecommendedJobs = createAsyncThunk(
     'jobs/fetchRecommended',
     async (limit: number = 5, { rejectWithValue }) => {
         try {
-            const response = await axios.get(`${API_URL}/jobs/recommended`, {
+            const response = await api.get(`/jobs/recommended`, {
                 params: { limit },
             });
             return response.data;
@@ -251,7 +248,7 @@ export const fetchRecommendedJobs = createAsyncThunk(
 /** Fetch all skills for the skill filter dropdown */
 export const fetchSkills = createAsyncThunk('jobs/fetchSkills', async (_, { rejectWithValue }) => {
     try {
-        const response = await axios.get(`${API_URL}/jobs/skills`);
+        const response = await api.get(`/jobs/skills`);
         // Backend returns { success, count, skills }
         return response.data.skills || response.data.data || [];
     } catch (error: any) {
@@ -262,7 +259,7 @@ export const fetchSkills = createAsyncThunk('jobs/fetchSkills', async (_, { reje
 /** Fetch all industries */
 export const fetchIndustries = createAsyncThunk('jobs/fetchIndustries', async (_, { rejectWithValue }) => {
     try {
-        const response = await axios.get(`${API_URL}/jobs/industries`);
+        const response = await api.get(`/jobs/industries`);
         // Backend returns { success, data: [...] }
         return response.data.data || [];
     } catch (error: any) {
@@ -279,7 +276,7 @@ export const fetchFilteredCompanies = createAsyncThunk(
             if (industryIds?.length) {
                 params.industryId = industryIds.join(',');
             }
-            const response = await axios.get(`${API_URL}/jobs/companies`, { params });
+            const response = await api.get(`/jobs/companies`, { params });
             return response.data.data || [];
         } catch (error: any) {
             return rejectWithValue(error.response?.data?.message || 'Failed to fetch companies');
@@ -298,7 +295,7 @@ export const fetchFilteredJobRoles = createAsyncThunk(
             const params: Record<string, string> = {};
             if (industryIds?.length) params.industryId = industryIds.join(',');
             if (companyIds?.length) params.companyId = companyIds.join(',');
-            const response = await axios.get(`${API_URL}/jobs/job-roles`, { params });
+            const response = await api.get(`/jobs/job-roles`, { params });
             return response.data.data || [];
         } catch (error: any) {
             return rejectWithValue(error.response?.data?.message || 'Failed to fetch job roles');
@@ -311,8 +308,8 @@ export const saveJob = createAsyncThunk(
     'jobs/saveJob',
     async ({ jobId, token }: { jobId: number; token: string }, { rejectWithValue }) => {
         try {
-            const response = await axios.post(
-                `${API_URL}/my-jobs`,
+            const response = await api.post(
+                `/my-jobs`,
                 { jobId },
                 { headers: { Authorization: `Bearer ${token}` } },
             );
@@ -328,7 +325,7 @@ export const unsaveJob = createAsyncThunk(
     'jobs/unsaveJob',
     async ({ jobId, token }: { jobId: number; token: string }, { rejectWithValue }) => {
         try {
-            await axios.delete(`${API_URL}/my-jobs/${jobId}`, {
+            await api.delete(`/my-jobs/${jobId}`, {
                 headers: { Authorization: `Bearer ${token}` },
             });
             return { jobId };
@@ -337,6 +334,7 @@ export const unsaveJob = createAsyncThunk(
         }
     },
 );
+
 
 // ── Slice ─────────────────────────────────────────────────────────────────────
 
@@ -540,5 +538,3 @@ export const selectFilteredCompanies = (state: { jobs: JobsState }) => state.job
 export const selectFilteredCompaniesStatus = (state: { jobs: JobsState }) => state.jobs.filteredCompaniesStatus;
 export const selectFilteredJobRoles = (state: { jobs: JobsState }) => state.jobs.filteredJobRoles;
 export const selectFilteredJobRolesStatus = (state: { jobs: JobsState }) => state.jobs.filteredJobRolesStatus;
-
-

@@ -31,7 +31,7 @@ const AdminGuard = ({ children }: { children: React.ReactNode }) => {
 
     if (!isAdmin) {
         console.warn('[AdminGuard] Unauthorized access attempt. User role:', profile?.role);
-        return <Navigate to="/dashboard" replace />;
+        return <Navigate to="/error/403" replace />;
     }
 
     return <>{children}</>;
