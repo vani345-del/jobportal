@@ -1,4 +1,4 @@
-﻿import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import smallGrass from '../../assets/homepage/smallgraces.png';
 
 const faqPanda = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770113182/faqpanda1_aypehh.png";
@@ -44,10 +44,10 @@ export default function FaqSection({
     return (
         <section className="w-full bg-[#FAFAF8] relative overflow-hidden pt-8 md:pt-10 lg:pt-12 xl:pt-14 pb-0">
 
-            <div className="container-responsive mx-auto max-w-[1180px] px-4 md:px-6 lg:px-8 relative z-20 flex flex-col lg:flex-row lg:items-start gap-7 lg:gap-12 xl:gap-16 pb-28 sm:pb-32 md:pb-36 lg:pb-40 xl:pb-44">
+            <div className="container-responsive mx-auto max-w-[1180px] px-4 md:px-6 lg:px-8 relative z-20 flex flex-col lg:flex-row lg:items-stretch gap-7 lg:gap-12 xl:gap-16 pb-8 lg:pb-0">
 
                 {/* Left Content */}
-                <div className="lg:w-[36%] xl:w-[34%] flex flex-col items-center lg:items-start text-center lg:text-left relative z-20 lg:min-h-[430px]">
+                <div className="lg:w-[36%] xl:w-[34%] flex flex-col items-center lg:items-start text-center lg:text-left relative z-20">
                     <div className="bg-[#0F1729] text-white text-[10px] lg:text-xs xl:text-sm font-bold px-3 lg:px-4 xl:px-5 py-1 lg:py-1.5 xl:py-2 rounded-full mb-3 lg:mb-4 xl:mb-5 inline-block">
                         {badgeText}
                     </div>
@@ -59,18 +59,13 @@ export default function FaqSection({
                     </p>
 
                     {/* Panda Image - Desktop Position (Left Column) */}
-                    <div className="hidden lg:block relative w-full max-w-[180px] xl:max-w-[230px] mt-auto mb-8 ml-2 lg:ml-3 xl:ml-4">
-                        <img src={pandaImageUrl} alt="Thinking Panda" className={pandaImageClassName} />
-                    </div>
-
-                    {/* Panda Image - Mobile/Tablet Position */}
-                    <div className="lg:hidden relative w-full max-w-[140px] sm:max-w-[160px] md:max-w-[180px] mx-auto mt-2 mb-4">
+                    <div className="hidden lg:block relative w-full max-w-[220px] xl:max-w-[280px] mt-auto mb-0 lg:-mb-2 xl:-mb-4 ml-2 lg:ml-3 xl:ml-4 z-10">
                         <img src={pandaImageUrl} alt="Thinking Panda" className={pandaImageClassName} />
                     </div>
                 </div>
 
                 {/* Right Content - Accordion */}
-                <div className="lg:w-[64%] xl:w-[66%] flex flex-col gap-2.5 lg:gap-3 w-full">
+                <div className="lg:w-[64%] xl:w-[66%] flex flex-col gap-2.5 lg:gap-3 w-full lg:mt-10 xl:mt-14 mb-8 lg:mb-12">
                     {faqs.map((item, idx) => (
                         <div
                             key={idx}
@@ -100,7 +95,7 @@ export default function FaqSection({
             </div>
 
             {/* Background Grass */}
-            <div className="absolute bottom-0 left-0 right-0 w-full z-10 pointer-events-none">
+            <div className="w-full z-40 pointer-events-none relative -mt-4 md:-mt-8 lg:-mt-12 xl:-mt-16">
                 <img src={smallGrass} alt="Grass Field" className="w-full h-auto" />
             </div>
 

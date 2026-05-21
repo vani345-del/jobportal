@@ -5,6 +5,7 @@ import Navbar from '../../../components/layout/Navbar';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import Footer from '../../../components/layout/Footer';
 import CompanyLogos from '../../../components/homepage/CompanyLogos';
+import FaqSection from '../../../components/homepage/FaqSection';
 import smallGrass from '../../../assets/homepage/smallgraces.png';
 import {
   fetchMyEventRegistrations,
@@ -556,61 +557,10 @@ export default function EventsLandingPage({ mode = 'discover' }: { mode?: Events
           </div>
         </section>
 
-        <section className="w-full bg-white relative overflow-hidden pt-8 md:pt-12 lg:pt-16 pb-0">
-          <div className="container-responsive mx-auto max-w-[1300px] px-4 md:px-6 lg:px-8 relative z-20 flex flex-col lg:flex-row gap-8 lg:gap-12">
-            <div className="lg:w-[40%] text-center lg:text-left flex flex-col">
-              <div className="inline-flex rounded-full bg-[#0F1729] px-4 py-2 text-xs font-bold text-white">FAQ's</div>
-              <h2 className="mt-4 text-[clamp(2rem,4.2vw,3.75rem)] leading-[1.05] font-semibold tracking-[-0.02em] text-[#0F1729]">
-                Explore Our Key Services Offered
-              </h2>
-              <p className="mt-3 text-sm md:text-base leading-relaxed text-[#64748B] max-w-md mx-auto lg:mx-0">
-                Check out how our event-focused services can help you network smarter, learn faster, and grow your career with confidence.
-              </p>
-
-              <div className="hidden lg:block mt-auto max-w-[280px] pb-0">
-                <img src={faqPanda} alt="Thinking panda" className="w-full h-auto object-contain" loading="lazy" />
-              </div>
-            </div>
-
-            <div className="lg:w-[60%] flex flex-col gap-3 pb-0 w-full">
-              {eventFaqs.map((faq, index) => (
-                <div
-                  key={faq.question}
-                  className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white shadow-sm transition-shadow hover:shadow-md"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaq(openFaq === index ? null : index)}
-                    className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left"
-                  >
-                    <span className="text-sm sm:text-base lg:text-lg font-bold text-[#0F1729]">{faq.question}</span>
-                    <span
-                      className={`inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#F8FAFC] transition-transform ${openFaq === index ? 'rotate-180' : ''
-                        }`}
-                    >
-                      <svg className="h-4 w-4 text-[#667085]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </span>
-                  </button>
-
-                  <div
-                    className={`grid transition-all duration-300 ease-in-out ${openFaq === index ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-                      }`}
-                  >
-                    <div className="overflow-hidden">
-                      <p className="px-5 pb-5 text-sm sm:text-base leading-relaxed text-[#667085]">{faq.answer}</p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="absolute bottom-0 left-0 right-0 z-30 pointer-events-none">
-            <img src={smallGrass} alt="Grass field" className="w-full h-auto" />
-          </div>
-        </section>
+        <FaqSection 
+          faqs={eventFaqs}
+          description="Check out how our event-focused services can help you network smarter, learn faster, and grow your career with confidence."
+        />
       </main>
 
       <Footer />

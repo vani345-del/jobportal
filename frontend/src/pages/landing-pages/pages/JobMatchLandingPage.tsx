@@ -6,7 +6,7 @@ import CompanyLogos from '../../../components/homepage/CompanyLogos';
 import SuccessStories from '../../../components/homepage/SuccessStories';
 import JobMatchTalentSection from '../../../components/homepage/JobMatchTalentSection';
 import ResumeUploadProcess from '../../../components/homepage/ResumeUploadProcess';
-import smallGrass from '../../../assets/homepage/smallgraces.png';
+import FaqSection from '../../../components/homepage/FaqSection';
 
 const heroMatches = [
   { role: 'Senior Product Designer', company: 'Amazon Inc', match: 'High Match', score: 90 },
@@ -203,76 +203,7 @@ function SmartMatchSection() {
   );
 }
 
-const faqPanda = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1770113182/faqpanda1_aypehh.png';
 
-function JobMatchFaqSection() {
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
-
-  return (
-    <section className="w-full bg-white relative overflow-hidden pt-8 md:pt-10 lg:pt-12 pb-0">
-      <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 relative z-20 flex flex-col lg:flex-row gap-8 lg:gap-10 pb-28 sm:pb-32 md:pb-36 lg:pb-40 xl:pb-44">
-        <div className="lg:w-[38%] text-center lg:text-left flex flex-col">
-          <div className="inline-flex rounded-full bg-[#0F1729] px-4 py-2 text-xs font-bold text-white">FAQ&apos;s</div>
-          <h2 className="mt-4 text-[clamp(1.7rem,3.2vw,3rem)] leading-[1.08] font-semibold tracking-[-0.02em] text-[#0F1729]">
-            Explore Our Key
-            <br />
-            Services Offered
-          </h2>
-          <p className="mt-3 text-sm md:text-base leading-relaxed text-[#64748B] max-w-md mx-auto lg:mx-0">
-            Check out how our tailored services can help you move faster and apply smarter.
-          </p>
-
-          <div className="hidden lg:block mt-auto max-w-[210px] lg:mx-0 mb-8">
-            <img src={faqPanda} alt="Thinking panda" className="w-full h-auto object-contain" loading="lazy" />
-          </div>
-
-          {/* Panda Image - Mobile/Tablet */}
-          <div className="lg:hidden max-w-[140px] sm:max-w-[160px] md:max-w-[180px] mx-auto mt-2 mb-4">
-            <img src={faqPanda} alt="Thinking panda" className="w-full h-auto object-contain" loading="lazy" />
-          </div>
-        </div>
-
-        <div className="lg:w-[62%] flex flex-col gap-3">
-          {jobMatchFaqs.map((faq, index) => (
-            <div
-              key={faq.question}
-              className="overflow-hidden rounded-xl border border-[#EAECF0] bg-white shadow-sm transition-shadow hover:shadow-md"
-            >
-              <button
-                type="button"
-                onClick={() => setOpenFaq(openFaq === index ? null : index)}
-                className="w-full flex items-center justify-between gap-4 px-5 py-4 text-left"
-              >
-                <span className="text-sm sm:text-base lg:text-[15px] font-semibold text-[#0F1729]">{faq.question}</span>
-                <span
-                  className={`inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-[#F8FAFC] transition-transform ${openFaq === index ? 'rotate-180' : ''
-                    }`}
-                >
-                  <svg className="h-4 w-4 text-[#667085]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </span>
-              </button>
-
-              <div
-                className={`grid transition-all duration-300 ease-in-out ${openFaq === index ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-                  }`}
-              >
-                <div className="overflow-hidden">
-                  <p className="px-5 pb-5 text-sm sm:text-[15px] leading-relaxed text-[#667085]">{faq.answer}</p>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="absolute bottom-0 left-0 right-0 z-10 pointer-events-none">
-        <img src={smallGrass} alt="Grass field" className="w-full h-auto" />
-      </div>
-    </section>
-  );
-}
 
 export default function JobMatchLandingPage() {
   return (
@@ -290,7 +221,10 @@ export default function JobMatchLandingPage() {
         testimonials={jobMatchTestimonials}
       />
 
-      <JobMatchFaqSection />
+      <FaqSection 
+        faqs={jobMatchFaqs} 
+        description="Check out how our tailored services can help you move faster and apply smarter." 
+      />
 
       <Footer />
     </div>

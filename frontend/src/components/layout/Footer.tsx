@@ -99,7 +99,6 @@ export default function Footer() {
                             <ul className="space-y-3 xl:space-y-4 2xl:space-y-5 text-xs xl:text-sm 2xl:text-base text-[#9CA3AF]">
                                 <li><Link to="/blog" className="hover:text-white transition-colors">Blog</Link></li>
                                 <li><AuthLink to="/resources/articles" className="hover:text-white transition-colors">Career Guides</AuthLink></li>
-                                <li><AuthLink to="/resources/rankings" className="hover:text-white transition-colors">Visa Resources</AuthLink></li>
                             </ul>
                         </div>
 
