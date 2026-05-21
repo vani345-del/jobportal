@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import Footer from '../../../components/layout/Footer';
 import Navbar from '../../../components/layout/Navbar';
 import axios from 'axios';
+import DOMPurify from 'dompurify';
 
 type JobOpening = {
   id: number;
@@ -177,7 +178,30 @@ export default function CareersLandingPage() {
                         {job.title}
                       </h3>
 
-                      <p className="mt-3 text-[0.95rem] md:text-[1rem] leading-relaxed text-[#374151]">{job.description}</p>
+                      <div 
+                        className="mt-3 text-[0.95rem] md:text-[1rem] leading-relaxed text-[#374151] [&_ul]:list-disc [&_ul]:ml-5 [&_ul]:mb-3 [&_ol]:list-decimal [&_ol]:ml-5 [&_ol]:mb-3 [&_li]:mb-1 [&_p]:mb-3 [&_a]:text-blue-600 [&_a]:underline"
+                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(job.description || '') }}
+                      />
+
+                      {job.responsibilities && (
+                        <div className="mt-4">
+                          <h4 className="text-[1.05rem] font-semibold text-[#111827] mb-2">Responsibilities</h4>
+                          <div 
+                            className="text-[0.95rem] md:text-[1rem] leading-relaxed text-[#374151] [&_ul]:list-disc [&_ul]:ml-5 [&_ul]:mb-3 [&_ol]:list-decimal [&_ol]:ml-5 [&_ol]:mb-3 [&_li]:mb-1 [&_p]:mb-3 [&_a]:text-blue-600 [&_a]:underline"
+                            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(job.responsibilities) }}
+                          />
+                        </div>
+                      )}
+
+                      {job.requirements && (
+                        <div className="mt-4">
+                          <h4 className="text-[1.05rem] font-semibold text-[#111827] mb-2">Requirements</h4>
+                          <div 
+                            className="text-[0.95rem] md:text-[1rem] leading-relaxed text-[#374151] [&_ul]:list-disc [&_ul]:ml-5 [&_ul]:mb-3 [&_ol]:list-decimal [&_ol]:ml-5 [&_ol]:mb-3 [&_li]:mb-1 [&_p]:mb-3 [&_a]:text-blue-600 [&_a]:underline"
+                            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(job.requirements) }}
+                          />
+                        </div>
+                      )}
 
                       <div className="mt-4 flex flex-wrap gap-2.5">
                         {job.tags && job.tags.length > 0 ? (

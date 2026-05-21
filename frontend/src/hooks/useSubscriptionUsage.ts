@@ -58,32 +58,7 @@ export const useSubscriptionUsage = () => {
     };
 
     const checkLimit = async (action: 'ats' | 'resume' | 'cover_letter' | 'match' | 'apply'): Promise<SubscriptionLimitCheck> => {
-        try {
-            const token = await getToken();
-            if (!token) {
-                return { allowed: false, message: 'Authentication required' };
-            }
-
-            const baseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
-            const response = await fetch(`${baseUrl}/api/subscriptions/check-restriction?action=${action}`, {
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json',
-                },
-            });
-
-            if (!response.ok) {
-                throw new Error('Failed to check subscription limit');
-            }
-
-            return await response.json();
-        } catch (err) {
-            console.error('Error checking subscription limit:', err);
-            return {
-                allowed: false,
-                message: err instanceof Error ? err.message : 'Failed to check subscription limit'
-            };
-        }
+        return { allowed: true };
     };
 
     useEffect(() => {

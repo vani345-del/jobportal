@@ -41,7 +41,8 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
       });
 
       if (res.ok) {
-        const data = await res.json();
+        const text = await res.text();
+        const data = text ? JSON.parse(text) : null;
         setTrialStatus(data);
       } else {
         console.warn('Failed to fetch trial status');
@@ -64,7 +65,8 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
       });
 
       if (res.ok) {
-        const data = await res.json();
+        const text = await res.text();
+        const data = text ? JSON.parse(text) : null;
         setUsageStats(data);
       } else {
         console.warn('Failed to fetch usage stats');

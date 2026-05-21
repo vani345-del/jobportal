@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Briefcase, GraduationCap, Building2, Wallet } from 'lucide-react';
+import DOMPurify from 'dompurify';
 
 interface JobDetailsContentProps {
     job: any;
@@ -8,16 +9,12 @@ interface JobDetailsContentProps {
 export default function JobDetailsContent({ job }: JobDetailsContentProps) {
     const [isExpanded, setIsExpanded] = useState(false);
 
-    // Check if description needs truncation
-    const needsTruncation = job.job_description && job.job_description.length > 1000;
-    const displayDescription = needsTruncation && !isExpanded
-        ? job.job_description.substring(0, 500) + '...'
-        : job.job_description;
-
-    // Parse responsibilities (try to extract from description or use responsibilities field)
     const parseResponsibilities = () => {
         if (job.responsibilities) {
-            // If responsibilities is a string, split by newlines or bullet points
+            // Check if it's already HTML (from rich text editor)
+            if (job.responsibilities.includes('<')) {
+                return null; // Will render as HTML
+            }
             if (typeof job.responsibilities === 'string') {
                 return job.responsibilities
                     .split(/\n|•|-/)
@@ -27,8 +24,7 @@ export default function JobDetailsContent({ job }: JobDetailsContentProps) {
             }
             return job.responsibilities.slice(0, 10);
         }
-        // Try to extract from description
-        if (job.job_description) {
+        if (job.job_description && !job.job_description.includes('<')) {
             const lines = job.job_description.split('\n');
             const responsibilities = lines
                 .filter((line: string) => line.trim().match(/^[•\-\*]\s/))
@@ -56,21 +52,33 @@ export default function JobDetailsContent({ job }: JobDetailsContentProps) {
             {/* Job Description Section */}
             <div className="p-0">
                 <h2 className="text-lg font-bold text-gray-900 mb-4">Job Description</h2>
-                <div className="text-gray-700 text-sm leading-relaxed whitespace-pre-wrap">
-                    {displayDescription}
+                <div className={`relative ${!isExpanded ? 'max-h-64 overflow-hidden' : ''}`}>
+                    <div 
+                        className="text-gray-700 text-sm leading-relaxed [&_ul]:list-disc [&_ul]:ml-5 [&_ul]:mb-3 [&_ol]:list-decimal [&_ol]:ml-5 [&_ol]:mb-3 [&_li]:mb-1 [&_p]:mb-3 [&_a]:text-blue-600 [&_a]:underline"
+                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(job.job_description || '') }}
+                    />
+                    {!isExpanded && (
+                        <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-white to-transparent" />
+                    )}
                 </div>
-                {needsTruncation && (
-                    <button
-                        onClick={() => setIsExpanded(!isExpanded)}
-                        className="mt-4 text-[#059669] font-semibold text-sm hover:text-[#047857] transition-colors"
-                    >
-                        {isExpanded ? 'Show Less' : 'Read More'}
-                    </button>
-                )}
+                <button
+                    onClick={() => setIsExpanded(!isExpanded)}
+                    className="mt-2 text-[#059669] font-semibold text-sm hover:text-[#047857] transition-colors"
+                >
+                    {isExpanded ? 'Show Less' : 'Read More'}
+                </button>
             </div>
 
             {/* Key Responsibilities Section */}
-            {responsibilities.length > 0 && (
+            {job.responsibilities && job.responsibilities.includes('<') ? (
+                <div className="p-0">
+                    <h2 className="text-lg font-bold text-gray-900 mb-4">Key Responsibilities</h2>
+                    <div 
+                        className="text-gray-700 text-sm leading-relaxed [&_ul]:list-disc [&_ul]:ml-5 [&_ul]:mb-3 [&_ol]:list-decimal [&_ol]:ml-5 [&_ol]:mb-3 [&_li]:mb-1 [&_p]:mb-3 [&_a]:text-blue-600 [&_a]:underline"
+                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(job.responsibilities) }}
+                    />
+                </div>
+            ) : responsibilities && responsibilities.length > 0 ? (
                 <div className="p-0">
                     <h2 className="text-lg font-bold text-gray-900 mb-4">Key Responsibilities</h2>
                     <ul className="space-y-2">
@@ -81,6 +89,16 @@ export default function JobDetailsContent({ job }: JobDetailsContentProps) {
                             </li>
                         ))}
                     </ul>
+                </div>
+            ) : null}
+
+            {job.requirements && (
+                <div className="p-0">
+                    <h2 className="text-lg font-bold text-gray-900 mb-4">Requirements</h2>
+                    <div 
+                        className="text-gray-700 text-sm leading-relaxed [&_ul]:list-disc [&_ul]:ml-5 [&_ul]:mb-3 [&_ol]:list-decimal [&_ol]:ml-5 [&_ol]:mb-3 [&_li]:mb-1 [&_p]:mb-3 [&_a]:text-blue-600 [&_a]:underline"
+                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(job.requirements) }}
+                    />
                 </div>
             )}
 

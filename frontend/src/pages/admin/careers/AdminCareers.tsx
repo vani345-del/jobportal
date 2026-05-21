@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Edit, Trash2, Eye, EyeOff, FileText } from 'lucide-react';
+import { Editor } from '@tinymce/tinymce-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import axios from '../../../config/axios';
 import { useToast } from '../../../context/ToastContext';
@@ -26,6 +27,7 @@ export default function AdminCareers() {
   const navigate = useNavigate();
   const [jobs, setJobs] = useState<CareerJob[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editingJob, setEditingJob] = useState<CareerJob | null>(null);
   const [applicationCounts, setApplicationCounts] = useState<Record<number, number>>({});
@@ -85,6 +87,7 @@ export default function AdminCareers() {
     };
 
     try {
+      setIsSaving(true);
       if (editingJob) {
         await axios.patch(`/careers/${editingJob.id}`, payload);
         showToast('Job updated successfully', 'success');
@@ -98,6 +101,8 @@ export default function AdminCareers() {
     } catch (error) {
       console.error('Error saving job:', error);
       showToast('Failed to save job', 'error');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -214,7 +219,7 @@ export default function AdminCareers() {
                         {job.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </div>
-                    <p className="text-gray-600 mb-3 line-clamp-2">{job.description}</p>
+                    <p className="text-gray-600 mb-3 line-clamp-2">{job.description?.replace(/<[^>]*>?/gm, '')}</p>
                     <div className="flex flex-wrap gap-2 text-sm text-gray-500">
                       <span className="px-2 py-1 bg-gray-100 rounded">{job.department}</span>
                       <span className="px-2 py-1 bg-gray-100 rounded">{job.location}</span>
@@ -307,12 +312,29 @@ export default function AdminCareers() {
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Description *
                     </label>
-                    <textarea
-                      required
-                      rows={4}
+                    <Editor
+                      tinymceScriptSrc="/tinymce/tinymce.min.js"
+                      licenseKey="gpl"
                       value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#059669] focus:border-transparent outline-none resize-none"
+                      onEditorChange={(content) => setFormData({ ...formData, description: content })}
+                      init={{
+                        min_height: 300,
+                        menubar: 'edit insert format table',
+                        plugins: [
+                          'advlist', 'autolink', 'lists', 'link', 'image',
+                          'anchor', 'searchreplace', 'visualblocks', 'code',
+                          'fullscreen', 'wordcount', 'table', 'media', 'autoresize'
+                        ],
+                        toolbar: 'blocks | ' +
+                          'bold italic underline strikethrough | ' +
+                          'forecolor backcolor | ' +
+                          'alignleft aligncenter alignright | ' +
+                          'bullist numlist | blockquote | ' +
+                          'link image | ' +
+                          'table | removeformat | code fullscreen',
+                        toolbar_mode: 'wrap',
+                        content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }'
+                      }}
                     />
                   </div>
 
@@ -385,12 +407,29 @@ export default function AdminCareers() {
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Requirements
                     </label>
-                    <textarea
-                      rows={4}
-                      placeholder="List job requirements (one per line)"
+                    <Editor
+                      tinymceScriptSrc="/tinymce/tinymce.min.js"
+                      licenseKey="gpl"
                       value={formData.requirements}
-                      onChange={(e) => setFormData({ ...formData, requirements: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#059669] focus:border-transparent outline-none resize-none"
+                      onEditorChange={(content) => setFormData({ ...formData, requirements: content })}
+                      init={{
+                        min_height: 300,
+                        menubar: 'edit insert format table',
+                        plugins: [
+                          'advlist', 'autolink', 'lists', 'link', 'image',
+                          'anchor', 'searchreplace', 'visualblocks', 'code',
+                          'fullscreen', 'wordcount', 'table', 'media', 'autoresize'
+                        ],
+                        toolbar: 'blocks | ' +
+                          'bold italic underline strikethrough | ' +
+                          'forecolor backcolor | ' +
+                          'alignleft aligncenter alignright | ' +
+                          'bullist numlist | blockquote | ' +
+                          'link image | ' +
+                          'table | removeformat | code fullscreen',
+                        toolbar_mode: 'wrap',
+                        content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }'
+                      }}
                     />
                   </div>
 
@@ -398,14 +437,29 @@ export default function AdminCareers() {
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Responsibilities
                     </label>
-                    <textarea
-                      rows={4}
-                      placeholder="List job responsibilities (one per line)"
+                    <Editor
+                      tinymceScriptSrc="/tinymce/tinymce.min.js"
+                      licenseKey="gpl"
                       value={formData.responsibilities}
-                      onChange={(e) =>
-                        setFormData({ ...formData, responsibilities: e.target.value })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#059669] focus:border-transparent outline-none resize-none"
+                      onEditorChange={(content) => setFormData({ ...formData, responsibilities: content })}
+                      init={{
+                        min_height: 300,
+                        menubar: 'edit insert format table',
+                        plugins: [
+                          'advlist', 'autolink', 'lists', 'link', 'image',
+                          'anchor', 'searchreplace', 'visualblocks', 'code',
+                          'fullscreen', 'wordcount', 'table', 'media', 'autoresize'
+                        ],
+                        toolbar: 'blocks | ' +
+                          'bold italic underline strikethrough | ' +
+                          'forecolor backcolor | ' +
+                          'alignleft aligncenter alignright | ' +
+                          'bullist numlist | blockquote | ' +
+                          'link image | ' +
+                          'table | removeformat | code fullscreen',
+                        toolbar_mode: 'wrap',
+                        content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }'
+                      }}
                     />
                   </div>
 
@@ -456,9 +510,11 @@ export default function AdminCareers() {
                   <div className="flex gap-3 pt-4 border-t border-gray-200">
                     <button
                       type="submit"
-                      className="flex-1 px-4 py-2.5 bg-[#059669] text-white font-medium rounded-lg hover:bg-[#048055] transition-colors"
+                      disabled={isSaving}
+                      className="flex-1 px-4 py-2.5 bg-[#059669] text-white font-medium rounded-lg hover:bg-[#048055] transition-colors disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                     >
-                      {editingJob ? 'Update Job' : 'Create Job'}
+                      {isSaving && <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>}
+                      {isSaving ? 'Saving...' : editingJob ? 'Update Job' : 'Create Job'}
                     </button>
                     <button
                       type="button"
