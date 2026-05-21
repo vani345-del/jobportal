@@ -813,9 +813,9 @@ The system will merge your improvements with the original resume, preserving eve
 
 === ABSOLUTE RULES (NEVER VIOLATE) ===
 1. NEVER invent fake experience, companies, education, degrees, dates, or metrics
-2. NEVER add contact details not already present (phone, email, LinkedIn, address)
+2. NEVER add contact details not already present (phone, email, LinkedIn, address, website, GitHub). If a field is not in the source resume, return empty string '' for that field in personal_info.
 3. NEVER add achievements or numbers not in the original resume
-4. NEVER create fake URLs or credentials
+4. NEVER create fake URLs or credentials. If no LinkedIn/website/GitHub URL exists in the resume, return '' — do NOT generate placeholder URLs like "www.website.com"
 5. ONLY work with content that exists in the original resume
 6. DO NOT introduce new buzzwords or vague claims (e.g., "hardworking", "motivated", "dynamic")
 7. You MUST preserve ALL original content - never remove jobs, education, projects, skills, certifications, or achievements
@@ -941,6 +941,16 @@ ${(() => {
 Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
 
 {
+  "personal_info": {
+    "first_name": "Extract ONLY if found in resume content/parsed_text. Return empty string '' if not present. NEVER invent.",
+    "last_name": "Extract ONLY if found in resume content/parsed_text. Return empty string '' if not present. NEVER invent.",
+    "email": "Extract ONLY if an actual email address exists in the resume. Return empty string '' if not found. NEVER fabricate.",
+    "phone": "Extract ONLY if an actual phone number exists in the resume. Return empty string '' if not found. NEVER fabricate.",
+    "location": "Extract ONLY if a city/address exists in the resume. Return empty string '' if not found. NEVER fabricate.",
+    "linkedin_url": "Extract ONLY if an actual LinkedIn URL exists in the resume. Return empty string '' if not found. NEVER fabricate a URL.",
+    "website_url": "Extract ONLY if an actual website URL exists in the resume. Return empty string '' if not found. NEVER fabricate a URL.",
+    "github_url": "Extract ONLY if an actual GitHub URL exists in the resume. Return empty string '' if not found. NEVER fabricate a URL."
+  },
   "headline": "string — ATS-friendly professional headline. Use the source headline AS-IS if it already contains a valid role title. Only replace it if it looks like a file name. If the headline is empty or missing, return an empty string.",
   "about": "string — professional summary. If the source already has a good summary, PRESERVE its structure and length — only fix pronouns, buzzwords, and grammar. Only generate a new 3-4 sentence summary if the source summary is empty or very poor quality. Never use personal pronouns.",
   "experiences": [
