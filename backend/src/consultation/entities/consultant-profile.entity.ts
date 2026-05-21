@@ -64,12 +64,6 @@ export class ConsultantProfile {
   @Column({ type: 'int', nullable: true })
   top_consultant_sort_order: number | null;
 
-  @Column({ type: 'boolean', default: false })
-  is_top_consultant: boolean;
-
-  @Column({ type: 'int', nullable: true })
-  top_consultant_sort_order: number | null;
-
   /**
    * Google OAuth refresh token for this consultant.
    * Stored encrypted-at-rest if the DB supports it; treated as sensitive.

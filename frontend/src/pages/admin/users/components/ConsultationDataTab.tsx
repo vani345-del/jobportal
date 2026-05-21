@@ -84,6 +84,7 @@ export default function ConsultationDataTab({ onAddConsultant }: ConsultationDat
     const [searchQuery, setSearchQuery] = useState('');
     const [topConsultantSearch, setTopConsultantSearch] = useState('');
     const [topConsultantIds, setTopConsultantIds] = useState<Set<number>>(new Set());
+    const [topConsultantProfiles, setTopConsultantProfiles] = useState<any[]>([]);
     const [togglingIds, setTogglingIds] = useState<Set<number>>(new Set());
     const [isTopConsultantModalOpen, setIsTopConsultantModalOpen] = useState(false);
     const [allConsultantsForModal, setAllConsultantsForModal] = useState<ConsultantDataRow[]>([]);
@@ -160,10 +161,12 @@ export default function ConsultationDataTab({ onAddConsultant }: ConsultationDat
         void (async () => {
             try {
                 const response = await axios.get(getApiUrl('/api/consultations/top-consultants'));
+                const data = response.data || [];
                 const ids = new Set<number>(
-                    (response.data || []).map((c: any) => Number(c.consultant_id))
+                    data.map((c: any) => Number(c.consultant_id))
                 );
                 setTopConsultantIds(ids);
+                setTopConsultantProfiles(data);
             } catch (err) {
                 console.error('Failed to fetch top consultants', err);
             }
@@ -181,6 +184,25 @@ export default function ConsultationDataTab({ onAddConsultant }: ConsultationDat
             }
             return next;
         });
+        // Optimistic update for profiles
+        if (newValue) {
+            // Find consultant data from allConsultantsForModal or consultants list
+            const consultantData = allConsultantsForModal.find((c) => c.id === consultantId) || consultants.find((c) => c.id === consultantId);
+            if (consultantData) {
+                setTopConsultantProfiles((prev) => [
+                    ...prev,
+                    {
+                        consultant_id: consultantData.id,
+                        first_name: consultantData.first_name,
+                        last_name: consultantData.last_name,
+                        avatar: consultantData.avatar,
+                        current_position: consultantData.current_position,
+                    },
+                ]);
+            }
+        } else {
+            setTopConsultantProfiles((prev) => prev.filter((p) => Number(p.consultant_id) !== consultantId));
+        }
         setTogglingIds((prev) => new Set(prev).add(consultantId));
 
         try {
@@ -201,6 +223,10 @@ export default function ConsultationDataTab({ onAddConsultant }: ConsultationDat
                 }
                 return next;
             });
+            // Revert profiles
+            if (newValue) {
+                setTopConsultantProfiles((prev) => prev.filter((p) => Number(p.consultant_id) !== consultantId));
+            }
             showToast('Failed to update top consultant status.', 'error');
         } finally {
             setTogglingIds((prev) => {
@@ -454,7 +480,7 @@ export default function ConsultationDataTab({ onAddConsultant }: ConsultationDat
                     </button>
                 </div>
 
-                {/* Featured consultant chips */}
+                {/* Featured consultant cards */}
                 {topConsultantIds.size === 0 ? (
                     <div className="bg-white rounded-2xl border border-dashed border-gray-200 py-10 text-center">
                         <Crown size={28} className="text-gray-300 mx-auto mb-2" />
@@ -462,38 +488,103 @@ export default function ConsultationDataTab({ onAddConsultant }: ConsultationDat
                         <p className="text-xs text-gray-400 mt-1">Click "Add Consultant" to feature someone</p>
                     </div>
                 ) : (
-                    <div className="flex flex-wrap gap-3">
-                        {consultants
-                            .filter((c) => topConsultantIds.has(c.id))
-                            .map((consultant) => {
-                                const initials = `${consultant.first_name?.charAt(0) || ''}${consultant.last_name?.charAt(0) || ''}`.toUpperCase() || 'U';
-                                const name = `${consultant.first_name || ''} ${consultant.last_name || ''}`.trim() || consultant.email;
-                                const isToggling = togglingIds.has(consultant.id);
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {topConsultantProfiles.map((profile) => {
+                                const consultantId = Number(profile.consultant_id);
+                                const initials = `${profile.first_name?.charAt(0) || ''}${profile.last_name?.charAt(0) || ''}`.toUpperCase() || 'U';
+                                const name = `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || 'Unknown';
+                                const isToggling = togglingIds.has(consultantId);
+                                const rating = Number(profile.rating) || 0;
+                                const totalSessions = profile.total_sessions || profile.feedback?.length || 0;
+                                const services = profile.services || [];
                                 return (
-                                    <div key={consultant.id} className="flex items-center gap-2.5 bg-white border border-amber-200 rounded-xl px-3 py-2.5 shadow-sm">
-                                        {consultant.avatar ? (
-                                            <img src={consultant.avatar} alt={name} className="w-8 h-8 rounded-full object-cover shrink-0" />
-                                        ) : (
-                                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-400 text-white flex items-center justify-center font-bold text-xs shrink-0">
-                                                {initials}
+                                    <div
+                                        key={consultantId}
+                                        className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all p-5 flex flex-col cursor-pointer relative"
+                                        onClick={() => navigate(`/admin/users/${consultantId}`)}
+                                    >
+                                        {/* Toggle switch top-right */}
+                                        <div className="absolute top-3 right-3" onClick={(e) => e.stopPropagation()}>
+                                            <button
+                                                type="button"
+                                                disabled={isToggling}
+                                                onClick={() => void handleToggleTopConsultant(consultantId, false)}
+                                                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed bg-[#0B9D6E]`}
+                                                title="Toggle off to remove from featured"
+                                            >
+                                                <span className="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 translate-x-4" />
+                                            </button>
+                                        </div>
+
+                                        {/* Avatar + Name */}
+                                        <div className="flex items-center gap-3 mb-3">
+                                            {profile.avatar ? (
+                                                <img
+                                                    src={profile.avatar}
+                                                    alt={name}
+                                                    className="w-12 h-12 rounded-full object-cover border-2 border-emerald-200 shrink-0"
+                                                />
+                                            ) : (
+                                                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#0B9D6E] to-[#008459] text-white flex items-center justify-center font-bold text-base border-2 border-emerald-200 shrink-0">
+                                                    {initials}
+                                                </div>
+                                            )}
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-sm font-bold text-gray-900 truncate">{name}</p>
+                                                {profile.current_position && (
+                                                    <p className="text-xs text-gray-500 truncate">{profile.current_position}</p>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        {/* Email */}
+                                        {profile.email && (
+                                            <p className="text-xs text-gray-400 truncate mb-2">📧 {profile.email}</p>
+                                        )}
+
+                                        {/* Stats row */}
+                                        <div className="flex items-center gap-3 mb-3">
+                                            <div className="flex items-center gap-1">
+                                                <Star size={12} className={rating > 0 ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'} />
+                                                <span className="text-xs font-semibold text-gray-700">
+                                                    {rating > 0 ? rating.toFixed(1) : 'New'}
+                                                </span>
+                                            </div>
+                                            <span className="text-gray-200">|</span>
+                                            <div className="flex items-center gap-1">
+                                                <Clock size={12} className="text-gray-400" />
+                                                <span className="text-xs text-gray-600">{totalSessions} sessions</span>
+                                            </div>
+                                        </div>
+
+                                        {/* Services */}
+                                        {services.length > 0 && (
+                                            <div className="flex flex-wrap gap-1.5 mb-3">
+                                                {services.slice(0, 3).map((s: any) => (
+                                                    <span
+                                                        key={s.id}
+                                                        className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-100"
+                                                    >
+                                                        {s.title || s.service || 'Service'}
+                                                    </span>
+                                                ))}
+                                                {services.length > 3 && (
+                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-50 text-gray-500 border border-gray-100">
+                                                        +{services.length - 3} more
+                                                    </span>
+                                                )}
                                             </div>
                                         )}
-                                        <div className="min-w-0">
-                                            <p className="text-sm font-semibold text-gray-900 truncate max-w-[120px]">{name}</p>
-                                            {consultant.current_position && (
-                                                <p className="text-[10px] text-gray-500 truncate max-w-[120px]">{consultant.current_position}</p>
-                                            )}
-                                        </div>
+
+                                        {/* View Profile button */}
                                         <button
-                                            type="button"
-                                            disabled={isToggling}
-                                            onClick={() => void handleToggleTopConsultant(consultant.id, false)}
-                                            className="ml-1 text-gray-400 hover:text-red-500 transition-colors disabled:opacity-50"
-                                            title="Remove from featured"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                navigate(`/admin/users/${consultantId}`);
+                                            }}
+                                            className="mt-auto w-full py-2 rounded-xl bg-[#0B9D6E] hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
                                         >
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                                                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                                            </svg>
+                                            View Profile
                                         </button>
                                     </div>
                                 );

@@ -827,13 +827,13 @@ export default function ConsultantList() {
                         <img
                           src={consultant.avatar}
                           alt={name}
-                          className="w-16 h-16 rounded-full object-cover border-2 border-amber-200"
+                          className="w-16 h-16 rounded-full object-cover border-2 border-emerald-200"
                           onError={(e) => {
                             (e.target as HTMLImageElement).style.display = 'none';
                           }}
                         />
                       ) : (
-                        <div className="w-16 h-16 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center font-bold text-xl border-2 border-amber-200">
+                        <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#0B9D6E] to-[#008459] text-white flex items-center justify-center font-bold text-xl border-2 border-emerald-200">
                           {initials}
                         </div>
                       )}
@@ -865,7 +865,7 @@ export default function ConsultantList() {
                     {/* Book button */}
                     <button
                       onClick={() => navigate(`/consultation/profile/${consultant.id}`)}
-                      className="mt-3 w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-colors"
+                      className="mt-3 w-full py-2 rounded-xl bg-[#0B9D6E] hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
                     >
                       Book Now
                     </button>
