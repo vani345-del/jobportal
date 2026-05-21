@@ -1675,13 +1675,18 @@ export class ResumeBuilderService {
         const dateRange =
           start && end ? `${start} - ${end}` : start || end || '';
         const fieldName = edu.field_of_study?.name || '';
+        const schoolName = edu.school_name || '';
+        const location = edu.location || '';
+        // Avoid duplicating location if it's already part of the school name
+        const locationAlreadyInSchool = location && schoolName.toLowerCase().includes(location.split(',')[0].trim().toLowerCase());
+        const institutionDisplay = (location && !locationAlreadyInSchool) ? `${schoolName} · ${location}` : schoolName;
         return `
                 <div class="education-item">
                     <div class="education-header">
                         <strong>${edu.degree || ''}</strong>
                         <span class="field">${fieldName}</span>
                     </div>
-                    <div class="institution">${edu.school_name || ''}${edu.location ? ` · ${edu.location}` : ''}</div>
+                    <div class="institution">${institutionDisplay}</div>
                     ${dateRange ? `<div class="education-dates">${dateRange}${edu.gpa ? ` · GPA: ${edu.gpa}` : ''}</div>` : edu.gpa ? `<div class="education-dates">GPA: ${edu.gpa}</div>` : ''}
                     ${edu.description ? `<div class="education-description">${this.formatDescriptionToHtml(edu.description)}</div>` : ''}
                 </div>`.trim();
@@ -1886,7 +1891,25 @@ export class ResumeBuilderService {
   private formatDate(date: Date | null | undefined): string {
     if (!date) return '';
     const d = new Date(date);
+    if (isNaN(d.getTime())) return '';
+    // Treat sentinel "no date" markers as empty (Jan 2020 for projects, Jan 1970 for certifications)
+    if (d.getFullYear() === 2020 && d.getMonth() === 0 && d.getDate() === 1) return '';
+    if (d.getFullYear() === 1970 && d.getMonth() === 0 && d.getDate() === 1) return '';
     return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  }
+
+  /**
+   * Check if a date is a sentinel/placeholder value (not a real user date)
+   */
+  private isSentinelDate(date: Date | string | null | undefined): boolean {
+    if (!date) return false;
+    const d = new Date(date);
+    if (isNaN(d.getTime())) return false;
+    // Jan 1, 2020 = project placeholder
+    if (d.getFullYear() === 2020 && d.getMonth() === 0 && d.getDate() === 1) return true;
+    // Jan 1, 1970 = certification placeholder
+    if (d.getFullYear() === 1970 && d.getMonth() === 0 && d.getDate() === 1) return true;
+    return false;
   }
 
   /**
@@ -2102,19 +2125,21 @@ export class ResumeBuilderService {
         name: proj.title || '',
         description: proj.description || '',
         url: proj.project_url || '',
-        start_date: proj.start_date
+        start_date: proj.start_date && !this.isSentinelDate(proj.start_date)
           ? new Date(proj.start_date).toISOString()
           : '',
-        end_date: proj.end_date ? new Date(proj.end_date).toISOString() : '',
+        end_date: proj.end_date && !this.isSentinelDate(proj.end_date)
+          ? new Date(proj.end_date).toISOString()
+          : '',
       })),
       certifications: sortedCertifications.map((cert) => ({
         id: Number(cert.id),
         name: cert.name || '',
         issuer: cert.issuer || '',
-        issue_date: cert.issue_date
+        issue_date: cert.issue_date && !this.isSentinelDate(cert.issue_date)
           ? new Date(cert.issue_date).toISOString()
           : '',
-        expiry_date: cert.expiry_date
+        expiry_date: cert.expiry_date && !this.isSentinelDate(cert.expiry_date)
           ? new Date(cert.expiry_date).toISOString()
           : '',
         credential_id: cert.credential_id || '',

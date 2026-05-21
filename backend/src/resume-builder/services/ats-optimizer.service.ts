@@ -17,7 +17,7 @@ import { Resume } from '../../profile/entities/resume.entity';
 import { AtsRun } from '../../profile/entities/ats-run.entity';
 import { ResumeTemplate } from '../entities/resume-template.entity';
 import { ResumeParserService } from '../../cover-letters/services/resume-parser.service';
-import { buildDefaultResumeFileName } from '../utils/resume-naming';
+import { buildDefaultResumeFileName, isPlaceholderResumeName, sanitizeFilenameBase } from '../utils/resume-naming';
 
 /**
  * AtsOptimizerService
@@ -256,13 +256,26 @@ export class AtsOptimizerService {
     // Never trust AI-provided dates; always use source dates
     this.preserveSourceDates(optimizedContent, sourceResume);
 
-    // ── 7b. Fix "May 2026" dates for uploaded resumes ─────────────────────────
-    // If source has no structured experiences but has parsed_text, extract dates from text
-    if (
-      (!sourceResume.experiences || sourceResume.experiences.length === 0) &&
-      sourceResume.parsed_text
-    ) {
-      this.fixDatesFromParsedText(optimizedContent, sourceResume.parsed_text);
+    // ── 7b. Fix dates for uploaded resumes from parsed_text ───────────────────
+    // If source has no structured data for ANY section, extract dates from parsed_text
+    // This handles: fully uploaded resumes (no structured data at all) AND
+    // partially structured resumes (has experiences but no projects/educations)
+    if (sourceResume.parsed_text) {
+      const hasNoStructuredExperiences = !sourceResume.experiences || sourceResume.experiences.length === 0;
+      const hasNoStructuredProjects = !sourceResume.projects || sourceResume.projects.length === 0;
+      const hasNoStructuredEducations = !sourceResume.educations || sourceResume.educations.length === 0;
+      const hasNoStructuredCertifications = !sourceResume.certifications || sourceResume.certifications.length === 0;
+
+      if (hasNoStructuredExperiences || hasNoStructuredProjects || hasNoStructuredEducations || hasNoStructuredCertifications) {
+        this.fixDatesFromParsedText(
+          optimizedContent,
+          sourceResume.parsed_text,
+          hasNoStructuredExperiences,
+          hasNoStructuredProjects,
+          hasNoStructuredEducations,
+          hasNoStructuredCertifications,
+        );
+      }
     }
 
     // ── 7c. Ensure bullet points are preserved in descriptions ────────────────
@@ -534,7 +547,14 @@ export class AtsOptimizerService {
    * Extract dates from parsed text and fix placeholder dates.
    * For uploaded resumes where we have no structured date data.
    */
-  private fixDatesFromParsedText(optimizedContent: any, parsedText: string): void {
+  private fixDatesFromParsedText(
+    optimizedContent: any,
+    parsedText: string,
+    fixExperiences = true,
+    fixProjects = true,
+    fixEducations = true,
+    fixCertifications = true,
+  ): void {
     // Extract date patterns from parsed text - covers many common formats:
     // "02/2024 – present", "09/2021 – 07/2022", "08/2022 - 04/2024"
     // "Feb 2024 – Present", "Jan 2021 - Dec 2023"
@@ -547,46 +567,121 @@ export class AtsOptimizerService {
       // YYYY – YYYY or YYYY – Present
       /(\d{4})\s*[-–—to]+\s*(\d{4}|[Pp]resent|[Cc]urrent)/g,
     ];
-    
-    const foundDates: Array<{ start: string; end: string }> = [];
-    
-    for (const pattern of datePatterns) {
-      let match: RegExpExecArray | null;
-      pattern.lastIndex = 0; // Reset
-      while ((match = pattern.exec(parsedText)) !== null) {
-        // Avoid duplicates from overlapping patterns
-        const exists = foundDates.some(d => d.start === match![1] && d.end === match![2]);
-        if (!exists) {
-          foundDates.push({ start: match[1], end: match[2] });
+
+    // Helper: extract date ranges from a text block
+    const extractDatesFromBlock = (text: string): Array<{ start: string; end: string }> => {
+      const dates: Array<{ start: string; end: string }> = [];
+      for (const pattern of datePatterns) {
+        let match: RegExpExecArray | null;
+        const p = new RegExp(pattern.source, pattern.flags);
+        while ((match = p.exec(text)) !== null) {
+          const exists = dates.some(d => d.start === match![1] && d.end === match![2]);
+          if (!exists) {
+            dates.push({ start: match[1], end: match[2] });
+          }
+        }
+      }
+      return dates;
+    };
+
+    // Helper: split parsed text into sections
+    const sectionHeadingRe = /^(PROFESSIONAL EXPERIENCE|WORK EXPERIENCE|EXPERIENCE|EMPLOYMENT|PROJECTS?|EDUCATION|ACADEMIC|CERTIFICATIONS?|LICENSES?|PUBLICATIONS?)\s*$/im;
+    const lines = parsedText.split(/\r?\n/);
+    const sections: Record<string, string> = {};
+    let currentSection = 'header';
+    let currentLines: string[] = [];
+
+    for (const line of lines) {
+      const headingMatch = line.trim().match(sectionHeadingRe);
+      if (headingMatch) {
+        sections[currentSection] = currentLines.join('\n');
+        currentSection = headingMatch[1].toLowerCase().replace(/s$/, '');
+        currentLines = [];
+      } else {
+        currentLines.push(line);
+      }
+    }
+    sections[currentSection] = currentLines.join('\n');
+
+    // Normalize section keys
+    const getSection = (...keys: string[]): string => {
+      for (const key of keys) {
+        for (const [k, v] of Object.entries(sections)) {
+          if (k.includes(key)) return v;
+        }
+      }
+      return '';
+    };
+
+    const experienceText = getSection('experience', 'employment', 'work');
+    const projectText = getSection('project');
+    const educationText = getSection('education', 'academic');
+    const certificationText = getSection('certification', 'license');
+
+    // Extract dates for each section
+    const experienceDates = experienceText ? extractDatesFromBlock(experienceText) : extractDatesFromBlock(parsedText);
+    const projectDates = extractDatesFromBlock(projectText);
+    const educationDates = extractDatesFromBlock(educationText);
+    const certificationDates = extractDatesFromBlock(certificationText);
+
+    this.logger.log(
+      `[ATS-OPT] Extracted dates from parsed text — experiences: ${experienceDates.length}, projects: ${projectDates.length}, educations: ${educationDates.length}, certifications: ${certificationDates.length}`,
+    );
+
+    // Apply extracted dates to experiences (in order)
+    if (fixExperiences) {
+      const aiExperiences = optimizedContent.experiences || [];
+      for (let i = 0; i < aiExperiences.length && i < experienceDates.length; i++) {
+        const exp = aiExperiences[i];
+        const dates = experienceDates[i];
+        
+        // ALWAYS overwrite with extracted dates from parsed text
+        // (AI dates are unreliable for uploaded resumes)
+        exp.start_date = dates.start;
+        const isCurrent = /^(present|current)$/i.test(dates.end);
+        if (isCurrent) {
+          exp.end_date = null;
+          exp.is_current = true;
+        } else {
+          exp.end_date = dates.end;
+          exp.is_current = false;
         }
       }
     }
 
-    if (foundDates.length === 0) {
-      this.logger.warn(`[ATS-OPT] No dates found in parsed text`);
-      return;
+    // Apply extracted dates to projects (in order)
+    if (fixProjects) {
+      const aiProjects = optimizedContent.projects || [];
+      for (let i = 0; i < aiProjects.length && i < projectDates.length; i++) {
+        const proj = aiProjects[i];
+        const dates = projectDates[i];
+        proj.start_date = dates.start;
+        const isCurrent = /^(present|current)$/i.test(dates.end);
+        proj.end_date = isCurrent ? null : dates.end;
+      }
     }
 
-    this.logger.log(
-      `[ATS-OPT] Extracted ${foundDates.length} date ranges from parsed text: ${JSON.stringify(foundDates)}`,
-    );
+    // Apply extracted dates to educations (in order)
+    if (fixEducations) {
+      const aiEducations = optimizedContent.educations || [];
+      for (let i = 0; i < aiEducations.length && i < educationDates.length; i++) {
+        const edu = aiEducations[i];
+        const dates = educationDates[i];
+        edu.start_date = dates.start;
+        edu.start_year = dates.start;
+        const isCurrent = /^(present|current)$/i.test(dates.end);
+        edu.end_date = isCurrent ? null : dates.end;
+        edu.end_year = isCurrent ? null : dates.end;
+      }
+    }
 
-    // Apply extracted dates to experiences (in order)
-    const aiExperiences = optimizedContent.experiences || [];
-    for (let i = 0; i < aiExperiences.length && i < foundDates.length; i++) {
-      const exp = aiExperiences[i];
-      const dates = foundDates[i];
-      
-      // ALWAYS overwrite with extracted dates from parsed text
-      // (AI dates are unreliable for uploaded resumes)
-      exp.start_date = dates.start;
-      const isCurrent = /^(present|current)$/i.test(dates.end);
-      if (isCurrent) {
-        exp.end_date = null;
-        exp.is_current = true;
-      } else {
-        exp.end_date = dates.end;
-        exp.is_current = false;
+    // Apply extracted dates to certifications (use start date only — certs typically have issue_date)
+    if (fixCertifications) {
+      const aiCertifications = optimizedContent.certifications || [];
+      for (let i = 0; i < aiCertifications.length && i < certificationDates.length; i++) {
+        const cert = aiCertifications[i];
+        const dates = certificationDates[i];
+        cert.issue_date = dates.start;
       }
     }
   }
@@ -744,8 +839,9 @@ The system will merge your improvements with the original resume, preserving eve
 - Each bullet point in the description MUST be separated by a newline character (\n)
 - Do NOT merge multiple bullet points into a single paragraph
 - Do NOT summarize or condense bullet points — keep each one as a separate line
-- PRESERVE ALL SKILLS: Include every skill category and every skill from the source
+- PRESERVE ALL SKILLS: Include every skill category and every skill from the source. You may ADD skills found in the resume text but NEVER REMOVE existing skills. The output skills array must be a SUPERSET of the input skills.
 - PRESERVE ALL DATES: Copy start_date, end_date exactly as they appear (e.g., "09/2021", "04/2024", "Present")
+- PRESERVE ALL PROJECT TITLES: Copy project titles EXACTLY as they appear in the source. Never rename, abbreviate, or omit project titles.
 - If the source has certifications, projects, or publications sections, your output MUST include them
 - NEVER output "May 2026" or current date — use the EXACT dates from the source resume
 
@@ -755,7 +851,8 @@ The system will merge your improvements with the original resume, preserving eve
 - Do NOT add long paragraphs; keep each bullet 1-2 lines
 
 === WHAT YOU MAY DO ===
-- Rewrite the professional summary from existing resume content
+- If the source has an existing professional summary, PRESERVE its structure and length — only make targeted fixes (remove pronouns, replace buzzwords, fix grammar). Do NOT rewrite a good summary from scratch.
+- Add professional summary ONLY if missing — generate ONLY from existing content (experience, skills, education)
 - Fix all grammar and spelling errors
 - Remove personal pronouns (I, me, my, myself) — rewrite in third-person professional style
 - Replace buzzwords with specific, factual wording already implied by the resume
@@ -763,10 +860,12 @@ The system will merge your improvements with the original resume, preserving eve
 - Improve bullet point formatting and structure
 - Improve ATS readability (clear section headings, clean structure)
 - Improve professional tone throughout
-- Add missing headline using only information from the existing resume
-- Add professional summary if missing — generate ONLY from existing content (experience, skills, education)
+- Add missing headline using only information from the existing resume (ONLY if headline is empty, missing, or looks like a file name such as "Resume_2025" or "John_SRE_2025 (1)")
+- Do NOT rewrite the headline if it already contains a valid professional role/title (e.g., "Software Engineer", "Senior Data Analyst")
+- If the headline looks like a file name (contains underscores, version numbers, file extensions, or parenthetical numbers), replace it with a proper role-based headline derived from the resume's most recent job title
 - Improve skills section formatting and completeness (based on what is actually in the resume)
 - Extract skills and keywords already present in the resume text/experience and include them in the skills section (do NOT invent new skills)
+- NEVER remove any existing skills — you may only ADD skills that are already mentioned elsewhere in the resume
 - If a section exists in the resume text but is missing in structured data, rebuild that section from the existing content only
 - For every ATS issue you fix, add a matching entry in the "improvements" array with the correct type
 
@@ -810,8 +909,8 @@ ${issueLines.length > 0 ? issueLines.join('\n') : 'No specific grammar/readabili
 Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
 
 {
-  "headline": "string — ATS-friendly professional headline",
-  "about": "string — professional summary (max 4 sentences, no personal pronouns, action-verb focus). Generate from existing content only. Empty string if no experience to base it on.",
+  "headline": "string — ATS-friendly professional headline. Use the source headline AS-IS if it already contains a valid role title. Only generate a new one if the source headline is empty or looks like a file name.",
+  "about": "string — professional summary. If the source already has a good summary, PRESERVE its structure and length — only fix pronouns, buzzwords, and grammar. Only generate a new 3-4 sentence summary if the source summary is empty or very poor quality. Never use personal pronouns.",
   "experiences": [
     {
       "role": "exact role from source",
@@ -827,9 +926,10 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
     {
       "degree": "exact from source",
       "field_of_study": "exact from source",
-      "school_name": "exact from source",
-      "start_year": "exact from source",
-      "end_year": "exact from source",
+      "school_name": "exact from source — NEVER omit the university/college name",
+      "start_year": "exact from source — NEVER omit",
+      "end_year": "exact from source — NEVER omit",
+      "location": "exact from source — NEVER omit city/state/country",
       "description": "optional improved description, factual only"
     }
   ],
@@ -838,25 +938,28 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
   ],
   "projects": [
     {
-      "title": "exact title from source",
+      "title": "EXACT title from source — NEVER change or omit project titles",
       "description": "REQUIRED: bullet points joined with \\n newlines. Each line starts with • U+2022. NEVER return as a paragraph. ALWAYS separate bullets with \\n.",
       "bullets": ["alternative: array of bullet strings"],
-      "start_date": "exact from source",
-      "end_date": "exact from source"
+      "start_date": "EXACT from source — NEVER omit project dates",
+      "end_date": "EXACT from source — NEVER omit project dates"
     }
   ],
   "certifications": [
     {
       "name": "exact from source",
       "issuer": "exact from source",
-      "issue_date": "EXACT from source. If source has NO date, return empty string ''. NEVER invent or guess dates."
+      "issue_date": "EXACT from source ONLY. If source has NO date, return empty string ''. NEVER invent, guess, or fabricate dates for certifications."
     }
   ],
   "publications": [
     {
       "title": "exact from source",
       "publisher": "exact from source",
-      "publication_date": "exact from source"
+      "publication_date": "exact from source — NEVER omit or invent",
+      "authors": "exact from source",
+      "journal": "exact from source",
+      "url": "exact from source"
     }
   ],
   "improvements": [
@@ -872,17 +975,20 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
 
 The "improvements" array is CRITICAL — it powers the review page and shows the user exactly what changed.
 RULES FOR IMPROVEMENTS:
-1. You MUST document EVERY change you make — not just 2-3 examples
-2. For EACH experience bullet you rewrite, add an improvement entry with type "action_verb" or "grammar"
+1. You MUST document EVERY SINGLE change you make — not just 2-3 examples. If you changed 10 bullets, include 10 improvement entries.
+2. For EACH experience bullet you rewrite, add an improvement entry with type "action_verb" or "grammar" and section "experiences"
 3. For EACH buzzword you remove, add an improvement entry with type "buzzword"
 4. For EACH pronoun you remove, add an improvement entry with type "pronoun"
 5. If you improve/add a summary, add an improvement entry with type "summary"
 6. If you categorize skills, add an improvement entry with type "formatting"
 7. If you improve structure, add an improvement entry with type "structure"
-8. The "original" field must show the ACTUAL original text (not a description)
-9. The "improved" field must show the ACTUAL improved text (not a description)
+8. The "original" field must show the ACTUAL original text (the exact bullet point or text BEFORE your change)
+9. The "improved" field must show the ACTUAL improved text (the exact bullet point or text AFTER your change)
 10. NEVER have original === improved — if they're the same, don't include it
 11. Aim for 5-15 improvements minimum for a typical resume optimization
+12. WORK EXPERIENCE IS CRITICAL: Every rewritten bullet point in experiences MUST have a corresponding improvement entry. Do NOT skip any.
+13. If you rewrite a bullet from "Managed team of developers" to "Led cross-functional team of 8 developers delivering 3 major releases", that is ONE improvement entry with original="Managed team of developers" and improved="Led cross-functional team of 8 developers delivering 3 major releases"
+14. The review page shows NOTHING if you don't add improvement entries — the user will think nothing was optimized
 Each improvement must use the correct "type" so the ATS score estimator can credit the right category.
 `;
 
@@ -936,27 +1042,58 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     lockedSectionOrder: string[],
     atsRunId: number,
   ): Promise<Resume> {
-    // Use the same naming logic as normal resume builder - NO "ATS Optimized" suffix
-    const src: any = {
-      first_name:
-        optimizedContent.personal_info?.first_name ||
-        sourceResume.first_name ||
-        (sourceResume.user as any)?.first_name ||
-        '',
-      last_name:
-        optimizedContent.personal_info?.last_name ||
-        sourceResume.last_name ||
-        (sourceResume.user as any)?.last_name ||
-        '',
-      headline: optimizedContent.headline || sourceResume.headline || '',
-      resume_origin: 'ai_generated',
-    };
-    // Clean file name - no suffix, no unicode characters
-    const fileName = buildDefaultResumeFileName(src);
+    // Determine the headline to use for the optimized resume
+    // If source already has a valid headline (not a filename), keep it
+    const sourceHeadline = (sourceResume.headline || '').trim();
+    const headlineLooksLikeFilename = /[_\(\)\d]{3,}|\.pdf|\.docx/i.test(sourceHeadline) || !sourceHeadline;
+    const resolvedHeadline = headlineLooksLikeFilename
+      ? (optimizedContent.headline || sourceHeadline || '')
+      : sourceHeadline;
+
+    // File name logic:
+    // - If source was uploaded and has a file_name, derive from that (strip extension, add role if missing)
+    // - Otherwise use the normal naming logic
+    let fileName: string;
+    const sourceFileName = (sourceResume.file_name || '').trim().replace(/\.(pdf|docx?)$/i, '');
+    
+    if (sourceResume.resume_origin === 'user_upload' && sourceFileName && !isPlaceholderResumeName(sourceFileName)) {
+      // User uploaded a PDF — use their original file name as base
+      // Check if the file name already contains a role-like string
+      const hasRole = sourceFileName.length > 3 && !/^(resume|cv|document|untitled)/i.test(sourceFileName);
+      if (hasRole) {
+        fileName = sanitizeFilenameBase(sourceFileName);
+      } else {
+        // File name is generic, build a proper one
+        const src: any = {
+          first_name: sourceResume.first_name || (sourceResume.user as any)?.first_name || '',
+          last_name: sourceResume.last_name || (sourceResume.user as any)?.last_name || '',
+          headline: resolvedHeadline,
+          resume_origin: 'ai_generated',
+        };
+        fileName = buildDefaultResumeFileName(src);
+      }
+    } else {
+      // Resume was built in-app — use standard naming
+      const src: any = {
+        first_name:
+          optimizedContent.personal_info?.first_name ||
+          sourceResume.first_name ||
+          (sourceResume.user as any)?.first_name ||
+          '',
+        last_name:
+          optimizedContent.personal_info?.last_name ||
+          sourceResume.last_name ||
+          (sourceResume.user as any)?.last_name ||
+          '',
+        headline: resolvedHeadline,
+        resume_origin: 'ai_generated',
+      };
+      fileName = buildDefaultResumeFileName(src);
+    }
 
     const updateResumeDto: any = {
       template_id: templateId,
-      headline: optimizedContent.headline || sourceResume.headline || '',
+      headline: resolvedHeadline,
       about: optimizedContent.about || sourceResume.about || '',
       // Personal info: ALWAYS carry through from source (never override contact from AI)
       // Must be in personal_info nested object for updateResume to process it
@@ -984,43 +1121,145 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       },
       // Use LOCKED section order - do NOT allow AI to override
       section_order: lockedSectionOrder,
-      experiences: (optimizedContent.experiences || []).map((exp: any) => ({
-        role: exp.role || '',
-        company: exp.company || '',
-        start_date: exp.start_date || null,
-        end_date: exp.end_date || null,
-        is_current: exp.is_current || false,
-        description: exp.description || '',
-      })),
-      educations: (optimizedContent.educations || []).map((edu: any) => ({
-        degree: edu.degree || '',
-        field_of_study: edu.field_of_study || '',
-        school_name: edu.school_name || '',
-        start_year: edu.start_year || null,
-        end_year: edu.end_year || null,
-        description: edu.description || '',
-      })),
+      experiences: (optimizedContent.experiences || []).map((exp: any, idx: number) => {
+        const sourceExp = (sourceResume.experiences || [])[idx] as any;
+        return {
+          role: exp.role || sourceExp?.role || '',
+          company: exp.company || sourceExp?.company_name || sourceExp?.company || '',
+          // Use source dates if available, otherwise use AI/parsed-text dates from optimizedContent
+          start_date: sourceExp?.start_date || exp.start_date || null,
+          end_date: sourceExp?.end_date || exp.end_date || null,
+          is_current: sourceExp?.is_current ?? exp.is_current ?? false,
+          description: exp.description || sourceExp?.description || '',
+        };
+      }),
+      educations: (optimizedContent.educations || []).map((edu: any, idx: number) => {
+        const sourceEdu = (sourceResume.educations || [])[idx] as any;
+        return {
+          institution: edu.school_name || sourceEdu?.school_name || '',
+          degree: edu.degree || sourceEdu?.degree || '',
+          field_of_study: edu.field_of_study || sourceEdu?.field_of_study || '',
+          // ALWAYS use source dates — never trust AI for education dates
+          start_date: sourceEdu?.start_date || edu.start_date || null,
+          end_date: sourceEdu?.end_date || edu.end_date || null,
+          // Preserve location and GPA from source
+          location: edu.location || sourceEdu?.location || '',
+          gpa: sourceEdu?.gpa || edu.gpa || null,
+          description: edu.description || sourceEdu?.description || '',
+        };
+      }),
       skills: (optimizedContent.skills || []).map((s: any) =>
         typeof s === 'string' ? { name: s, category: 'Skills' } : s,
       ),
-      projects: (optimizedContent.projects || []).map((p: any) => ({
-        title: p.title || '',
-        description: p.description || '',
-        start_date: p.start_date || null,
-        end_date: p.end_date || null,
-        project_url: p.project_url || '',
-      })),
-      certifications: (optimizedContent.certifications || []).map((c: any) => ({
-        name: c.name || '',
-        issuer: c.issuer || '',
-        issue_date: c.issue_date || null,
-      })),
-      publications: (optimizedContent.publications || []).map((p: any) => ({
-        title: p.title || '',
-        publisher: p.publisher || '',
-        publication_date: p.publication_date || null,
-      })),
+      projects: (optimizedContent.projects || []).map((p: any, idx: number) => {
+        const sourceProject = (sourceResume.projects || [])[idx] as any;
+        return {
+          name: p.title || p.name || p.project_name || sourceProject?.title || '',
+          description: p.description || sourceProject?.description || '',
+          // Use source dates if available, otherwise use AI-extracted dates (for uploaded resumes)
+          start_date: sourceProject?.start_date || p.start_date || null,
+          end_date: sourceProject?.end_date || p.end_date || null,
+          url: p.project_url || p.url || sourceProject?.project_url || '',
+        };
+      }),
+      certifications: (optimizedContent.certifications || []).map((c: any, idx: number) => {
+        const sourceCert = (sourceResume.certifications || [])[idx] as any;
+        return {
+          name: c.name || sourceCert?.name || '',
+          issuer: c.issuer || sourceCert?.issuer || '',
+          // Use source dates if available, otherwise use AI-extracted dates (for uploaded resumes)
+          issue_date: sourceCert?.issue_date || c.issue_date || null,
+          expiry_date: sourceCert?.expiry_date || c.expiry_date || null,
+          credential_id: sourceCert?.credential_id || '',
+          credential_url: sourceCert?.credential_url || '',
+          description: sourceCert?.description || '',
+        };
+      }),
+      publications: (optimizedContent.publications || []).map((p: any, idx: number) => {
+        const sourcePub = (sourceResume.publications || [])[idx] as any;
+        return {
+          title: p.title || sourcePub?.title || '',
+          publisher: p.publisher || sourcePub?.publisher || '',
+          // ALWAYS use source dates and metadata
+          publication_date: sourcePub?.publication_date || sourcePub?.issue_date || null,
+          type: sourcePub?.type || 'article',
+          authors: sourcePub?.authors || '',
+          journal: sourcePub?.journal || '',
+          volume: sourcePub?.volume || '',
+          issue: sourcePub?.issue || '',
+          issue_date: sourcePub?.issue_date || null,
+          url: sourcePub?.url || '',
+          abstract: sourcePub?.abstract || '',
+        };
+      }),
     };
+
+    // ── CONTENT PRESERVATION: If AI returned fewer items than source, merge back missing ones ──
+    const sourceExps = sourceResume.experiences || [];
+    if (updateResumeDto.experiences.length < sourceExps.length) {
+      for (let i = updateResumeDto.experiences.length; i < sourceExps.length; i++) {
+        const s = sourceExps[i] as any;
+        updateResumeDto.experiences.push({
+          role: s.role || '', company: s.company_name || s.company || '',
+          start_date: s.start_date || null, end_date: s.end_date || null,
+          is_current: s.is_current || false, description: s.description || '',
+        });
+      }
+    }
+
+    const sourceEdus = sourceResume.educations || [];
+    if (updateResumeDto.educations.length < sourceEdus.length) {
+      for (let i = updateResumeDto.educations.length; i < sourceEdus.length; i++) {
+        const s = sourceEdus[i] as any;
+        updateResumeDto.educations.push({
+          degree: s.degree || '', field_of_study: s.field_of_study || '',
+          school_name: s.school_name || '', start_date: s.start_date || null,
+          end_date: s.end_date || null, start_year: s.start_year || null,
+          end_year: s.end_year || null, location: s.location || '',
+          gpa: s.gpa || null, description: s.description || '',
+        });
+      }
+    }
+
+    const sourceProjects = sourceResume.projects || [];
+    if (updateResumeDto.projects.length < sourceProjects.length) {
+      for (let i = updateResumeDto.projects.length; i < sourceProjects.length; i++) {
+        const s = sourceProjects[i] as any;
+        updateResumeDto.projects.push({
+          name: s.title || '', description: s.description || '',
+          start_date: s.start_date || null, end_date: s.end_date || null,
+          url: s.project_url || '',
+        });
+      }
+    }
+
+    const sourceCerts = sourceResume.certifications || [];
+    if (updateResumeDto.certifications.length < sourceCerts.length) {
+      for (let i = updateResumeDto.certifications.length; i < sourceCerts.length; i++) {
+        const s = sourceCerts[i] as any;
+        updateResumeDto.certifications.push({
+          name: s.name || '', issuer: s.issuer || '',
+          issue_date: s.issue_date || null, expiry_date: s.expiry_date || null,
+          credential_id: s.credential_id || '', credential_url: s.credential_url || '',
+          description: s.description || '',
+        });
+      }
+    }
+
+    const sourcePubs = sourceResume.publications || [];
+    if (updateResumeDto.publications.length < sourcePubs.length) {
+      for (let i = updateResumeDto.publications.length; i < sourcePubs.length; i++) {
+        const s = sourcePubs[i] as any;
+        updateResumeDto.publications.push({
+          title: s.title || '', publisher: s.publisher || '',
+          publication_date: s.publication_date || s.issue_date || null,
+          type: s.type || 'article', authors: s.authors || '',
+          journal: s.journal || '', volume: s.volume || '',
+          issue: s.issue || '', issue_date: s.issue_date || null,
+          url: s.url || '', abstract: s.abstract || '',
+        });
+      }
+    }
 
     // Use the existing createResume-then-updateResume pattern from the codebase
     const newResume = await this.retryOnConnDrop(() =>
@@ -1039,6 +1278,85 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     );
 
     // Set the file_name and origin after creation
+    // ── AUTO-GENERATE MISSING IMPROVEMENTS FROM ACTUAL DIFF ──────────────────
+    // The AI often fails to document all changes in the improvements array.
+    // Compare source vs optimized bullets and generate entries for undocumented changes.
+    const aiImprovements: any[] = optimizedContent.improvements || [];
+    const documentedOriginals = new Set(
+      aiImprovements
+        .filter((imp: any) => imp?.original)
+        .map((imp: any) => (imp.original || '').replace(/^[•\-\*]\s*/, '').trim().toLowerCase()),
+    );
+
+    // Auto-generate experience improvements
+    const srcExperiences = sourceResume.experiences || [];
+    const optExperiences = optimizedContent.experiences || [];
+    for (let i = 0; i < Math.min(srcExperiences.length, optExperiences.length); i++) {
+      const srcDesc = (srcExperiences[i]?.description || '').trim();
+      const optDesc = (optExperiences[i]?.description || '').trim();
+      if (!srcDesc || !optDesc || srcDesc === optDesc) continue;
+
+      const srcBullets = srcDesc.split(/(?:•|\n)/).map((b: string) => b.replace(/^[•\-\*]\s*/, '').trim()).filter(Boolean);
+      const optBullets = optDesc.split(/(?:•|\n)/).map((b: string) => b.replace(/^[•\-\*]\s*/, '').trim()).filter(Boolean);
+
+      // For each source bullet, find the best matching optimized bullet (by token overlap)
+      for (const srcBullet of srcBullets) {
+        if (documentedOriginals.has(srcBullet.toLowerCase())) continue;
+        const srcTokens = srcBullet.toLowerCase().split(/\s+/);
+        let bestMatch = '';
+        let bestOverlap = 0;
+        for (const optBullet of optBullets) {
+          const optTokens = optBullet.toLowerCase().split(/\s+/);
+          const overlap = srcTokens.filter(t => optTokens.includes(t)).length / Math.max(srcTokens.length, optTokens.length);
+          if (overlap > bestOverlap) {
+            bestOverlap = overlap;
+            bestMatch = optBullet;
+          }
+        }
+        // If there's a partial match (30-90% overlap) it means the bullet was rewritten
+        if (bestMatch && bestOverlap >= 0.3 && bestOverlap < 0.95 && srcBullet.toLowerCase() !== bestMatch.toLowerCase()) {
+          aiImprovements.push({
+            section: 'experiences',
+            type: 'action_verb',
+            original: srcBullet,
+            improved: bestMatch,
+            reason: 'Improved bullet point with stronger action verbs and clearer impact.',
+          });
+          documentedOriginals.add(srcBullet.toLowerCase());
+        }
+      }
+    }
+
+    // Auto-generate skills improvements (only if actual content changed, not just formatting)
+    const srcSkillNames = (sourceResume.profile_skills || [])
+      .map((s: any) => ((s.skill?.name || s.name || '') as string).trim())
+      .filter(Boolean);
+    const optSkillNames = (optimizedContent.skills || [])
+      .map((s: any) => (typeof s === 'string' ? s : s.name || '').trim())
+      .filter(Boolean);
+    const srcSkillSet = new Set(srcSkillNames.map(s => s.toLowerCase()));
+    const optSkillSet = new Set(optSkillNames.map(s => s.toLowerCase()));
+    const addedSkills = optSkillNames.filter(s => !srcSkillSet.has(s.toLowerCase()));
+    const removedSkills = srcSkillNames.filter(s => !optSkillSet.has(s.toLowerCase()));
+
+    // Only add a skills improvement if there are genuinely new skills added (not just reformatted)
+    if (addedSkills.length > 0 && !documentedOriginals.has('skills_section')) {
+      const hasExistingSkillsImprovement = aiImprovements.some(
+        (imp: any) => ((imp.section || '') as string).toLowerCase() === 'skills',
+      );
+      if (!hasExistingSkillsImprovement) {
+        aiImprovements.push({
+          section: 'skills',
+          type: 'formatting',
+          original: srcSkillNames.length > 0 ? srcSkillNames.join(', ') : '(no structured skills)',
+          improved: optSkillNames.join(', '),
+          reason: `Added ${addedSkills.length} skill(s) extracted from resume content for better ATS keyword matching.`,
+        });
+      }
+    }
+
+    optimizedContent.improvements = aiImprovements;
+
     await this.resumeRepository.update(
       { id: newResume.id },
       {
@@ -1053,12 +1371,32 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
             if (!imp || !imp.original || !imp.improved) return false;
             const before = (imp.original || '').trim();
             const after = (imp.improved || '').trim();
+            // Filter out headline "improvements" where the before is a filename (not a real headline)
+            const section = ((imp.section || '') as string).toLowerCase();
+            if (section === 'headline' && /[_\(\)\d]{3,}|\.pdf|\.docx/i.test(before)) return false;
+            // Filter out skills "improvements" where JSON after resolves to same content as before
+            if (section === 'skills' && (after.startsWith('[') || after.startsWith('{'))) {
+              try {
+                const jsonStr = after.startsWith('{') ? `[${after}]` : after;
+                const parsed = JSON.parse(jsonStr);
+                if (Array.isArray(parsed)) {
+                  const names = parsed.map((s: any) => (s.name || '').trim().toLowerCase()).sort();
+                  const beforeNames = before.replace(/^[^:]+:\s*/, '').split(',').map((s: string) => s.trim().toLowerCase()).sort();
+                  if (JSON.stringify(names) === JSON.stringify(beforeNames)) return false;
+                }
+              } catch { /* not JSON, continue */ }
+            }
             // Exact same text
             if (before.toLowerCase() === after.toLowerCase()) return false;
             // Normalize whitespace and compare — filter out "removed spaces" type changes
             const normalizedBefore = before.replace(/\s+/g, ' ').replace(/[^\w\s]/g, '').toLowerCase();
             const normalizedAfter = after.replace(/\s+/g, ' ').replace(/[^\w\s]/g, '').toLowerCase();
             if (normalizedBefore === normalizedAfter) return false;
+            // Additional check: normalize by also collapsing word boundaries around removed punctuation
+            // This catches "Frontend:React" vs "Frontend: React" (only spacing around punctuation changed)
+            const tokensBefore = before.replace(/[^\w]+/g, ' ').trim().toLowerCase().split(/\s+/).sort();
+            const tokensAfter = after.replace(/[^\w]+/g, ' ').trim().toLowerCase().split(/\s+/).sort();
+            if (JSON.stringify(tokensBefore) === JSON.stringify(tokensAfter)) return false;
             // Filter out changes that only remove version numbers or parenthetical details
             // (these are not meaningful ATS improvements)
             const beforeWords = normalizedBefore.split(' ').filter(Boolean);

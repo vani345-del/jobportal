@@ -73,6 +73,19 @@ export const AtsAnalyzePage: React.FC = () => {
     const doUpload = async (file: File) => {
         if (!ALLOWED_TYPES.includes(file.type)) { setError("Only PDF and DOCX files are supported."); return; }
         if (file.size > MAX_SIZE) { setError("File must be under 5 MB."); return; }
+        
+        // Check for duplicate file name among existing resumes
+        const uploadName = file.name.replace(/\.(pdf|docx?)$/i, '').trim().toLowerCase();
+        const duplicate = resumes.find(r => {
+            const existingName = (r.file_name || '').replace(/\.(pdf|docx?)$/i, '').trim().toLowerCase();
+            return existingName === uploadName;
+        });
+        if (duplicate) {
+            setError(`A resume with this name already exists: "${duplicate.file_name || duplicate.headline}". Please rename the file or select the existing one.`);
+            if (fileRef.current) fileRef.current.value = "";
+            return;
+        }
+
         try {
             setError(null);
             setUploading(true);

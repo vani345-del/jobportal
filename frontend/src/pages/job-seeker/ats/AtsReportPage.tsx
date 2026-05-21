@@ -987,7 +987,6 @@ export const AtsReportPage: React.FC = () => {
                                     <p className="mt-1 text-xs text-gray-600">
                                         Add measurable outcomes like "increased efficiency by 22%" or "reduced response time by 35%" to show business impact.
                                     </p>
-                                    <FixButton label="Add measurable achievements" onClick={() => navigate(fixTarget)} />
                                 </div>
                             </AtsLimitLockedFeature>
                         </section>
@@ -1010,7 +1009,6 @@ export const AtsReportPage: React.FC = () => {
                                     <p className="mt-1 text-xs text-gray-600">
                                         Start bullets with verbs like "led", "built", "designed", or "improved" instead of weak openers.
                                     </p>
-                                    <FixButton label="Improve action verbs" onClick={() => navigate(fixTarget)} />
                                 </div>
                             </AtsLimitLockedFeature>
                         </section>
@@ -1030,7 +1028,6 @@ export const AtsReportPage: React.FC = () => {
                                                 </span>
                                             ))}
                                         </div>
-                                        <FixButton label="Replace with measurable results" onClick={() => navigate(fixTarget)} />
                                     </div>
                                 ) : (
                                     <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">

@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import { atsOptimizeApi } from '../../../services/atsOptimizeApi';
 import { GeneratingAnimation } from '../cover-letters/components/GeneratingAnimation';
+import UpgradeModal from '../../../components/modals/UpgradeModal';
 
 // ─── Steps ────────────────────────────────────────────────────────────────────
 
@@ -40,6 +41,8 @@ export const AtsOptimizeProcessing: React.FC = () => {
     const [completedSteps, setCompletedSteps] = useState<number[]>([]);
     const [status, setStatus] = useState<'running' | 'done' | 'error'>('running');
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+    const [upgradeMessage, setUpgradeMessage] = useState('');
     const hasFiredRef = useRef(false);
 
     // Guard — redirect if missing params
@@ -113,12 +116,21 @@ export const AtsOptimizeProcessing: React.FC = () => {
                     );
                 }, 800);
             } catch (err: any) {
-                setStatus('error');
+                const code = err?.response?.data?.code;
                 const msg =
                     err?.response?.data?.message ||
                     err?.message ||
                     'Optimization failed. Please try again.';
-                setErrorMsg(msg);
+
+                if (code === 'SUBSCRIPTION_LIMIT' || err?.response?.status === 402) {
+                    setUpgradeMessage(msg);
+                    setShowUpgradeModal(true);
+                    setStatus('error');
+                    setErrorMsg(null); // Don't show generic error when upgrade modal is shown
+                } else {
+                    setStatus('error');
+                    setErrorMsg(msg);
+                }
             }
         };
 
@@ -203,7 +215,9 @@ export const AtsOptimizeProcessing: React.FC = () => {
                     </>
                 ) : (
                     <>
-                        {/* Error Icon */}
+                        {/* Error Icon — only show if not showing upgrade modal */}
+                        {!showUpgradeModal && (
+                        <>
                         <div className="mb-6 flex justify-center">
                             <div className="flex h-20 w-20 items-center justify-center rounded-full bg-red-100">
                                 <svg className="h-10 w-10 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -227,9 +241,22 @@ export const AtsOptimizeProcessing: React.FC = () => {
                                 Back to ATS Scanner
                             </button>
                         </div>
+                        </>
+                        )}
                     </>
                 )}
             </div>
+
+            {/* Upgrade Modal for subscription limit */}
+            <UpgradeModal
+                isOpen={showUpgradeModal}
+                onClose={() => {
+                    setShowUpgradeModal(false);
+                    navigate(`/ats-check/report/${resumeId}`);
+                }}
+                message={upgradeMessage}
+                featureType="resume"
+            />
         </div>
     );
 };

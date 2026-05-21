@@ -210,8 +210,8 @@ function JobMatchFaqSection() {
 
   return (
     <section className="w-full bg-white relative overflow-hidden pt-8 md:pt-10 lg:pt-12 pb-0">
-      <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 relative z-20 flex flex-col lg:flex-row gap-8 lg:gap-10">
-        <div className="lg:w-[38%] text-center lg:text-left lg:pb-0 flex flex-col">
+      <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 relative z-20 flex flex-col lg:flex-row gap-8 lg:gap-10 pb-28 sm:pb-32 md:pb-36 lg:pb-40 xl:pb-44">
+        <div className="lg:w-[38%] text-center lg:text-left flex flex-col">
           <div className="inline-flex rounded-full bg-[#0F1729] px-4 py-2 text-xs font-bold text-white">FAQ&apos;s</div>
           <h2 className="mt-4 text-[clamp(1.7rem,3.2vw,3rem)] leading-[1.08] font-semibold tracking-[-0.02em] text-[#0F1729]">
             Explore Our Key
@@ -222,12 +222,17 @@ function JobMatchFaqSection() {
             Check out how our tailored services can help you move faster and apply smarter.
           </p>
 
-          <div className="hidden lg:block mt-auto max-w-[210px] lg:mx-0 pb-0">
+          <div className="hidden lg:block mt-auto max-w-[210px] lg:mx-0 mb-8">
+            <img src={faqPanda} alt="Thinking panda" className="w-full h-auto object-contain" loading="lazy" />
+          </div>
+
+          {/* Panda Image - Mobile/Tablet */}
+          <div className="lg:hidden max-w-[140px] sm:max-w-[160px] md:max-w-[180px] mx-auto mt-2 mb-4">
             <img src={faqPanda} alt="Thinking panda" className="w-full h-auto object-contain" loading="lazy" />
           </div>
         </div>
 
-        <div className="lg:w-[62%] flex flex-col gap-3 pb-0">
+        <div className="lg:w-[62%] flex flex-col gap-3">
           {jobMatchFaqs.map((faq, index) => (
             <div
               key={faq.question}
@@ -262,7 +267,7 @@ function JobMatchFaqSection() {
         </div>
       </div>
 
-      <div className="absolute bottom-0 left-0 right-0 z-30 pointer-events-none">
+      <div className="absolute bottom-0 left-0 right-0 z-10 pointer-events-none">
         <img src={smallGrass} alt="Grass field" className="w-full h-auto" />
       </div>
     </section>

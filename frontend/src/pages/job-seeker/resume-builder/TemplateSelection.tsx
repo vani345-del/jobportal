@@ -57,6 +57,7 @@ export const TemplateSelection: React.FC = () => {
     const { usageStats } = useSubscriptionUsage();
 
     const [isCreating, setIsCreating] = useState(false);
+    const [isCheckingAtsLimit, setIsCheckingAtsLimit] = useState(false);
     const [isSavingDefault, setIsSavingDefault] = useState(false);
     const [defaultTemplateId, setDefaultTemplateId] = useState<number | null>(null);
     const [isDefaultTemplateLoading, setIsDefaultTemplateLoading] = useState(false);
@@ -289,8 +290,47 @@ export const TemplateSelection: React.FC = () => {
     const handleContinue = async () => {
         if (!selectedTemplateId) return;
 
-        // ATS Optimize flow — navigate to processing page with params in location state
+        // ATS Optimize flow — check job-tailor limit before proceeding
         if (isAtsOptimizeMode && atsOptimizeResumeId) {
+            setIsCheckingAtsLimit(true);
+            try {
+                const token = await getToken();
+                if (!token) {
+                    setIsCheckingAtsLimit(false);
+                    return;
+                }
+
+                const response = await resumeBuilderApi.canCreateResume(token);
+
+                // Handle limit exceeded case (success: false)
+                if (response.data.success === false && !response.data.allowed) {
+                    const jobTailor = response.data.usageStats?.jobTailor as any;
+                    setUpgradeModalMessage(
+                        response.data.message || 'You have reached your resume optimization limit. Please upgrade your plan.',
+                    );
+                    setIsCheckingAtsLimit(false);
+                    setShowUpgradeModal(true);
+                    return;
+                }
+
+                // Handle success case with canCreate check
+                if (response.data.success && response.data.data) {
+                    const { canCreate, message } = response.data.data;
+                    if (!canCreate) {
+                        setUpgradeModalMessage(
+                            message || 'You have reached your resume optimization limit. Please upgrade your plan.',
+                        );
+                        setIsCheckingAtsLimit(false);
+                        setShowUpgradeModal(true);
+                        return;
+                    }
+                }
+            } catch (err: any) {
+                // If limit check fails, still allow proceeding (backend will catch it)
+                console.warn('[ATS-Optimize] Limit pre-check failed:', err?.message);
+            }
+
+            setIsCheckingAtsLimit(false);
             navigate(
                 `/ats-optimize/processing/${atsOptimizeResumeId}`,
                 {
@@ -319,6 +359,22 @@ export const TemplateSelection: React.FC = () => {
         setShowDefaultChoiceModal(false);
         setHasDismissedDefaultPrompt(true);
         if (isAtsOptimizeMode && atsOptimizeResumeId) {
+            // Check job-tailor limit before proceeding
+            try {
+                const token = await getToken();
+                if (token) {
+                    const response = await resumeBuilderApi.canCreateResume(token);
+                    if ((response.data.success === false && !response.data.allowed) ||
+                        (response.data.success && response.data.data && !response.data.data.canCreate)) {
+                        setUpgradeModalMessage(
+                            response.data.message || response.data.data?.message || 'You have reached your resume optimization limit. Please upgrade your plan.',
+                        );
+                        setShowUpgradeModal(true);
+                        return;
+                    }
+                }
+            } catch { /* allow proceeding if pre-check fails */ }
+
             navigate(
                 `/ats-optimize/processing/${atsOptimizeResumeId}`,
                 {
@@ -343,6 +399,22 @@ export const TemplateSelection: React.FC = () => {
         if (!defaultTemplateId || isCreating) return;
         dispatch(setSelectedTemplate(defaultTemplateId));
         if (isAtsOptimizeMode && atsOptimizeResumeId) {
+            // Check job-tailor limit before proceeding
+            try {
+                const token = await getToken();
+                if (token) {
+                    const response = await resumeBuilderApi.canCreateResume(token);
+                    if ((response.data.success === false && !response.data.allowed) ||
+                        (response.data.success && response.data.data && !response.data.data.canCreate)) {
+                        setUpgradeModalMessage(
+                            response.data.message || response.data.data?.message || 'You have reached your resume optimization limit. Please upgrade your plan.',
+                        );
+                        setShowUpgradeModal(true);
+                        return;
+                    }
+                }
+            } catch { /* allow proceeding if pre-check fails */ }
+
             navigate(
                 `/ats-optimize/processing/${atsOptimizeResumeId}`,
                 {
@@ -601,11 +673,11 @@ export const TemplateSelection: React.FC = () => {
                                     ) : (
                                         <button
                                             onClick={handleContinue}
-                                            disabled={!selectedTemplateId || isCreating}
-                                            className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
+                                            disabled={!selectedTemplateId || isCreating || isCheckingAtsLimit}
+                                            className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating && !isCheckingAtsLimit ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
                                         >
-                                            {isCreating && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
-                                            {isAtsOptimizeMode ? 'Optimize with ATS' : isOptimizerMode ? 'Analyze & Tailor' : 'Next'}
+                                            {(isCreating || isCheckingAtsLimit) && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
+                                            {isAtsOptimizeMode ? (isCheckingAtsLimit ? 'Checking...' : 'Optimize with ATS') : isOptimizerMode ? 'Analyze & Tailor' : 'Next'}
                                         </button>
                                     )}
                                 </div>
@@ -737,11 +809,11 @@ export const TemplateSelection: React.FC = () => {
                             ) : (
                                 <button
                                     onClick={handleContinue}
-                                    disabled={!selectedTemplateId || isCreating}
-                                    className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
+                                    disabled={!selectedTemplateId || isCreating || isCheckingAtsLimit}
+                                    className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating && !isCheckingAtsLimit ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
                                 >
-                                    {isCreating && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
-                                    {isAtsOptimizeMode ? 'Optimize with ATS' : isOptimizerMode ? 'Analyze & Tailor' : 'Continue'}
+                                    {(isCreating || isCheckingAtsLimit) && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
+                                    {isAtsOptimizeMode ? (isCheckingAtsLimit ? 'Checking...' : 'Optimize with ATS') : isOptimizerMode ? 'Analyze & Tailor' : 'Continue'}
                                 </button>
                             )}
                         </div>

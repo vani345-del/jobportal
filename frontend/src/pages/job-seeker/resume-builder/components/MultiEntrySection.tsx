@@ -1031,6 +1031,7 @@ const SkillsCategoryManager: React.FC<SkillsCategoryManagerProps> = ({
     dragOverCategory,
     searchResults,
     showResults,
+    addCategory,
     skillInput,
     searchRef,
     LEVEL_OPTIONS,
@@ -1104,7 +1105,7 @@ const SkillsCategoryManager: React.FC<SkillsCategoryManagerProps> = ({
         if (modalState.open && modalState.category === category) closeModal();
     };
 
-    const modalCategory = modalState.mode === 'edit' ? modalState.category : '';
+    const modalCategory = modalState.mode === 'edit' ? modalState.category : (addCategory.trim() || DEFAULT_CATEGORY);
     const modalCategorySkills = modalCategory ? (groupedSkills[modalCategory] || []) : [];
 
     return (
@@ -1496,7 +1497,7 @@ const SkillsCategoryManager: React.FC<SkillsCategoryManagerProps> = ({
                                 <div style={{ display: 'flex', gap: '8px' }}>
                                     <input
                                         type="text"
-                                        value={modalState.mode === 'create' ? '' : editCategoryName}
+                                        value={modalState.mode === 'create' ? addCategory : editCategoryName}
                                         onChange={(e) => {
                                             if (modalState.mode === 'create') {
                                                 setAddCategory(e.target.value);
@@ -1633,8 +1634,8 @@ const SkillsCategoryManager: React.FC<SkillsCategoryManagerProps> = ({
                                 </div>
                             </div>
 
-                            {/* Existing skills in this category (edit mode only) */}
-                            {modalState.mode === 'edit' && modalCategorySkills.length > 0 && (
+                            {/* Skills in this category */}
+                            {modalCategorySkills.length > 0 && (
                                 <div style={{ marginBottom: '16px' }}>
                                     <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#374151', marginBottom: '8px' }}>
                                         Skills in this category ({modalCategorySkills.length})

@@ -650,7 +650,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 height: ${A4_HEIGHT}px;
                 background: #ffffff;
                 border-radius: 4px;
-                box-shadow: 0 4px 24px rgba(0, 0, 0, 0.12);
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
                 position: relative;
                 overflow: hidden;
             }

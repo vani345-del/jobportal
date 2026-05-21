@@ -124,10 +124,12 @@ const formatDate = (dateStr: unknown): string => {
     if (!raw) return '';
     // Treat sentinel "no date" markers as empty
     if (raw.startsWith('1970-01-01') || raw === '1970-01-01T00:00:00.000Z') return '';
+    if (raw.startsWith('2020-01-01') || raw === '2020-01-01T00:00:00.000Z') return '';
     try {
         const date = new Date(raw);
         // Also check if parsed date is the sentinel
         if (date.getFullYear() === 1970 && date.getMonth() === 0 && date.getDate() === 1) return '';
+        if (date.getFullYear() === 2020 && date.getMonth() === 0 && date.getDate() === 1) return '';
         return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
     } catch {
         return raw;
@@ -239,6 +241,7 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
     return educations.map(edu => {
         const parsedType = templateType ? Number(templateType) : null;
         const isTemplate165 = parsedType === 165 || /\bt165\b/i.test(templateHtml ?? '');
+        const isTemplate167 = parsedType === 167 || /\bt167\b/i.test(templateHtml ?? '');
         const isTemplate201 = (parsedType === 201 || parsedType === 202) || /\b(t201|t202)\b/i.test(templateHtml ?? '');
         const isTemplate204 = (parsedType === 204 || parsedType === 169) || /\b(t169|t204)\b/i.test(templateHtml ?? '');
         
@@ -250,7 +253,9 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
         const rawLocation = ((edu as any).location ?? '').toString().trim();
         const location = rawLocation ? sanitizeUserInput(rawLocation) : '';
         const institutionName = sanitizeUserInput(edu.institution);
-        const institutionLine = location ? `${institutionName}, ${location}` : institutionName;
+        // Avoid duplicating location if it's already part of the institution name
+        const locationAlreadyInInstitution = location && institutionName.toLowerCase().includes(location.split(',')[0].trim().toLowerCase());
+        const institutionLine = (location && !locationAlreadyInInstitution) ? `${institutionName}, ${location}` : institutionName;
 
         if (isTemplate201) {
             // Matches the r-edu-item (flex row) in clintsend4resume.html:
@@ -301,6 +306,22 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
             return `<div class="r-edu-item" data-resume-item="education">\n${topRow}${bottomRow}\n</div>`;
         }
 
+        if (isTemplate167) {
+            // Morgan (LaTeX style): template CSS positions .education-dates absolutely top-right
+            // Just output standard structure — CSS handles the layout
+            const rightSide = dateRange || (gpa ? `GPA: ${gpa}` : '');
+            return `
+                <div class="education-item" data-resume-item="education">
+                    <div class="education-header">
+                        <strong>${sanitizeUserInput(edu.degree)}${edu.field_of_study ? `, ${sanitizeUserInput(edu.field_of_study)}` : ''}</strong>
+                    </div>
+                    ${rightSide ? `<div class="education-dates">${sanitizeUserInput(rightSide)}</div>` : ''}
+                    <div class="institution">${institutionName}</div>
+                    ${edu.description ? `<div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : ''}
+                </div>
+            `.trim();
+        }
+
         if (isTemplate165) {
             return `
                 <div class="education-item" data-resume-item="education">
@@ -323,7 +344,7 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
                     <span class="field">${sanitizeUserInput(edu.field_of_study)}</span>
                 </div>
                 ${gpa ? `<div class="education-gpa">GPA: ${gpa}</div>` : ''}
-                <div class="institution">${sanitizeUserInput(edu.institution)}${location ? `<span class="education-location">, ${location}</span>` : ''}</div>
+                <div class="institution">${sanitizeUserInput(edu.institution)}${(location && !locationAlreadyInInstitution) ? `<span class="education-location">, ${location}</span>` : ''}</div>
                 ${dateRange ? `<div class="education-dates">${sanitizeUserInput(dateRange)}</div>` : ''}
                 ${edu.description ? `<div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : ''}
             </div>

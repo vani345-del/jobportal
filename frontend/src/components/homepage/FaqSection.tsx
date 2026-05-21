@@ -44,7 +44,7 @@ export default function FaqSection({
     return (
         <section className="w-full bg-[#FAFAF8] relative overflow-hidden pt-8 md:pt-10 lg:pt-12 xl:pt-14 pb-0">
 
-            <div className="container-responsive mx-auto max-w-[1180px] px-4 md:px-6 lg:px-8 relative z-20 flex flex-col lg:flex-row lg:items-start gap-7 lg:gap-12 xl:gap-16">
+            <div className="container-responsive mx-auto max-w-[1180px] px-4 md:px-6 lg:px-8 relative z-20 flex flex-col lg:flex-row lg:items-start gap-7 lg:gap-12 xl:gap-16 pb-28 sm:pb-32 md:pb-36 lg:pb-40 xl:pb-44">
 
                 {/* Left Content */}
                 <div className="lg:w-[36%] xl:w-[34%] flex flex-col items-center lg:items-start text-center lg:text-left relative z-20 lg:min-h-[430px]">
@@ -59,13 +59,18 @@ export default function FaqSection({
                     </p>
 
                     {/* Panda Image - Desktop Position (Left Column) */}
-                    <div className="hidden lg:block relative w-full max-w-[180px] xl:max-w-[230px] mt-auto mb-0 ml-2 lg:ml-3 xl:ml-4">
+                    <div className="hidden lg:block relative w-full max-w-[180px] xl:max-w-[230px] mt-auto mb-8 ml-2 lg:ml-3 xl:ml-4">
+                        <img src={pandaImageUrl} alt="Thinking Panda" className={pandaImageClassName} />
+                    </div>
+
+                    {/* Panda Image - Mobile/Tablet Position */}
+                    <div className="lg:hidden relative w-full max-w-[140px] sm:max-w-[160px] md:max-w-[180px] mx-auto mt-2 mb-4">
                         <img src={pandaImageUrl} alt="Thinking Panda" className={pandaImageClassName} />
                     </div>
                 </div>
 
                 {/* Right Content - Accordion */}
-                <div className="lg:w-[64%] xl:w-[66%] flex flex-col gap-2.5 lg:gap-3 w-full pb-0">
+                <div className="lg:w-[64%] xl:w-[66%] flex flex-col gap-2.5 lg:gap-3 w-full">
                     {faqs.map((item, idx) => (
                         <div
                             key={idx}
@@ -95,7 +100,7 @@ export default function FaqSection({
             </div>
 
             {/* Background Grass */}
-            <div className="absolute bottom-0 left-0 right-0 w-full z-30 pointer-events-none">
+            <div className="absolute bottom-0 left-0 right-0 w-full z-10 pointer-events-none">
                 <img src={smallGrass} alt="Grass Field" className="w-full h-auto" />
             </div>
 

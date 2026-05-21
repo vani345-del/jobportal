@@ -356,6 +356,10 @@ export const renderEducations = (
         typeof templateType === 'number'
           ? Number(templateType) === 165
           : /\bt165\b/i.test(templateHtml ?? '');
+      const isTemplate167 =
+        typeof templateType === 'number'
+          ? Number(templateType) === 167
+          : /\bt167\b/i.test(templateHtml ?? '');
       const isTemplate201 =
         typeof templateType === 'number'
           ? [201, 202].includes(Number(templateType))
@@ -372,7 +376,9 @@ export const renderEducations = (
       const rawLocation = ((edu as any).location ?? '').toString().trim();
       const location = rawLocation ? sanitizeUserInput(rawLocation) : '';
       const institutionName = sanitizeUserInput(edu.institution);
-      const institutionLine = location
+      // Avoid duplicating location if it's already part of the institution name
+      const locationAlreadyInInstitution = location && institutionName.toLowerCase().includes(location.split(',')[0].trim().toLowerCase());
+      const institutionLine = (location && !locationAlreadyInInstitution)
         ? `${institutionName}, ${location}`
         : institutionName;
 
@@ -428,6 +434,21 @@ export const renderEducations = (
         return `<div class="r-edu-item" data-resume-item="education">\n${topRow}${bottomRow}\n</div>`;
       }
 
+      if (isTemplate167) {
+        // Morgan (LaTeX style): template CSS positions .education-dates absolutely top-right
+        const rightSide = dateRange || (gpa ? `GPA: ${gpa}` : '');
+        return `
+                <div class="education-item" data-resume-item="education">
+                    <div class="education-header">
+                        <strong>${sanitizeUserInput(edu.degree)}${edu.field_of_study ? `, ${sanitizeUserInput(edu.field_of_study)}` : ''}</strong>
+                    </div>
+                    ${rightSide ? `<div class="education-dates">${sanitizeUserInput(rightSide)}</div>` : ''}
+                    <div class="institution">${institutionName}</div>
+                    ${edu.description ? `<div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : ''}
+                </div>
+            `.trim();
+      }
+
       if (isTemplate165) {
         return `
                 <div class="education-item" data-resume-item="education">
@@ -450,7 +471,7 @@ export const renderEducations = (
                     <span class="field">${sanitizeUserInput(edu.field_of_study)}</span>
                 </div>
                 ${gpa ? `<div class="education-gpa">GPA: ${gpa}</div>` : ''}
-                <div class="institution">${sanitizeUserInput(edu.institution)}${location ? `<span class="education-location">, ${location}</span>` : ''}</div>
+                <div class="institution">${sanitizeUserInput(edu.institution)}${(location && !locationAlreadyInInstitution) ? `<span class="education-location">, ${location}</span>` : ''}</div>
                 ${dateRange ? `<div class="education-dates">${sanitizeUserInput(dateRange)}</div>` : ''}
                 ${edu.description ? `<div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : ''}
             </div>

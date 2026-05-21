@@ -264,7 +264,7 @@ export default function DocumentDownloadSuccessPage({ kind }: DocumentDownloadSu
         void handleDownload(lastFailedAction);
     };
 
-    if (status === 'loading' && !resume && !coverLetter) {
+    if (status === 'loading' || (kind === 'resume' && (!resume || Number(resume.id) !== Number(id))) || (kind === 'cover-letter' && (!coverLetter || Number(coverLetter.id) !== Number(id)))) {
         return (
             <div className="flex min-h-screen items-center justify-center bg-[#FDFEFF]">
                 <div className="text-center">

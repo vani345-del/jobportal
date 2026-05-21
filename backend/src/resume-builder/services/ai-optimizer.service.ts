@@ -1139,11 +1139,20 @@ SECTIONS: Only populate sections in USER-OWNED. Return [] or "" for any other se
 
 HEADLINE: Use the exact target job title from the JD. 2-5 words. No pipes, commas, slashes, or separators.
 
-SUMMARY (about field): ALWAYS generate a new 3-4 sentence professional summary:
-- First sentence: "Experienced [exact job title from JD] with [X] years in [relevant domain]."
-- Include 5+ keywords directly from the job description woven in naturally
-- Close with a sentence about value delivered in the relevant domain
-- Never use personal pronouns (I/me/my/we/our) or banned words below
+SUMMARY (about field) — PRESERVE AND ENHANCE, NEVER REPLACE:
+- If the source resume has an existing summary (about field is non-empty), PRESERVE its structure, length, and unique content. Only make TARGETED edits where needed:
+  • Replace personal pronouns (I/me/my/we/our) with third-person professional phrasing
+  • Replace any banned buzzwords (listed below) with neutral, factual wording
+  • Fix grammar/spelling issues
+  • Naturally incorporate 2-3 keywords from the job description IF they fit organically — do not force-fit
+  • Update the role mentioned at the start to match the target job title from the JD
+- DO NOT shorten a long, well-written summary to 3-4 sentences. If the source has 4-6 sentences or multiple paragraphs, KEEP that length and structure.
+- DO NOT rewrite a good summary from scratch. The user already invested effort — improve what exists.
+- ONLY generate a fresh 3-4 sentence summary IF the source summary is empty, missing, or genuinely poor quality (e.g., one vague sentence, full of buzzwords, or full of personal pronouns):
+  • First sentence format: "Experienced [exact job title from JD] with [X] years in [relevant domain]."
+  • Include 5+ keywords from the JD woven naturally
+  • Close with a sentence about value delivered in the relevant domain
+- Never use personal pronouns or banned words below in the final output
 
 EXPERIENCE (CRITICAL — rewrite every bullet to target the role):
 - If any experience entry has an empty description (description="") OR experiences[] is empty, EXTRACT the relevant work history from parsed_text and REWRITE into bullets for that entry. NEVER return an empty description.
@@ -1267,7 +1276,7 @@ Never omit personal_info. If you do not know the values, return empty strings.
                 .join('\n') || '  (none)',
               ``,
               `SECTION-BY-SECTION OPTIMIZATION TARGETS:`,
-              `  SUMMARY: Incorporate these matched skills in the first two sentences. Use the exact target job title.`,
+              `  SUMMARY: Preserve the existing summary structure and length. Only make targeted edits: update the job title to match the target role, weave in 2-3 matched skills naturally, and fix any pronouns or buzzwords. Do NOT rewrite from scratch.`,
               `  EXPERIENCE BULLETS: For each role, rewrite 5+ bullets to incorporate matched skills and JD keywords. Show impact with metrics.`,
               `  PROJECTS: Rewrite EVERY project into 5+ bullet points (• format). Each bullet must reference matched technologies or JD keywords. Use action verbs. Connect each project explicitly to the target role's tech stack and responsibilities.`,
               `  PUBLICATIONS & CERTIFICATIONS: Copy every entry EXACTLY. If certifications[] / publications[] in Structured Resume Data are empty, extract them from the Parsed Resume Text instead. Do not modify or drop any entry.`,
@@ -1941,13 +1950,27 @@ Never omit personal_info. If you do not know the values, return empty strings.
         '—',
       ];
       if (INVALID.includes(t.toLowerCase())) return '';
+      // Handle MM/YYYY format (e.g., "02/2024", "9/2021")
+      if (/^\d{1,2}\/\d{4}$/.test(t)) return t;
+      // Handle MM-YYYY format (e.g., "02-2024")
+      if (/^\d{1,2}-\d{4}$/.test(t)) return t;
+      // Handle YYYY-MM format (e.g., "2024-02")
+      if (/^\d{4}-\d{1,2}$/.test(t)) return t;
+      // Handle YYYY-MM-DD format (e.g., "2024-02-01")
+      if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(t)) return t;
+      // Handle YYYY only (e.g., "2024")
+      if (/^\d{4}$/.test(t)) return t;
+      // Handle "Month YYYY" format (e.g., "Feb 2024", "February 2024")
+      if (/^[A-Za-z]+\s+\d{4}$/.test(t)) return t;
+      // Handle "Month, YYYY" format (e.g., "Feb, 2024")
+      if (/^[A-Za-z]+,?\s*\d{4}$/.test(t)) return t;
       const d = new Date(t);
       if (isNaN(d.getTime())) return '';
       return t; // keep original string; DB service will parse it
     };
 
     const normalizedExperiences = (optimizedContent.experiences || [])
-      .map((exp: any) => {
+      .map((exp: any, idx: number) => {
         // Some models return bullets as an array instead of a pre-joined description string
         let description = exp.description || '';
         if (
@@ -1959,35 +1982,74 @@ Never omit personal_info. If you do not know the values, return empty strings.
             .map((b: string) => `• ${b.replace(/^[•\-*]\s*/, '')}`)
             .join('\n');
         }
+        // Fallback to source resume dates when AI returns empty/invalid dates
+        const sourceExp = (sourceResume?.experiences || [])[idx];
+        let startDate = sanitizeDate(exp.start_date);
+        let endDate = sanitizeDate(exp.end_date);
+        if (!startDate && sourceExp?.start_date) {
+          startDate = typeof sourceExp.start_date === 'string'
+            ? sourceExp.start_date
+            : sourceExp.start_date instanceof Date
+              ? sourceExp.start_date.toISOString().split('T')[0]
+              : '';
+        }
+        if (!endDate && sourceExp?.end_date) {
+          endDate = typeof sourceExp.end_date === 'string'
+            ? sourceExp.end_date
+            : sourceExp.end_date instanceof Date
+              ? sourceExp.end_date.toISOString().split('T')[0]
+              : '';
+        }
         return {
           company: exp.company || exp.company_name || '',
           role: exp.role || exp.job_title || exp.title || '',
-          start_date: sanitizeDate(exp.start_date),
-          end_date: sanitizeDate(exp.end_date),
-          is_current: exp.is_current || false,
+          start_date: startDate,
+          end_date: endDate,
+          is_current: exp.is_current ?? sourceExp?.is_current ?? false,
           description,
         };
       })
       .filter((exp: any) => exp.company || exp.role);
 
     const normalizedEducations = (optimizedContent.educations || [])
-      .map((edu: any) => ({
-        institution: edu.institution || edu.school_name || edu.school || '',
-        degree: edu.degree || '',
-        field_of_study: edu.field_of_study || edu.major || edu.field || '',
-        start_date: sanitizeDate(
+      .map((edu: any, idx: number) => {
+        const sourceEdu = (sourceResume?.educations || [])[idx];
+        let startDate = sanitizeDate(
           edu.start_date || (edu.start_year ? `${edu.start_year}-01-01` : ''),
-        ),
-        end_date: sanitizeDate(
+        );
+        let endDate = sanitizeDate(
           edu.end_date || (edu.end_year ? `${edu.end_year}-01-01` : ''),
-        ),
-        gpa: edu.gpa || edu.cgpa || '',
-        description: edu.description || '',
-      }))
+        );
+        // Fallback to source resume dates when AI returns empty/invalid dates
+        if (!startDate && sourceEdu?.start_date) {
+          startDate = typeof sourceEdu.start_date === 'string'
+            ? sourceEdu.start_date
+            : sourceEdu.start_date instanceof Date
+              ? sourceEdu.start_date.toISOString().split('T')[0]
+              : '';
+        }
+        if (!endDate && sourceEdu?.end_date) {
+          endDate = typeof sourceEdu.end_date === 'string'
+            ? sourceEdu.end_date
+            : sourceEdu.end_date instanceof Date
+              ? sourceEdu.end_date.toISOString().split('T')[0]
+              : '';
+        }
+        return {
+          institution: edu.institution || edu.school_name || edu.school || '',
+          degree: edu.degree || '',
+          field_of_study: edu.field_of_study || edu.major || edu.field || '',
+          start_date: startDate,
+          end_date: endDate,
+          gpa: edu.gpa || edu.cgpa || '',
+          location: edu.location || sourceEdu?.location || '',
+          description: edu.description || '',
+        };
+      })
       .filter((edu: any) => edu.institution || edu.degree);
 
     const normalizedProjects = (optimizedContent.projects || [])
-      .map((proj: any) => {
+      .map((proj: any, idx: number) => {
         let description = proj.description || '';
         if (
           !description &&
@@ -1998,25 +2060,48 @@ Never omit personal_info. If you do not know the values, return empty strings.
             .map((b: string) => `• ${b.replace(/^[•\-*]\s*/, '')}`)
             .join('\n');
         }
+        const sourceProj = (sourceResume?.projects || [])[idx];
+        // Preserve project title from source if AI dropped it
+        const name = proj.name || proj.project_name || proj.title || sourceProj?.title || '';
+        let startDate = sanitizeDate(proj.start_date);
+        let endDate = sanitizeDate(proj.end_date);
+        // Fallback to source resume dates when AI returns empty/invalid dates
+        if (!startDate && sourceProj?.start_date) {
+          startDate = typeof sourceProj.start_date === 'string'
+            ? sourceProj.start_date
+            : sourceProj.start_date instanceof Date
+              ? sourceProj.start_date.toISOString().split('T')[0]
+              : '';
+        }
+        if (!endDate && sourceProj?.end_date) {
+          endDate = typeof sourceProj.end_date === 'string'
+            ? sourceProj.end_date
+            : sourceProj.end_date instanceof Date
+              ? sourceProj.end_date.toISOString().split('T')[0]
+              : '';
+        }
         return {
-          name: proj.name || proj.project_name || proj.title || '',
+          name,
           description,
-          url: proj.url || proj.project_url || '',
-          start_date: sanitizeDate(proj.start_date),
-          end_date: sanitizeDate(proj.end_date),
+          url: proj.url || proj.project_url || sourceProj?.project_url || '',
+          start_date: startDate,
+          end_date: endDate,
         };
       })
       .filter((proj: any) => proj.name);
 
     const normalizedCertifications = (optimizedContent.certifications || [])
-      .map((cert: any) => ({
-        name: cert.name || '',
-        issuer: cert.issuer || cert.issuing_organization || '',
-        issue_date: cert.issue_date || (cert.year ? `${cert.year}-01-01` : ''),
-        expiry_date: cert.expiry_date || '',
-        credential_id: cert.credential_id || '',
-        credential_url: cert.credential_url || '',
-      }))
+      .map((cert: any, idx: number) => {
+        const sourceCert = (sourceResume?.certifications || [])[idx];
+        return {
+          name: cert.name || '',
+          issuer: cert.issuer || cert.issuing_organization || '',
+          issue_date: cert.issue_date || (cert.year ? `${cert.year}-01-01` : '') || (sourceCert?.issue_date ? (typeof sourceCert.issue_date === 'string' ? sourceCert.issue_date : sourceCert.issue_date instanceof Date ? sourceCert.issue_date.toISOString().split('T')[0] : '') : ''),
+          expiry_date: cert.expiry_date || '',
+          credential_id: cert.credential_id || '',
+          credential_url: cert.credential_url || '',
+        };
+      })
       .filter((cert: any) => cert.name);
 
     const normalizedPublications = (optimizedContent.publications || [])

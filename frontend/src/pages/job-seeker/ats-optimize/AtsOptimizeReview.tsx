@@ -82,18 +82,21 @@ const CATEGORY_LABELS: Record<keyof typeof CATEGORY_MAX, string> = {
 
 /**
  * Format improvement text — handles both plain text and JSON-stringified skill arrays.
- * Converts [{"name": "X", "category": "Y"}, ...] to "Y: X1, X2, X3" grouped by category.
+ * Converts [{"name": "X", "category": "Y"}, ...] or {"name":"X"}, {"name":"Y"}, ...
+ * to "Y: X1, X2, X3" grouped by category.
  */
 const formatImprovementText = (text: string): string => {
     if (!text) return '—';
     const trimmed = text.trim();
     
-    // Detect JSON-like content (starts with [ and contains "name" or "category")
+    // Detect JSON-like content (starts with [ or { and contains "name" or "category")
     if ((trimmed.startsWith('[') || trimmed.startsWith('{')) && 
         (trimmed.includes('"name"') || trimmed.includes('"category"'))) {
         try {
-            const parsed = JSON.parse(trimmed);
-            if (Array.isArray(parsed)) {
+            // If it starts with { but not [, wrap in array brackets so JSON.parse works
+            const jsonStr = trimmed.startsWith('{') ? `[${trimmed}]` : trimmed;
+            const parsed = JSON.parse(jsonStr);
+            if (Array.isArray(parsed) && parsed.length > 0) {
                 // Group by category
                 const grouped: Record<string, string[]> = {};
                 for (const item of parsed) {
@@ -303,7 +306,21 @@ export const AtsOptimizeReview: React.FC = () => {
         return groups;
     }, [improvements]);
 
-    const filteredImprovements = typeGroups[activeFilter] ?? improvements;
+    const filteredImprovements = (typeGroups[activeFilter] ?? improvements).filter((imp) => {
+        // Filter out improvements where formatted before/after are identical
+        const formattedBefore = formatImprovementText(imp.original || '');
+        const formattedAfter = formatImprovementText(imp.improved || '');
+        if (formattedBefore === formattedAfter) return false;
+        // Also filter normalized comparison (ignore case/whitespace)
+        const normBefore = formattedBefore.replace(/\s+/g, ' ').trim().toLowerCase();
+        const normAfter = formattedAfter.replace(/\s+/g, ' ').trim().toLowerCase();
+        if (normBefore === normAfter) return false;
+        // Filter out formatting-only changes (same words, just different punctuation/spacing)
+        const tokensBefore = formattedBefore.replace(/[^\w]+/g, ' ').trim().toLowerCase().split(/\s+/).sort();
+        const tokensAfter = formattedAfter.replace(/[^\w]+/g, ' ').trim().toLowerCase().split(/\s+/).sort();
+        if (JSON.stringify(tokensBefore) === JSON.stringify(tokensAfter)) return false;
+        return true;
+    });
     const uniqueTypes = Array.from(new Set(improvements.map((i) => i.type)));
     const filterOptions = ['all', ...uniqueTypes];
 
@@ -404,7 +421,7 @@ export const AtsOptimizeReview: React.FC = () => {
 
     return (
         <div className="min-h-screen bg-[#FDFEFF] font-sans">
-            <main className="max-w-7xl mx-auto px-4 py-8">
+            <main className="max-w-7xl mx-auto px-4 py-8 pb-28">
 
                 {/* Header */}
                 <div className="text-center mb-10 px-4">

@@ -191,6 +191,8 @@ export default function ResumeBuilder() {
     const [isUploading, setIsUploading] = useState(false);
     const [uploadError, setUploadError] = useState<string | null>(null);
     const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+    const [resumePage, setResumePage] = useState(1);
+    const resumePageSize = 10;
 
     // Fetch resumes and templates on mount
     useEffect(() => {
@@ -409,6 +411,13 @@ export default function ResumeBuilder() {
             const db = new Date(b.updated_at || b.created_at).getTime();
             return dateSort === 'newest' ? db - da : da - db;
         });
+
+    // Pagination for My Resumes
+    const totalResumePages = Math.ceil(filteredResumes.length / resumePageSize);
+    const paginatedResumes = filteredResumes.slice(
+        (resumePage - 1) * resumePageSize,
+        resumePage * resumePageSize
+    );
 
     // Apply template filters and sorting
     const processedTemplates = templates
@@ -678,7 +687,7 @@ export default function ResumeBuilder() {
                                 <div className="relative w-full md:w-auto">
                                     <select
                                         value={statusFilter}
-                                        onChange={(e) => setStatusFilter(e.target.value as 'All' | 'Draft' | 'Completed')}
+                                        onChange={(e) => { setStatusFilter(e.target.value as 'All' | 'Draft' | 'Completed'); setResumePage(1); }}
                                         className="appearance-none bg-white border border-gray-300 text-gray-700 py-3 md:py-2 pl-3 pr-8 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm w-full"
                                     >
                                         <option value="All">All Status</option>
@@ -696,7 +705,7 @@ export default function ResumeBuilder() {
                                 <div className="relative w-full md:w-auto">
                                     <select
                                         value={scoreSort}
-                                        onChange={(e) => setScoreSort(e.target.value as 'none' | 'asc' | 'desc')}
+                                        onChange={(e) => { setScoreSort(e.target.value as 'none' | 'asc' | 'desc'); setResumePage(1); }}
                                         className="appearance-none bg-white border border-gray-300 text-gray-700 py-3 md:py-2 pl-3 pr-8 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm w-full"
                                     >
                                         <option value="none">Score</option>
@@ -714,7 +723,7 @@ export default function ResumeBuilder() {
                                 <div className="relative w-full md:w-auto">
                                     <select
                                         value={dateSort}
-                                        onChange={(e) => setDateSort(e.target.value as 'newest' | 'oldest')}
+                                        onChange={(e) => { setDateSort(e.target.value as 'newest' | 'oldest'); setResumePage(1); }}
                                         className="appearance-none bg-white border border-gray-300 text-gray-700 py-3 md:py-2 pl-3 pr-8 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A36C] focus:border-transparent text-sm font-medium cursor-pointer shadow-sm w-full"
                                     >
                                         <option value="newest">New Modified</option>
@@ -736,7 +745,7 @@ export default function ResumeBuilder() {
                                         type="text"
                                         placeholder="Search by file name..."
                                         value={searchQuery}
-                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        onChange={(e) => { setSearchQuery(e.target.value); setResumePage(1); }}
                                         className="w-full pl-9 pr-4 py-3 md:py-2 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-1 focus:ring-green-500"
                                     />
                                 </div>
@@ -774,7 +783,7 @@ export default function ResumeBuilder() {
                                             <td className="px-6 py-4 text-right"><div className="h-4 bg-gray-200 rounded w-8 ml-auto"></div></td>
                                         </tr>
                                     ))
-                                ) : filteredResumes.length === 0 ? (
+                                ) : paginatedResumes.length === 0 ? (
                                     <tr>
                                         <td colSpan={5} className="px-6 py-12 text-center">
                                             <div className="flex flex-col items-center gap-3">
@@ -794,7 +803,7 @@ export default function ResumeBuilder() {
                                         </td>
                                     </tr>
                                 ) : (
-                                    filteredResumes.map((resume) => {
+                                    paginatedResumes.map((resume) => {
                                         const status = getResumeStatus(resume);
                                         const hasAtsScore = resume.ats_score != null && resume.ats_score > 0;
                                         const displayScore = hasAtsScore ? (resume.ats_score as number) : (resume.completeness_percent || 0);
@@ -926,7 +935,7 @@ export default function ResumeBuilder() {
                                     </div>
                                 ))}
                             </div>
-                        ) : filteredResumes.length === 0 ? (
+                        ) : paginatedResumes.length === 0 ? (
                             // Mobile Empty State
                             <div className="px-6 py-12 text-center">
                                 <div className="flex flex-col items-center gap-3">
@@ -947,7 +956,7 @@ export default function ResumeBuilder() {
                         ) : (
                             // Mobile Resume Cards
                             <div className="divide-y divide-gray-100">
-                                {filteredResumes.map((resume) => {
+                                {paginatedResumes.map((resume) => {
                                     const status = getResumeStatus(resume);
                                     const hasAtsScore = resume.ats_score != null && resume.ats_score > 0;
                                     const displayScore = hasAtsScore ? (resume.ats_score as number) : (resume.completeness_percent || 0);
@@ -1051,10 +1060,25 @@ export default function ResumeBuilder() {
 
                     {/* Pagination / Footer */}
                     <div className="p-4 border-t border-gray-100 text-xs md:text-sm text-gray-500 flex flex-col md:flex-row justify-between items-center gap-3">
-                        <span>Showing {filteredResumes.length} of {resumes.filter(r => !r.is_version && !isSystemGeneratedResume(r)).length} resumes</span>
-                        <div className="flex gap-2 w-full md:w-auto">
-                            <button className="flex-1 md:flex-none px-3 py-3 md:py-1 border border-gray-200 rounded hover:bg-gray-50">Previous</button>
-                            <button className="flex-1 md:flex-none px-3 py-3 md:py-1 border border-gray-200 rounded hover:bg-gray-50">Next</button>
+                        <span>Showing {Math.min(resumePage * resumePageSize, filteredResumes.length)} of {filteredResumes.length} resumes</span>
+                        <div className="flex items-center gap-2 w-full md:w-auto">
+                            <button
+                                onClick={() => setResumePage((p) => Math.max(1, p - 1))}
+                                disabled={resumePage <= 1}
+                                className="flex-1 md:flex-none px-3 py-3 md:py-1 border border-gray-200 rounded hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                                Previous
+                            </button>
+                            <span className="text-xs font-medium text-gray-600">
+                                Page {resumePage} of {totalResumePages || 1}
+                            </span>
+                            <button
+                                onClick={() => setResumePage((p) => Math.min(totalResumePages, p + 1))}
+                                disabled={resumePage >= totalResumePages}
+                                className="flex-1 md:flex-none px-3 py-3 md:py-1 border border-gray-200 rounded hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                                Next
+                            </button>
                         </div>
                     </div>
                 </section>

@@ -325,7 +325,7 @@ export class AtsScannerController {
       );
       if (!delegation) throw new NotFoundException('User not found');
 
-      // Use the 'tailor' limit — same as the job-optimizer flow
+      // Use the 'tailor' limit — ATS optimization counts against job-tailored resumes
       const canCreate = await this.subscriptionsService.canPerformAction(
         delegation.userId,
         'tailor',
@@ -335,7 +335,7 @@ export class AtsScannerController {
         throw new HttpException(
           {
             success: false,
-            message: canCreate.message || 'Resume optimization limit reached',
+            message: canCreate.message || 'Resume optimization limit reached. Please upgrade your plan.',
             code: 'SUBSCRIPTION_LIMIT',
           },
           402,
@@ -345,7 +345,7 @@ export class AtsScannerController {
       const { resume, templateSections, beforeScore } =
         await this.atsOptimizerService.optimizeForAts(delegation.userId, dto);
 
-      // Consume the tailor limit - pass 'ai_generated' since ATS-optimized resumes are AI-generated
+      // Consume the tailor limit - ATS optimization counts against job-tailored resumes
       await this.subscriptionsService.consumeLimit(delegation.userId, 'tailor', 'ai_generated');
 
       return {
