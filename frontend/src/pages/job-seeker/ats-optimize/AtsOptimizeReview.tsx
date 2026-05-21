@@ -319,6 +319,12 @@ export const AtsOptimizeReview: React.FC = () => {
         const tokensBefore = formattedBefore.replace(/[^\w]+/g, ' ').trim().toLowerCase().split(/\s+/).sort();
         const tokensAfter = formattedAfter.replace(/[^\w]+/g, ' ').trim().toLowerCase().split(/\s+/).sort();
         if (JSON.stringify(tokensBefore) === JSON.stringify(tokensAfter)) return false;
+        // Additional filter: strip bullet prefixes and compare (safety net for formatting-only improvements)
+        const stripBulletPrefixes = (text: string) =>
+            text.replace(/^[•\-\*▪▸]\s*/gm, '').replace(/\n[•\-\*▪▸]\s*/g, '\n').trim();
+        const strippedBefore = stripBulletPrefixes(formattedBefore);
+        const strippedAfter = stripBulletPrefixes(formattedAfter);
+        if (strippedBefore.toLowerCase() === strippedAfter.toLowerCase()) return false;
         return true;
     });
     const uniqueTypes = Array.from(new Set(improvements.map((i) => i.type)));

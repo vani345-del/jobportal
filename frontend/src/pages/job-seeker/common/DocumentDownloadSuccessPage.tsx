@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import { useDispatch, useSelector } from 'react-redux';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
+import UpgradeModal from '../../../components/modals/UpgradeModal';
 import {
     fetchResumeById,
     selectCurrentResume,
@@ -117,6 +118,7 @@ export default function DocumentDownloadSuccessPage({ kind }: DocumentDownloadSu
     const [isDownloadingDOCX, setIsDownloadingDOCX] = useState(false);
     const [downloadError, setDownloadError] = useState<string | null>(null);
     const [showErrorModal, setShowErrorModal] = useState(false);
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
     const [lastFailedAction, setLastFailedAction] = useState<'pdf' | 'docx' | null>(null);
 
     const status = kind === 'resume' ? resumeStatus : coverLetterStatus;
@@ -248,9 +250,23 @@ export default function DocumentDownloadSuccessPage({ kind }: DocumentDownloadSu
             document.body.removeChild(link);
             window.URL.revokeObjectURL(url);
         } catch (error: any) {
-            setDownloadError(error?.message || `Failed to download ${format.toUpperCase()}`);
-            setLastFailedAction(format);
-            setShowErrorModal(true);
+            const errorMessage = error?.response?.data?.message || error?.message || `Failed to download ${format.toUpperCase()}`;
+            const statusCode = error?.response?.status || error?.status;
+
+            // Detect download limit exceeded (400 with specific message)
+            const isLimitExceeded = statusCode === 400 && (
+                errorMessage.toLowerCase().includes('download') ||
+                errorMessage.toLowerCase().includes('upgrade') ||
+                errorMessage.toLowerCase().includes('limit')
+            );
+
+            if (isLimitExceeded) {
+                setShowUpgradeModal(true);
+            } else {
+                setDownloadError(errorMessage);
+                setLastFailedAction(format);
+                setShowErrorModal(true);
+            }
         } finally {
             if (format === 'pdf') setIsDownloadingPDF(false);
             if (format === 'docx') setIsDownloadingDOCX(false);
@@ -475,6 +491,14 @@ export default function DocumentDownloadSuccessPage({ kind }: DocumentDownloadSu
                     </div>
                 </div>
             )}
+
+            {/* Upgrade Modal — shown when download limit is exceeded */}
+            <UpgradeModal
+                isOpen={showUpgradeModal}
+                onClose={() => setShowUpgradeModal(false)}
+                message="You have used all your resume downloads. Upgrade your plan to continue downloading."
+                featureType="resume"
+            />
         </div>
     );
 }

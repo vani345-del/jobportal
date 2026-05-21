@@ -185,31 +185,19 @@ export class AtsOptimizerService {
       });
     }
 
-    const sourceUser = sourceResume.user as any;
-
     // ── 5. Call AI (patch-based approach - AI returns ONLY fields to improve) ──
+    // Personal info comes ONLY from the resume — never fall back to cp.users table
     const optimizedContent = await this.callAtsAI({
       atsReport,
       resumeContent: {
         personal_info: {
-          first_name: sanitize(
-            sourceResume.first_name || sourceUser?.first_name,
-          ),
-          last_name: sanitize(sourceResume.last_name || sourceUser?.last_name),
-          email: sanitize(sourceResume.email || sourceUser?.email),
-          phone: sanitize(sourceResume.mobile_no || sourceUser?.contact_number),
-          location: sanitize(
-            sourceResume.city ||
-              [sourceUser?.city, sourceUser?.state, sourceUser?.country]
-                .filter(Boolean)
-                .join(', '),
-          ),
-          linkedin_url: sanitize(
-            sourceResume.linkedin_url || sourceUser?.linkedin_url,
-          ),
-          website_url: sanitize(
-            sourceResume.website_url || sourceUser?.website_url,
-          ),
+          first_name: sanitize(sourceResume.first_name || ''),
+          last_name: sanitize(sourceResume.last_name || ''),
+          email: sanitize(sourceResume.email || ''),
+          phone: sanitize(sourceResume.mobile_no || ''),
+          location: sanitize(sourceResume.city || ''),
+          linkedin_url: sanitize(sourceResume.linkedin_url || ''),
+          website_url: sanitize(sourceResume.website_url || ''),
         },
         headline: sanitize(sourceResume.headline),
         about: sanitize(sourceResume.about),
@@ -247,6 +235,10 @@ export class AtsOptimizerService {
       },
       // NOTE: We no longer pass templateSections to AI - AI should not know about sections
     });
+
+    // ── 5b. Attach detected issues from ATS report for auto-diff classification ──
+    optimizedContent._detectedBuzzwords = atsReport?.buzzwords?.detected || [];
+    optimizedContent._detectedPronouns = atsReport?.personal_pronouns?.detected || [];
 
     // ── 6. Content preservation — ensure ALL source content is preserved ──────
     // Merge back any content that AI may have dropped
@@ -860,9 +852,9 @@ The system will merge your improvements with the original resume, preserving eve
 - Improve bullet point formatting and structure
 - Improve ATS readability (clear section headings, clean structure)
 - Improve professional tone throughout
-- Add missing headline using only information from the existing resume (ONLY if headline is empty, missing, or looks like a file name such as "Resume_2025" or "John_SRE_2025 (1)")
+- Replace the headline ONLY if it looks like a file name (contains underscores, version numbers, file extensions, or parenthetical numbers) — derive a proper role-based headline from the resume's most recent job title
+- If the headline is empty or missing, do NOT generate one — leave the headline field as an empty string
 - Do NOT rewrite the headline if it already contains a valid professional role/title (e.g., "Software Engineer", "Senior Data Analyst")
-- If the headline looks like a file name (contains underscores, version numbers, file extensions, or parenthetical numbers), replace it with a proper role-based headline derived from the resume's most recent job title
 - Improve skills section formatting and completeness (based on what is actually in the resume)
 - Extract skills and keywords already present in the resume text/experience and include them in the skills section (do NOT invent new skills)
 - NEVER remove any existing skills — you may only ADD skills that are already mentioned elsewhere in the resume
@@ -905,11 +897,51 @@ Keyword balance: ${bestPracticesFeedback}
 Specific issues:
 ${issueLines.length > 0 ? issueLines.join('\n') : 'No specific grammar/readability issues flagged'}
 
+=== TARGETED FIXES REQUIRED ===
+${(() => {
+  const targetedFixes: string[] = [];
+  const detectedBuzzwords = atsReport?.buzzwords?.detected || [];
+  if (detectedBuzzwords.length > 0) {
+    targetedFixes.push(
+      `BUZZWORDS TO REPLACE (these exact words MUST be removed or replaced with specific, factual alternatives):\n` +
+      detectedBuzzwords.map((bw: string) => `  - "${bw}" → replace with a specific, measurable descriptor`).join('\n')
+    );
+  }
+  const detectedPronouns = atsReport?.personal_pronouns?.detected || [];
+  if (detectedPronouns.length > 0) {
+    targetedFixes.push(
+      `PRONOUNS TO REMOVE (rewrite sentences to eliminate these):\n` +
+      detectedPronouns.map((p: string) => `  - "${p}"`).join('\n')
+    );
+  }
+  if ((catScores.action_verbs || 0) < 2) {
+    targetedFixes.push(
+      `ACTION VERBS NEEDED: Score is ${catScores.action_verbs}/3. Rewrite bullet points to start with strong action verbs (Led, Developed, Implemented, Optimized, etc.)`
+    );
+  }
+  return targetedFixes.length > 0 ? targetedFixes.join('\n\n') : 'No targeted fixes required — all categories passing.';
+})()}
+
+=== IMPROVEMENTS ANTI-PATTERNS (NEVER report these as improvements) ===
+- Adding bullet point characters (•, -, *) to lines — this is formatting, not content
+- Restructuring skills into categories — this is reorganization, not improvement
+- Adding spaces after colons in skills — this is whitespace, not content
+- Re-ordering bullet points — this is structural, not content
+- Converting paragraphs to bullet lists — this is formatting, not content
+
+=== ONLY report improvements where WORDS ACTUALLY CHANGED ===
+- A buzzword was replaced with a specific descriptor
+- A pronoun was removed and sentence restructured
+- A weak verb was replaced with a strong action verb
+- Grammar was corrected (subject-verb agreement, tense, etc.)
+- A vague claim was replaced with a specific, factual statement
+- A professional summary was added or meaningfully rewritten
+
 === OUTPUT FORMAT ===
 Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
 
 {
-  "headline": "string — ATS-friendly professional headline. Use the source headline AS-IS if it already contains a valid role title. Only generate a new one if the source headline is empty or looks like a file name.",
+  "headline": "string — ATS-friendly professional headline. Use the source headline AS-IS if it already contains a valid role title. Only replace it if it looks like a file name. If the headline is empty or missing, return an empty string.",
   "about": "string — professional summary. If the source already has a good summary, PRESERVE its structure and length — only fix pronouns, buzzwords, and grammar. Only generate a new 3-4 sentence summary if the source summary is empty or very poor quality. Never use personal pronouns.",
   "experiences": [
     {
@@ -1044,11 +1076,28 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
   ): Promise<Resume> {
     // Determine the headline to use for the optimized resume
     // If source already has a valid headline (not a filename), keep it
+    // If headline is empty on an uploaded resume, keep it empty — do NOT fabricate
     const sourceHeadline = (sourceResume.headline || '').trim();
-    const headlineLooksLikeFilename = /[_\(\)\d]{3,}|\.pdf|\.docx/i.test(sourceHeadline) || !sourceHeadline;
-    const resolvedHeadline = headlineLooksLikeFilename
-      ? (optimizedContent.headline || sourceHeadline || '')
-      : sourceHeadline;
+    const isUploadedResume = sourceResume.resume_origin === 'user_upload';
+    const headlineIsEmpty = !sourceHeadline;
+    const headlineLooksLikeFilename = sourceHeadline
+      ? /[_\(\)\d]{3,}|\.pdf|\.docx/i.test(sourceHeadline)
+      : false;
+
+    let resolvedHeadline: string;
+    if (headlineIsEmpty && isUploadedResume) {
+      // Uploaded resume with no role — keep empty, don't fabricate
+      resolvedHeadline = '';
+    } else if (headlineLooksLikeFilename) {
+      // Filename-like headline — replace with AI-generated one from job title
+      resolvedHeadline = optimizedContent.headline || sourceHeadline || '';
+    } else if (headlineIsEmpty && !isUploadedResume) {
+      // App-created resume with empty headline — use AI suggestion if available
+      resolvedHeadline = optimizedContent.headline || '';
+    } else {
+      // Valid professional headline — preserve as-is
+      resolvedHeadline = sourceHeadline;
+    }
 
     // File name logic:
     // - If source was uploaded and has a file_name, derive from that (strip extension, add role if missing)
@@ -1063,27 +1112,25 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       if (hasRole) {
         fileName = sanitizeFilenameBase(sourceFileName);
       } else {
-        // File name is generic, build a proper one
+        // File name is generic, build a proper one — use resume fields + AI-extracted data only
         const src: any = {
-          first_name: sourceResume.first_name || (sourceResume.user as any)?.first_name || '',
-          last_name: sourceResume.last_name || (sourceResume.user as any)?.last_name || '',
+          first_name: sourceResume.first_name || optimizedContent.personal_info?.first_name || '',
+          last_name: sourceResume.last_name || optimizedContent.personal_info?.last_name || '',
           headline: resolvedHeadline,
           resume_origin: 'ai_generated',
         };
         fileName = buildDefaultResumeFileName(src);
       }
     } else {
-      // Resume was built in-app — use standard naming
+      // Resume was built in-app — use standard naming (resume fields only, no user table fallback)
       const src: any = {
         first_name:
           optimizedContent.personal_info?.first_name ||
           sourceResume.first_name ||
-          (sourceResume.user as any)?.first_name ||
           '',
         last_name:
           optimizedContent.personal_info?.last_name ||
           sourceResume.last_name ||
-          (sourceResume.user as any)?.last_name ||
           '',
         headline: resolvedHeadline,
         resume_origin: 'ai_generated',
@@ -1091,34 +1138,41 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       fileName = buildDefaultResumeFileName(src);
     }
 
+    // Personal info: use resume fields + AI-extracted data for uploads, never cp.users table
+    const isUploaded = sourceResume.resume_origin === 'user_upload';
+    const resolvedPersonalInfo = {
+      first_name: isUploaded
+        ? (optimizedContent.personal_info?.first_name || sourceResume.first_name || '')
+        : (sourceResume.first_name || ''),
+      last_name: isUploaded
+        ? (optimizedContent.personal_info?.last_name || sourceResume.last_name || '')
+        : (sourceResume.last_name || ''),
+      email: isUploaded
+        ? (optimizedContent.personal_info?.email || sourceResume.email || '')
+        : (sourceResume.email || ''),
+      phone: isUploaded
+        ? (optimizedContent.personal_info?.phone || sourceResume.mobile_no || '')
+        : (sourceResume.mobile_no || ''),
+      address: isUploaded
+        ? (optimizedContent.personal_info?.location || optimizedContent.personal_info?.address || sourceResume.city || '')
+        : (sourceResume.city || ''),
+      linkedin: isUploaded
+        ? (optimizedContent.personal_info?.linkedin_url || optimizedContent.personal_info?.linkedin || sourceResume.linkedin_url || '')
+        : (sourceResume.linkedin_url || ''),
+      website: isUploaded
+        ? (optimizedContent.personal_info?.website_url || optimizedContent.personal_info?.website || sourceResume.website_url || '')
+        : (sourceResume.website_url || ''),
+      github: isUploaded
+        ? (optimizedContent.personal_info?.github_url || optimizedContent.personal_info?.github || sourceResume.github_url || '')
+        : (sourceResume.github_url || ''),
+    };
+
     const updateResumeDto: any = {
       template_id: templateId,
       headline: resolvedHeadline,
       about: optimizedContent.about || sourceResume.about || '',
-      // Personal info: ALWAYS carry through from source (never override contact from AI)
-      // Must be in personal_info nested object for updateResume to process it
-      personal_info: {
-        first_name:
-          sourceResume.first_name || (sourceResume.user as any)?.first_name || '',
-        last_name:
-          sourceResume.last_name || (sourceResume.user as any)?.last_name || '',
-        email: sourceResume.email || (sourceResume.user as any)?.email || '',
-        phone:
-          sourceResume.mobile_no ||
-          (sourceResume.user as any)?.contact_number ||
-          '',
-        address: sourceResume.city || (sourceResume.user as any)?.city || '',
-        linkedin:
-          sourceResume.linkedin_url ||
-          (sourceResume.user as any)?.linkedin_url ||
-          '',
-        website:
-          sourceResume.website_url ||
-          (sourceResume.user as any)?.website_url ||
-          '',
-        github:
-          sourceResume.github_url || (sourceResume.user as any)?.github_url || '',
-      },
+      // Personal info: from resume fields + AI-extracted data only (never cp.users)
+      personal_info: resolvedPersonalInfo,
       // Use LOCKED section order - do NOT allow AI to override
       section_order: lockedSectionOrder,
       experiences: (optimizedContent.experiences || []).map((exp: any, idx: number) => {
@@ -1288,6 +1342,45 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         .map((imp: any) => (imp.original || '').replace(/^[•\-\*]\s*/, '').trim().toLowerCase()),
     );
 
+    // Extract detected buzzwords and pronouns for accurate auto-diff classification
+    const detectedBuzzwords: string[] = optimizedContent._detectedBuzzwords || [];
+    const detectedPronouns: string[] = optimizedContent._detectedPronouns || [];
+
+    // Classify improvement type based on what actually changed
+    const classifyImprovement = (
+      srcBullet: string,
+      optBullet: string,
+      buzzwords: string[],
+      pronouns: string[],
+    ): { type: string; reason: string } => {
+      const srcLower = srcBullet.toLowerCase();
+      const optLower = optBullet.toLowerCase();
+
+      // Check if a buzzword was removed
+      for (const bw of buzzwords) {
+        if (srcLower.includes(bw.toLowerCase()) && !optLower.includes(bw.toLowerCase())) {
+          return { type: 'buzzword', reason: `Replaced buzzword "${bw}" with specific, factual language.` };
+        }
+      }
+
+      // Check if a pronoun was removed
+      for (const pronoun of pronouns) {
+        if (srcLower.includes(pronoun.toLowerCase()) && !optLower.includes(pronoun.toLowerCase())) {
+          return { type: 'pronoun', reason: `Removed personal pronoun "${pronoun}" and restructured sentence.` };
+        }
+      }
+
+      // Check if action verb was strengthened (first word changed)
+      const srcFirstWord = srcBullet.replace(/^[•\-\*]\s*/, '').split(/\s+/)[0];
+      const optFirstWord = optBullet.replace(/^[•\-\*]\s*/, '').split(/\s+/)[0];
+      if (srcFirstWord.toLowerCase() !== optFirstWord.toLowerCase()) {
+        return { type: 'action_verb', reason: `Strengthened opening with action verb "${optFirstWord}".` };
+      }
+
+      // Default: grammar/content improvement
+      return { type: 'grammar', reason: 'Improved clarity and professional tone.' };
+    };
+
     // Auto-generate experience improvements
     const srcExperiences = sourceResume.experiences || [];
     const optExperiences = optimizedContent.experiences || [];
@@ -1315,12 +1408,13 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         }
         // If there's a partial match (30-90% overlap) it means the bullet was rewritten
         if (bestMatch && bestOverlap >= 0.3 && bestOverlap < 0.95 && srcBullet.toLowerCase() !== bestMatch.toLowerCase()) {
+          const classification = classifyImprovement(srcBullet, bestMatch, detectedBuzzwords, detectedPronouns);
           aiImprovements.push({
             section: 'experiences',
-            type: 'action_verb',
+            type: classification.type,
             original: srcBullet,
             improved: bestMatch,
-            reason: 'Improved bullet point with stronger action verbs and clearer impact.',
+            reason: classification.reason,
           });
           documentedOriginals.add(srcBullet.toLowerCase());
         }
@@ -1357,6 +1451,58 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
 
     optimizedContent.improvements = aiImprovements;
 
+    // ── ENHANCED FILTERS: Reject formatting-only improvements ──────────────────
+    const isBulletFormattingOnly = (original: string, improved: string): boolean => {
+      // Strip all bullet prefixes (•, -, *, ▪, ▸) and compare
+      const stripBullets = (text: string) =>
+        text.replace(/^[•\-\*▪▸]\s*/gm, '').replace(/\n[•\-\*▪▸]\s*/g, '\n').trim();
+      // Strip common section headers that are purely structural additions
+      const stripHeaders = (text: string) =>
+        text.replace(/^(Key Achievements|Responsibilities|Key Contributions|Notable Accomplishments|Summary|Highlights|Core Competencies|Key Skills|Experience|Qualifications):?\s*\n?/gim, '').trim();
+      const strippedOriginal = stripHeaders(stripBullets(original));
+      const strippedImproved = stripHeaders(stripBullets(improved));
+      // If content is same after stripping bullets and headers, it's formatting-only
+      if (strippedOriginal.toLowerCase() === strippedImproved.toLowerCase()) return true;
+
+      // Also handle paragraph-to-bullet-list: normalize separators and compare content words
+      const normalizeToWords = (text: string) =>
+        text.replace(/[.\n;]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+      return normalizeToWords(strippedOriginal) === normalizeToWords(strippedImproved);
+    };
+
+    const isSkillsRestructuringOnly = (imp: any): boolean => {
+      if (((imp.section || '') as string).toLowerCase() !== 'skills') return false;
+      const original = (imp.original || '').trim();
+      const improved = (imp.improved || '').trim();
+
+      const extractSkillNames = (text: string): string[] => {
+        try {
+          const jsonStr = text.startsWith('{') ? `[${text}]` : text;
+          if (text.startsWith('[') || text.startsWith('{')) {
+            const parsed = JSON.parse(jsonStr);
+            if (Array.isArray(parsed)) {
+              return parsed.map((s: any) => (s.name || '').trim().toLowerCase()).filter(Boolean).sort();
+            }
+          }
+        } catch {}
+        return text
+          .replace(/^[^:]+:\s*/gm, '') // Remove "Category: " prefixes
+          .split(/[,;\n]+/)
+          .map(s => s.trim().toLowerCase())
+          .filter(s => s.length > 1)
+          .sort();
+      };
+
+      const originalSkills = extractSkillNames(original);
+      const improvedSkills = extractSkillNames(improved);
+
+      if (JSON.stringify(originalSkills) === JSON.stringify(improvedSkills)) return true;
+
+      const originalSet = new Set(originalSkills);
+      const newSkills = improvedSkills.filter(s => !originalSet.has(s));
+      return newSkills.length === 0;
+    };
+
     await this.resumeRepository.update(
       { id: newResume.id },
       {
@@ -1371,6 +1517,10 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
             if (!imp || !imp.original || !imp.improved) return false;
             const before = (imp.original || '').trim();
             const after = (imp.improved || '').trim();
+            // NEW: Filter out bullet-formatting-only improvements
+            if (isBulletFormattingOnly(before, after)) return false;
+            // NEW: Filter out skills restructuring-only improvements
+            if (isSkillsRestructuringOnly(imp)) return false;
             // Filter out headline "improvements" where the before is a filename (not a real headline)
             const section = ((imp.section || '') as string).toLowerCase();
             if (section === 'headline' && /[_\(\)\d]{3,}|\.pdf|\.docx/i.test(before)) return false;
