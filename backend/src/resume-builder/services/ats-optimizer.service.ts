@@ -1095,58 +1095,21 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       : false;
 
     let resolvedHeadline: string;
-    if (headlineIsEmpty && isUploadedResume) {
-      // Uploaded resume with no role — keep empty, don't fabricate
+    if (headlineIsEmpty) {
+      // If headline is empty, do not create a random name by AI, leave it empty
       resolvedHeadline = '';
     } else if (headlineLooksLikeFilename) {
-      // Filename-like headline — replace with AI-generated one from job title
-      resolvedHeadline = optimizedContent.headline || sourceHeadline || '';
-    } else if (headlineIsEmpty && !isUploadedResume) {
-      // App-created resume with empty headline — use AI suggestion if available
-      resolvedHeadline = optimizedContent.headline || '';
+      // If headline looks like a filename, clear it and do not use AI
+      resolvedHeadline = '';
     } else {
-      // Valid professional headline — preserve as-is
+      // Keep the existing role name
       resolvedHeadline = sourceHeadline;
     }
 
     // File name logic:
-    // - If source was uploaded and has a file_name, derive from that (strip extension, add role if missing)
-    // - Otherwise use the normal naming logic
-    let fileName: string;
-    const sourceFileName = (sourceResume.file_name || '').trim().replace(/\.(pdf|docx?)$/i, '');
-    
-    if (sourceResume.resume_origin === 'user_upload' && sourceFileName && !isPlaceholderResumeName(sourceFileName)) {
-      // User uploaded a PDF — use their original file name as base
-      // Check if the file name already contains a role-like string
-      const hasRole = sourceFileName.length > 3 && !/^(resume|cv|document|untitled)/i.test(sourceFileName);
-      if (hasRole) {
-        fileName = sanitizeFilenameBase(sourceFileName);
-      } else {
-        // File name is generic, build a proper one — use resume fields + AI-extracted data only
-        const src: any = {
-          first_name: sourceResume.first_name || optimizedContent.personal_info?.first_name || '',
-          last_name: sourceResume.last_name || optimizedContent.personal_info?.last_name || '',
-          headline: resolvedHeadline,
-          resume_origin: 'ai_generated',
-        };
-        fileName = buildDefaultResumeFileName(src);
-      }
-    } else {
-      // Resume was built in-app — use standard naming (resume fields only, no user table fallback)
-      const src: any = {
-        first_name:
-          optimizedContent.personal_info?.first_name ||
-          sourceResume.first_name ||
-          '',
-        last_name:
-          optimizedContent.personal_info?.last_name ||
-          sourceResume.last_name ||
-          '',
-        headline: resolvedHeadline,
-        resume_origin: 'ai_generated',
-      };
-      fileName = buildDefaultResumeFileName(src);
-    }
+    // The user wants the downloaded PDF to retain the exact name of the selected resume.
+    // Do not generate a new name with an AI-created role.
+    const fileName = sourceResume.file_name || 'Resume';
 
     // Personal info: use resume fields + AI-extracted data for uploads, never cp.users table
     const isUploaded = sourceResume.resume_origin === 'user_upload';
