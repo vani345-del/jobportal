@@ -286,24 +286,14 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
             const degreeLabel = sanitizeUserInput(edu.degree);
             const schoolLabel = institutionName ? `, <span class="r-edu-school">${institutionName}</span>` : '';
 
-            // Top row: degree + school (left) | GPA (right)
-            const topRow = `
-  <div class="r-edu-row">
-    <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
-    ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
-  </div>`;
+            // All 4 cells must be direct children of .r-edu-item (2-col CSS grid).
+            // No r-edu-row wrappers — grid auto-places them: col1/row1, col2/row1, col1/row2, col2/row2.
+            const topLeft = `<div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>`;
+            const topRight = gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : '<div class="r-edu-right"></div>';
+            const bottomLeft = `<div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>`;
+            const bottomRight = dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : '<div class="r-edu-right"></div>';
 
-            // Bottom row: location (left) | date (right)
-            let bottomRow = '';
-            if (location || dateRange) {
-                bottomRow = `
-  <div class="r-edu-row">
-    <div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>
-    ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
-  </div>`;
-            }
-
-            return `<div class="r-edu-item" data-resume-item="education">\n${topRow}${bottomRow}\n</div>`;
+            return `<div class="r-edu-item" data-resume-item="education">\n${topLeft}\n${topRight}\n${bottomLeft}\n${bottomRight}\n</div>`;
         }
 
         if (isTemplate167) {

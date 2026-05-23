@@ -226,6 +226,18 @@ const PDF_PARITY_CSS = `
         left: 68px !important;
         right: 68px !important;
     }
+    /* t169 / t204 (Charlotte): undo the generic ".project-header strong { font-size: 13px }"
+       override above. Charlotte uses .r-exp-header for experience items (not .experience-header),
+       so experience is unaffected by that global rule — but .project-header IS affected, making
+       project titles visually smaller than experience titles in the preview only.
+       Restore to the 11.5pt the template CSS declares (matches PDF output exactly). */
+    body.t169 .project-header,
+    body.t204 .project-header,
+    body.t169 .project-header strong,
+    body.t204 .project-header strong {
+        font-size: 11.5pt !important;
+        font-weight: 700 !important;
+    }
 `;
 
 const RESUME_ITEM_SELECTOR = [
