@@ -1417,7 +1417,7 @@ Never omit personal_info. If you do not know the values, return empty strings.
 
       // Sanitize headline: take only the first segment before |, /, comma, or newline
       // and truncate to 60 characters to ensure it stays a short job title.
-      // If AI didn't use the job title, use the provided job title as fallback
+      // Prefer the source resume's headline (user's own role) over the AI-generated one.
       if (optimizedContent.headline) {
         optimizedContent.headline = optimizedContent.headline
           .split(/[|,\/\n]/)[0]
@@ -1425,11 +1425,16 @@ Never omit personal_info. If you do not know the values, return empty strings.
           .substring(0, 60);
       }
 
-      // Fallback: If headline is empty or doesn't match job title, use the job title
-      if (!optimizedContent.headline || optimizedContent.headline.length < 3) {
+      // Use source resume's headline if available (user's own role like "Full Stack Developer")
+      // Only fall back to AI headline or job title if source has no headline
+      const sourceHeadline = (sourceResume?.headline || '').trim();
+      if (sourceHeadline && sourceHeadline.length >= 3) {
+        optimizedContent.headline = sourceHeadline.substring(0, 60);
+      } else if (!optimizedContent.headline || optimizedContent.headline.length < 3) {
+        // No source headline and no valid AI headline — use job title as last resort
         optimizedContent.headline = payload.jobTitle.substring(0, 60);
         this.logger.warn(
-          `AI returned invalid headline, using job title: ${payload.jobTitle}`,
+          `AI returned invalid headline and source has none, using job title: ${payload.jobTitle}`,
         );
       }
 
@@ -1886,7 +1891,7 @@ Never omit personal_info. If you do not know the values, return empty strings.
         sourceResume?.last_name ||
         (sourceResume as any)?.user?.last_name,
       headline:
-        jobTitle || optimizedContent.headline || sourceResume?.headline || '',
+        optimizedContent.headline || sourceResume?.headline || jobTitle || '',
       job_id: jobId || null,
       resume_origin: 'ai_generated',
       experiences: sourceResume?.experiences || [],
@@ -2142,6 +2147,24 @@ Never omit personal_info. If you do not know the values, return empty strings.
       return ''; // Reject hallucinated value
     };
 
+    // Location-specific validation: more flexible matching since addresses can be
+    // formatted differently (e.g. "New York, NY" vs "New York, New York, USA").
+    // Check if any significant part of the AI location appears in the parsed text.
+    const validateLocationField = (aiValue: string | undefined, sourceValue: string | undefined): string => {
+      const src = (sourceValue || '').trim();
+      if (src) return src; // Always prefer the structured source field
+      const ai = (aiValue || '').trim();
+      if (!ai) return '';
+      // Accept if the full value or any comma-separated segment (city/state) appears in parsed text
+      if (parsedTextForValidation) {
+        if (parsedTextForValidation.includes(ai.toLowerCase())) return ai;
+        // Check individual segments (e.g. "New York" from "New York, New York, USA")
+        const segments = ai.split(',').map(s => s.trim().toLowerCase()).filter(s => s.length > 2);
+        if (segments.some(seg => parsedTextForValidation.includes(seg))) return ai;
+      }
+      return ''; // Reject hallucinated value
+    };
+
     // Use the updateResume method to add experiences, educations, skills, projects, certifications
     const updateDto = {
       headline: optimizedContent.headline,
@@ -2156,7 +2179,7 @@ Never omit personal_info. If you do not know the values, return empty strings.
             github: validatePersonalInfoField((optimizedContent.personal_info as any).github_url, sourceResume?.github_url ?? undefined),
             website: validatePersonalInfoField(optimizedContent.personal_info.website_url, sourceResume?.website_url ?? undefined),
             // Location: prefer sourceResume.city, validate AI value against parsed text
-            address: validatePersonalInfoField(optimizedContent.personal_info.location, sourceResume?.city ?? undefined),
+            address: validateLocationField(optimizedContent.personal_info.location, sourceResume?.city ?? undefined),
           }
 
         : undefined,

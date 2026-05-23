@@ -390,9 +390,9 @@ export const renderEducations = (
         : institutionName;
 
       if (isTemplate201) {
-        // Matches the r-edu-item (flex row) in clintsend4resume.html:
-        // left: "degree, school"  |  right: "period"
-        // second row: left: "location" | right: "gpa"
+        // 2x2 layout:
+        // Top-left: degree + school | Top-right: GPA
+        // Bottom-left: location | Bottom-right: dates
         const degreeLabel = sanitizeUserInput(edu.degree);
         const schoolLabel = institutionName
           ? `, <span class="r-edu-school">${institutionName}</span>`
@@ -401,16 +401,16 @@ export const renderEducations = (
         const topRow = `
   <div class="r-edu-row">
     <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
-    ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
+    ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
   </div>`;
 
         let bottomRow = '';
         const showLocation = location && !locationAlreadyInInstitution;
-        if (showLocation || gpa) {
+        if (showLocation || dateRange) {
           bottomRow = `
   <div class="r-edu-row meta-row">
     <div class="r-edu-left">${showLocation ? sanitizeUserInput(location) : ''}</div>
-    ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
+    ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
   </div>`;
         }
 
@@ -440,16 +440,18 @@ export const renderEducations = (
       }
 
       if (isTemplate167) {
-        // Morgan (LaTeX style): template CSS positions .education-dates absolutely top-right
-        // Show dates on the right, GPA below institution
+        // Morgan (LaTeX style): 2x2 grid layout
+        // Top-left: degree + institution, Top-right: GPA
+        // Bottom-left: location (via institution name), Bottom-right: dates
+        const degreeText = sanitizeUserInput(edu.degree) + (edu.field_of_study ? `, ${sanitizeUserInput(edu.field_of_study)}` : '');
         return `
                 <div class="education-item" data-resume-item="education">
                     <div class="education-header">
-                        <strong>${sanitizeUserInput(edu.degree)}${edu.field_of_study ? `, ${sanitizeUserInput(edu.field_of_study)}` : ''}</strong>
+                        <strong>${degreeText}</strong>
                     </div>
-                    ${dateRange ? `<div class="education-dates">${sanitizeUserInput(dateRange)}</div>` : ''}
-                    <div class="institution">${institutionName}</div>
                     ${gpa ? `<div class="education-gpa">GPA: ${gpa}</div>` : ''}
+                    <div class="institution">${institutionName}</div>
+                    ${dateRange ? `<div class="education-dates">${sanitizeUserInput(dateRange)}</div>` : ''}
                     ${edu.description ? `<div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : ''}
                 </div>
             `.trim();

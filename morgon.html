@@ -150,11 +150,54 @@
     /* ── EXPERIENCES, EDUCATION, PROJECTS ── */
     .t167 .experience-item,
     .t167 .project-item,
-    .t167 .education-item,
     .t167 .publication-item {
       margin-bottom: 6pt !important;
       page-break-inside: avoid !important;
       position: relative !important;
+    }
+    .t167 .education-item {
+      display: grid !important;
+      grid-template-columns: 1fr auto !important;
+      grid-template-rows: auto auto auto !important;
+      grid-template-areas:
+        "eduhead edugpa"
+        "eduinst edudates"
+        "edudesc edudesc" !important;
+      column-gap: 10px !important;
+      row-gap: 0 !important;
+      margin-bottom: 6pt !important;
+      page-break-inside: avoid !important;
+    }
+    .t167 .education-item .education-header {
+      grid-area: eduhead !important;
+      padding-right: 0 !important;
+    }
+    .t167 .education-item .education-gpa {
+      grid-area: edugpa !important;
+      text-align: right !important;
+      white-space: nowrap !important;
+      font-size: 10pt !important;
+      font-style: italic !important;
+      color: #000 !important;
+      align-self: baseline !important;
+    }
+    .t167 .education-item .institution {
+      grid-area: eduinst !important;
+      font-size: 10pt !important;
+      color: #000 !important;
+    }
+    .t167 .education-item .education-dates {
+      grid-area: edudates !important;
+      position: static !important;
+      text-align: right !important;
+      white-space: nowrap !important;
+      font-style: italic !important;
+      font-size: 10pt !important;
+      color: #000 !important;
+      align-self: baseline !important;
+    }
+    .t167 .education-item .education-description {
+      grid-area: edudesc !important;
     }
     .t167 .experience-description,
     .t167 .education-description,
@@ -164,7 +207,6 @@
       line-height: 1.15 !important;
     }
     .t167 .experience-header,
-    .t167 .education-header,
     .t167 .project-header {
       padding-right: 140px !important;
     }
@@ -177,7 +219,6 @@
       color: #000 !important;
     }
     .t167 .experience-dates,
-    .t167 .education-dates,
     .t167 .project-dates {
       font-style: italic !important;
       font-size: 10pt !important;

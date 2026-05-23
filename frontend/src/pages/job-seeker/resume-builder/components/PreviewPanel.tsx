@@ -744,6 +744,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
             .cp-continuation-chunk .r-exp-header,
             .cp-continuation-chunk .r-exp-row,
             .cp-continuation-chunk .r-exp-headline,
+            .cp-continuation-chunk .r-exp-right,
             .cp-continuation-chunk .experience-header,
             .cp-continuation-chunk .experience-dates,
             .cp-continuation-chunk .r-exp-meta,
@@ -991,7 +992,7 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                     chunk.classList.add('cp-continuation-chunk');
                     // Explicitly remove headers from the DOM to guarantee they don't render on continuation pages
                     const headersToRemove = chunk.querySelectorAll(
-                        '.r-exp-header, .r-exp-row, .r-exp-headline, .experience-header, .experience-dates, .r-exp-meta, .education-header, .education-dates, .project-header, .project-dates, .certification-header, .publication-header, .r-edu-row'
+                        '.r-exp-header, .r-exp-row, .r-exp-headline, .r-exp-right, .experience-header, .experience-dates, .r-exp-meta, .education-header, .education-dates, .project-header, .project-dates, .certification-header, .publication-header, .r-edu-row'
                     );
                     headersToRemove.forEach(h => h.remove());
                 }

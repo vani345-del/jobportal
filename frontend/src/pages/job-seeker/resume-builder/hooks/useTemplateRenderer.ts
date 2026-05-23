@@ -272,25 +272,25 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
         const institutionLine = (location && !locationAlreadyInInstitution) ? `${institutionName}, ${location}` : institutionName;
 
         if (isTemplate201) {
-            // Matches the r-edu-item (flex row) in clintsend4resume.html:
-            // left: "degree, school"  |  right: "period"
-            // second row: left: "location" | right: "gpa"
+            // 2x2 layout:
+            // Top-left: degree + school | Top-right: GPA
+            // Bottom-left: location | Bottom-right: dates
             const degreeLabel = sanitizeUserInput(edu.degree);
             const schoolLabel = institutionName ? `, <span class="r-edu-school">${institutionName}</span>` : '';
 
             const topRow = `
   <div class="r-edu-row">
     <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
-    ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
+    ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
   </div>`;
 
             let bottomRow = '';
             const showLocation = location && !locationAlreadyInInstitution;
-            if (showLocation || gpa) {
+            if (showLocation || dateRange) {
                 bottomRow = `
   <div class="r-edu-row meta-row">
     <div class="r-edu-left">${showLocation ? sanitizeUserInput(location) : ''}</div>
-    ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
+    ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
   </div>`;
             }
 
@@ -315,16 +315,19 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
         }
 
         if (isTemplate167) {
-            // Morgan (LaTeX style): template CSS positions .education-dates absolutely top-right
-            // Show dates on the right, GPA below institution
+            // Morgan (LaTeX style): 2x2 grid layout
+            // Top-left: degree + institution, Top-right: GPA
+            // Bottom-left: location, Bottom-right: dates
+            const degreeText = sanitizeUserInput(edu.degree) + (edu.field_of_study ? `, ${sanitizeUserInput(edu.field_of_study)}` : '');
+            const showLocation = location && !locationAlreadyInInstitution;
             return `
                 <div class="education-item" data-resume-item="education">
                     <div class="education-header">
-                        <strong>${sanitizeUserInput(edu.degree)}${edu.field_of_study ? `, ${sanitizeUserInput(edu.field_of_study)}` : ''}</strong>
+                        <strong>${degreeText}</strong>
                     </div>
-                    ${dateRange ? `<div class="education-dates">${sanitizeUserInput(dateRange)}</div>` : ''}
-                    <div class="institution">${institutionName}</div>
                     ${gpa ? `<div class="education-gpa">GPA: ${gpa}</div>` : ''}
+                    <div class="institution">${institutionName}</div>
+                    ${dateRange ? `<div class="education-dates">${sanitizeUserInput(dateRange)}</div>` : ''}
                     ${edu.description ? `<div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : ''}
                 </div>
             `.trim();
@@ -1784,9 +1787,48 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 font-style: italic !important;
             }
             body.t167 .experience-item,
-            body.t167 .education-item,
             body.t167 .project-item {
                 margin-bottom: 5pt !important;
+            }
+            /* t167 education: 2x2 grid — degree+GPA on top, institution+dates on bottom */
+            body.t167 .education-item {
+                display: grid !important;
+                grid-template-columns: 1fr auto !important;
+                grid-template-rows: auto auto auto !important;
+                grid-template-areas:
+                    "eduhead edugpa"
+                    "eduinst edudates"
+                    "edudesc edudesc" !important;
+                column-gap: 10px !important;
+                row-gap: 0 !important;
+                margin-bottom: 5pt !important;
+                position: static !important;
+            }
+            body.t167 .education-item .education-header {
+                grid-area: eduhead !important;
+                padding-right: 0 !important;
+            }
+            body.t167 .education-item .education-gpa {
+                grid-area: edugpa !important;
+                text-align: right !important;
+                white-space: nowrap !important;
+                font-style: italic !important;
+                align-self: baseline !important;
+                display: block !important;
+                margin-top: 0 !important;
+            }
+            body.t167 .education-item .institution {
+                grid-area: eduinst !important;
+            }
+            body.t167 .education-item .education-dates {
+                grid-area: edudates !important;
+                position: static !important;
+                text-align: right !important;
+                white-space: nowrap !important;
+                align-self: baseline !important;
+            }
+            body.t167 .education-item .education-description {
+                grid-area: edudesc !important;
             }
             body.t167 .certification-item {
                 display: grid !important;
