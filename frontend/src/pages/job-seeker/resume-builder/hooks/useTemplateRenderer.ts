@@ -183,7 +183,20 @@ const renderExperiences = (experiences: Experience[], templateHtml?: string | nu
     const isTemplate204 = (parsedType === 204 || parsedType === 169) || 
         /\b(t169|t204)\b/i.test(templateHtml ?? '');
 
-    return experiences.map(exp => {
+    // Sort to match the backend renderForDownload order so preview = download.
+    // For generic templates: is_current first, then newest start_date first.
+    // For t201/t202/t204: updated_on ascending (user's drag-and-drop order).
+    const orderedExperiences = (!isTemplate201 && !isTemplate204)
+        ? [...experiences].sort((a, b) => {
+            if (a.is_current && !b.is_current) return -1;
+            if (!a.is_current && b.is_current) return 1;
+            const aDate = a.start_date ? new Date(a.start_date).getTime() : 0;
+            const bDate = b.start_date ? new Date(b.start_date).getTime() : 0;
+            return bDate - aDate;
+        })
+        : experiences;
+
+    return orderedExperiences.map(exp => {
         const dateRange = exp.is_current
             ? `${formatDate(exp.start_date)} - Present`
             : `${formatDate(exp.start_date)} - ${formatDate(exp.end_date)}`;
@@ -247,7 +260,8 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
         
         const start = formatDate(edu.start_date);
         const end = formatDate(edu.end_date);
-        const dateRange = start && end ? `${start} - ${end}` : start || end || '';
+        // Avoid showing duplicate dates like "May 2026 - May 2026"
+        const dateRange = start && end && start !== end ? `${start} - ${end}` : start || end || '';
         const rawGpa = ((edu as any).gpa ?? '').toString().trim();
         const gpa = rawGpa ? sanitizeUserInput(rawGpa) : '';
         const rawLocation = ((edu as any).location ?? '').toString().trim();
@@ -271,10 +285,11 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
   </div>`;
 
             let bottomRow = '';
-            if (location || gpa) {
+            const showLocation = location && !locationAlreadyInInstitution;
+            if (showLocation || gpa) {
                 bottomRow = `
   <div class="r-edu-row meta-row">
-    <div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>
+    <div class="r-edu-left">${showLocation ? sanitizeUserInput(location) : ''}</div>
     ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
   </div>`;
             }
@@ -293,7 +308,7 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
             //   .r-edu-right    → grid-column: 2  (date, row 2)
             const topLeft = `<div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>`;
             const topRight = gpa ? `<div class="r-edu-gpa">GPA: ${sanitizeUserInput(gpa)}</div>` : '';
-            const bottomLeft = location ? `<div class="r-edu-location">${sanitizeUserInput(location)}</div>` : '';
+            const bottomLeft = (location && !locationAlreadyInInstitution) ? `<div class="r-edu-location">${sanitizeUserInput(location)}</div>` : '';
             const bottomRight = dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : '';
 
             return `<div class="r-edu-item" data-resume-item="education">\n${topLeft}\n${topRight}\n${bottomLeft}\n${bottomRight}\n</div>`;
@@ -301,15 +316,15 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
 
         if (isTemplate167) {
             // Morgan (LaTeX style): template CSS positions .education-dates absolutely top-right
-            // Just output standard structure — CSS handles the layout
-            const rightSide = dateRange || (gpa ? `GPA: ${gpa}` : '');
+            // Show dates on the right, GPA below institution
             return `
                 <div class="education-item" data-resume-item="education">
                     <div class="education-header">
                         <strong>${sanitizeUserInput(edu.degree)}${edu.field_of_study ? `, ${sanitizeUserInput(edu.field_of_study)}` : ''}</strong>
                     </div>
-                    ${rightSide ? `<div class="education-dates">${sanitizeUserInput(rightSide)}</div>` : ''}
+                    ${dateRange ? `<div class="education-dates">${sanitizeUserInput(dateRange)}</div>` : ''}
                     <div class="institution">${institutionName}</div>
+                    ${gpa ? `<div class="education-gpa">GPA: ${gpa}</div>` : ''}
                     ${edu.description ? `<div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : ''}
                 </div>
             `.trim();
@@ -1084,12 +1099,18 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 color: var(--cp-preview-text-color) !important;
             }
             /*
-             * Optional education fields (GPA, location). Hidden by default so
-             * pre-existing templates that were never designed to show GPA or
-             * education-location keep their original appearance. Template 166
-             * (Modern US Tech) opts back in with body.t166 specificity.
+             * Optional education fields (GPA, location). Visible by default for
+             * all templates that use the generic education rendering path.
+             * Templates 201, 202 (Garamond) and 204/169 (Charlotte) use their
+             * own layout classes (.r-edu-right, .r-edu-gpa) so we hide the
+             * generic element for those to avoid duplication.
              */
-            .education-gpa,
+            .education-gpa {
+                display: block !important;
+                font-size: var(--cp-preview-base-font-size) !important;
+                color: var(--cp-preview-text-color) !important;
+                margin-top: 2px !important;
+            }
             .education-location {
                 display: none !important;
             }
@@ -1103,11 +1124,20 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             body.t166 .education-location {
                 display: inline !important;
             }
+            /* For templates that use their own GPA element, hide the generic one */
+            body.t201 .education-gpa,
+            body.t202 .education-gpa,
+            body.t204 .education-gpa,
+            body.t169 .education-gpa {
+                display: none !important;
+            }
             /* t166: project-header strong ÃƒÅ½Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã‚Â¶ template has .project-header strong (0,1,1) which ties
                with PDF_PARITY_CSS font-size: 13px !important (0,1,1) and loses by source order.
                body.t166 prefix gives (0,2,1) to beat PDF_PARITY_CSS unconditionally. */
             body.t166 .project-header strong {
                 font-size: 11.5pt !important;
+                font-weight: 700 !important;
+            }
             .experience-description p,
             .experience-description li,
             .education-description p,
@@ -1282,26 +1312,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 font-size: var(--cp-preview-base-font-size) !important;
                 color: var(--cp-preview-text-color) !important;
             }
-            /*
-             * Optional education fields (GPA, location). Hidden by default so
-             * pre-existing templates that were never designed to show GPA or
-             * education-location keep their original appearance. Template 166
-             * (Modern US Tech) opts back in with body.t166 specificity.
-             */
-            .education-gpa,
-            .education-location {
-                display: none !important;
-            }
-            body.t166 .education-gpa {
-                display: block !important;
-                text-align: right !important;
-                white-space: nowrap !important;
-                font-size: 10.5pt !important;
-                font-weight: 700 !important;
-            }
-            body.t166 .education-location {
-                display: inline !important;
-            }
+            
             /* t166: project-header strong ÃƒÅ½Ã¢â‚¬Å“ÃƒÆ’Ã¢â‚¬Â¡ÃƒÆ’Ã‚Â¶ template has .project-header strong (0,1,1) which ties
                with PDF_PARITY_CSS font-size: 13px !important (0,1,1) and loses by source order.
                body.t166 prefix gives (0,2,1) to beat PDF_PARITY_CSS unconditionally. */

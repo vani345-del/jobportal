@@ -286,6 +286,8 @@ export class AtsOptimizerService {
       sourceResume,
       lockedSectionOrder, // Use locked order, not computed
       atsRun.id,
+      templateHtml,
+      parsedText,
     );
 
     this.logger.log(
@@ -1144,6 +1146,8 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     sourceResume: Resume,
     lockedSectionOrder: string[],
     atsRunId: number,
+    templateHtml: string = '',
+    parsedText: string = '',
   ): Promise<Resume> {
     // Determine the headline to use for the optimized resume
     // If source already has a valid headline (not a filename), keep it
@@ -1164,11 +1168,20 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
 
     let resolvedHeadline: string;
     if (headlineIsEmpty) {
-      // If headline is empty, do not create a random name by AI, leave it empty
-      resolvedHeadline = '';
+      // If headline is empty on an uploaded resume, try to extract it from parsed_text
+      // (the line right after the name line often contains the job title)
+      if (isUploadedResume && parsedText) {
+        resolvedHeadline = this.extractJobTitleFromParsedText(parsedText, templateHtml);
+      } else {
+        resolvedHeadline = '';
+      }
     } else if (headlineLooksLikeFilename) {
-      // If headline looks like a filename, clear it and do not use AI
-      resolvedHeadline = '';
+      // If headline looks like a filename, try to extract from parsed_text instead
+      if (isUploadedResume && parsedText) {
+        resolvedHeadline = this.extractJobTitleFromParsedText(parsedText, templateHtml);
+      } else {
+        resolvedHeadline = '';
+      }
     } else {
       // Keep the existing role name
       resolvedHeadline = sourceHeadline;
@@ -1699,6 +1712,52 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     return sections;
   }
 
+  /**
+   * Extract a job title from the first few lines of parsed_text (resume header).
+   * The job title typically appears on the 2nd or 3rd line after the name.
+   * Only returns a value if the template has a {{headline}} placeholder.
+   */
+  private extractJobTitleFromParsedText(parsedText: string, templateHtml: string): string {
+    // Only extract if the template actually supports the headline placeholder
+    if (!templateHtml || !templateHtml.includes('{{headline}}')) {
+      return '';
+    }
+
+    const lines = parsedText.split('\n').map((l) => l.trim()).filter(Boolean);
+    // Check lines 1 to 4 (skip line 0 which is usually the name)
+    for (let i = 1; i <= Math.min(4, lines.length - 1); i++) {
+      const line = lines[i];
+      // Skip lines that look like contact info (email, phone, url, address)
+      if (
+        line.includes('@') ||
+        /\d{3}[-.\s]?\d{3}[-.\s]?\d{4}/.test(line) ||
+        /https?:\/\//.test(line) ||
+        /linkedin\.com/i.test(line) ||
+        /github\.com/i.test(line) ||
+        line.includes('|') ||
+        line.includes('•') ||
+        line.split(/\s+/).length > 8 // Too long to be a title
+      ) {
+        continue;
+      }
+      // A job title is typically 1-5 words of title-case or all-caps words
+      const wordCount = line.split(/\s+/).length;
+      if (wordCount >= 1 && wordCount <= 7) {
+        // Check it looks like a role title (not a section heading or skill list)
+        const lowerLine = line.toLowerCase();
+        const isLikelySectionHeading = [
+          'summary', 'experience', 'education', 'skills', 'projects',
+          'certifications', 'publications', 'profile', 'objective',
+          'work history', 'employment', 'technical skills',
+        ].some((h) => lowerLine === h || lowerLine.startsWith(h + ':'));
+        if (!isLikelySectionHeading) {
+          return line;
+        }
+      }
+    }
+    return '';
+  }
+
   private extractContactInfo(parsedText: string) {
     const info = {
       first_name: '',
@@ -1802,6 +1861,15 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         'natural', 'processing', 'computer', 'vision', 'robotics', 'blockchain',
         // Common resume section words that can appear before a comma
         'objective', 'profile', 'career', 'professional', 'technical',
+        // DevOps / container / cloud tech tools that are NOT city names
+        'docker', 'kubernetes', 'kubectl', 'jenkins', 'terraform', 'ansible',
+        'nginx', 'apache', 'redis', 'kafka', 'rabbitmq', 'elasticsearch',
+        'postgresql', 'mongodb', 'mysql', 'sqlite', 'graphql', 'typescript',
+        'javascript', 'python', 'golang', 'nodejs', 'react', 'angular', 'vue',
+        'spring', 'django', 'fastapi', 'express', 'microservices', 'serverless',
+        'agile', 'scrum', 'kanban', 'jira', 'confluence', 'github', 'gitlab',
+        'bitbucket', 'cicd', 'helm', 'prometheus', 'grafana', 'datadog',
+        'aws', 'azure', 'gcp', 'linux', 'unix', 'windows', 'macos',
       ];
       const hasInvalidWord = invalidWords.some(
         (word) => lowerCity.includes(word) || lowerStateOrCountry.includes(word),

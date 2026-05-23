@@ -1670,8 +1670,9 @@ export class ResumeBuilderService {
       .map((edu) => {
         const start = this.formatDate(edu.start_date);
         const end = this.formatDate(edu.end_date);
+        // Avoid showing duplicate dates like "May 2026 - May 2026"
         const dateRange =
-          start && end ? `${start} - ${end}` : start || end || '';
+          start && end && start !== end ? `${start} - ${end}` : start || end || '';
         const fieldName = edu.field_of_study?.name || '';
         const schoolName = edu.school_name || '';
         const location = edu.location || '';

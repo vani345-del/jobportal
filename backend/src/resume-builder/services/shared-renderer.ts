@@ -376,7 +376,8 @@ export const renderEducations = (
           : /\b(t169|t204)\b/i.test(templateHtml ?? String(templateType ?? ''));
       const start = formatDate(edu.start_date);
       const end = formatDate(edu.end_date);
-      const dateRange = start && end ? `${start} - ${end}` : start || end || '';
+      // Avoid showing duplicate dates like "May 2026 - May 2026"
+      const dateRange = start && end && start !== end ? `${start} - ${end}` : start || end || '';
       const rawGpa = ((edu as any).gpa ?? '').toString().trim();
       const gpa = rawGpa ? sanitizeUserInput(rawGpa) : '';
       const rawLocation = ((edu as any).location ?? '').toString().trim();
@@ -404,10 +405,11 @@ export const renderEducations = (
   </div>`;
 
         let bottomRow = '';
-        if (location || gpa) {
+        const showLocation = location && !locationAlreadyInInstitution;
+        if (showLocation || gpa) {
           bottomRow = `
   <div class="r-edu-row meta-row">
-    <div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>
+    <div class="r-edu-left">${showLocation ? sanitizeUserInput(location) : ''}</div>
     ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
   </div>`;
         }
@@ -429,7 +431,9 @@ export const renderEducations = (
         //   .r-edu-right    → grid-column: 2  (date, row 2)
         const topLeft = `<div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>`;
         const topRight = gpa ? `<div class="r-edu-gpa">GPA: ${sanitizeUserInput(gpa)}</div>` : '';
-        const bottomLeft = location ? `<div class="r-edu-location">${sanitizeUserInput(location)}</div>` : '';
+        // Only show location separately if it's not already part of the institution name
+        const locationAlreadyInInst = location && institutionName.toLowerCase().includes(location.split(',')[0].trim().toLowerCase());
+        const bottomLeft = (location && !locationAlreadyInInst) ? `<div class="r-edu-location">${sanitizeUserInput(location)}</div>` : '';
         const bottomRight = dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : '';
 
         return `<div class="r-edu-item" data-resume-item="education">\n${topLeft}\n${topRight}\n${bottomLeft}\n${bottomRight}\n</div>`;
@@ -437,14 +441,15 @@ export const renderEducations = (
 
       if (isTemplate167) {
         // Morgan (LaTeX style): template CSS positions .education-dates absolutely top-right
-        const rightSide = dateRange || (gpa ? `GPA: ${gpa}` : '');
+        // Show dates on the right, GPA below institution
         return `
                 <div class="education-item" data-resume-item="education">
                     <div class="education-header">
                         <strong>${sanitizeUserInput(edu.degree)}${edu.field_of_study ? `, ${sanitizeUserInput(edu.field_of_study)}` : ''}</strong>
                     </div>
-                    ${rightSide ? `<div class="education-dates">${sanitizeUserInput(rightSide)}</div>` : ''}
+                    ${dateRange ? `<div class="education-dates">${sanitizeUserInput(dateRange)}</div>` : ''}
                     <div class="institution">${institutionName}</div>
+                    ${gpa ? `<div class="education-gpa">GPA: ${gpa}</div>` : ''}
                     ${edu.description ? `<div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : ''}
                 </div>
             `.trim();
@@ -1555,12 +1560,18 @@ const getPreviewStyles = (
                 color: var(--cp-preview-text-color) !important;
             }
             /*
-             * Optional education fields (GPA, location). Hidden by default so
-             * pre-existing templates that were never designed to show GPA or
-             * education-location keep their original appearance. Template 166
-             * (Modern US Tech) opts back in with body.t166 specificity.
+             * Optional education fields (GPA, location). Visible by default for
+             * all templates that use the generic education rendering path.
+             * Templates 201, 202 (Garamond) and 204/169 (Charlotte) use their
+             * own layout classes (.r-edu-right, .r-edu-gpa) so we hide the
+             * generic element for those to avoid duplication.
              */
-            .education-gpa,
+            .education-gpa {
+                display: block !important;
+                font-size: 11pt !important;
+                color: var(--cp-preview-text-color) !important;
+                margin-top: 2px !important;
+            }
             .education-location {
                 display: none !important;
             }
@@ -1573,6 +1584,13 @@ const getPreviewStyles = (
             }
             body.t166 .education-location {
                 display: inline !important;
+            }
+            /* For templates that use their own GPA element, hide the generic one */
+            body.t201 .education-gpa,
+            body.t202 .education-gpa,
+            body.t204 .education-gpa,
+            body.t169 .education-gpa {
+                display: none !important;
             }
             /* t166: project-header strong ÃŽâ€œÃƒâ€¡ÃƒÂ¶ template has .project-header strong (0,1,1) which ties
                with PDF_PARITY_CSS font-size: 13px !important (0,1,1) and loses by source order.

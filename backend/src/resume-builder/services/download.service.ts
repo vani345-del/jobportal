@@ -852,6 +852,15 @@ export class DownloadService {
                 break-inside: avoid !important;
                 page-break-inside: avoid !important;
             }
+            /* Charlotte (t169/t204): bullets span full width, date only on header row */
+            html body.t169 .r-exp-bullets,
+            html body.t204 .r-exp-bullets {
+                grid-column: 1 / -1 !important;
+            }
+            html body.t169 .r-exp-right,
+            html body.t204 .r-exp-right {
+                grid-row: 1 !important;
+            }
 
             /* t201: Garamond Classic overrides to match PreviewPanel.tsx exactly */
             body.t201 section[data-section] {
@@ -1009,6 +1018,15 @@ export class DownloadService {
                 html body.t204 .r-edu-item {
                     break-inside: avoid !important;
                     page-break-inside: avoid !important;
+                }
+                /* Charlotte (t169/t204): bullets span full width, date only on header row */
+                html body.t169 .r-exp-bullets,
+                html body.t204 .r-exp-bullets {
+                    grid-column: 1 / -1 !important;
+                }
+                html body.t169 .r-exp-right,
+                html body.t204 .r-exp-right {
+                    grid-row: 1 !important;
                 }
             }
         `

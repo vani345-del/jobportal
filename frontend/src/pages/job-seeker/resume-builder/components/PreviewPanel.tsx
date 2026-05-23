@@ -284,6 +284,17 @@ const PDF_PARITY_CSS = `
         font-size: 11.5pt !important;
         font-weight: 700 !important;
     }
+    /* t169 / t204 (Charlotte): bullets span full width, date only on header row.
+       This ensures bullet text uses the entire page width instead of stopping
+       at the date column boundary. */
+    body.t169 .r-exp-bullets,
+    body.t204 .r-exp-bullets {
+        grid-column: 1 / -1 !important;
+    }
+    body.t169 .r-exp-right,
+    body.t204 .r-exp-right {
+        grid-row: 1 !important;
+    }
 `;
 
 const RESUME_ITEM_SELECTOR = [
@@ -1069,7 +1080,21 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
                     const hasBullets = Array.from(firstItem.querySelectorAll('ul, ol, .description-list'))
                         .some((list) => list.querySelector('li'));
                     if (hasBullets) {
-                        splitHandled = true;
+                        // Only allow splitting across the page boundary if the section heading
+                        // + at least the first bullet would fit on the current page.
+                        // If even the first bullet won't fit after the heading, the heading
+                        // would be orphaned at the bottom with all content on the next page.
+                        const probeShell = buildSectionShell(sectionSource, true);
+                        const firstBulletProbe = firstItem.cloneNode(true) as HTMLElement;
+                        // Keep only the first bullet in the probe item so we test minimum viable fit
+                        (Array.from(firstBulletProbe.querySelectorAll('ul, ol, .description-list')) as HTMLElement[])
+                            .forEach((list) => {
+                                Array.from(list.querySelectorAll('li')).slice(1).forEach((li) => li.parentNode?.removeChild(li));
+                            });
+                        probeShell.itemTarget.appendChild(firstBulletProbe);
+                        if (canFitCandidate(probeShell.shell)) {
+                            splitHandled = true;
+                        }
                     }
                 }
                 
