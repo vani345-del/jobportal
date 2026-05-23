@@ -1137,7 +1137,7 @@ Rewrite EVERY section to maximize relevance to the target job. The result must r
 
 SECTIONS: Only populate sections in USER-OWNED. Return [] or "" for any other section. NEVER invent experiences, projects, certs, or education the candidate does not have.
 
-HEADLINE: Use the exact target job title from the JD. 2-5 words. No pipes, commas, slashes, or separators.
+HEADLINE: Extract the candidate's current professional title/role from the resume (e.g. "Full Stack Developer", "Frontend Developer"). If no clear role exists in the resume, use the target job title from the JD. 2-5 words. No pipes, commas, slashes, or separators.
 
 SUMMARY (about field) — PRESERVE AND ENHANCE, NEVER REPLACE:
 - If the source resume has an existing summary (about field is non-empty), PRESERVE its structure, length, and unique content. Only make TARGETED edits where needed:
@@ -1417,7 +1417,6 @@ Never omit personal_info. If you do not know the values, return empty strings.
 
       // Sanitize headline: take only the first segment before |, /, comma, or newline
       // and truncate to 60 characters to ensure it stays a short job title.
-      // Prefer the source resume's headline (user's own role) over the AI-generated one.
       if (optimizedContent.headline) {
         optimizedContent.headline = optimizedContent.headline
           .split(/[|,\/\n]/)[0]
@@ -1425,18 +1424,34 @@ Never omit personal_info. If you do not know the values, return empty strings.
           .substring(0, 60);
       }
 
-      // Use source resume's headline if available (user's own role like "Full Stack Developer")
-      // Only fall back to AI headline or job title if source has no headline
-      const sourceHeadline = (sourceResume?.headline || '').trim();
-      if (sourceHeadline && sourceHeadline.length >= 3) {
+      // Determine the best headline (role) for the optimized resume:
+      // 1. Source resume's headline if it's a valid role (not a file name or placeholder)
+      // 2. AI-returned headline (extracted from parsed text)
+      // 3. Job title as last resort
+      const sourceHeadline = (payload.resumeContent.headline || '').trim();
+      const isValidRole = (h: string): boolean => {
+        if (!h || h.length < 3) return false;
+        // Reject file-name-like strings (contain underscores, extensions, or "resume" prefix)
+        if (/^resume[_\s]/i.test(h)) return false;
+        if (/\.(pdf|docx|doc|txt)$/i.test(h)) return false;
+        if (/_/.test(h) && !/\s/.test(h)) return false; // "resume_Sai_Kiran" has underscores but no spaces
+        // Reject generic placeholders
+        const lower = h.toLowerCase();
+        if (['my resume', 'new resume', 'untitled resume', 'resume'].includes(lower)) return false;
+        return true;
+      };
+
+      if (isValidRole(sourceHeadline)) {
+        // Source resume has a real role — preserve it
         optimizedContent.headline = sourceHeadline.substring(0, 60);
       } else if (!optimizedContent.headline || optimizedContent.headline.length < 3) {
-        // No source headline and no valid AI headline — use job title as last resort
+        // No valid source headline and no valid AI headline — use job title
         optimizedContent.headline = payload.jobTitle.substring(0, 60);
         this.logger.warn(
-          `AI returned invalid headline and source has none, using job title: ${payload.jobTitle}`,
+          `No valid headline from source or AI, using job title: ${payload.jobTitle}`,
         );
       }
+      // else: AI returned a valid headline — keep it (already sanitized above)
 
       // Sanitize output: remove empty entries and zero out sections the user does not own.
       // Template-based filtering is intentionally NOT applied here; that filtering happens
@@ -2040,14 +2055,38 @@ Never omit personal_info. If you do not know the values, return empty strings.
               ? sourceEdu.end_date.toISOString().split('T')[0]
               : '';
         }
+        let institution = (edu.institution || edu.school_name || edu.school || '').trim();
+        const location = (edu.location || sourceEdu?.location || '').trim();
+
+        // Strip location from institution name if it's appended with a comma
+        // e.g. "University of Dayton, Ohio" with location "Ohio" → "University of Dayton"
+        if (institution && location) {
+          const locationLower = location.toLowerCase();
+          const instLower = institution.toLowerCase();
+          // Check if institution ends with ", <location>" or ", <first segment of location>"
+          const locationSegments = location.split(',').map(s => s.trim()).filter(Boolean);
+          for (const seg of locationSegments) {
+            const suffix = `, ${seg.toLowerCase()}`;
+            if (instLower.endsWith(suffix)) {
+              institution = institution.substring(0, institution.length - suffix.length).trim();
+              break;
+            }
+          }
+          // Also check full location match at end
+          const fullSuffix = `, ${locationLower}`;
+          if (institution.toLowerCase().endsWith(fullSuffix)) {
+            institution = institution.substring(0, institution.length - fullSuffix.length).trim();
+          }
+        }
+
         return {
-          institution: edu.institution || edu.school_name || edu.school || '',
+          institution,
           degree: edu.degree || '',
           field_of_study: edu.field_of_study || edu.major || edu.field || '',
           start_date: startDate,
           end_date: endDate,
           gpa: edu.gpa || edu.cgpa || '',
-          location: edu.location || sourceEdu?.location || '',
+          location,
           description: edu.description || '',
         };
       })

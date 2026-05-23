@@ -96,20 +96,8 @@ export function buildDefaultResumeFileName(resume: ResumeNameSource): string {
   const roleSource = isPlaceholderResumeName(roleClean) ? '' : roleClean;
   const role = normalizeNameSegment(roleSource, 'Resume');
 
-  const companyRaw =
-    resume.experiences?.[0]?.company_name ||
-    resume.experiences?.[0]?.company ||
-    '';
-  const company = normalizeNameSegment(companyRaw, '');
-
-  const shouldIncludeCompany = Boolean(
-    resume.job_id || resume.resume_origin === 'ai_generated',
-  );
-
+  // File name format: "FirstName_LastName_Role" (e.g. "Vineeth_Y_Full_Stack_Developer")
   const parts = [fullName, role];
-  if (shouldIncludeCompany && company) {
-    parts.push(company);
-  }
 
   // Cap total length at 60 characters
   const result = parts.join('_');
