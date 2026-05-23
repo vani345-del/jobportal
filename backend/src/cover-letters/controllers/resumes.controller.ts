@@ -228,7 +228,7 @@ export class ResumesController {
       // Create resume record
       const resume = this.resumeRepo.create({
         user_id: delegation.userId,
-        headline: file.originalname.replace(/\.[^/.]+$/, ''), // Remove extension
+        headline: '', // Keep empty by default; headline represents the role name/headline on the resume, not the filename.
         is_manual: true,
         status: 'saved',
         pdf_path: parsedData.fileUrl,

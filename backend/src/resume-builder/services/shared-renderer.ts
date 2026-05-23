@@ -317,15 +317,18 @@ export const renderExperiences = (
 
       if (isTemplate204) {
         const bulletsHtml = formatDescriptionToT201Bullets(exp.description);
+        const role = sanitizeUserInput(exp.role);
+        const company = sanitizeUserInput(exp.company);
+        const rightText = [dateRange, location]
+          .filter(Boolean)
+          .join(' \u00a0|\u00a0 ');
+
         return `<div class="r-exp-item cp-allow-split" data-resume-item="experience">
-  <div class="r-exp-main">
-    <div class="r-exp-headline"><strong>${sanitizeUserInput(exp.role)},</strong> <span class="company">${sanitizeUserInput(exp.company)}</span></div>
-    ${bulletsHtml}
+  <div class="r-exp-header">
+    <span class="r-exp-role">${role},</span> <span class="r-exp-company">${company}</span>
   </div>
-  <div class="r-exp-meta">
-    <span class="r-exp-period">${sanitizeUserInput(dateRange)}</span>
-    ${location ? `<span class="r-exp-location">${location}</span>` : ''}
-  </div>
+  ${rightText ? `<div class="r-exp-right">${rightText}</div>` : ''}
+  ${bulletsHtml}
 </div>`;
       }
 
@@ -416,24 +419,17 @@ export const renderEducations = (
           ? `, <span class="r-edu-school">${institutionName}</span>`
           : '';
 
-        // Top row: degree + school (left) | GPA (right)
-        const topRow = `
-  <div class="r-edu-row">
-    <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
-    ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
-  </div>`;
+        // Charlotte.html defines these specific CSS classes:
+        //   .r-edu-left     → grid-column: 1  (degree + school, row 1)
+        //   .r-edu-gpa      → grid-column: 2  (GPA, row 1)       ← must use this class, NOT r-edu-right!
+        //   .r-edu-location → grid-column: 1  (city/state, row 2) ← must use this class, NOT r-edu-left!
+        //   .r-edu-right    → grid-column: 2  (date, row 2)
+        const topLeft = `<div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>`;
+        const topRight = gpa ? `<div class="r-edu-gpa">GPA: ${sanitizeUserInput(gpa)}</div>` : '';
+        const bottomLeft = location ? `<div class="r-edu-location">${sanitizeUserInput(location)}</div>` : '';
+        const bottomRight = dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : '';
 
-        // Bottom row: location (left) | date (right) — matches frontend preview and Charlotte CSS
-        let bottomRow = '';
-        if (location || dateRange) {
-          bottomRow = `
-  <div class="r-edu-row">
-    <div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>
-    ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
-  </div>`;
-        }
-
-        return `<div class="r-edu-item" data-resume-item="education">\n${topRow}${bottomRow}\n</div>`;
+        return `<div class="r-edu-item" data-resume-item="education">\n${topLeft}\n${topRight}\n${bottomLeft}\n${bottomRight}\n</div>`;
       }
 
       if (isTemplate167) {
@@ -710,7 +706,7 @@ export const renderProjects = (projects: Project[]): string => {
         : '';
 
       return `
-            <div class="project-item" data-resume-item="project">
+            <div class="project-item cp-allow-split" data-resume-item="project">
                 <div class="project-header">
                     <strong>${projectName}</strong>
                     ${projectUrl ? `<a href="${projectUrl}" class="project-link">${projectUrl}</a>` : ''}

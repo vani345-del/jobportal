@@ -21,9 +21,9 @@ export function sanitizeFilenameBase(name?: string | null): string {
   const raw = (name || '').trim();
   if (!raw) return fallback;
 
-  // Strip any existing file extension so appending .pdf / .docx never creates
-  // a double extension (e.g. "resume.pdf" → "resume" before we add ".pdf").
-  const withoutExt = raw.replace(/\.(pdf|docx|doc|txt)$/i, '');
+  // Strip any existing file extensions (including multiple ones) so appending
+  // .pdf / .docx never creates a double extension (e.g. "resume.pdf.pdf" -> "resume").
+  const withoutExt = raw.replace(/(\.(pdf|docx|doc|txt))+$/i, '');
 
   const sanitized = withoutExt
     .replace(INVALID_FILENAME_CHARS, '_')

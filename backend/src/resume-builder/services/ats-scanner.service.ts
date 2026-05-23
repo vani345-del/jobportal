@@ -210,6 +210,38 @@ export class AtsScannerService {
     const atsRuns = await this.atsRunRepository.find({
       where: { user_id: userId },
       relations: ['resume'],
+      select: {
+        id: true,
+        user_id: true,
+        resume_id: true,
+        score: true,
+        created_on: true,
+        resume: {
+          id: true,
+          user_id: true,
+          first_name: true,
+          last_name: true,
+          mobile_no: true,
+          email: true,
+          linkedin_url: true,
+          github_url: true,
+          website_url: true,
+          city: true,
+          state: true,
+          country: true,
+          headline: true,
+          completeness_percent: true,
+          is_default: true,
+          template_id: true,
+          file_name: true,
+          pdf_path: true,
+          is_manual: true,
+          resume_origin: true,
+          status: true,
+          created_on: true,
+          updated_on: true,
+        },
+      },
       order: { created_on: 'DESC' },
     });
 
@@ -233,12 +265,12 @@ export class AtsScannerService {
 
       // Populate resume object with ATS data from atsRun
       atsRun.resume.ats_score = atsRun.score;
-      atsRun.resume.ats_report = JSON.stringify(atsRun.result_json);
+      atsRun.resume.ats_report = JSON.stringify({ overall_score: atsRun.score });
       atsRun.resume.ats_last_scanned_on = atsRun.created_on;
 
       results.push({
         resume: atsRun.resume,
-        report: atsRun.result_json,
+        report: { overall_score: atsRun.score } as AtsAnalysisResult,
       });
     }
 
@@ -253,10 +285,24 @@ export class AtsScannerService {
     userId: number,
     resumeId: number,
   ): Promise<{ resume: Resume; report: AtsAnalysisResult }> {
-    const resume = await this.resumeBuilderService.getResumeById(
-      userId,
-      resumeId,
-    );
+    // Lightweight query — only fetch the 5 fields needed by the controller response.
+    // The old getResumeById loaded all relations (experiences, educations, skills, etc.)
+    // which caused 15s+ query times and consistent timeout errors on the report page.
+    const resume = await this.resumeRepository.findOne({
+      where: { id: resumeId, user_id: userId },
+      select: {
+        id: true,
+        user_id: true,
+        file_name: true,
+        headline: true,
+        ats_last_scanned_on: true,
+        updated_on: true,
+      },
+    });
+
+    if (!resume) {
+      throw new NotFoundException('Resume not found.');
+    }
 
     const latestAtsRun = await this.atsRunRepository.findOne({
       where: { resume_id: resumeId, user_id: userId },
@@ -282,10 +328,22 @@ export class AtsScannerService {
     resumeId: number,
     runId: number,
   ): Promise<{ resume: Resume; report: AtsAnalysisResult; atsRun: AtsRun }> {
-    const resume = await this.resumeBuilderService.getResumeById(
-      userId,
-      resumeId,
-    );
+    // Lightweight query — same as getReportForResume: only fetch fields used by controller.
+    const resume = await this.resumeRepository.findOne({
+      where: { id: resumeId, user_id: userId },
+      select: {
+        id: true,
+        user_id: true,
+        file_name: true,
+        headline: true,
+        ats_last_scanned_on: true,
+        updated_on: true,
+      },
+    });
+
+    if (!resume) {
+      throw new NotFoundException('Resume not found.');
+    }
 
     const atsRun = await this.atsRunRepository.findOne({
       where: { id: runId, resume_id: resumeId, user_id: userId },

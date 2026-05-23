@@ -49,12 +49,17 @@ const PDF_PARITY_CSS = `
         margin-top: 6px !important;
         margin-bottom: 0 !important;
         padding-bottom: 6px !important;
+        padding-top: 0 !important;
         padding-left: 0 !important;
         padding-right: 0 !important;
+    }
+    section:first-of-type, [data-section]:first-of-type {
+        margin-top: 0 !important;
     }
     h2, h3 {
         margin-top: 0 !important;
         margin-bottom: 3px !important;
+        padding-top: 0 !important;
         padding-bottom: 2px !important;
     }
     .experience-header strong,
@@ -70,12 +75,22 @@ const PDF_PARITY_CSS = `
     .certification-item,
     .publication-item {
         margin-bottom: 6px !important;
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+    }
+    .experience-item:last-child,
+    .education-item:last-child,
+    .project-item:last-child,
+    .certification-item:last-child,
+    .publication-item:last-child {
+        margin-bottom: 0 !important;
     }
     .experience-description,
     .education-description,
     .project-description,
     .publication-description {
         margin-top: 2px !important;
+        margin-bottom: 0 !important;
     }
     .experience-description p,
     .education-description p,
@@ -83,6 +98,7 @@ const PDF_PARITY_CSS = `
     .certification-description p,
     .publication-description p {
         margin: 0 !important;
+        padding: 0 !important;
     }
     /* t165: zero out <p> margins AND lock font-size/line-height so that
        fontOverrideStyles "section p { font-size: 11pt }" (specificity 0,0,2) cannot
@@ -94,9 +110,28 @@ const PDF_PARITY_CSS = `
         font-size: 14px !important;
         line-height: 1.38 !important;
     }
-    ul, ol { margin: 1px 0 !important; padding-left: 32px !important; list-style-position: outside !important; }
-    li { margin-bottom: 1px !important; margin-left: 0 !important; padding-left: 4px !important; }
+    ul, ol { margin: 1px 0 !important; padding-left: 28px !important; list-style-position: outside !important; }
+    li { margin-bottom: 1px !important; margin-left: 0 !important; padding-left: 4px !important; line-height: 1.4 !important; }
     .description-list { margin: 0 !important; padding-left: 28px !important; list-style-type: disc !important; }
+
+    /* Prevent flex-reflow from swapping role/company/dates inside experience entries.
+       flex-wrap:wrap can cause children to appear reordered when content is clipped.
+       nowrap keeps the header row stable in both preview and PDF. */
+    .experience-header,
+    .education-header,
+    .project-header {
+        flex-wrap: nowrap !important;
+    }
+    .experience-item,
+    .education-item,
+    .project-item {
+        display: block !important;
+    }
+    .experience-dates,
+    .education-dates,
+    .project-dates {
+        display: block !important;
+    }
 
     /* t165: restore classic enterprise spacing and borders */
     body.t165 {
@@ -225,6 +260,17 @@ const PDF_PARITY_CSS = `
         bottom: 53px !important;
         left: 68px !important;
         right: 68px !important;
+        height: auto !important;
+    }
+    /* Sync preview pagination offsets to the @page margins used in the PDF for t165.
+       In PDF: @page { margin: 20px 0 28px 0; } and body.t165 { padding: 0 36px; }
+       This yields top: 20px, bottom: 28px, left/right: 36px. */
+    body.t165 .cp-resume-page-content {
+        top: 20px !important;
+        bottom: 28px !important;
+        left: 36px !important;
+        right: 36px !important;
+        height: auto !important;
     }
     /* t169 / t204 (Charlotte): undo the generic ".project-header strong { font-size: 13px }"
        override above. Charlotte uses .r-exp-header for experience items (not .experience-header),

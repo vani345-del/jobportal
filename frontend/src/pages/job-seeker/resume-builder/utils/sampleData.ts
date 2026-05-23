@@ -532,14 +532,14 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
         educations: `
             <div class="r-edu-item" data-resume-item="education">
                 <div class="r-edu-left"><span class="r-edu-degree">Master of Business Administration (MBA)</span>, <span class="r-edu-school">Harvard Business School</span></div>
-                <div class="r-edu-right">GPA: 3.9</div>
-                <div class="r-edu-left">Boston, MA</div>
+                <div class="r-edu-gpa">GPA: 3.9</div>
+                <div class="r-edu-location">Boston, MA</div>
                 <div class="r-edu-right">May 2018</div>
             </div>
             <div class="r-edu-item" data-resume-item="education">
                 <div class="r-edu-left"><span class="r-edu-degree">Bachelor of Science in Finance</span>, <span class="r-edu-school">University of Pennsylvania</span></div>
-                <div class="r-edu-right">GPA: 3.8</div>
-                <div class="r-edu-left">Philadelphia, PA</div>
+                <div class="r-edu-gpa">GPA: 3.8</div>
+                <div class="r-edu-location">Philadelphia, PA</div>
                 <div class="r-edu-right">May 2016</div>
             </div>
         `,

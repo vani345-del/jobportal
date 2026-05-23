@@ -286,12 +286,15 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
             const degreeLabel = sanitizeUserInput(edu.degree);
             const schoolLabel = institutionName ? `, <span class="r-edu-school">${institutionName}</span>` : '';
 
-            // All 4 cells must be direct children of .r-edu-item (2-col CSS grid).
-            // No r-edu-row wrappers — grid auto-places them: col1/row1, col2/row1, col1/row2, col2/row2.
+            // Charlotte.html defines these specific CSS classes (not generic r-edu-left/right for all):
+            //   .r-edu-left     → grid-column: 1  (degree + school, row 1)
+            //   .r-edu-gpa      → grid-column: 2  (GPA, row 1)       ← must use this class, NOT r-edu-right!
+            //   .r-edu-location → grid-column: 1  (city/state, row 2) ← must use this class, NOT r-edu-left!
+            //   .r-edu-right    → grid-column: 2  (date, row 2)
             const topLeft = `<div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>`;
-            const topRight = gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : '<div class="r-edu-right"></div>';
-            const bottomLeft = `<div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>`;
-            const bottomRight = dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : '<div class="r-edu-right"></div>';
+            const topRight = gpa ? `<div class="r-edu-gpa">GPA: ${sanitizeUserInput(gpa)}</div>` : '';
+            const bottomLeft = location ? `<div class="r-edu-location">${sanitizeUserInput(location)}</div>` : '';
+            const bottomRight = dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : '';
 
             return `<div class="r-edu-item" data-resume-item="education">\n${topLeft}\n${topRight}\n${bottomLeft}\n${bottomRight}\n</div>`;
         }

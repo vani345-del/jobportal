@@ -117,7 +117,7 @@ export const atsApi = {
             `${API_URL}/ats/reports`,
             {
                 headers: { Authorization: `Bearer ${token}` },
-                timeout: 15000, // 15 seconds for mobile networks
+                timeout: 45000, // 45 seconds — simple DB read but server may have cold-start latency
             },
         );
     },
@@ -138,7 +138,7 @@ export const atsApi = {
             `${API_URL}/ats/reports/${resumeId}`,
             {
                 headers: { Authorization: `Bearer ${token}` },
-                timeout: 15000, // 15 seconds for mobile networks
+                timeout: 45000, // 45 seconds
             },
         );
     },
@@ -159,7 +159,7 @@ export const atsApi = {
             `${API_URL}/ats/reports/${resumeId}/run/${runId}`,
             {
                 headers: { Authorization: `Bearer ${token}` },
-                timeout: 15000,
+                timeout: 45000,
             },
         );
     },
@@ -169,7 +169,7 @@ export const atsApi = {
             `${API_URL}/ats/reports/${resumeId}/history`,
             {
                 headers: { Authorization: `Bearer ${token}` },
-                timeout: 15000,
+                timeout: 45000,
             },
         );
     },

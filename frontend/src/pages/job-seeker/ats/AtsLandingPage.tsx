@@ -321,6 +321,12 @@ export const AtsLandingPage: React.FC = () => {
     const [error, setError] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [sortBy, setSortBy] = useState<'recent' | 'highest' | 'lowest'>('recent');
+    // Increment to re-trigger the load useEffect (used by Retry button)
+    const [retryCount, setRetryCount] = useState(0);
+    const handleRetry = () => {
+        setError(null);
+        setRetryCount(c => c + 1);
+    };
 
     useEffect(() => {
         const load = async () => {
@@ -330,73 +336,74 @@ export const AtsLandingPage: React.FC = () => {
                 const token = await getToken();
                 if (!token) return;
 
-                // Add timeout and retry logic for mobile networks
-                const fetchWithTimeout = async (promise: Promise<any>, timeoutMs = 15000) => {
-                    return Promise.race([
-                        promise,
-                        new Promise((_, reject) =>
-                            setTimeout(() => reject(new Error('Request timeout')), timeoutMs)
-                        )
-                    ]);
-                };
-
+                // Fetch ATS summaries and resume list in parallel.
+                // Timeouts are handled by the axios instance in atsApi.ts (45s each).
                 const [atsRes, resumesRes] = await Promise.all([
-                    fetchWithTimeout(atsApi.fetchSummaries(token)),
-                    fetchWithTimeout(resumeBuilderApi.fetchUserResumes(token)).catch(() => ({ data: { data: [] } }))
+                    atsApi.fetchSummaries(token),
+                    resumeBuilderApi.fetchUserResumes(token).catch(() => ({ data: { data: [] } }))
                 ]);
 
                 setItems(atsRes.data.data || []);
 
                 const fetchedResumes = resumesRes?.data?.data || [];
-                // Fetch fully populated resume objects to get template relations and experiences
-                const fullResumePromises = fetchedResumes.map((r: any) =>
-                    fetchWithTimeout(resumeBuilderApi.fetchResume(r.id, token)).catch(() => null)
-                );
-                const fullResumes = await Promise.all(fullResumePromises);
-
-                const rMap: Record<number, Resume> = {};
-                const templateIds = new Set<number>();
-
-                fullResumes.forEach(res => {
-                    if (res?.data?.data) {
-                        const r = res.data.data as Resume;
-                        rMap[r.id] = r;
-                        if (r.template_id && !r.is_manual) {
-                            templateIds.add(Number(r.template_id));
-                        }
-                    }
+                const initialMap: Record<number, Resume> = {};
+                fetchedResumes.forEach((r: any) => {
+                    initialMap[r.id] = r;
                 });
+                setResumesMap(initialMap);
+                setLoading(false);
 
-                setResumesMap(rMap);
-
-                if (templateIds.size > 0) {
-                    const uniqueIds = Array.from(templateIds);
-                    const templateResponses = await Promise.all(
-                        uniqueIds.map((id) => fetchWithTimeout(resumeBuilderApi.fetchTemplateById(id, token)).catch(() => null))
+                // Fetch fully populated resume objects to get template relations and experiences in background
+                if (fetchedResumes.length > 0) {
+                    const fullResumePromises = fetchedResumes.map((r: any) =>
+                        resumeBuilderApi.fetchResume(r.id, token).catch(() => null)
                     );
-                    const tMap: Record<number, string> = {};
-                    templateResponses.forEach((resp, index) => {
-                        const html = resp?.data?.data?.html_code;
-                        const templateId = uniqueIds[index];
-                        if (html && templateId) {
-                            tMap[templateId] = html;
+                    const fullResumes = await Promise.all(fullResumePromises);
+
+                    const rMap: Record<number, Resume> = { ...initialMap };
+                    const templateIds = new Set<number>();
+
+                    fullResumes.forEach(res => {
+                        if (res?.data?.data) {
+                            const r = res.data.data as Resume;
+                            rMap[r.id] = r;
+                            if (r.template_id && !r.is_manual) {
+                                templateIds.add(Number(r.template_id));
+                            }
                         }
                     });
-                    setTemplatesMap(tMap);
-                } else {
-                    setTemplatesMap({});
+
+                    setResumesMap(rMap);
+
+                    if (templateIds.size > 0) {
+                        const uniqueIds = Array.from(templateIds);
+                        const templateResponses = await Promise.all(
+                            uniqueIds.map((id) => resumeBuilderApi.fetchTemplateById(id, token).catch(() => null))
+                        );
+                        const tMap: Record<number, string> = {};
+                        templateResponses.forEach((resp, index) => {
+                            const html = resp?.data?.data?.html_code;
+                            const templateId = uniqueIds[index];
+                            if (html && templateId) {
+                                tMap[templateId] = html;
+                            }
+                        });
+                        setTemplatesMap(tMap);
+                    }
                 }
             } catch (err: any) {
-                const errorMessage = err.message === 'Request timeout'
-                    ? 'Request timed out. Please check your connection and try again.'
-                    : err.response?.data?.message || err.message || 'Failed to load summaries';
+                // Distinguish real timeouts from server errors
+                const isTimeout = err.code === 'ECONNABORTED' || err.message === 'Request timeout';
+                const errorMessage = isTimeout
+                    ? 'The server is taking longer than usual. Please try again in a moment.'
+                    : err.response?.data?.message || err.message || 'Failed to load resume scores';
                 setError(errorMessage);
             } finally {
                 setLoading(false);
             }
         };
         void load();
-    }, [getToken]);
+    }, [getToken, retryCount]);
 
     const handleCheckScore = () => navigate('/ats-check/analyze');
     const handleViewReport = (resumeId: number) => navigate(`/ats-check/report/${resumeId}`);
@@ -593,7 +600,7 @@ export const AtsLandingPage: React.FC = () => {
                         <div className="py-6 text-sm text-red-600 font-bold bg-red-50 rounded-xl text-center border border-red-100">
                             <p className="mb-3">{error}</p>
                             <button
-                                onClick={() => window.location.reload()}
+                                onClick={handleRetry}
                                 className="inline-flex items-center gap-2 bg-red-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-red-700 transition-colors"
                             >
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -559,6 +559,8 @@ export class DownloadService {
                 margin-bottom: 0 !important; 
                 padding-bottom: 6px !important; 
                 padding-top: 0 !important;
+                padding-left: 0 !important;
+                padding-right: 0 !important;
             }
             
             /* First section should have no top margin */
@@ -572,6 +574,14 @@ export class DownloadService {
                 margin-bottom: 3px !important; 
                 padding-top: 0 !important;
                 padding-bottom: 2px !important; 
+            }
+            
+            .experience-header strong,
+            .education-header strong,
+            .project-header strong,
+            .certification-header strong,
+            .publication-header strong {
+                font-size: 13px !important;
             }
             
             /* Item spacing - MUST match PDF_PARITY_CSS */
@@ -622,60 +632,84 @@ export class DownloadService {
                 list-style-type: disc !important; 
             }
             
-            /* Page break rules - LESS AGGRESSIVE for better flow */
-            /* Allow sections to flow naturally, only break when necessary */
+            /* Page break rules — allow natural flow, match JS preview pagination */
             section, [data-section] {
                 break-inside: auto;
                 page-break-inside: auto;
             }
-            
-            /* Keep individual items together */
+
+            /* Only avoid breaking short items (not skill-category-group which can be large) */
             .experience-item, .education-item, .project-item,
-            .certification-item, .publication-item, .skill-category-group {
-                break-inside: avoid; 
+            .certification-item, .publication-item {
+                break-inside: avoid;
                 page-break-inside: avoid;
             }
-            
+
+            /* skill-category-group must flow freely — avoid causes large gaps */
+            .skill-category-group {
+                break-inside: auto;
+                page-break-inside: auto;
+            }
+
+            /* Prevent flex-reflow from swapping role/company/dates inside experience entries.
+               flex-wrap:wrap can cause children to reorder when content is clipped at page bounds.
+               Forcing nowrap keeps the header row intact in both preview and PDF. */
+            .experience-header,
+            .education-header,
+            .project-header {
+                flex-wrap: nowrap !important;
+            }
+            .experience-item,
+            .education-item,
+            .project-item {
+                display: block !important;
+            }
+            .experience-dates,
+            .education-dates,
+            .project-dates {
+                display: block !important;
+            }
+
             /* Headings should stay with content */
-            h1, h2, h3, h4 { 
-                break-after: avoid; 
-                page-break-after: avoid; 
+            h1, h2, h3, h4 {
+                break-after: avoid;
+                page-break-after: avoid;
                 orphans: 3;
                 widows: 3;
             }
-            
+
             /* Keep heading with next element */
-            h2 + *, h3 + * { 
-                break-before: avoid; 
-                page-break-before: avoid; 
+            h2 + *, h3 + * {
+                break-before: avoid;
+                page-break-before: avoid;
             }
-            
+
             /* Lists can break but items should stay together */
-            ul, ol, .description-list { 
-                break-inside: auto; 
-                page-break-inside: auto; 
+            ul, ol, .description-list {
+                break-inside: auto;
+                page-break-inside: auto;
             }
-            
-            li { 
-                break-inside: avoid; 
-                page-break-inside: avoid; 
-                orphans: 2; 
-                widows: 2; 
+
+            li {
+                break-inside: avoid;
+                page-break-inside: avoid;
+                orphans: 2;
+                widows: 2;
             }
-            
-            p { 
-                orphans: 3; 
-                widows: 3; 
+
+            p {
+                orphans: 3;
+                widows: 3;
             }
             /* t165: restore template spacing after parity reset — matches PDF_PARITY_CSS in PreviewPanel.tsx */
             body.t165 {
                 font-size: 14px !important;
-                line-height: 1.1 !important;
+                line-height: 1.38 !important;
                 /* Use template's fixed width so layout matches preview */
                 width: 794px !important;
                 max-width: 794px !important;
                 /* Match PreviewPanel.tsx PDF_PARITY_CSS exactly */
-                padding: 36px 36px 28px 36px !important;
+                padding: 20px 36px 28px 36px !important;
                 margin: 0 auto !important;
             }
             body.t165 section,
@@ -709,6 +743,8 @@ export class DownloadService {
             body.t165 .publication-description p {
                 margin: 0 !important;
                 padding: 0 !important;
+                font-size: 14px !important;
+                line-height: 1.38 !important;
             }
             /* Fix: ALL certification content must be normal weight in PDF (not bold).
                The wildcard rule (spec 0,2,0) is overridden by getPreviewStyles()
@@ -791,6 +827,90 @@ export class DownloadService {
                 max-width: none !important;
                 margin: 0 auto !important;
             }
+            /* Charlotte (t169/t204): undo all page-break-inside: avoid rules from Charlotte.html.
+               The template's own CSS (lines 129, 198, 270, 284, 322, 344) sets avoid on:
+               .r-exp-item, .r-edu-item, .skill-item, .project-item, .cert-item, .publication-item
+               These are specificity (0,2,0) which beats our generic (0,1,0) rules above.
+               Using html body.t169 (specificity 0,1,1 + 0,1,0 = 0,2,1) wins the cascade.
+               This lets Puppeteer split content naturally — matching the JS preview pagination. */
+            html body.t169 .r-exp-item,
+            html body.t204 .r-exp-item,
+            html body.t169 .project-item,
+            html body.t204 .project-item,
+            html body.t169 .skill-item,
+            html body.t204 .skill-item,
+            html body.t169 .cert-item,
+            html body.t204 .cert-item,
+            html body.t169 .publication-item,
+            html body.t204 .publication-item {
+                break-inside: auto !important;
+                page-break-inside: auto !important;
+            }
+            /* Keep education items together (they are short — 2 rows only) */
+            html body.t169 .r-edu-item,
+            html body.t204 .r-edu-item {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+            }
+
+            /* t201: Garamond Classic overrides to match PreviewPanel.tsx exactly */
+            body.t201 section[data-section] {
+                margin-top: 0 !important;
+                padding-bottom: 0 !important;
+                padding-left: 0 !important;
+                padding-right: 0 !important;
+            }
+            body.t201 .r-section { margin-top: 9px !important; }
+            body.t201 .r-section-title {
+                font-size: 10pt !important;
+                font-weight: 700 !important;
+                margin-bottom: 6px !important;
+                padding-bottom: 2px !important;
+                margin-top: 0 !important;
+            }
+            body.t201 .r-summary { font-size: 9.8pt !important; line-height: 1.45 !important; }
+            body.t201 .r-exp-item { margin-bottom: 7px !important; }
+            body.t201 .r-edu-item { margin-bottom: 3px !important; }
+            body.t201 .publication-item { margin-bottom: 4px !important; }
+            body.t201 .r-exp-company,
+            body.t201 .r-exp-role { font-size: 9.8pt !important; }
+            body.t201 .r-edu-degree,
+            body.t201 .r-edu-school { font-size: 9.8pt !important; }
+            body.t201 .experience-description,
+            body.t201 .experience-description li { font-size: 9.6pt !important; line-height: 1.45 !important; }
+            body.t201 .r-exp-bullets {
+                margin-top: 3px !important;
+                padding-left: 14px !important;
+                list-style: disc !important;
+                list-style-position: outside !important;
+            }
+            body.t201 .r-exp-bullets li {
+                font-size: 9.6pt !important;
+                margin-bottom: 2px !important;
+                padding-left: 0 !important;
+                margin-left: 0 !important;
+                line-height: 1.45 !important;
+            }
+            body.t201 .r-skills-grid { display: flex !important; flex-wrap: wrap !important; gap: 2px 8px !important; }
+            body.t201 .r-skills-grid .skill-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
+            body.t201 .r-cert-grid { display: flex !important; flex-wrap: wrap !important; gap: 3px 8px !important; }
+            body.t201 .r-cert-grid .cert-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
+            body.t201 .cp-resume-page-content {
+                top: 53px !important;
+                bottom: 53px !important;
+                left: 68px !important;
+                right: 68px !important;
+                height: auto !important;
+            }
+
+            /* t169 / t204 (Charlotte): restore correct project header strong font size in downloads */
+            body.t169 .project-header,
+            body.t204 .project-header,
+            body.t169 .project-header strong,
+            body.t204 .project-header strong {
+                font-size: 11.5pt !important;
+                font-weight: 700 !important;
+            }
         `;
 
     // Use standard printable margins for template 165 so content doesn't
@@ -810,7 +930,7 @@ export class DownloadService {
         ? '46px 56px'
         : isT204
           ? '13mm 16mm'
-          : '10mm';
+          : '12mm';
     const pdfOnlyCss = !isDocx
       ? `
             ${baseParityCss}
@@ -822,23 +942,73 @@ export class DownloadService {
                     padding: 0 !important; 
                 }
                 
-                /* Allow natural flow */
+                /* Allow natural flow — must match JS preview pagination */
                 section, [data-section] {
                     page-break-after: auto;
                     break-after: auto;
+                    page-break-inside: auto;
+                    break-inside: auto;
                 }
-                
-                /* Keep items together */
+
+                /* Keep short items together, but allow large ones to split */
                 .experience-item, .education-item, .project-item,
-                .certification-item, .publication-item, .skill-category-group {
-                    break-inside: avoid; 
+                .certification-item, .publication-item {
+                    break-inside: avoid;
                     page-break-inside: avoid;
                 }
-                
+
+                /* skill-category-group must flow — avoid causes large empty gaps */
+                .skill-category-group {
+                    break-inside: auto;
+                    page-break-inside: auto;
+                }
+
+                /* Prevent Puppeteer flex-reflow from swapping role/company/dates inside experience entries.
+                   flex-wrap:wrap in preview CSS can cause children to reorder at page breaks in print mode.
+                   Forcing nowrap + normal block display keeps the experience header row intact. */
+                .experience-header,
+                .education-header,
+                .project-header {
+                    flex-wrap: nowrap !important;
+                    display: flex !important;
+                }
+                .experience-item,
+                .education-item,
+                .project-item {
+                    display: block !important;
+                }
+                .experience-dates,
+                .education-dates,
+                .project-dates {
+                    display: block !important;
+                }
+
                 /* Keep headings with content */
-                h1, h2, h3, h4 { 
-                    break-after: avoid; 
-                    page-break-after: avoid; 
+                h1, h2, h3, h4 {
+                    break-after: avoid;
+                    page-break-after: avoid;
+                }
+
+                /* Charlotte (t169/t204): undo template-level page-break-inside: avoid.
+                   Charlotte.html sets avoid on project-item, skill-item, r-exp-item, etc.
+                   with specificity (0,2,0). Override with (0,2,1) + !important here. */
+                html body.t169 .r-exp-item,
+                html body.t204 .r-exp-item,
+                html body.t169 .project-item,
+                html body.t204 .project-item,
+                html body.t169 .skill-item,
+                html body.t204 .skill-item,
+                html body.t169 .cert-item,
+                html body.t204 .cert-item,
+                html body.t169 .publication-item,
+                html body.t204 .publication-item {
+                    break-inside: auto !important;
+                    page-break-inside: auto !important;
+                }
+                html body.t169 .r-edu-item,
+                html body.t204 .r-edu-item {
+                    break-inside: avoid !important;
+                    page-break-inside: avoid !important;
                 }
             }
         `
@@ -978,7 +1148,7 @@ export class DownloadService {
       const isT204 =
         /class=["'][^"']*\b(t169|t204)\b[^"']*["']/i.test(html) ||
         /body\.(t169|t204)\b/i.test(html);
-      const pageMargin = isT165 ? '0mm' : isT204 ? '13mm 16mm' : '10mm';
+      const pageMargin = isT165 ? '0mm' : isT204 ? '13mm 16mm' : '12mm';
       const wrappedHTML = this.wrapForDownload(html, 'pdf', font);
 
       const launchOptions: puppeteer.PuppeteerLaunchOptions = {
@@ -1134,7 +1304,7 @@ export class DownloadService {
           ? { top: '20px', right: '0px', bottom: '28px', left: '0px' }
           : isT204
             ? { top: '13mm', right: '16mm', bottom: '13mm', left: '16mm' }
-            : { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' };
+            : { top: '12mm', right: '12mm', bottom: '12mm', left: '12mm' };
         this.logger.log(`[PDF DEBUG] t165=${isT165} htmlLength=${html.length}`);
         this.logger.log(`[PDF DEBUG] pdfMargins=${JSON.stringify(pdfMargins)}`);
         this.logger.log(
@@ -1173,7 +1343,7 @@ export class DownloadService {
           ? { top: '20px', right: '0px', bottom: '28px', left: '0px' }
           : isT204
             ? { top: '13mm', right: '16mm', bottom: '13mm', left: '16mm' }
-            : { top: '10mm', right: '10mm', bottom: '10mm', left: '10mm' },
+            : { top: '12mm', right: '12mm', bottom: '12mm', left: '12mm' },
         timeout: 30000,
       });
 

@@ -1629,20 +1629,18 @@ export class ResumeBuilderService {
   private buildRenderData(resume: Resume): ResumeRenderData {
     const user = resume.user;
 
-    // Read personal info from resume-level columns first, fall back to user for backward compatibility
-    const firstName = resume.first_name || user?.first_name || '';
-    const lastName = resume.last_name || user?.last_name || '';
+    // For optimized resumes (origin = 'ai_generated'), never fall back to user database details
+    const isOptimized = resume.resume_origin === 'ai_generated';
+    const firstName = isOptimized ? (resume.first_name ?? '') : (resume.first_name || user?.first_name || '');
+    const lastName = isOptimized ? (resume.last_name ?? '') : (resume.last_name || user?.last_name || '');
     const fullName = `${firstName} ${lastName}`.trim();
 
-    const phone = resume.mobile_no || user?.contact_number || '';
-    const email = resume.email || user?.email || '';
-    const linkedin = resume.linkedin_url || user?.linkedin_url || '';
-    const github = resume.github_url || user?.github_url || '';
-    const website = resume.website_url || user?.website_url || '';
-    const address =
-      resume.city ||
-      [user?.city, user?.state, user?.country].filter(Boolean).join(', ') ||
-      '';
+    const phone = isOptimized ? (resume.mobile_no ?? '') : (resume.mobile_no || user?.contact_number || '');
+    const email = isOptimized ? (resume.email ?? '') : (resume.email || user?.email || '');
+    const linkedin = isOptimized ? (resume.linkedin_url ?? '') : (resume.linkedin_url || user?.linkedin_url || '');
+    const github = isOptimized ? (resume.github_url ?? '') : (resume.github_url || user?.github_url || '');
+    const website = isOptimized ? (resume.website_url ?? '') : (resume.website_url || user?.website_url || '');
+    const address = isOptimized ? (resume.city ?? '') : (resume.city || [user?.city, user?.state, user?.country].filter(Boolean).join(', ') || '');
     const skillsCategoryOrder = this.parseStringArray(
       (resume as any).skills_category_order,
     );
@@ -1963,18 +1961,16 @@ export class ResumeBuilderService {
   private buildResumeContent(resume: Resume): ResumeContent {
     const user = resume.user;
 
-    // Read personal info from resume-level columns first, fall back to user
-    const firstName = resume.first_name || user?.first_name || '';
-    const lastName = resume.last_name || user?.last_name || '';
-    const phone = resume.mobile_no || user?.contact_number || '';
-    const email = resume.email || user?.email || '';
-    const linkedin = resume.linkedin_url || user?.linkedin_url || '';
-    const github = resume.github_url || user?.github_url || '';
-    const website = resume.website_url || user?.website_url || '';
-    const address =
-      resume.city ||
-      [user?.city, user?.state, user?.country].filter(Boolean).join(', ') ||
-      '';
+    // For optimized resumes (origin = 'ai_generated'), never fall back to user database details
+    const isOptimized = resume.resume_origin === 'ai_generated';
+    const firstName = isOptimized ? (resume.first_name ?? '') : (resume.first_name || user?.first_name || '');
+    const lastName = isOptimized ? (resume.last_name ?? '') : (resume.last_name || user?.last_name || '');
+    const phone = isOptimized ? (resume.mobile_no ?? '') : (resume.mobile_no || user?.contact_number || '');
+    const email = isOptimized ? (resume.email ?? '') : (resume.email || user?.email || '');
+    const linkedin = isOptimized ? (resume.linkedin_url ?? '') : (resume.linkedin_url || user?.linkedin_url || '');
+    const github = isOptimized ? (resume.github_url ?? '') : (resume.github_url || user?.github_url || '');
+    const website = isOptimized ? (resume.website_url ?? '') : (resume.website_url || user?.website_url || '');
+    const address = isOptimized ? (resume.city ?? '') : (resume.city || [user?.city, user?.state, user?.country].filter(Boolean).join(', ') || '');
     const skillsCategoryOrder = this.parseStringArray(
       (resume as any).skills_category_order,
     );

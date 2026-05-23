@@ -335,6 +335,7 @@ export const AtsReportPage: React.FC = () => {
     const [selectedSection, setSelectedSection] = useState("resume-index");
     const [history, setHistory] = useState<AtsHistoryItem[]>([]);
     const [selectedRunId, setSelectedRunId] = useState<number | null>(null);
+    const [retryCount, setRetryCount] = useState(0);
 
     const state = (location.state as AtsReportLocationState | null) ?? null;
     const fromEditor = state?.from_editor === true;
@@ -420,7 +421,7 @@ export const AtsReportPage: React.FC = () => {
         };
 
         void load();
-    }, [getToken, resumeId, runIdParam]);
+    }, [getToken, resumeId, runIdParam, retryCount]);
 
     if (loading) {
         return (
@@ -440,12 +441,24 @@ export const AtsReportPage: React.FC = () => {
             <div className="min-h-screen bg-[#F3F1E4]">
                 <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-4 text-center">
                     <p className="text-sm font-semibold text-rose-700">{error || "Report not available"}</p>
-                    <button
-                        onClick={() => navigate("/ats-check")}
-                        className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700"
-                    >
-                        Back to ATS Scanner
-                    </button>
+                    <div className="flex gap-3">
+                        <button
+                            onClick={() => {
+                                setError(null);
+                                setLoading(true);
+                                setRetryCount(c => c + 1);
+                            }}
+                            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700"
+                        >
+                            Try Again
+                        </button>
+                        <button
+                            onClick={() => navigate("/ats-check")}
+                            className="rounded-xl border border-gray-300 bg-white px-5 py-2.5 text-sm font-bold text-gray-700 transition-colors hover:bg-gray-50"
+                        >
+                            Back to ATS Scanner
+                        </button>
+                    </div>
                 </div>
             </div>
         );

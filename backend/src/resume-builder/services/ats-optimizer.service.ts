@@ -185,19 +185,23 @@ export class AtsOptimizerService {
       });
     }
 
+    // Extract contact info from parsed text if structured fields are missing
+    const extractedInfo = this.extractContactInfo(parsedText);
+
     // ── 5. Call AI (patch-based approach - AI returns ONLY fields to improve) ──
     // Personal info comes ONLY from the resume — never fall back to cp.users table
     const optimizedContent = await this.callAtsAI({
       atsReport,
       resumeContent: {
         personal_info: {
-          first_name: sanitize(sourceResume.first_name || ''),
-          last_name: sanitize(sourceResume.last_name || ''),
-          email: sanitize(sourceResume.email || ''),
-          phone: sanitize(sourceResume.mobile_no || ''),
-          location: sanitize(sourceResume.city || ''),
-          linkedin_url: sanitize(sourceResume.linkedin_url || ''),
-          website_url: sanitize(sourceResume.website_url || ''),
+          first_name: sanitize(sourceResume.first_name || extractedInfo.first_name || ''),
+          last_name: sanitize(sourceResume.last_name || extractedInfo.last_name || ''),
+          email: sanitize(sourceResume.email || extractedInfo.email || ''),
+          phone: sanitize(sourceResume.mobile_no || extractedInfo.phone || ''),
+          location: sanitize(sourceResume.city || extractedInfo.location || ''),
+          linkedin_url: sanitize(sourceResume.linkedin_url || extractedInfo.linkedin_url || ''),
+          website_url: sanitize(sourceResume.website_url || extractedInfo.website_url || ''),
+          github_url: sanitize(sourceResume.github_url || extractedInfo.github_url || ''),
         },
         headline: sanitize(sourceResume.headline),
         about: sanitize(sourceResume.about),
@@ -971,6 +975,8 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
       "school_name": "exact from source — NEVER omit the university/college name",
       "start_year": "exact from source — NEVER omit",
       "end_year": "exact from source — NEVER omit",
+      "start_date": "exact start date/year from source (e.g. '09/2017' or '2017'). Extract from parsed_text if structured data missing.",
+      "end_date": "exact end date/year from source (e.g. '05/2021' or '2021'), or null if current/present. Extract from parsed_text if structured data missing.",
       "location": "exact from source — NEVER omit city/state/country",
       "description": "optional improved description, factual only"
     }
@@ -1034,7 +1040,62 @@ RULES FOR IMPROVEMENTS:
 Each improvement must use the correct "type" so the ATS score estimator can credit the right category.
 `;
 
-    const userMessage = `Here is the current resume content to optimize:\n\n${JSON.stringify(resumeContent, null, 2)}`;
+    const parsedText = resumeContent.parsed_text || '';
+    const missingSectionsToExtract: string[] = [];
+    const lowerText = parsedText.toLowerCase();
+
+    if ((resumeContent.educations || []).length === 0) {
+      if (
+        lowerText.includes('education') ||
+        lowerText.includes('university') ||
+        lowerText.includes('college') ||
+        lowerText.includes('degree') ||
+        lowerText.includes('bachelor') ||
+        lowerText.includes('master') ||
+        lowerText.includes('school of')
+      ) {
+        missingSectionsToExtract.push('educations');
+      }
+    }
+
+    if ((resumeContent.experiences || []).length === 0) {
+      if (
+        lowerText.includes('experience') ||
+        lowerText.includes('employment') ||
+        lowerText.includes('work history') ||
+        lowerText.includes('professional history')
+      ) {
+        missingSectionsToExtract.push('experiences');
+      }
+    }
+
+    if ((resumeContent.projects || []).length === 0) {
+      if (lowerText.includes('projects') || lowerText.includes('personal projects')) {
+        missingSectionsToExtract.push('projects');
+      }
+    }
+
+    if ((resumeContent.certifications || []).length === 0) {
+      if (lowerText.includes('certifications') || lowerText.includes('certified') || lowerText.includes('licenses')) {
+        missingSectionsToExtract.push('certifications');
+      }
+    }
+
+    if ((resumeContent.publications || []).length === 0) {
+      if (lowerText.includes('publications') || lowerText.includes('published') || lowerText.includes('patents')) {
+        missingSectionsToExtract.push('publications');
+      }
+    }
+
+    let userMessage = `Here is the current resume content to optimize:\n\n${JSON.stringify(resumeContent, null, 2)}`;
+    
+    if (missingSectionsToExtract.length > 0) {
+      userMessage += `\n\n=== CRITICAL EXTRACTION REQUEST ===\n`;
+      userMessage += `The following sections exist in the raw 'parsed_text' but are currently empty in the structured input. You MUST extract these sections from the 'parsed_text' and return them in your JSON response:\n`;
+      for (const section of missingSectionsToExtract) {
+        userMessage += `- ${section} (extract all items for this section from parsed_text and populate the '${section}' array in the output JSON. Do NOT omit or leave it empty!)\n`;
+      }
+    }
 
     try {
       const completion = await this.openai.chat.completions.create({
@@ -1090,8 +1151,15 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     const sourceHeadline = (sourceResume.headline || '').trim();
     const isUploadedResume = sourceResume.resume_origin === 'user_upload';
     const headlineIsEmpty = !sourceHeadline;
+    const fileNameWithoutExt = (sourceResume.file_name || '').replace(/\.[^/.]+$/, '').trim().toLowerCase();
+    const sourceHeadlineLower = sourceHeadline.toLowerCase();
     const headlineLooksLikeFilename = sourceHeadline
-      ? /[_\(\)\d]{3,}|\.pdf|\.docx/i.test(sourceHeadline)
+      ? /[_\(\)\d]{3,}|\.pdf|\.docx/i.test(sourceHeadline) ||
+        sourceHeadlineLower === 'resume' ||
+        sourceHeadlineLower === 'my resume' ||
+        sourceHeadlineLower === 'new resume' ||
+        sourceHeadlineLower === 'untitled resume' ||
+        sourceHeadlineLower === fileNameWithoutExt
       : false;
 
     let resolvedHeadline: string;
@@ -1112,32 +1180,18 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     const fileName = sourceResume.file_name || 'Resume';
 
     // Personal info: use resume fields + AI-extracted data for uploads, never cp.users table
-    const isUploaded = sourceResume.resume_origin === 'user_upload';
+    const parsedTextForInfo = sourceResume.parsed_text || '';
+    const extractedInfo = this.extractContactInfo(parsedTextForInfo);
+
     const resolvedPersonalInfo = {
-      first_name: isUploaded
-        ? (optimizedContent.personal_info?.first_name || sourceResume.first_name || '')
-        : (sourceResume.first_name || ''),
-      last_name: isUploaded
-        ? (optimizedContent.personal_info?.last_name || sourceResume.last_name || '')
-        : (sourceResume.last_name || ''),
-      email: isUploaded
-        ? (optimizedContent.personal_info?.email || sourceResume.email || '')
-        : (sourceResume.email || ''),
-      phone: isUploaded
-        ? (optimizedContent.personal_info?.phone || sourceResume.mobile_no || '')
-        : (sourceResume.mobile_no || ''),
-      address: isUploaded
-        ? (optimizedContent.personal_info?.location || optimizedContent.personal_info?.address || sourceResume.city || '')
-        : (sourceResume.city || ''),
-      linkedin: isUploaded
-        ? (optimizedContent.personal_info?.linkedin_url || optimizedContent.personal_info?.linkedin || sourceResume.linkedin_url || '')
-        : (sourceResume.linkedin_url || ''),
-      website: isUploaded
-        ? (optimizedContent.personal_info?.website_url || optimizedContent.personal_info?.website || sourceResume.website_url || '')
-        : (sourceResume.website_url || ''),
-      github: isUploaded
-        ? (optimizedContent.personal_info?.github_url || optimizedContent.personal_info?.github || sourceResume.github_url || '')
-        : (sourceResume.github_url || ''),
+      first_name: this.validateField(optimizedContent.personal_info?.first_name, sourceResume.first_name || extractedInfo.first_name, 'name', parsedTextForInfo),
+      last_name: this.validateField(optimizedContent.personal_info?.last_name, sourceResume.last_name || extractedInfo.last_name, 'name', parsedTextForInfo),
+      email: this.validateField(optimizedContent.personal_info?.email, sourceResume.email || extractedInfo.email, 'email', parsedTextForInfo),
+      phone: this.validateField(optimizedContent.personal_info?.phone, sourceResume.mobile_no || extractedInfo.phone, 'phone', parsedTextForInfo),
+      address: this.validateField(optimizedContent.personal_info?.location || optimizedContent.personal_info?.address, sourceResume.city || extractedInfo.location, 'address', parsedTextForInfo),
+      linkedin: this.validateField(optimizedContent.personal_info?.linkedin_url || optimizedContent.personal_info?.linkedin, sourceResume.linkedin_url || extractedInfo.linkedin_url, 'url', parsedTextForInfo),
+      website: this.validateField(optimizedContent.personal_info?.website_url || optimizedContent.personal_info?.website, sourceResume.website_url || extractedInfo.website_url, 'url', parsedTextForInfo),
+      github: this.validateField(optimizedContent.personal_info?.github_url || optimizedContent.personal_info?.github, sourceResume.github_url || extractedInfo.github_url, 'url', parsedTextForInfo),
     };
 
     const updateResumeDto: any = {
@@ -1643,5 +1697,147 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     }
 
     return sections;
+  }
+
+  private extractContactInfo(parsedText: string) {
+    const info = {
+      first_name: '',
+      last_name: '',
+      email: '',
+      phone: '',
+      location: '',
+      linkedin_url: '',
+      github_url: '',
+      website_url: '',
+    };
+
+    if (!parsedText) return info;
+
+    // Split into lines
+    const lines = parsedText.split('\n').map((l) => l.trim()).filter(Boolean);
+
+    // Extract name from first line if reasonable
+    if (lines.length > 0) {
+      const firstLine = lines[0];
+      // Name shouldn't be too long, shouldn't contain email, phone, or website patterns
+      if (
+        firstLine.length > 2 &&
+        firstLine.length < 40 &&
+        !firstLine.includes('@') &&
+        !/\d{4,}/.test(firstLine) &&
+        !/linkedin\.com/i.test(firstLine) &&
+        !/github\.com/i.test(firstLine)
+      ) {
+        const parts = firstLine.split(/\s+/);
+        info.first_name = parts[0] || '';
+        info.last_name = parts.slice(1).join(' ') || '';
+      }
+    }
+
+    // Email
+    const emailMatch = parsedText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+    if (emailMatch) {
+      info.email = emailMatch[0];
+    }
+
+    // Phone
+    const phoneMatch = parsedText.match(/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
+    if (phoneMatch) {
+      info.phone = phoneMatch[0];
+    }
+
+    // LinkedIn
+    const linkedinMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_-]+/i);
+    if (linkedinMatch) {
+      info.linkedin_url = linkedinMatch[0];
+    }
+
+    // GitHub — require word boundary after the username so adjacent city/words aren't absorbed
+    const githubMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/([a-zA-Z0-9_-]+)(?=[\s,;|\n\r"'<>]|$)/i);
+    if (githubMatch) {
+      // Reconstruct URL from the captured group to be safe
+      info.github_url = `https://github.com/${githubMatch[1]}`;
+    }
+
+    // Website — ONLY match strings that clearly look like URLs (have http/https or www prefix).
+    // Bare words like "FoxHunt.ai" are company/product names and must NOT be treated as URLs.
+    const websiteMatches = parsedText.match(/(?:https?:\/\/(?:www\.)?|www\.)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,5}(?:\/[^\s"'<>]*)?/gi) || [];
+    const commonEmailDomains = ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'protonmail.com', 'icloud.com', 'aol.com', 'mail.com'];
+    for (const match of websiteMatches) {
+      const matchLower = match.toLowerCase();
+      const isLinkedin = /linkedin\.com/i.test(match);
+      const isGithub = /github\.com/i.test(match);
+      const isEmailLike = /@/.test(match) || (info.email && info.email.toLowerCase().includes(matchLower));
+      const isCommonEmailDomain = commonEmailDomains.some(domain => matchLower.includes(domain));
+      
+      if (!isLinkedin && !isGithub && !isEmailLike && !isCommonEmailDomain) {
+        info.website_url = match;
+        break;
+      }
+    }
+
+    // Location/Address: Look for common patterns like "City, State" or "City, Country" in the first 15 lines only
+    const locationLines = lines.slice(0, 15).join('\n');
+    const locationRegex = /\b([A-Z][a-zA-Z\s.]{1,29}),\s*([A-Z][a-zA-Z\s.]{1,19})\b/g;
+    let locMatch;
+    while ((locMatch = locationRegex.exec(locationLines)) !== null) {
+      const city = locMatch[1].trim();
+      const stateOrCountry = locMatch[2].trim();
+      const lowerCity = city.toLowerCase();
+      const lowerStateOrCountry = stateOrCountry.toLowerCase();
+      
+      const invalidWords = [
+        'and', 'with', 'or', 'for', 'based', 'using',
+        'system', 'systems', 'authentication', 'development', 'management',
+        'experience', 'education', 'summary', 'skills', 'projects', 'present', 'current',
+        // Reject tech / job-title phrases that look like "City, Country" but are not
+        'integration', 'engineering', 'prompt', 'llm', 'ml', 'ai', 'api',
+        'backend', 'frontend', 'fullstack', 'full-stack', 'data', 'cloud',
+        'devops', 'machine', 'learning', 'intelligence', 'platform', 'solutions',
+        'technologies', 'software', 'product', 'design', 'language', 'model',
+      ];
+      const hasInvalidWord = invalidWords.some(word => lowerCity.includes(word) || lowerStateOrCountry.includes(word));
+      
+      if (
+        city.length > 2 && city.length < 30 &&
+        stateOrCountry.length >= 2 && stateOrCountry.length < 30 &&
+        !hasInvalidWord
+      ) {
+        info.location = `${city}, ${stateOrCountry}`;
+        break;
+      }
+    }
+
+    return info;
+  }
+
+  private validateField(aiValue: string, originalValue: string, label: string, parsedText: string): string {
+    const val = (aiValue || '').trim();
+    const orig = (originalValue || '').trim();
+    if (orig) return orig; // Prefer original structured/extracted value
+    if (!val) return '';
+    
+    if (parsedText) {
+      const cleanVal = val.toLowerCase().replace(/https?:\/\/(www\.)?/, '').replace(/\s+/g, '');
+      const cleanText = parsedText.toLowerCase().replace(/\s+/g, '');
+      if (cleanText.includes(cleanVal)) {
+        return val;
+      }
+      
+      if (label === 'email' && parsedText.toLowerCase().includes(val.toLowerCase())) {
+        return val;
+      }
+      if (label === 'phone' && parsedText.replace(/[^\d]/g, '').includes(val.replace(/[^\d]/g, ''))) {
+        return val;
+      }
+      if (label === 'name') {
+        const words = val.toLowerCase().split(/\s+/);
+        if (words.every(w => w.length <= 2 || cleanText.includes(w))) {
+          return val;
+        }
+      }
+    }
+    
+    return ''; // Reject hallucinated/fake value
   }
 }
