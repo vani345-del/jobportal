@@ -2188,20 +2188,32 @@ Never omit personal_info. If you do not know the values, return empty strings.
 
     // Location-specific validation: more flexible matching since addresses can be
     // formatted differently (e.g. "New York, NY" vs "New York, New York, USA").
-    // Check if any significant part of the AI location appears in the parsed text.
+    // For uploaded resumes, the structured city field is often empty, so we need
+    // to be more lenient with the AI-extracted location.
     const validateLocationField = (aiValue: string | undefined, sourceValue: string | undefined): string => {
       const src = (sourceValue || '').trim();
       if (src) return src; // Always prefer the structured source field
       const ai = (aiValue || '').trim();
       if (!ai) return '';
-      // Accept if the full value or any comma-separated segment (city/state) appears in parsed text
-      if (parsedTextForValidation) {
+      // If there's parsed text, check if any part of the location appears in it
+      if (parsedTextForValidation && parsedTextForValidation.length > 50) {
         if (parsedTextForValidation.includes(ai.toLowerCase())) return ai;
         // Check individual segments (e.g. "New York" from "New York, New York, USA")
         const segments = ai.split(',').map(s => s.trim().toLowerCase()).filter(s => s.length > 2);
         if (segments.some(seg => parsedTextForValidation.includes(seg))) return ai;
       }
-      return ''; // Reject hallucinated value
+      // If no parsed text available (or too short), accept the AI value as-is
+      // since uploaded resumes often have location in the PDF but not in structured fields
+      if (!parsedTextForValidation || parsedTextForValidation.length < 50) {
+        return ai;
+      }
+      // Parsed text exists but location not found — still accept if it looks like
+      // a real location (contains comma or common location patterns)
+      if (ai.includes(',') || /\b(USA|US|UK|India|Canada|Australia)\b/i.test(ai) ||
+          /\b[A-Z]{2}\b/.test(ai)) {
+        return ai;
+      }
+      return ''; // Reject only if it doesn't look like a location at all
     };
 
     // Use the updateResume method to add experiences, educations, skills, projects, certifications
