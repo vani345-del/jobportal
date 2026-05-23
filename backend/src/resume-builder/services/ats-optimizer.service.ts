@@ -1785,23 +1785,39 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       const stateOrCountry = locMatch[2].trim();
       const lowerCity = city.toLowerCase();
       const lowerStateOrCountry = stateOrCountry.toLowerCase();
-      
+
+      // Expanded blocklist: reject any tech, role, or domain words that could
+      // appear in a "Word, Word" pattern on the resume header but are NOT locations.
       const invalidWords = [
-        'and', 'with', 'or', 'for', 'based', 'using',
+        'and', 'with', 'or', 'for', 'based', 'using', 'via', 'the',
         'system', 'systems', 'authentication', 'development', 'management',
         'experience', 'education', 'summary', 'skills', 'projects', 'present', 'current',
-        // Reject tech / job-title phrases that look like "City, Country" but are not
+        // Tech / role / domain phrases
         'integration', 'engineering', 'prompt', 'llm', 'ml', 'ai', 'api',
         'backend', 'frontend', 'fullstack', 'full-stack', 'data', 'cloud',
         'devops', 'machine', 'learning', 'intelligence', 'platform', 'solutions',
         'technologies', 'software', 'product', 'design', 'language', 'model',
+        'analytics', 'automation', 'infrastructure', 'security', 'network',
+        'research', 'analysis', 'architecture', 'framework', 'database',
+        'natural', 'processing', 'computer', 'vision', 'robotics', 'blockchain',
+        // Common resume section words that can appear before a comma
+        'objective', 'profile', 'career', 'professional', 'technical',
       ];
-      const hasInvalidWord = invalidWords.some(word => lowerCity.includes(word) || lowerStateOrCountry.includes(word));
-      
+      const hasInvalidWord = invalidWords.some(
+        (word) => lowerCity.includes(word) || lowerStateOrCountry.includes(word),
+      );
+
+      // Reject if the city part is all-uppercase abbreviation(s) with no lowercase chars
+      // e.g. "ML LLM Integration" starts with uppercase-only tokens
+      const cityWords = city.trim().split(/\s+/);
+      const cityFirstWord = cityWords[0] || '';
+      const firstWordIsAbbreviation = cityFirstWord === cityFirstWord.toUpperCase() && cityFirstWord.length <= 4 && /^[A-Z]+$/.test(cityFirstWord);
+
       if (
         city.length > 2 && city.length < 30 &&
         stateOrCountry.length >= 2 && stateOrCountry.length < 30 &&
-        !hasInvalidWord
+        !hasInvalidWord &&
+        !firstWordIsAbbreviation
       ) {
         info.location = `${city}, ${stateOrCountry}`;
         break;

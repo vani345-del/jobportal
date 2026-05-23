@@ -619,7 +619,10 @@ export const ResumeEditor: React.FC = () => {
                 const user = (resume.user || {}) as any;
                 const r = resume as any;
                 const resolvedRoleName = resolveRoleHeadline(r.headline, user.current_position);
-                const resumeNameSource = (r.file_name || '').toString().trim();
+                const resumeNameSource = (r.file_name || '').toString().trim()
+                    // Strip known file extensions so uploaded resumes show "Sai_Kiran" not "Sai_Kiran.pdf"
+                    .replace(/\.(pdf|docx|doc|txt)$/i, '');
+
                 const stateCompany = normalizeDefaultNameSegment((location.state as any)?.companyName);
                 const experienceCompany = normalizeDefaultNameSegment((resume.experiences || [])[0]?.company_name);
                 const targetCompany = stateCompany || experienceCompany;

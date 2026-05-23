@@ -22,7 +22,9 @@ const formatDate = (s?: string) => {
 };
 
 const resolveResumeDisplayName = (resume: Resume): string => {
-    return resume.file_name || resume.headline || 'Untitled Resume';
+    const raw = resume.file_name || resume.headline || 'Untitled Resume';
+    // Strip known file extensions so uploaded resumes show "My_Resume" not "My_Resume.pdf"
+    return raw.replace(/\.(pdf|docx|doc|txt)$/i, '');
 };
 
 const mapResumeToContent = (resume: Resume | null, fallbackName: string): ResumeContent | null => {

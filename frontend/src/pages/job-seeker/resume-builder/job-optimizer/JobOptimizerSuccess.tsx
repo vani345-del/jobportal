@@ -23,6 +23,8 @@ import toast from 'react-hot-toast';
 
 const sanitizeFileName = (value: string): string => {
     return value
+        // Strip known file extensions first to prevent double-extension downloads
+        .replace(/\.(pdf|docx|doc|txt)$/i, '')
         .replace(/[\\/:*?"<>|]+/g, '')
         .replace(/\s+/g, '_')
         .replace(/_+/g, '_')

@@ -2128,20 +2128,35 @@ Never omit personal_info. If you do not know the values, return empty strings.
       )
       .filter((skill: any) => skill.name);
 
+    // Helper: validate an AI-returned personal info value against the source resume
+    // and the parsed text. Prefers structured source fields; only accepts the AI
+    // value when it can be found verbatim in the parsed_text to block hallucinations.
+    const parsedTextForValidation = (sourceResume?.parsed_text || '').toLowerCase();
+    const validatePersonalInfoField = (aiValue: string | undefined, sourceValue: string | undefined): string => {
+      const src = (sourceValue || '').trim();
+      if (src) return src; // Always prefer the structured source field
+      const ai = (aiValue || '').trim();
+      if (!ai) return '';
+      // Only accept AI value if it appears somewhere in the parsed text
+      if (parsedTextForValidation && parsedTextForValidation.includes(ai.toLowerCase())) return ai;
+      return ''; // Reject hallucinated value
+    };
+
     // Use the updateResume method to add experiences, educations, skills, projects, certifications
     const updateDto = {
       headline: optimizedContent.headline,
       about: optimizedContent.about,
       personal_info: optimizedContent.personal_info
         ? {
-            first_name: optimizedContent.personal_info.first_name,
-            last_name: optimizedContent.personal_info.last_name,
-            email: optimizedContent.personal_info.email,
-            phone: optimizedContent.personal_info.phone,
-            linkedin: optimizedContent.personal_info.linkedin_url,
-            github: undefined,
-            website: optimizedContent.personal_info.website_url,
-            address: optimizedContent.personal_info.location,
+            first_name: validatePersonalInfoField(optimizedContent.personal_info.first_name, sourceResume?.first_name),
+            last_name: validatePersonalInfoField(optimizedContent.personal_info.last_name, sourceResume?.last_name),
+            email: validatePersonalInfoField(optimizedContent.personal_info.email, sourceResume?.email),
+            phone: validatePersonalInfoField(optimizedContent.personal_info.phone, sourceResume?.mobile_no),
+            linkedin: validatePersonalInfoField(optimizedContent.personal_info.linkedin_url, sourceResume?.linkedin_url),
+            github: validatePersonalInfoField(optimizedContent.personal_info.github_url, sourceResume?.github_url),
+            website: validatePersonalInfoField(optimizedContent.personal_info.website_url, sourceResume?.website_url),
+            // Location: prefer sourceResume.city, validate AI value against parsed text
+            address: validatePersonalInfoField(optimizedContent.personal_info.location, sourceResume?.city),
           }
         : undefined,
       experiences: normalizedExperiences,

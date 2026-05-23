@@ -1891,10 +1891,15 @@ export class ResumeBuilderService {
     const d = new Date(date);
     if (isNaN(d.getTime())) return '';
     // Treat sentinel "no date" markers as empty (Jan 2020 for projects, Jan 1970 for certifications)
-    if (d.getFullYear() === 2020 && d.getMonth() === 0 && d.getDate() === 1) return '';
-    if (d.getFullYear() === 1970 && d.getMonth() === 0 && d.getDate() === 1) return '';
-    return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+    if (d.getUTCFullYear() === 2020 && d.getUTCMonth() === 0 && d.getUTCDate() === 1) return '';
+    if (d.getUTCFullYear() === 1970 && d.getUTCMonth() === 0 && d.getUTCDate() === 1) return '';
+    // Use UTC-based extraction so the displayed month/year is never shifted
+    // by the server's local timezone.
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${monthNames[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
   }
+
 
   /**
    * Check if a date is a sentinel/placeholder value (not a real user date)
@@ -1904,11 +1909,12 @@ export class ResumeBuilderService {
     const d = new Date(date);
     if (isNaN(d.getTime())) return false;
     // Jan 1, 2020 = project placeholder
-    if (d.getFullYear() === 2020 && d.getMonth() === 0 && d.getDate() === 1) return true;
+    if (d.getUTCFullYear() === 2020 && d.getUTCMonth() === 0 && d.getUTCDate() === 1) return true;
     // Jan 1, 1970 = certification placeholder
-    if (d.getFullYear() === 1970 && d.getMonth() === 0 && d.getDate() === 1) return true;
+    if (d.getUTCFullYear() === 1970 && d.getUTCMonth() === 0 && d.getUTCDate() === 1) return true;
     return false;
   }
+
 
   /**
    * Convert plain-text description (with bullet lines) to HTML.
@@ -2013,14 +2019,17 @@ export class ResumeBuilderService {
       },
     );
 
+
     const sortedEducations = [...(resume.educations || [])].sort((a, b) => {
-      if (isTemplate201 || isTemplate204) {
-        const aTime = a.updated_on ? new Date(a.updated_on).getTime() : 0;
-        const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
-        return aTime - bTime;
-      }
-      return Number(a.id || 0) - Number(b.id || 0);
+      // For ALL templates: sort by updated_on ascending.
+      // Educations are saved with sequential updated_on = Date.now() + i * 10
+      // so updated_on ascending matches the user's entered order in the editor.
+      // This ensures the download order matches the preview order.
+      const aTime = a.updated_on ? new Date(a.updated_on).getTime() : Number(a.id || 0);
+      const bTime = b.updated_on ? new Date(b.updated_on).getTime() : Number(b.id || 0);
+      return aTime - bTime;
     });
+
 
     const sortedProjects = [...(resume.projects || [])].sort((a, b) => {
       if (isTemplate201 || isTemplate204) {

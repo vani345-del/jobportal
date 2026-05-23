@@ -191,14 +191,17 @@ export const formatDate = (dateStr: unknown): string => {
   if (!raw) return '';
   try {
     const date = new Date(raw);
-    return date.toLocaleDateString('en-US', {
-      month: 'short',
-      year: 'numeric',
-    });
+    if (isNaN(date.getTime())) return raw;
+    // Use UTC-based extraction so the displayed month/year is never shifted
+    // by the server's local timezone (e.g. IST +5:30 turning Jan 1 into Dec 31).
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `${monthNames[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
   } catch {
     return raw;
   }
 };
+
 
 // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ SVG Contact Icon Builders (matching frontend exactly) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
