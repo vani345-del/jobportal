@@ -2148,16 +2148,17 @@ Never omit personal_info. If you do not know the values, return empty strings.
       about: optimizedContent.about,
       personal_info: optimizedContent.personal_info
         ? {
-            first_name: validatePersonalInfoField(optimizedContent.personal_info.first_name, sourceResume?.first_name),
-            last_name: validatePersonalInfoField(optimizedContent.personal_info.last_name, sourceResume?.last_name),
-            email: validatePersonalInfoField(optimizedContent.personal_info.email, sourceResume?.email),
-            phone: validatePersonalInfoField(optimizedContent.personal_info.phone, sourceResume?.mobile_no),
-            linkedin: validatePersonalInfoField(optimizedContent.personal_info.linkedin_url, sourceResume?.linkedin_url),
-            github: validatePersonalInfoField(optimizedContent.personal_info.github_url, sourceResume?.github_url),
-            website: validatePersonalInfoField(optimizedContent.personal_info.website_url, sourceResume?.website_url),
+            first_name: validatePersonalInfoField(optimizedContent.personal_info.first_name, sourceResume?.first_name ?? undefined),
+            last_name: validatePersonalInfoField(optimizedContent.personal_info.last_name, sourceResume?.last_name ?? undefined),
+            email: validatePersonalInfoField(optimizedContent.personal_info.email, sourceResume?.email ?? undefined),
+            phone: validatePersonalInfoField(optimizedContent.personal_info.phone, sourceResume?.mobile_no ?? undefined),
+            linkedin: validatePersonalInfoField(optimizedContent.personal_info.linkedin_url, sourceResume?.linkedin_url ?? undefined),
+            github: validatePersonalInfoField((optimizedContent.personal_info as any).github_url, sourceResume?.github_url ?? undefined),
+            website: validatePersonalInfoField(optimizedContent.personal_info.website_url, sourceResume?.website_url ?? undefined),
             // Location: prefer sourceResume.city, validate AI value against parsed text
-            address: validatePersonalInfoField(optimizedContent.personal_info.location, sourceResume?.city),
+            address: validatePersonalInfoField(optimizedContent.personal_info.location, sourceResume?.city ?? undefined),
           }
+
         : undefined,
       experiences: normalizedExperiences,
       educations: normalizedEducations,
