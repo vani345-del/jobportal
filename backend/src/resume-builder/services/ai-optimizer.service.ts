@@ -1942,50 +1942,79 @@ Never omit personal_info. If you do not know the values, return empty strings.
       if (info.website_url) break;
     }
 
-    // Location: Try multiple patterns
-    const locationInvalidWords = [
-      'experience', 'education', 'summary', 'skills', 'projects',
-      'engineering', 'development', 'management', 'integration', 'software',
-      'professional', 'technical', 'manager', 'engineer', 'developer',
-      'analyst', 'designer', 'architect', 'director', 'lead', 'senior',
-      'junior', 'intern', 'associate', 'specialist', 'consultant',
-      'coordinator', 'administrator', 'executive', 'officer', 'president',
-      'formats', 'products', 'services', 'operations', 'marketing',
-      'content', 'digital', 'strategy', 'business', 'finance',
-    ];
+    // Location: Only return REAL locations — never return skills, tech, or job titles
+    // Use a whitelist approach: only accept if it matches known geographic patterns
+    const knownUSStates = new Set([
+      'alabama', 'alaska', 'arizona', 'arkansas', 'california', 'colorado',
+      'connecticut', 'delaware', 'florida', 'georgia', 'hawaii', 'idaho',
+      'illinois', 'indiana', 'iowa', 'kansas', 'kentucky', 'louisiana',
+      'maine', 'maryland', 'massachusetts', 'michigan', 'minnesota',
+      'mississippi', 'missouri', 'montana', 'nebraska', 'nevada',
+      'new hampshire', 'new jersey', 'new mexico', 'new york', 'north carolina',
+      'north dakota', 'ohio', 'oklahoma', 'oregon', 'pennsylvania',
+      'rhode island', 'south carolina', 'south dakota', 'tennessee', 'texas',
+      'utah', 'vermont', 'virginia', 'washington', 'west virginia',
+      'wisconsin', 'wyoming', 'district of columbia',
+    ]);
+    const knownUSStateCodes = new Set([
+      'al','ak','az','ar','ca','co','ct','de','fl','ga','hi','id','il','in',
+      'ia','ks','ky','la','me','md','ma','mi','mn','ms','mo','mt','ne','nv',
+      'nh','nj','nm','ny','nc','nd','oh','ok','or','pa','ri','sc','sd','tn',
+      'tx','ut','vt','va','wa','wv','wi','wy','dc',
+    ]);
+    const knownCountries = new Set([
+      'usa', 'us', 'united states', 'uk', 'united kingdom', 'canada', 'india',
+      'australia', 'germany', 'france', 'japan', 'singapore', 'ireland',
+      'netherlands', 'switzerland', 'sweden', 'norway', 'denmark', 'finland',
+      'israel', 'brazil', 'mexico', 'china', 'south korea', 'uae',
+    ]);
+    const knownCities = new Set([
+      'new york', 'newyork', 'los angeles', 'chicago', 'houston', 'phoenix',
+      'philadelphia', 'san antonio', 'san diego', 'dallas', 'san jose',
+      'austin', 'san francisco', 'seattle', 'denver', 'boston', 'nashville',
+      'portland', 'atlanta', 'miami', 'charlotte', 'raleigh', 'detroit',
+      'pittsburgh', 'cincinnati', 'columbus', 'indianapolis', 'minneapolis',
+      'jacksonville', 'baltimore', 'salt lake city', 'sacramento',
+      'london', 'toronto', 'vancouver', 'sydney', 'melbourne', 'mumbai',
+      'bangalore', 'bengaluru', 'hyderabad', 'chennai', 'pune', 'delhi',
+      'new delhi', 'kolkata', 'noida', 'gurgaon', 'gurugram',
+      'singapore', 'hong kong', 'tokyo', 'berlin', 'paris', 'dublin',
+      'amsterdam', 'zurich', 'stockholm', 'tel aviv', 'remote',
+    ]);
+
     const searchText = lines.slice(0, 15).join('\n').slice(0, 2000);
 
-    // Pattern 1: "City, State" (proper case with comma)
-    const locationRegex = /([A-Z][a-zA-Z\s]{1,25}),\s*([A-Z][a-zA-Z\s]{1,25})(?:,\s*([A-Z][a-zA-Z\s]{1,15}))?/g;
+    // Pattern 1: "City, State" with comma — validate both parts are geographic
+    const locationRegex = /([A-Z][a-zA-Z\s.]{1,25}),\s*([A-Z][a-zA-Z\s.]{1,25})(?:,\s*([A-Z][a-zA-Z\s.]{1,15}))?/g;
     let locMatch;
     while ((locMatch = locationRegex.exec(searchText)) !== null) {
       const city = locMatch[1].trim();
       const state = locMatch[2].trim();
-      const hasInvalid = locationInvalidWords.some(w => city.toLowerCase().includes(w) || state.toLowerCase().includes(w));
-      if (city.length > 2 && state.length >= 2 && !hasInvalid) {
-        info.location = locMatch[3] ? `${city}, ${state}, ${locMatch[3].trim()}` : `${city}, ${state}`;
+      const country = locMatch[3]?.trim() || '';
+      const cityLower = city.toLowerCase();
+      const stateLower = state.toLowerCase();
+      const countryLower = country.toLowerCase();
+
+      // Validate: at least one part must be a known geographic name
+      const cityIsKnown = knownCities.has(cityLower) || knownUSStates.has(cityLower);
+      const stateIsKnown = knownUSStates.has(stateLower) || knownUSStateCodes.has(stateLower) || knownCountries.has(stateLower) || knownCities.has(stateLower);
+      const countryIsKnown = !country || knownCountries.has(countryLower);
+
+      if ((cityIsKnown || stateIsKnown) && countryIsKnown) {
+        info.location = country ? `${city}, ${state}, ${country}` : `${city}, ${state}`;
         break;
       }
     }
 
-    // Pattern 2: If no comma-separated location found, try well-known city names
-    // (handles concatenated/lowercase text like "...comnewyork" or "newyork")
+    // Pattern 2: Known city names in text (handles concatenated/lowercase like "newyork")
     if (!info.location) {
-      const knownCities = [
-        'new york', 'newyork', 'los angeles', 'chicago', 'houston', 'phoenix',
-        'philadelphia', 'san antonio', 'san diego', 'dallas', 'san jose',
-        'austin', 'san francisco', 'seattle', 'denver', 'boston', 'nashville',
-        'portland', 'atlanta', 'miami', 'charlotte', 'raleigh', 'detroit',
-        'pittsburgh', 'cincinnati', 'columbus', 'indianapolis',
-        'london', 'toronto', 'vancouver', 'sydney', 'melbourne', 'mumbai',
-        'bangalore', 'bengaluru', 'hyderabad', 'chennai', 'pune', 'delhi',
-        'kolkata', 'singapore', 'hong kong', 'tokyo', 'berlin', 'paris', 'dublin',
-      ];
-      const textLower = parsedText.toLowerCase();
+      const textLower = parsedText.slice(0, 2000).toLowerCase();
       for (const city of knownCities) {
         const idx = textLower.indexOf(city);
         if (idx >= 0) {
-          // Capitalize properly
+          // Make sure it's not inside a URL or email
+          const before = idx > 0 ? textLower[idx - 1] : ' ';
+          if (before === '/' || before === '@' || before === '.') continue;
           const formatted = city === 'newyork' ? 'New York'
             : city === 'bengaluru' ? 'Bengaluru'
             : city.replace(/\b\w/g, c => c.toUpperCase());

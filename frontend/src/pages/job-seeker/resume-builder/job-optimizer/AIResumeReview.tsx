@@ -400,6 +400,9 @@ function buildImprovements(source: Resume, optimized: Resume, isJobMatchFlow = f
             for (const bullet of optBullets) {
                 if (srcSet.has(bullet.toLowerCase()) || hasSimilarLine(bullet, effectiveSrcBullets)) {
                     expItems.push({ type: 'unchanged', text: `• ${bullet}` });
+                } else if (effectiveSrcBullets.length === 0 && hasParsedText && textLikelyExistsInParsed(bullet, parsedNormalized)) {
+                    // Uploaded resume with no structured data: bullet exists in parsed_text, not AI-added
+                    expItems.push({ type: 'unchanged', text: `• ${bullet}` });
                 } else {
                     // New bullet from AI — always show as added
                     expItems.push({ type: 'added', text: `• ${bullet}` });
@@ -440,8 +443,8 @@ function buildImprovements(source: Resume, optimized: Resume, isJobMatchFlow = f
     // Then show added and unchanged
     for (const s of optSkills) {
         if (!srcSkillSet.has(s.toLowerCase())) {
-            if (!isJobMatchFlow && srcSkills.length === 0 && hasParsedText && (textLikelyExistsInParsed(s, parsedNormalized) || tokenExistsInParsed(s, parsedNormalized))) {
-                // Non-job-match flow: skills that were in parsed_text are considered "already had" 
+            if (srcSkills.length === 0 && hasParsedText && (textLikelyExistsInParsed(s, parsedNormalized) || tokenExistsInParsed(s, parsedNormalized))) {
+                // Skills that were in parsed_text are considered "already had" (not AI-added)
                 skillItems.push({ type: 'unchanged', text: s });
             } else {
                 skillItems.push({ type: 'added', text: s });
@@ -529,6 +532,9 @@ function buildImprovements(source: Resume, optimized: Resume, isJobMatchFlow = f
             }
             for (const bullet of optBullets) {
                 if (srcSet.has(bullet.toLowerCase()) || hasSimilarLine(bullet, effectiveSrcProjBullets)) {
+                    projItems.push({ type: 'unchanged', text: `• ${bullet}` });
+                } else if (effectiveSrcProjBullets.length === 0 && hasParsedText && textLikelyExistsInParsed(bullet, parsedNormalized)) {
+                    // Uploaded resume: bullet exists in parsed_text, not AI-added
                     projItems.push({ type: 'unchanged', text: `• ${bullet}` });
                 } else {
                     projItems.push({ type: 'added', text: `• ${bullet}` });
