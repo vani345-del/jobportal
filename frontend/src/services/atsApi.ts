@@ -117,7 +117,7 @@ export const atsApi = {
             `${API_URL}/ats/reports`,
             {
                 headers: { Authorization: `Bearer ${token}` },
-                timeout: 45000, // 45 seconds — simple DB read but server may have cold-start latency
+                timeout: 60000, // 60 seconds — allows for cold-start latency on Railway
             },
         );
     },

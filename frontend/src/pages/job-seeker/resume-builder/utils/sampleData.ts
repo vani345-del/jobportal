@@ -439,28 +439,40 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
         `,
         educations: `
             <div class="r-edu-item">
-                <div class="r-edu-left">
-                    <span class="r-edu-degree">Master of Business Administration</span><span class="r-edu-school">, Macquarie University</span>
-                </div>
-                <div class="r-edu-right">2014 – 2016 | Sydney, Australia</div>
+  <div class="r-edu-row">
+    <div class="r-edu-left"><span class="r-edu-degree">Master of Business Administration</span>, <span class="r-edu-school">Macquarie University</span></div>
+  </div>
+  <div class="r-edu-row meta-row">
+    <div class="r-edu-left">Sydney, Australia</div>
+    <div class="r-edu-right">2014 – 2016</div>
+  </div>
             </div>
             <div class="r-edu-item">
-                <div class="r-edu-left">
-                    <span class="r-edu-degree">Graduate Certificate in Leadership and Management</span><span class="r-edu-school">, RMIT University</span>
-                </div>
-                <div class="r-edu-right">2012 – 2013 | Melbourne, Australia</div>
+  <div class="r-edu-row">
+    <div class="r-edu-left"><span class="r-edu-degree">Graduate Certificate in Leadership and Management</span>, <span class="r-edu-school">RMIT University</span></div>
+  </div>
+  <div class="r-edu-row meta-row">
+    <div class="r-edu-left">Melbourne, Australia</div>
+    <div class="r-edu-right">2012 – 2013</div>
+  </div>
             </div>
             <div class="r-edu-item">
-                <div class="r-edu-left">
-                    <span class="r-edu-degree">Advanced Diploma of Customer Engagement</span><span class="r-edu-school">, TAFE NSW</span>
-                </div>
-                <div class="r-edu-right">2009 – 2010 | Sydney, Australia</div>
+  <div class="r-edu-row">
+    <div class="r-edu-left"><span class="r-edu-degree">Advanced Diploma of Customer Engagement</span>, <span class="r-edu-school">TAFE NSW</span></div>
+  </div>
+  <div class="r-edu-row meta-row">
+    <div class="r-edu-left">Sydney, Australia</div>
+    <div class="r-edu-right">2009 – 2010</div>
+  </div>
             </div>
             <div class="r-edu-item">
-                <div class="r-edu-left">
-                    <span class="r-edu-degree">Bachelor of Business</span><span class="r-edu-school">, University of Technology Sydney</span>
-                </div>
-                <div class="r-edu-right">2004 – 2007 | Sydney, Australia</div>
+  <div class="r-edu-row">
+    <div class="r-edu-left"><span class="r-edu-degree">Bachelor of Business</span>, <span class="r-edu-school">University of Technology Sydney</span></div>
+  </div>
+  <div class="r-edu-row meta-row">
+    <div class="r-edu-left">Sydney, Australia</div>
+    <div class="r-edu-right">2004 – 2007</div>
+  </div>
             </div>
         `,
         skills: `
@@ -531,16 +543,24 @@ export const sampleResumesData: Record<string, Record<string, string>> = {
         `,
         educations: `
             <div class="r-edu-item" data-resume-item="education">
-                <div class="r-edu-left"><span class="r-edu-degree">Master of Business Administration (MBA)</span>, <span class="r-edu-school">Harvard Business School</span></div>
-                <div class="r-edu-gpa">GPA: 3.9</div>
-                <div class="r-edu-location">Boston, MA</div>
-                <div class="r-edu-right">May 2018</div>
+  <div class="r-edu-row">
+    <div class="r-edu-left"><span class="r-edu-degree">Master of Business Administration (MBA)</span>, <span class="r-edu-school">Harvard Business School</span></div>
+    <div class="r-edu-right">GPA: 3.9</div>
+  </div>
+  <div class="r-edu-row meta-row">
+    <div class="r-edu-left">Boston, MA</div>
+    <div class="r-edu-right">May 2018</div>
+  </div>
             </div>
             <div class="r-edu-item" data-resume-item="education">
-                <div class="r-edu-left"><span class="r-edu-degree">Bachelor of Science in Finance</span>, <span class="r-edu-school">University of Pennsylvania</span></div>
-                <div class="r-edu-gpa">GPA: 3.8</div>
-                <div class="r-edu-location">Philadelphia, PA</div>
-                <div class="r-edu-right">May 2016</div>
+  <div class="r-edu-row">
+    <div class="r-edu-left"><span class="r-edu-degree">Bachelor of Science in Finance</span>, <span class="r-edu-school">University of Pennsylvania</span></div>
+    <div class="r-edu-right">GPA: 3.8</div>
+  </div>
+  <div class="r-edu-row meta-row">
+    <div class="r-edu-left">Philadelphia, PA</div>
+    <div class="r-edu-right">May 2016</div>
+  </div>
             </div>
         `,
         skills: `

@@ -93,7 +93,14 @@ export function buildDefaultResumeFileName(resume: ResumeNameSource): string {
     .replace(/\s*[-–—]\s*.*$/, '')      // Remove anything after dash
     .replace(/\s*\|.*$/, '')            // Remove anything after pipe
     .trim();
-  const roleSource = isPlaceholderResumeName(roleClean) ? '' : roleClean;
+
+  // Check if headline looks like a filename (not a real role title)
+  const headlineLooksLikeFilename = roleClean
+    ? /[_\(\)\d]{3,}|\.pdf|\.docx|%20/i.test(roleClean) ||
+      isPlaceholderResumeName(roleClean)
+    : true;
+
+  const roleSource = headlineLooksLikeFilename ? '' : roleClean;
   const role = normalizeNameSegment(roleSource, 'Resume');
 
   // File name format: "FirstName_LastName_Role" (e.g. "Vineeth_Y_Full_Stack_Developer")

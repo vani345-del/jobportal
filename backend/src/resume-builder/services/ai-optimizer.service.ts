@@ -314,30 +314,36 @@ export class AIOptimizerService {
 
     let optimizedContent = await this.callAIService({
       resumeContent: {
-        personal_info: {
-          first_name: sanitizeText(
-            sourceResume.first_name || sourceUser?.first_name,
-          ),
-          last_name: sanitizeText(
-            sourceResume.last_name || sourceUser?.last_name,
-          ),
-          email: sanitizeText(sourceResume.email || sourceUser?.email),
-          phone: sanitizeText(
-            sourceResume.mobile_no || sourceUser?.contact_number,
-          ),
-          location: sanitizeText(
-            sourceResume.city ||
-              [sourceUser?.city, sourceUser?.state, sourceUser?.country]
-                .filter(Boolean)
-                .join(', '),
-          ),
-          linkedin_url: sanitizeText(
-            sourceResume.linkedin_url || sourceUser?.linkedin_url,
-          ),
-          website_url: sanitizeText(
-            sourceResume.website_url || sourceUser?.website_url,
-          ),
-        },
+        personal_info: (() => {
+          // For saved resumes (non-manual): use resume fields directly, no cp.users fallback
+          // For uploaded/manual resumes: extract from parsed_text, no cp.users fallback
+          if (!sourceResume.is_manual) {
+            // Saved resume: use stored fields directly
+            return {
+              first_name: sanitizeText(sourceResume.first_name || ''),
+              last_name: sanitizeText(sourceResume.last_name || ''),
+              email: sanitizeText(sourceResume.email || ''),
+              phone: sanitizeText(sourceResume.mobile_no || ''),
+              location: sanitizeText(sourceResume.city || ''),
+              linkedin_url: sanitizeText(sourceResume.linkedin_url || ''),
+              github_url: sanitizeText(sourceResume.github_url || ''),
+              website_url: sanitizeText(sourceResume.website_url || ''),
+            };
+          }
+          // Uploaded/manual resume: extract from parsed_text (same as ATS optimizer)
+          // Never fall back to cp.users table
+          const extractedInfo = this.extractContactInfoFromParsedText(parsedText);
+          return {
+            first_name: sanitizeText(sourceResume.first_name || extractedInfo.first_name || ''),
+            last_name: sanitizeText(sourceResume.last_name || extractedInfo.last_name || ''),
+            email: sanitizeText(sourceResume.email || extractedInfo.email || ''),
+            phone: sanitizeText(sourceResume.mobile_no || extractedInfo.phone || ''),
+            location: sanitizeText(sourceResume.city || extractedInfo.location || ''),
+            linkedin_url: sanitizeText(sourceResume.linkedin_url || extractedInfo.linkedin_url || ''),
+            github_url: sanitizeText(sourceResume.github_url || extractedInfo.github_url || ''),
+            website_url: sanitizeText(sourceResume.website_url || extractedInfo.website_url || ''),
+          };
+        })(),
         headline: sanitizeText(sourceResume.headline),
         about: sanitizeText(sourceResume.about),
         // When the resume was uploaded as a file, parsed_text contains the
@@ -404,30 +410,31 @@ export class AIOptimizerService {
       optimizedContent = await this.callAIService(
         {
           resumeContent: {
-            personal_info: {
-              first_name: sanitizeText(
-                sourceResume.first_name || sourceUser?.first_name,
-              ),
-              last_name: sanitizeText(
-                sourceResume.last_name || sourceUser?.last_name,
-              ),
-              email: sanitizeText(sourceResume.email || sourceUser?.email),
-              phone: sanitizeText(
-                sourceResume.mobile_no || sourceUser?.contact_number,
-              ),
-              location: sanitizeText(
-                sourceResume.city ||
-                  [sourceUser?.city, sourceUser?.state, sourceUser?.country]
-                    .filter(Boolean)
-                    .join(', '),
-              ),
-              linkedin_url: sanitizeText(
-                sourceResume.linkedin_url || sourceUser?.linkedin_url,
-              ),
-              website_url: sanitizeText(
-                sourceResume.website_url || sourceUser?.website_url,
-              ),
-            },
+            personal_info: (() => {
+              if (!sourceResume.is_manual) {
+                return {
+                  first_name: sanitizeText(sourceResume.first_name || ''),
+                  last_name: sanitizeText(sourceResume.last_name || ''),
+                  email: sanitizeText(sourceResume.email || ''),
+                  phone: sanitizeText(sourceResume.mobile_no || ''),
+                  location: sanitizeText(sourceResume.city || ''),
+                  linkedin_url: sanitizeText(sourceResume.linkedin_url || ''),
+                  github_url: sanitizeText(sourceResume.github_url || ''),
+                  website_url: sanitizeText(sourceResume.website_url || ''),
+                };
+              }
+              const extractedInfo = this.extractContactInfoFromParsedText(parsedText);
+              return {
+                first_name: sanitizeText(sourceResume.first_name || extractedInfo.first_name || ''),
+                last_name: sanitizeText(sourceResume.last_name || extractedInfo.last_name || ''),
+                email: sanitizeText(sourceResume.email || extractedInfo.email || ''),
+                phone: sanitizeText(sourceResume.mobile_no || extractedInfo.phone || ''),
+                location: sanitizeText(sourceResume.city || extractedInfo.location || ''),
+                linkedin_url: sanitizeText(sourceResume.linkedin_url || extractedInfo.linkedin_url || ''),
+                github_url: sanitizeText(sourceResume.github_url || extractedInfo.github_url || ''),
+                website_url: sanitizeText(sourceResume.website_url || extractedInfo.website_url || ''),
+              };
+            })(),
             headline: sanitizeText(sourceResume.headline),
             about: sanitizeText(sourceResume.about),
             parsed_text: parsedText,
@@ -1864,6 +1871,72 @@ Never omit personal_info. If you do not know the values, return empty strings.
   }
 
   /**
+   * Extract contact info from parsed text (same logic as ATS optimizer).
+   * Used for uploaded/manual resumes where structured fields are empty.
+   */
+  private extractContactInfoFromParsedText(parsedText: string): {
+    first_name: string; last_name: string; email: string; phone: string;
+    location: string; linkedin_url: string; github_url: string; website_url: string;
+  } {
+    const info = { first_name: '', last_name: '', email: '', phone: '', location: '', linkedin_url: '', github_url: '', website_url: '' };
+    if (!parsedText) return info;
+
+    const lines = parsedText.split('\n').map((l) => l.trim()).filter(Boolean);
+
+    // Name from first line
+    if (lines.length > 0) {
+      const firstLine = lines[0];
+      if (firstLine.length > 2 && firstLine.length < 40 && !firstLine.includes('@') && !/\d{4,}/.test(firstLine) && !/linkedin\.com/i.test(firstLine)) {
+        const parts = firstLine.split(/\s+/);
+        info.first_name = parts[0] || '';
+        info.last_name = parts.slice(1).join(' ') || '';
+      }
+    }
+
+    // Email
+    const emailMatch = parsedText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+    if (emailMatch) info.email = emailMatch[0];
+
+    // Phone
+    const phoneMatch = parsedText.match(/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
+    if (phoneMatch) info.phone = phoneMatch[0];
+
+    // LinkedIn — require word boundary after username so adjacent text isn't absorbed
+    const linkedinMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/([a-zA-Z0-9_-]+)(?=[\s,;|\n\r"'<>]|$)/i);
+    if (linkedinMatch) info.linkedin_url = linkedinMatch[0];
+
+    // GitHub — require word boundary after username so adjacent city/words aren't absorbed
+    const githubMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/([a-zA-Z0-9_-]+)(?=[\s,;|\n\r"'<>]|$)/i);
+    if (githubMatch) info.github_url = `https://github.com/${githubMatch[1]}`;
+
+    // Website — only match strings with http/https or www prefix (not bare domains)
+    const websiteMatches = parsedText.match(/(?:https?:\/\/(?:www\.)?|www\.)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,5}(?:\/[^\s"'<>]*)?/gi) || [];
+    for (const match of websiteMatches) {
+      if (!/linkedin\.com/i.test(match) && !/github\.com/i.test(match) && !/@/.test(match)) {
+        info.website_url = match;
+        break;
+      }
+    }
+
+    // Location: "City, State" pattern in first 15 lines
+    const locationLines = lines.slice(0, 15).join('\n');
+    const locationRegex = /\b([A-Z][a-zA-Z\s.]{1,29}),\s*([A-Z][a-zA-Z\s.]{1,19})\b/g;
+    let locMatch;
+    const invalidWords = ['experience', 'education', 'summary', 'skills', 'projects', 'engineering', 'development', 'management', 'integration', 'software', 'professional', 'technical'];
+    while ((locMatch = locationRegex.exec(locationLines)) !== null) {
+      const city = locMatch[1].trim();
+      const state = locMatch[2].trim();
+      const hasInvalid = invalidWords.some(w => city.toLowerCase().includes(w) || state.toLowerCase().includes(w));
+      if (city.length > 2 && state.length >= 2 && !hasInvalid) {
+        info.location = `${city}, ${state}`;
+        break;
+      }
+    }
+
+    return info;
+  }
+
+  /**
    * Create a new resume record with optimized content
    *
    * Creates a new resume with is_manual=false to mark it as AI-generated.
@@ -2293,6 +2366,7 @@ interface AIOptimizationPayload {
       phone: string;
       location?: string;
       linkedin_url?: string;
+      github_url?: string;
       website_url?: string;
     };
     headline: string;

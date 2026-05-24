@@ -196,24 +196,33 @@ const buildResumeDownloadBaseName = (
     fileName?: string | null,
     includeCompany?: boolean,
 ): string => {
+    // Always generate download name from user's name + headline
+    // The fileName field is for the editor display name, not the download filename
+    const fullName = normalizeDownloadSegment(
+        `${content.personal_info?.first_name || ''} ${content.personal_info?.last_name || ''}`,
+        ''
+    );
+    const role = normalizeDownloadSegment(content.personal_info?.headline, '');
+    const safeCompany = normalizeDownloadSegment(company || '', '');
+
+    // Build parts: prefer name + headline format
+    const parts: string[] = [];
+    if (fullName) parts.push(fullName);
+    if (role) parts.push(role);
+    if (includeCompany && safeCompany) parts.push(safeCompany);
+
+    // If we have at least name or role, use the generated name
+    if (parts.length > 0) {
+        return parts.join('_');
+    }
+
+    // Fallback: use the stored fileName if we have no personal info at all
     const override = (fileName || '').trim();
     if (override) {
         return normalizeDownloadSegment(override, 'Resume');
     }
 
-    const fullName = normalizeDownloadSegment(
-        `${content.personal_info?.first_name || ''} ${content.personal_info?.last_name || ''}`,
-        'User'
-    );
-    const role = normalizeDownloadSegment(content.personal_info?.headline, 'Resume');
-    const safeCompany = normalizeDownloadSegment(company || '', '');
-
-    const parts = [fullName, role];
-    if (includeCompany && safeCompany) {
-        parts.push(safeCompany);
-    }
-
-    return parts.join('_');
+    return 'Resume';
 };
 
 const withCountryCode = (phone?: string | null): string => {

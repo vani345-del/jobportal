@@ -40,6 +40,7 @@ import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.
 import { ResumeTemplate } from '../entities/resume-template.entity';
 import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
 import {
+  buildDefaultResumeFileName,
   resolveResumeFileName,
   sanitizeFilenameBase,
 } from '../utils/resume-naming';
@@ -66,6 +67,18 @@ function buildResumePreviewText(resume: {
 }
 
 function buildResumeDownloadBaseName(resume: any): string {
+  // For downloads, always prefer the generated name format (FirstName_LastName_Role)
+  // when personal info is available, regardless of what file_name is stored
+  const firstName = resume.first_name || resume.user?.first_name || '';
+  const lastName = resume.last_name || resume.user?.last_name || '';
+  const hasPersonalInfo = (firstName + lastName).trim().length > 0;
+
+  if (hasPersonalInfo) {
+    const generated = buildDefaultResumeFileName(resume);
+    return sanitizeFilenameBase(generated);
+  }
+
+  // Fallback: use stored file_name via resolveResumeFileName
   const resolvedName = resolveResumeFileName(resume);
   return sanitizeFilenameBase(resolvedName);
 }

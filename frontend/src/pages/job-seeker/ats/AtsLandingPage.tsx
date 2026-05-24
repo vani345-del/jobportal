@@ -191,23 +191,27 @@ const ScoreRing: React.FC<{ score?: number | null; size?: number }> = ({ score, 
 };
 
 // Perfectly scales a real HTML document to fit inside the small card width using an iframe
-const AtsActualResumePreview: React.FC<{ resume?: Resume; templateHtml?: string | null }> = ({ resume, templateHtml }) => {
+const AtsActualResumePreview: React.FC<{ resume?: Resume; templateHtml?: string | null; templateType?: string }> = ({ resume, templateHtml, templateType }) => {
     const containerRef = useRef<HTMLDivElement>(null);
-    const [scale, setScale] = useState(0.2);
-    const previewPadding = 10;
+    const [scale, setScale] = useState(0);
+    const [containerReady, setContainerReady] = useState(false);
 
     useEffect(() => {
         const el = containerRef.current;
         if (!el) return;
         const resize = () => {
-            const w = el.clientWidth - previewPadding * 2;
-            const h = el.clientHeight - previewPadding * 2;
+            const w = el.clientWidth;
+            const h = el.clientHeight;
             if (w > 0 && h > 0) {
                 const nextScale = Math.min(w / 794, h / 1122);
-                if (nextScale > 0) setScale(nextScale);
+                if (nextScale > 0) {
+                    setScale(nextScale);
+                    setContainerReady(true);
+                }
             }
         };
-        resize();
+        // Use requestAnimationFrame to ensure layout is computed
+        requestAnimationFrame(resize);
         const ro = new ResizeObserver(resize);
         ro.observe(el);
         return () => ro.disconnect();
@@ -218,7 +222,7 @@ const AtsActualResumePreview: React.FC<{ resume?: Resume; templateHtml?: string 
 
     // Always call the hook (rules of hooks) — returns '' when templateHtml is null
     const templateSource = templateHtml || resume?.template?.html_code || null;
-    const { renderedHtml: rawRenderedHtml } = useTemplateRenderer(templateSource, content, 'Arial');
+    const { renderedHtml: rawRenderedHtml } = useTemplateRenderer(templateSource, content, 'Arial', templateType);
     const previewText = resume?.preview_text || resume?.parsed_text || resume?.about || '';
     const previewLines = getPreviewLines(previewText);
 
@@ -230,7 +234,8 @@ const AtsActualResumePreview: React.FC<{ resume?: Resume; templateHtml?: string 
         );
     }
 
-    if (!templateSource && previewLines.length > 0) {
+    // Show text preview fallback only when there's no template AND no rendered HTML
+    if (!templateSource && !rawRenderedHtml && previewLines.length > 0) {
         return (
             <div className="w-full bg-white border-b border-[#E5E5E5] p-3 text-[7px] leading-3 text-gray-600 overflow-hidden font-sans tracking-tight relative" style={{ aspectRatio: '793/1122' }}>
                 <div className="flex flex-col gap-1">
@@ -245,6 +250,18 @@ const AtsActualResumePreview: React.FC<{ resume?: Resume; templateHtml?: string 
         );
     }
 
+    // If we have no rendered HTML at all, show a placeholder
+    if (!rawRenderedHtml) {
+        return (
+            <div className="w-full bg-[#F8FAFC] flex items-center justify-center border-b border-[#E5E5E5] text-xs font-bold text-gray-400 uppercase tracking-widest text-center px-4" style={{ aspectRatio: '793/1122' }}>
+                <div className="flex flex-col items-center gap-2">
+                    <FileText size={20} className="text-gray-300" />
+                    <span>Loading Preview...</span>
+                </div>
+            </div>
+        );
+    }
+
     // Add minimal CSS to normalize the scaling element inside the iframe body
     let finalHtml = rawRenderedHtml;
     const fontOverrideStyles = `
@@ -254,8 +271,9 @@ const AtsActualResumePreview: React.FC<{ resume?: Resume; templateHtml?: string 
                 padding: 0 !important;
                 box-sizing: border-box !important;
                 background: white !important;
-                min-height: 100% !important;
-                overflow-x: hidden !important; 
+                width: 794px !important;
+                height: 1122px !important;
+                overflow: hidden !important;
             }
         </style>
     `;
@@ -269,26 +287,28 @@ const AtsActualResumePreview: React.FC<{ resume?: Resume; templateHtml?: string 
         <div
             ref={containerRef}
             className="w-full relative overflow-hidden bg-white border-b border-[#E5E5E5]"
-            style={{ aspectRatio: '793/1122', padding: previewPadding }}
+            style={{ aspectRatio: '793/1122' }}
         >
-            <div
-                className="absolute top-0 left-0"
-                style={{
-                    width: '794px',
-                    height: '1122px',
-                    transformOrigin: 'top left',
-                    transform: `scale(${scale})`,
-                }}
-            >
+            {containerReady && (
                 <iframe
                     srcDoc={finalHtml}
                     title="Resume Preview"
-                    sandbox="allow-same-origin"
-                    className="w-full h-full border-none pointer-events-none"
+                    sandbox="allow-scripts allow-same-origin"
+                    className="absolute border-none pointer-events-none bg-white"
+                    style={{
+                        width: '794px',
+                        height: '1122px',
+                        transformOrigin: 'top left',
+                        transform: `scale(${scale})`,
+                        top: 0,
+                        left: 0,
+                        overflow: 'hidden',
+                        display: 'block',
+                    }}
                     scrolling="no"
                     tabIndex={-1}
                 />
-            </div>
+            )}
             {/* Fade at bottom to show it's clipped */}
             <div className="absolute bottom-0 left-0 w-full h-16 bg-linear-to-t from-white to-transparent pointer-events-none mix-blend-multiply"></div>
         </div>
@@ -317,12 +337,14 @@ export const AtsLandingPage: React.FC = () => {
     const [items, setItems] = useState<AtsSummaryItem[]>([]);
     const [resumesMap, setResumesMap] = useState<Record<number, Resume>>({});
     const [templatesMap, setTemplatesMap] = useState<Record<number, string>>({});
+    const [templateTypesMap, setTemplateTypesMap] = useState<Record<number, string>>({});
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [sortBy, setSortBy] = useState<'recent' | 'highest' | 'lowest'>('recent');
     // Increment to re-trigger the load useEffect (used by Retry button)
     const [retryCount, setRetryCount] = useState(0);
+    const [visibleCount, setVisibleCount] = useState(8); // 2 rows × 4 columns
     const handleRetry = () => {
         setError(null);
         setRetryCount(c => c + 1);
@@ -336,42 +358,60 @@ export const AtsLandingPage: React.FC = () => {
                 const token = await getToken();
                 if (!token) return;
 
-                // Fetch ATS summaries and resume list in parallel.
-                // Timeouts are handled by the axios instance in atsApi.ts (45s each).
-                const [atsRes, resumesRes] = await Promise.all([
-                    atsApi.fetchSummaries(token),
-                    resumeBuilderApi.fetchUserResumes(token).catch(() => ({ data: { data: [] } }))
-                ]);
+                // Step 1: Fetch ATS summaries — this is all we need for the initial page render.
+                // Resume list fetch is secondary and should not block the page.
+                let atsData: AtsSummaryItem[] = [];
+                try {
+                    const atsRes = await atsApi.fetchSummaries(token);
+                    atsData = atsRes.data.data || [];
+                } catch (atsErr: any) {
+                    const isTimeout = atsErr.code === 'ECONNABORTED' || atsErr.message?.includes('timeout');
+                    throw new Error(isTimeout
+                        ? 'The server is taking longer than usual. Please try again in a moment.'
+                        : atsErr.response?.data?.message || 'Failed to load resume scores');
+                }
 
-                setItems(atsRes.data.data || []);
-
-                const fetchedResumes = resumesRes?.data?.data || [];
-                const initialMap: Record<number, Resume> = {};
-                fetchedResumes.forEach((r: any) => {
-                    initialMap[r.id] = r;
-                });
-                setResumesMap(initialMap);
+                setItems(atsData);
                 setLoading(false);
 
-                // Fetch fully populated resume objects to get template relations and experiences in background
-                if (fetchedResumes.length > 0) {
-                    const fullResumePromises = fetchedResumes.map((r: any) =>
-                        resumeBuilderApi.fetchResume(r.id, token).catch(() => null)
-                    );
-                    const fullResumes = await Promise.all(fullResumePromises);
+                // Step 2: Fetch resume list in background (non-blocking)
+                const resumesRes = await resumeBuilderApi.fetchUserResumes(token).catch(() => ({ data: { data: [] } }));
+                const fetchedResumes = resumesRes?.data?.data || [];
+                const initialMap: Record<number, Resume> = {};
+                const templateIds = new Set<number>();
+                fetchedResumes.forEach((r: any) => {
+                    initialMap[r.id] = r;
+                    // Collect template IDs from list view too (in case detail fetch fails)
+                    if (r.template_id && !r.is_manual) {
+                        templateIds.add(Number(r.template_id));
+                    }
+                });
+                setResumesMap(initialMap);
 
+                // Step 3: Only fetch full details for resumes that have ATS reports (not all resumes)
+                const atsResumeIds = new Set(atsData.map(item => item.resume_id));
+                const resumesToFetch = fetchedResumes.filter((r: any) => atsResumeIds.has(r.id));
+
+                if (resumesToFetch.length > 0) {
+                    // Batch in groups of 5 to avoid overwhelming the server
+                    const BATCH_SIZE = 5;
                     const rMap: Record<number, Resume> = { ...initialMap };
-                    const templateIds = new Set<number>();
 
-                    fullResumes.forEach(res => {
-                        if (res?.data?.data) {
-                            const r = res.data.data as Resume;
-                            rMap[r.id] = r;
-                            if (r.template_id && !r.is_manual) {
-                                templateIds.add(Number(r.template_id));
+                    for (let i = 0; i < resumesToFetch.length; i += BATCH_SIZE) {
+                        const batch = resumesToFetch.slice(i, i + BATCH_SIZE);
+                        const batchResults = await Promise.all(
+                            batch.map((r: any) => resumeBuilderApi.fetchResume(r.id, token).catch(() => null))
+                        );
+                        batchResults.forEach(res => {
+                            if (res?.data?.data) {
+                                const r = res.data.data as Resume;
+                                rMap[r.id] = r;
+                                if (r.template_id && !r.is_manual) {
+                                    templateIds.add(Number(r.template_id));
+                                }
                             }
-                        }
-                    });
+                        });
+                    }
 
                     setResumesMap(rMap);
 
@@ -381,22 +421,21 @@ export const AtsLandingPage: React.FC = () => {
                             uniqueIds.map((id) => resumeBuilderApi.fetchTemplateById(id, token).catch(() => null))
                         );
                         const tMap: Record<number, string> = {};
+                        const ttMap: Record<number, string> = {};
                         templateResponses.forEach((resp, index) => {
-                            const html = resp?.data?.data?.html_code;
+                            const tmpl = resp?.data?.data;
                             const templateId = uniqueIds[index];
-                            if (html && templateId) {
-                                tMap[templateId] = html;
+                            if (tmpl?.html_code && templateId) {
+                                tMap[templateId] = tmpl.html_code;
+                                ttMap[templateId] = tmpl.template_type || 'resume';
                             }
                         });
                         setTemplatesMap(tMap);
+                        setTemplateTypesMap(ttMap);
                     }
                 }
             } catch (err: any) {
-                // Distinguish real timeouts from server errors
-                const isTimeout = err.code === 'ECONNABORTED' || err.message === 'Request timeout';
-                const errorMessage = isTimeout
-                    ? 'The server is taking longer than usual. Please try again in a moment.'
-                    : err.response?.data?.message || err.message || 'Failed to load resume scores';
+                const errorMessage = err.message || 'Failed to load resume scores';
                 setError(errorMessage);
             } finally {
                 setLoading(false);
@@ -453,6 +492,11 @@ export const AtsLandingPage: React.FC = () => {
                 return new Date(b.analyzed_on).getTime() - new Date(a.analyzed_on).getTime();
             });
     }, [items, resumesMap, searchQuery, sortBy]);
+
+    // Reset visible count when filters change
+    useEffect(() => {
+        setVisibleCount(8);
+    }, [searchQuery, sortBy]);
 
     return (
         <div className="min-h-screen bg-[#F6F5EE] font-['Plus_Jakarta_Sans',sans-serif]">
@@ -633,21 +677,23 @@ export const AtsLandingPage: React.FC = () => {
                     )}
 
                     {!loading && !error && filteredItems.length > 0 && (
+                        <>
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                            {filteredItems.map((item) => {
+                            {filteredItems.slice(0, visibleCount).map((item) => {
                                 const resume = resumesMap[item.resume_id];
                                 const isUploadedResume = Boolean(resume?.is_manual);
                                 const titleText = item.file_name || item.resume_name;
                                 const templateHtml = resume?.template?.html_code || (resume?.template_id ? templatesMap[resume.template_id] : null);
+                                const templateType = resume?.template_id ? templateTypesMap[resume.template_id] : undefined;
 
                                 return (
                                     <div key={item.resume_id} className="bg-white rounded-2xl border border-[#E5E5E5] shadow-sm overflow-hidden flex flex-col group hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1.5 cursor-pointer relative" onClick={() => handleViewReport(item.resume_id)}>
 
-                                        {/* Resume preview / uploaded placeholder */}
+                                {/* Resume preview / uploaded placeholder */}
                                         {isUploadedResume ? (
                                             <UploadedResumePreview fileName={item.file_name} resumeName={item.resume_name} />
                                         ) : (
-                                            <AtsActualResumePreview resume={resume} templateHtml={templateHtml} />
+                                            <AtsActualResumePreview resume={resume} templateHtml={templateHtml} templateType={templateType} />
                                         )}
 
                                         {/* Hover Overlay */}
@@ -687,6 +733,17 @@ export const AtsLandingPage: React.FC = () => {
                                 );
                             })}
                         </div>
+                        {visibleCount < filteredItems.length && (
+                            <div className="flex justify-center mt-6">
+                                <button
+                                    onClick={() => setVisibleCount(prev => prev + 8)}
+                                    className="inline-flex items-center gap-2 bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 px-6 py-2.5 rounded-xl font-bold transition-colors shadow-sm text-sm"
+                                >
+                                    Load More ({filteredItems.length - visibleCount} remaining)
+                                </button>
+                            </div>
+                        )}
+                        </>
                     )}
                 </section>
 

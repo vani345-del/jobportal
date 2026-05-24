@@ -276,7 +276,20 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
             // Top-left: degree + school | Top-right: GPA
             // Bottom-left: location | Bottom-right: dates
             const degreeLabel = sanitizeUserInput(edu.degree);
-            const schoolLabel = institutionName ? `, <span class="r-edu-school">${institutionName}</span>` : '';
+            
+            // Strip location from institution name if it's appended (e.g., "University of Dayton, Ohio" → "University of Dayton")
+            let cleanInstitution = institutionName;
+            if (location && institutionName.toLowerCase().includes(location.split(',')[0].trim().toLowerCase())) {
+                // Remove the location suffix (after last comma)
+                const commaIdx = institutionName.lastIndexOf(',');
+                if (commaIdx > 0) {
+                    const afterComma = institutionName.slice(commaIdx + 1).trim().toLowerCase();
+                    if (location.toLowerCase().includes(afterComma) || afterComma.includes(location.toLowerCase())) {
+                        cleanInstitution = institutionName.slice(0, commaIdx).trim();
+                    }
+                }
+            }
+            const schoolLabel = cleanInstitution ? `, <span class="r-edu-school">${cleanInstitution}</span>` : '';
 
             const topRow = `
   <div class="r-edu-row">
@@ -285,11 +298,11 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
   </div>`;
 
             let bottomRow = '';
-            const showLocation = location && !locationAlreadyInInstitution;
-            if (showLocation || dateRange) {
+            // Always show location in bottom row (we stripped it from institution above)
+            if (location || dateRange) {
                 bottomRow = `
   <div class="r-edu-row meta-row">
-    <div class="r-edu-left">${showLocation ? sanitizeUserInput(location) : ''}</div>
+    <div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>
     ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
   </div>`;
             }
@@ -299,19 +312,39 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
 
         if (isTemplate204) {
             const degreeLabel = sanitizeUserInput(edu.degree);
-            const schoolLabel = institutionName ? `, <span class="r-edu-school">${institutionName}</span>` : '';
+            
+            // Strip location from institution name if it's appended
+            let cleanInstitution = institutionName;
+            if (location && institutionName.toLowerCase().includes(location.split(',')[0].trim().toLowerCase())) {
+                const commaIdx = institutionName.lastIndexOf(',');
+                if (commaIdx > 0) {
+                    const afterComma = institutionName.slice(commaIdx + 1).trim().toLowerCase();
+                    if (location.toLowerCase().includes(afterComma) || afterComma.includes(location.toLowerCase())) {
+                        cleanInstitution = institutionName.slice(0, commaIdx).trim();
+                    }
+                }
+            }
+            const schoolLabel = cleanInstitution ? `, <span class="r-edu-school">${cleanInstitution}</span>` : '';
 
-            // Charlotte.html defines these specific CSS classes (not generic r-edu-left/right for all):
-            //   .r-edu-left     → grid-column: 1  (degree + school, row 1)
-            //   .r-edu-gpa      → grid-column: 2  (GPA, row 1)       ← must use this class, NOT r-edu-right!
-            //   .r-edu-location → grid-column: 1  (city/state, row 2) ← must use this class, NOT r-edu-left!
-            //   .r-edu-right    → grid-column: 2  (date, row 2)
-            const topLeft = `<div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>`;
-            const topRight = gpa ? `<div class="r-edu-gpa">GPA: ${sanitizeUserInput(gpa)}</div>` : '';
-            const bottomLeft = (location && !locationAlreadyInInstitution) ? `<div class="r-edu-location">${sanitizeUserInput(location)}</div>` : '';
-            const bottomRight = dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : '';
+            // Use r-edu-row flex layout (same as t201) for proper 2x2 grid:
+            // Top row: degree + school (left) | GPA (right)
+            // Bottom row: location (left) | dates (right)
+            const topRow = `
+  <div class="r-edu-row">
+    <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
+    ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
+  </div>`;
 
-            return `<div class="r-edu-item" data-resume-item="education">\n${topLeft}\n${topRight}\n${bottomLeft}\n${bottomRight}\n</div>`;
+            let bottomRow = '';
+            if (location || dateRange) {
+                bottomRow = `
+  <div class="r-edu-row meta-row">
+    <div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>
+    ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
+  </div>`;
+            }
+
+            return `<div class="r-edu-item" data-resume-item="education">\n${topRow}${bottomRow}\n</div>`;
         }
 
         if (isTemplate167) {
@@ -1932,15 +1965,54 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 align-items: baseline !important; flex-wrap: wrap !important;
                 gap: 1px 8px !important; margin-bottom: 3px !important; font-size: 8.8pt !important;
             }
+            body.t201 .r-edu-item {
+                margin-bottom: 3px !important; font-size: 8.8pt !important;
+            }
+            body.t201 .r-edu-row {
+                display: flex !important; justify-content: space-between !important;
+                align-items: baseline !important; flex-wrap: wrap !important;
+                gap: 1px 8px !important;
+            }
             body.t201 .r-edu-left { font-size: 8.8pt !important; flex: 1 !important; min-width: 0 !important; }
             body.t201 .r-edu-degree { font-weight: 700 !important; }
             body.t201 .r-edu-school { font-style: italic !important; color: #444 !important; }
+            body.t201 .r-edu-right {
+                font-size: 8.4pt !important; color: #444 !important;
+                white-space: nowrap !important; text-align: right !important; flex-shrink: 0 !important;
+            }
             body.t201 .education-dates {
                 font-size: 8.4pt !important; color: #444 !important;
                 white-space: nowrap !important; text-align: right !important; flex-shrink: 0 !important;
             }
             body.t201 .education-gpa,
             body.t201 .education-location { display: none !important; }
+            /* t169/t204 (Charlotte) education 2x2 grid */
+            body.t169 .r-edu-item,
+            body.t204 .r-edu-item {
+                margin-bottom: 5px !important;
+            }
+            body.t169 .r-edu-row,
+            body.t204 .r-edu-row {
+                display: flex !important; justify-content: space-between !important;
+                align-items: baseline !important; gap: 0 12px !important;
+            }
+            body.t169 .r-edu-left,
+            body.t204 .r-edu-left {
+                font-size: 10.9pt !important; flex: 1 1 0 !important; min-width: 0 !important;
+            }
+            body.t169 .r-edu-right,
+            body.t204 .r-edu-right {
+                font-size: 10.2pt !important; color: #444 !important;
+                white-space: nowrap !important; text-align: right !important; flex-shrink: 0 !important;
+            }
+            body.t169 .r-edu-degree,
+            body.t204 .r-edu-degree {
+                font-weight: 400 !important;
+            }
+            body.t169 .r-edu-school,
+            body.t204 .r-edu-school {
+                font-style: italic !important;
+            }
             body.t201 .r-skills-grid {
                 display: flex !important; flex-wrap: wrap !important; gap: 2px 8px !important;
             }

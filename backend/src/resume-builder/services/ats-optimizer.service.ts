@@ -974,7 +974,7 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
     {
       "degree": "exact from source",
       "field_of_study": "exact from source",
-      "school_name": "exact from source — NEVER omit the university/college name",
+      "school_name": "exact institution name from source — NEVER include city/state/location here (put that in the location field instead). Example: 'University of Dayton' NOT 'University of Dayton, Ohio'",
       "start_year": "exact from source — NEVER omit",
       "end_year": "exact from source — NEVER omit",
       "start_date": "exact start date/year from source (e.g. '09/2017' or '2017'). Extract from parsed_text if structured data missing.",
@@ -1151,9 +1151,9 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
   ): Promise<Resume> {
     // Determine the headline to use for the optimized resume
     // If source already has a valid headline (not a filename), keep it
-    // If headline is empty on an uploaded resume, keep it empty — do NOT fabricate
+    // If headline is empty on an uploaded resume, try to extract from parsed_text
     const sourceHeadline = (sourceResume.headline || '').trim();
-    const isUploadedResume = sourceResume.resume_origin === 'user_upload';
+    const isUploadedResume = sourceResume.resume_origin === 'user_upload' || sourceResume.is_manual;
     const headlineIsEmpty = !sourceHeadline;
     const fileNameWithoutExt = (sourceResume.file_name || '').replace(/\.[^/.]+$/, '').trim().toLowerCase();
     const sourceHeadlineLower = sourceHeadline.toLowerCase();
@@ -1172,6 +1172,10 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       // (the line right after the name line often contains the job title)
       if (isUploadedResume && parsedText) {
         resolvedHeadline = this.extractJobTitleFromParsedText(parsedText, templateHtml);
+        // Fallback: use AI-returned headline if extraction failed
+        if (!resolvedHeadline && optimizedContent.headline) {
+          resolvedHeadline = (optimizedContent.headline || '').trim();
+        }
       } else {
         resolvedHeadline = '';
       }
@@ -1179,6 +1183,10 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       // If headline looks like a filename, try to extract from parsed_text instead
       if (isUploadedResume && parsedText) {
         resolvedHeadline = this.extractJobTitleFromParsedText(parsedText, templateHtml);
+        // Fallback: use AI-returned headline if extraction failed
+        if (!resolvedHeadline && optimizedContent.headline) {
+          resolvedHeadline = (optimizedContent.headline || '').trim();
+        }
       } else {
         resolvedHeadline = '';
       }
@@ -1192,20 +1200,39 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     // Do not generate a new name with an AI-created role.
     const fileName = sourceResume.file_name || 'Resume';
 
-    // Personal info: use resume fields + AI-extracted data for uploads, never cp.users table
-    const parsedTextForInfo = sourceResume.parsed_text || '';
-    const extractedInfo = this.extractContactInfo(parsedTextForInfo);
+    // Personal info resolution:
+    // For SAVED resumes (non-manual, built on website): use resume fields directly — they are authoritative
+    // For UPLOADED/MANUAL resumes: use resume fields + AI-extracted data with validation
+    let resolvedPersonalInfo: any;
 
-    const resolvedPersonalInfo = {
-      first_name: this.validateField(optimizedContent.personal_info?.first_name, sourceResume.first_name || extractedInfo.first_name, 'name', parsedTextForInfo),
-      last_name: this.validateField(optimizedContent.personal_info?.last_name, sourceResume.last_name || extractedInfo.last_name, 'name', parsedTextForInfo),
-      email: this.validateField(optimizedContent.personal_info?.email, sourceResume.email || extractedInfo.email, 'email', parsedTextForInfo),
-      phone: this.validateField(optimizedContent.personal_info?.phone, sourceResume.mobile_no || extractedInfo.phone, 'phone', parsedTextForInfo),
-      address: this.validateField(optimizedContent.personal_info?.location || optimizedContent.personal_info?.address, sourceResume.city || extractedInfo.location, 'address', parsedTextForInfo),
-      linkedin: this.validateField(optimizedContent.personal_info?.linkedin_url || optimizedContent.personal_info?.linkedin, sourceResume.linkedin_url || extractedInfo.linkedin_url, 'url', parsedTextForInfo),
-      website: this.validateField(optimizedContent.personal_info?.website_url || optimizedContent.personal_info?.website, sourceResume.website_url || extractedInfo.website_url, 'url', parsedTextForInfo),
-      github: this.validateField(optimizedContent.personal_info?.github_url || optimizedContent.personal_info?.github, sourceResume.github_url || extractedInfo.github_url, 'url', parsedTextForInfo),
-    };
+    if (!isUploadedResume) {
+      // Saved resume: use stored fields directly, no AI validation needed
+      resolvedPersonalInfo = {
+        first_name: sourceResume.first_name || '',
+        last_name: sourceResume.last_name || '',
+        email: sourceResume.email || '',
+        phone: sourceResume.mobile_no || '',
+        address: sourceResume.city || '',
+        linkedin: sourceResume.linkedin_url || '',
+        website: sourceResume.website_url || '',
+        github: sourceResume.github_url || '',
+      };
+    } else {
+      // Uploaded/manual resume: extract from parsed text + validate AI output
+      const parsedTextForInfo = sourceResume.parsed_text || '';
+      const extractedInfo = this.extractContactInfo(parsedTextForInfo);
+
+      resolvedPersonalInfo = {
+        first_name: this.validateField(optimizedContent.personal_info?.first_name, sourceResume.first_name || extractedInfo.first_name, 'name', parsedTextForInfo),
+        last_name: this.validateField(optimizedContent.personal_info?.last_name, sourceResume.last_name || extractedInfo.last_name, 'name', parsedTextForInfo),
+        email: this.validateField(optimizedContent.personal_info?.email, sourceResume.email || extractedInfo.email, 'email', parsedTextForInfo),
+        phone: this.validateField(optimizedContent.personal_info?.phone, sourceResume.mobile_no || extractedInfo.phone, 'phone', parsedTextForInfo),
+        address: this.validateField(optimizedContent.personal_info?.location || optimizedContent.personal_info?.address, sourceResume.city || extractedInfo.location, 'address', parsedTextForInfo),
+        linkedin: this.validateField(optimizedContent.personal_info?.linkedin_url || optimizedContent.personal_info?.linkedin, sourceResume.linkedin_url || extractedInfo.linkedin_url, 'url', parsedTextForInfo),
+        website: this.validateField(optimizedContent.personal_info?.website_url || optimizedContent.personal_info?.website, sourceResume.website_url || extractedInfo.website_url, 'url', parsedTextForInfo),
+        github: this.validateField(optimizedContent.personal_info?.github_url || optimizedContent.personal_info?.github, sourceResume.github_url || extractedInfo.github_url, 'url', parsedTextForInfo),
+      };
+    }
 
     const updateResumeDto: any = {
       template_id: templateId,
@@ -1229,15 +1256,34 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       }),
       educations: (optimizedContent.educations || []).map((edu: any, idx: number) => {
         const sourceEdu = (sourceResume.educations || [])[idx] as any;
+        
+        // Resolve institution name — strip location suffix if it was appended
+        let institution = edu.school_name || sourceEdu?.school_name || '';
+        const location = edu.location || sourceEdu?.location || '';
+        
+        // If institution contains the location as a suffix (e.g., "University of Dayton, Ohio"),
+        // strip it to avoid duplication since location is stored separately
+        if (institution && location) {
+          const locationLower = location.trim().toLowerCase();
+          // Check for "Institution, Location" pattern
+          const commaIdx = institution.lastIndexOf(',');
+          if (commaIdx > 0) {
+            const afterComma = institution.slice(commaIdx + 1).trim().toLowerCase();
+            if (afterComma === locationLower || locationLower.includes(afterComma) || afterComma.includes(locationLower)) {
+              institution = institution.slice(0, commaIdx).trim();
+            }
+          }
+        }
+        
         return {
-          institution: edu.school_name || sourceEdu?.school_name || '',
+          institution,
           degree: edu.degree || sourceEdu?.degree || '',
           field_of_study: edu.field_of_study || sourceEdu?.field_of_study || '',
           // ALWAYS use source dates — never trust AI for education dates
           start_date: sourceEdu?.start_date || edu.start_date || null,
           end_date: sourceEdu?.end_date || edu.end_date || null,
           // Preserve location and GPA from source
-          location: edu.location || sourceEdu?.location || '',
+          location,
           gpa: sourceEdu?.gpa || edu.gpa || null,
           description: edu.description || sourceEdu?.description || '',
         };
@@ -1307,7 +1353,7 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         const s = sourceEdus[i] as any;
         updateResumeDto.educations.push({
           degree: s.degree || '', field_of_study: s.field_of_study || '',
-          school_name: s.school_name || '', start_date: s.start_date || null,
+          institution: s.school_name || '', start_date: s.start_date || null,
           end_date: s.end_date || null, start_year: s.start_year || null,
           end_year: s.end_year || null, location: s.location || '',
           gpa: s.gpa || null, description: s.description || '',
@@ -1727,6 +1773,38 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     // Check lines 1 to 4 (skip line 0 which is usually the name)
     for (let i = 1; i <= Math.min(4, lines.length - 1); i++) {
       const line = lines[i];
+
+      // If line contains pipes or bullets, check each segment individually
+      if (line.includes('|') || line.includes('•')) {
+        const segments = line.split(/[|•]+/).map(s => s.trim()).filter(Boolean);
+        for (const segment of segments) {
+          // Skip segments that look like contact info
+          if (
+            segment.includes('@') ||
+            /\d{3}[-.\s]?\d{3}[-.\s]?\d{4}/.test(segment) ||
+            /https?:\/\//.test(segment) ||
+            /linkedin\.com/i.test(segment) ||
+            /github\.com/i.test(segment) ||
+            /\d{5}/.test(segment) // ZIP code
+          ) {
+            continue;
+          }
+          const wordCount = segment.split(/\s+/).length;
+          if (wordCount >= 1 && wordCount <= 7) {
+            const lowerSeg = segment.toLowerCase();
+            const isLikelySectionHeading = [
+              'summary', 'experience', 'education', 'skills', 'projects',
+              'certifications', 'publications', 'profile', 'objective',
+              'work history', 'employment', 'technical skills',
+            ].some((h) => lowerSeg === h || lowerSeg.startsWith(h + ':'));
+            if (!isLikelySectionHeading) {
+              return segment;
+            }
+          }
+        }
+        continue;
+      }
+
       // Skip lines that look like contact info (email, phone, url, address)
       if (
         line.includes('@') ||
@@ -1734,8 +1812,6 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         /https?:\/\//.test(line) ||
         /linkedin\.com/i.test(line) ||
         /github\.com/i.test(line) ||
-        line.includes('|') ||
-        line.includes('•') ||
         line.split(/\s+/).length > 8 // Too long to be a title
       ) {
         continue;
@@ -1835,48 +1911,50 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       }
     }
 
-    // Location/Address: Look for common patterns like "City, State" or "City, Country" in the first 15 lines only
+    // Location/Address: Look for common patterns in the first 15 lines only
     const locationLines = lines.slice(0, 15).join('\n');
+
+    // Expanded blocklist: reject any tech, role, or domain words that could
+    // appear in a "Word, Word" pattern on the resume header but are NOT locations.
+    const invalidWords = [
+      'and', 'with', 'or', 'for', 'based', 'using', 'via', 'the',
+      'system', 'systems', 'authentication', 'development', 'management',
+      'experience', 'education', 'summary', 'skills', 'projects', 'present', 'current',
+      // Tech / role / domain phrases
+      'integration', 'engineering', 'prompt', 'llm', 'ml', 'ai', 'api',
+      'backend', 'frontend', 'fullstack', 'full-stack', 'data', 'cloud',
+      'devops', 'machine', 'learning', 'intelligence', 'platform', 'solutions',
+      'technologies', 'software', 'product', 'design', 'language', 'model',
+      'analytics', 'automation', 'infrastructure', 'security', 'network',
+      'research', 'analysis', 'architecture', 'framework', 'database',
+      'natural', 'processing', 'computer', 'vision', 'robotics', 'blockchain',
+      // Common resume section words that can appear before a comma
+      'objective', 'profile', 'career', 'professional', 'technical',
+      // DevOps / container / cloud tech tools that are NOT city names
+      'docker', 'kubernetes', 'kubectl', 'jenkins', 'terraform', 'ansible',
+      'nginx', 'apache', 'redis', 'kafka', 'rabbitmq', 'elasticsearch',
+      'postgresql', 'mongodb', 'mysql', 'sqlite', 'graphql', 'typescript',
+      'javascript', 'python', 'golang', 'nodejs', 'react', 'angular', 'vue',
+      'spring', 'django', 'fastapi', 'express', 'microservices', 'serverless',
+      'agile', 'scrum', 'kanban', 'jira', 'confluence', 'github', 'gitlab',
+      'bitbucket', 'cicd', 'helm', 'prometheus', 'grafana', 'datadog',
+      'aws', 'azure', 'gcp', 'linux', 'unix', 'windows', 'macos',
+    ];
+
+    const isInvalidLocationWord = (text: string): boolean => {
+      const lower = text.toLowerCase();
+      return invalidWords.some((word) => lower.includes(word));
+    };
+
+    // Pattern 1: "City, State" or "City, Country" (comma-separated)
     const locationRegex = /\b([A-Z][a-zA-Z\s.]{1,29}),\s*([A-Z][a-zA-Z\s.]{1,19})\b/g;
     let locMatch;
     while ((locMatch = locationRegex.exec(locationLines)) !== null) {
       const city = locMatch[1].trim();
       const stateOrCountry = locMatch[2].trim();
-      const lowerCity = city.toLowerCase();
-      const lowerStateOrCountry = stateOrCountry.toLowerCase();
-
-      // Expanded blocklist: reject any tech, role, or domain words that could
-      // appear in a "Word, Word" pattern on the resume header but are NOT locations.
-      const invalidWords = [
-        'and', 'with', 'or', 'for', 'based', 'using', 'via', 'the',
-        'system', 'systems', 'authentication', 'development', 'management',
-        'experience', 'education', 'summary', 'skills', 'projects', 'present', 'current',
-        // Tech / role / domain phrases
-        'integration', 'engineering', 'prompt', 'llm', 'ml', 'ai', 'api',
-        'backend', 'frontend', 'fullstack', 'full-stack', 'data', 'cloud',
-        'devops', 'machine', 'learning', 'intelligence', 'platform', 'solutions',
-        'technologies', 'software', 'product', 'design', 'language', 'model',
-        'analytics', 'automation', 'infrastructure', 'security', 'network',
-        'research', 'analysis', 'architecture', 'framework', 'database',
-        'natural', 'processing', 'computer', 'vision', 'robotics', 'blockchain',
-        // Common resume section words that can appear before a comma
-        'objective', 'profile', 'career', 'professional', 'technical',
-        // DevOps / container / cloud tech tools that are NOT city names
-        'docker', 'kubernetes', 'kubectl', 'jenkins', 'terraform', 'ansible',
-        'nginx', 'apache', 'redis', 'kafka', 'rabbitmq', 'elasticsearch',
-        'postgresql', 'mongodb', 'mysql', 'sqlite', 'graphql', 'typescript',
-        'javascript', 'python', 'golang', 'nodejs', 'react', 'angular', 'vue',
-        'spring', 'django', 'fastapi', 'express', 'microservices', 'serverless',
-        'agile', 'scrum', 'kanban', 'jira', 'confluence', 'github', 'gitlab',
-        'bitbucket', 'cicd', 'helm', 'prometheus', 'grafana', 'datadog',
-        'aws', 'azure', 'gcp', 'linux', 'unix', 'windows', 'macos',
-      ];
-      const hasInvalidWord = invalidWords.some(
-        (word) => lowerCity.includes(word) || lowerStateOrCountry.includes(word),
-      );
+      const hasInvalidWord = isInvalidLocationWord(city) || isInvalidLocationWord(stateOrCountry);
 
       // Reject if the city part is all-uppercase abbreviation(s) with no lowercase chars
-      // e.g. "ML LLM Integration" starts with uppercase-only tokens
       const cityWords = city.trim().split(/\s+/);
       const cityFirstWord = cityWords[0] || '';
       const firstWordIsAbbreviation = cityFirstWord === cityFirstWord.toUpperCase() && cityFirstWord.length <= 4 && /^[A-Z]+$/.test(cityFirstWord);
@@ -1889,6 +1967,58 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       ) {
         info.location = `${city}, ${stateOrCountry}`;
         break;
+      }
+    }
+
+    // Pattern 2: If no comma-separated location found, try pipe/bullet separated (e.g., "email | City, ST" or "City ST")
+    if (!info.location) {
+      // Try "City, ST ZIP" or "City ST ZIP" or "City ST" patterns (US-style with 2-letter state code)
+      const usLocationRegex = /\b([A-Z][a-zA-Z\s.]{1,25}),?\s+([A-Z]{2})(?:\s+\d{5}(?:-\d{4})?)?\b/g;
+      let usMatch;
+      while ((usMatch = usLocationRegex.exec(locationLines)) !== null) {
+        const city = usMatch[1].trim();
+        const state = usMatch[2].trim();
+        if (city.length > 2 && !isInvalidLocationWord(city) && /^[A-Z]{2}$/.test(state)) {
+          // Validate it's a real US state abbreviation
+          const usStates = ['AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY','DC'];
+          if (usStates.includes(state)) {
+            info.location = `${city}, ${state}`;
+            break;
+          }
+        }
+      }
+    }
+
+    // Pattern 3: If still no location, look for standalone well-known city/country names in header lines
+    if (!info.location) {
+      const headerLines = lines.slice(0, 8);
+      for (const line of headerLines) {
+        // Skip lines that are clearly names, emails, phones, URLs, or section headers
+        if (
+          line.includes('@') ||
+          /\d{4,}/.test(line) ||
+          /linkedin\.com|github\.com|http/i.test(line) ||
+          /^(EXPERIENCE|EDUCATION|SKILLS|SUMMARY|OBJECTIVE|PROJECTS|CERTIFICATIONS)/i.test(line)
+        ) {
+          continue;
+        }
+        // Look for pipe/bullet separated segments that might contain location
+        const segments = line.split(/[|•·▪■]+/).map(s => s.trim()).filter(Boolean);
+        for (const segment of segments) {
+          // Match "City, State/Country" within a segment
+          const segLocMatch = segment.match(/^([A-Z][a-zA-Z\s.]{1,25}),\s*([A-Z][a-zA-Z\s.]{1,19})$/);
+          if (segLocMatch && !isInvalidLocationWord(segLocMatch[1]) && !isInvalidLocationWord(segLocMatch[2])) {
+            info.location = segment.trim();
+            break;
+          }
+          // Match "City, ST" (2-letter state) within a segment
+          const segUsMatch = segment.match(/^([A-Z][a-zA-Z\s.]{1,25}),?\s+([A-Z]{2})(?:\s+\d{5})?$/);
+          if (segUsMatch && !isInvalidLocationWord(segUsMatch[1])) {
+            info.location = segment.trim();
+            break;
+          }
+        }
+        if (info.location) break;
       }
     }
 
@@ -1917,6 +2047,14 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       if (label === 'name') {
         const words = val.toLowerCase().split(/\s+/);
         if (words.every(w => w.length <= 2 || cleanText.includes(w))) {
+          return val;
+        }
+      }
+      // For address/location, check if individual words (city name, state) appear in parsed text
+      // Locations often have commas, pipes, or formatting differences between AI output and source
+      if (label === 'address') {
+        const locationWords = val.toLowerCase().replace(/[,|•·\-–—]/g, ' ').split(/\s+/).filter(w => w.length > 1);
+        if (locationWords.length > 0 && locationWords.every(w => cleanText.includes(w))) {
           return val;
         }
       }
