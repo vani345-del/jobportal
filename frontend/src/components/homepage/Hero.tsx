@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import YouTubeModal from './YouTubeModal'
 
@@ -199,8 +199,8 @@ export default function Hero() {
             style={{ width: 'clamp(100px, 15.5vw, 500px)' }}
           >
             <img src={interviewPandas} alt="Interview" className="w-full h-auto drop-shadow-xl" />
-            <div className="absolute -top-[20%] sm:-top-[35%] left-1/2 -translate-x-1/2" style={{ width: 'clamp(100px, 18vw, 500px)' }}>
-              <img src={consultation} alt="Consultation" className="w-full h-auto drop-shadow-lg" />
+            <div className="absolute top-[4%] left-[8%]" style={{ width: 'clamp(60px, 10vw, 220px)' }}>
+              <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1779614683/Group_25_syiu11.png" alt="Consultation" className="w-full h-auto drop-shadow-lg" />
             </div>
           </div>
 
@@ -211,9 +211,9 @@ export default function Hero() {
             style={{ width: 'clamp(120px, 18.5vw, 600px)' }}
           >
             <img src={rockPanda} alt="Rock" className="w-full h-auto drop-shadow-xl" />
-            {/* Apply Jobs Bubble */}
+            {/* Custom Bubble */}
             <div className="absolute -top-[12%] sm:-top-[15%] -left-[15%] sm:-left-[10%]" style={{ width: 'clamp(65px, 10vw, 260px)' }}>
-              <img src={applyJobs} alt="Apply Jobs" className="w-full h-auto drop-shadow-lg" />
+              <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1779614683/Frame_188_zxqq22.png" alt="Feature" className="w-full h-auto drop-shadow-lg" />
             </div>
           </div>
 

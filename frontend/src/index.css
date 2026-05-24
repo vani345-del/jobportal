@@ -215,8 +215,8 @@ textarea:disabled,
 }
 
 .ats-home-compact .ats-home-meter {
-    width: clamp(10rem, 30vw, 15rem) !important;
-    height: clamp(10rem, 30vw, 15rem) !important;
+    width: clamp(7rem, 20vw, 10rem) !important;
+    height: clamp(7rem, 20vw, 10rem) !important;
 }
 
 .ats-home-compact .ats-home-right-title {

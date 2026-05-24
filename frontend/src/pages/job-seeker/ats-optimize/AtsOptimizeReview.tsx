@@ -29,7 +29,7 @@ const ScoreRing: React.FC<{ score: number; size?: number }> = ({ score, size = 1
                     r={radius}
                     fill="none"
                     stroke="#F3F4F6"
-                    strokeWidth="10"
+                    strokeWidth="7"
                 />
                 <circle
                     cx={size / 2}
@@ -37,7 +37,7 @@ const ScoreRing: React.FC<{ score: number; size?: number }> = ({ score, size = 1
                     r={radius}
                     fill="none"
                     stroke={color}
-                    strokeWidth="10"
+                    strokeWidth="7"
                     strokeLinecap="round"
                     strokeDasharray={circumference}
                     strokeDashoffset={strokeDashoffset}
@@ -45,7 +45,7 @@ const ScoreRing: React.FC<{ score: number; size?: number }> = ({ score, size = 1
                 />
             </svg>
             <div className="absolute flex flex-col items-center">
-                <span className="text-3xl sm:text-4xl font-bold" style={{ color }}>
+                <span className="text-xl sm:text-2xl font-bold" style={{ color }}>
                     {score}%
                 </span>
                 <span className="text-[10px] text-gray-500 uppercase tracking-wide font-semibold">Score</span>

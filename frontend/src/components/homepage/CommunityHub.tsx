@@ -1,4 +1,4 @@
-﻿const leftFallingPanda = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770110178/leftfallingpanda_gpnh1d.png";
+const leftFallingPanda = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770110178/leftfallingpanda_gpnh1d.png";
 const meetingsPanda = "https://res.cloudinary.com/dinjlr7se/image/upload/v1770110179/meetings_panda_h4ja3m.png";
 
 export default function CommunityHub() {
@@ -6,7 +6,7 @@ export default function CommunityHub() {
         <section className="w-full bg-[#f8f7f2] py-10 md:py-12 lg:py-16 xl:py-20 px-4 md:px-6 lg:px-8 xl:px-10 relative overflow-hidden">
 
             {/* Top Right Decoration - Left Falling Panda (Hanging) */}
-            <div className="absolute -top-1 md:-top-2 lg:-top-4 xl:-top-6 right-0 w-[98px] md:w-[170px] lg:w-[238px] xl:w-[310px] z-10 pointer-events-none animate-swing origin-top-right">
+            <div className="absolute top-0 right-0 w-[98px] md:w-[170px] lg:w-[238px] xl:w-[310px] z-10 pointer-events-none animate-swing origin-top-right">
                 <img src={leftFallingPanda} alt="Panda hanging" className="w-full h-auto" />
             </div>
 

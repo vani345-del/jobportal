@@ -147,8 +147,8 @@ const issueLabel = (count: number): string => (count === 1 ? "Issue" : "Issues")
 
 const ScoreRing: React.FC<{ score: number; issuesCount: number }> = ({ score, issuesCount }) => {
     const gradientId = useId().replace(/:/g, "");
-    const size = 166;
-    const stroke = 14;
+    const size = 120;
+    const stroke = 9;
     const radius = (size - stroke) / 2;
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (clampScore(score) / 100) * circumference;
@@ -157,7 +157,7 @@ const ScoreRing: React.FC<{ score: number; issuesCount: number }> = ({ score, is
     const gradientEnd = tone === "good" ? "#059669" : tone === "warn" ? "#D97706" : "#E11D48";
 
     return (
-        <div className="relative flex h-45 w-45 items-center justify-center rounded-3xl border border-[#E0E7E4] bg-[#F7FAF8]">
+        <div className="relative flex h-32 w-32 items-center justify-center rounded-3xl border border-[#E0E7E4] bg-[#F7FAF8]">
             <svg width={size} height={size} className="-rotate-90">
                 <defs>
                     <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
@@ -180,9 +180,9 @@ const ScoreRing: React.FC<{ score: number; issuesCount: number }> = ({ score, is
                 />
             </svg>
             <div className="absolute text-center">
-                <p className="text-4xl font-extrabold leading-none text-gray-900">
+                <p className="text-2xl font-extrabold leading-none text-gray-900">
                     {clampScore(score)}
-                    <span className="text-lg font-bold text-gray-500">/100</span>
+                    <span className="text-sm font-bold text-gray-500">/100</span>
                 </p>
                 <p className="mt-1 text-[11px] font-bold uppercase tracking-[0.22em] text-gray-500">Score</p>
                 {issuesCount > 0 && (

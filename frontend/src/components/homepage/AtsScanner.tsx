@@ -1,4 +1,4 @@
-﻿import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useAuth } from '@clerk/clerk-react';
 import { useNavigate } from 'react-router-dom';
 const headpanda = 'https://res.cloudinary.com/dinjlr7se/image/upload/v1770107131/headpanda_yhhkgq.png';
@@ -143,10 +143,10 @@ export default function AtsScanner({
                             </div>
 
                             {/* Panda Head (replicated positioning) */}
-                            <img src={headpanda} alt="Panda" className="absolute top-[-35px] lg:top-[-40px] xl:top-[-48px] left-1/2 -translate-x-1/2 w-24 md:w-28 lg:w-32 xl:w-36 z-0" />
+                            <img src={headpanda} alt="Panda" className="absolute top-[-10px] lg:top-[-12px] xl:top-[-14px] left-1/2 -translate-x-1/2 w-24 md:w-28 lg:w-32 xl:w-36 z-0" />
 
                             {/* Circular Score Meter (Custom SVG) */}
-                            <div className="ats-home-meter relative z-10 w-48 h-48 md:w-56 md:h-56 lg:w-64 lg:h-64 xl:w-72 xl:h-72">
+                            <div className="ats-home-meter relative z-10 w-36 h-36 md:w-44 md:h-44 lg:w-48 lg:h-48 xl:w-56 xl:h-56">
                                 <svg viewBox="0 0 100 100" className="w-full h-full transform -rotate-90">
                                     {/* Track */}
                                     <circle cx="50" cy="50" r="45" stroke="#E2E8F0" strokeWidth="8" fill="none" />
@@ -163,8 +163,8 @@ export default function AtsScanner({
                                     />
                                 </svg>
                                 <div className="absolute inset-0 flex flex-col items-center justify-center pt-3 lg:pt-4 xl:pt-5">
-                                    <span className={`text-4xl md:text-5xl lg:text-6xl xl:text-[64px] font-bold ${isSuccess ? 'text-[#10B981]' : 'text-[#F97316]'} transition-colors duration-500`}>
-                                        {currentScore}<span className="text-lg md:text-xl lg:text-2xl xl:text-[26px] text-[#64748B] font-normal">/100</span></span>
+                                    <span className={`text-2xl md:text-3xl lg:text-4xl xl:text-5xl font-bold ${isSuccess ? 'text-[#10B981]' : 'text-[#F97316]'} transition-colors duration-500`}>
+                                        {currentScore}<span className="text-xs md:text-sm lg:text-base xl:text-lg text-[#64748B] font-normal">/100</span></span>
                                 </div>
                             </div>
                         </div>
