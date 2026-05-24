@@ -888,7 +888,15 @@ const JobInputForm: React.FC = () => {
                                                     <div className="flex-1 min-w-0">
                                                         <div className="flex items-center gap-2">
                                                             <span className="font-semibold text-sm text-gray-900 truncate">
-                                                                {resume.headline || resume.file_name || 'Untitled Resume'}
+                                                                {(() => {
+                                                                    const h = (resume.headline || '').trim();
+                                                                    const f = (resume.file_name || '').trim();
+                                                                    const isPlaceholder = !h || h === 'Untitled Resume' || h === 'New Resume' || h === 'My Resume';
+                                                                    if (isPlaceholder && f) {
+                                                                        return f.replace(/\.[^/.]+$/, '').slice(0, 32) || 'Uploaded Resume';
+                                                                    }
+                                                                    return h || f || 'Untitled Resume';
+                                                                })()}
                                                             </span>
                                                             {isDefault && (
                                                                 <span className="text-[10px] font-bold text-green-600 bg-green-100 px-1.5 py-0.5 rounded uppercase tracking-wide shrink-0">

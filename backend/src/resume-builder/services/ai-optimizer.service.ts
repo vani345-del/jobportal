@@ -1901,38 +1901,67 @@ Never omit personal_info. If you do not know the values, return empty strings.
     const phoneMatch = parsedText.match(/\+?1?[-.\s]?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
     if (phoneMatch) info.phone = phoneMatch[0];
 
-    // LinkedIn — handle concatenated text where URL runs into next content
-    // Match the full LinkedIn URL up to the next URL start or non-URL character
-    const linkedinMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_-]+/i);
-    if (linkedinMatch) info.linkedin_url = linkedinMatch[0];
+    // LinkedIn — stop at the first character that can't be part of a LinkedIn username
+    // LinkedIn usernames only contain letters, digits, and hyphens
+    const linkedinMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/([a-zA-Z0-9-]+)/i);
+    if (linkedinMatch) {
+      // Remove trailing hyphens and take only valid username chars
+      const username = linkedinMatch[1].replace(/-+$/, '');
+      info.linkedin_url = `https://www.linkedin.com/in/${username}`;
+    }
 
-    // GitHub — handle concatenated text (URL may be followed immediately by another URL or text)
-    const githubMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/([a-zA-Z0-9_-]+)/i);
-    if (githubMatch) info.github_url = `https://github.com/${githubMatch[1]}`;
-
-    // Website — match URLs that are NOT linkedin/github
-    // Handle concatenated text: look for http/https/www followed by domain
-    const websiteRegex = /(?:https?:\/\/(?:www\.)?|www\.)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,5}(?:\/[^\s"'<>]*)?/gi;
-    let wsMatch;
-    while ((wsMatch = websiteRegex.exec(parsedText)) !== null) {
-      const url = wsMatch[0];
-      if (!/linkedin\.com/i.test(url) && !/github\.com/i.test(url) && !/@/.test(url)) {
-        info.website_url = url;
-        break;
+    // GitHub — username contains only letters, digits, hyphens (NOT underscores on GitHub)
+    // Stop matching when we hit characters that signal the next URL (like 'www' or 'http')
+    const githubMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/([a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)/i);
+    if (githubMatch) {
+      let username = githubMatch[1];
+      // If username ends with 'www' or similar (concatenated next URL), trim it
+      username = username.replace(/www+$/i, '').replace(/-+$/, '');
+      if (username) {
+        info.github_url = `https://github.com/${username}`;
       }
     }
 
+    // Website — look for www. or http(s):// that is NOT linkedin/github
+    // Handle concatenated text: the www might be glued to previous text
+    // Try to find 'www.' or 'http' patterns even in concatenated text
+    const websitePatterns = [
+      // Standard URL with protocol
+      /https?:\/\/(?:www\.)?([a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?\.(?:com|org|net|io|dev|co|ai|app|me|xyz|tech)(?:\/[^\s"'<>]*)?)/gi,
+      // www. prefix (may be concatenated after other text)
+      /(?<=[^a-zA-Z]|^)www\.([a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?\.(?:com|org|net|io|dev|co|ai|app|me|xyz|tech)(?:\/[^\s"'<>]*)?)/gi,
+    ];
+    for (const pattern of websitePatterns) {
+      let wsMatch;
+      while ((wsMatch = pattern.exec(parsedText)) !== null) {
+        const fullUrl = wsMatch[0];
+        if (!/linkedin\.com/i.test(fullUrl) && !/github\.com/i.test(fullUrl) && !/@/.test(fullUrl)) {
+          info.website_url = fullUrl.startsWith('http') ? fullUrl : `https://${fullUrl}`;
+          break;
+        }
+      }
+      if (info.website_url) break;
+    }
+
     // Location: "City, State" or "City, State, Country" pattern
-    // Handle concatenated text — location often appears after URLs
-    const locationRegex = /([A-Z][a-zA-Z\s]{1,25}),\s*([A-Z][a-zA-Z\s]{1,25})(?:,\s*([A-Z][a-zA-Z\s]{1,15}))?/g;
-    const invalidWords = ['experience', 'education', 'summary', 'skills', 'projects', 'engineering', 'development', 'management', 'integration', 'software', 'professional', 'technical'];
-    // Search in first 15 lines or first 2000 chars
+    // Must NOT match job titles like "Product Manager, Ad Formats"
+    const locationInvalidWords = [
+      'experience', 'education', 'summary', 'skills', 'projects',
+      'engineering', 'development', 'management', 'integration', 'software',
+      'professional', 'technical', 'manager', 'engineer', 'developer',
+      'analyst', 'designer', 'architect', 'director', 'lead', 'senior',
+      'junior', 'intern', 'associate', 'specialist', 'consultant',
+      'coordinator', 'administrator', 'executive', 'officer', 'president',
+      'formats', 'products', 'services', 'operations', 'marketing',
+      'content', 'digital', 'strategy', 'business', 'finance',
+    ];
     const searchText = lines.slice(0, 15).join('\n').slice(0, 2000);
+    const locationRegex = /([A-Z][a-zA-Z\s]{1,25}),\s*([A-Z][a-zA-Z\s]{1,25})(?:,\s*([A-Z][a-zA-Z\s]{1,15}))?/g;
     let locMatch;
     while ((locMatch = locationRegex.exec(searchText)) !== null) {
       const city = locMatch[1].trim();
       const state = locMatch[2].trim();
-      const hasInvalid = invalidWords.some(w => city.toLowerCase().includes(w) || state.toLowerCase().includes(w));
+      const hasInvalid = locationInvalidWords.some(w => city.toLowerCase().includes(w) || state.toLowerCase().includes(w));
       if (city.length > 2 && state.length >= 2 && !hasInvalid) {
         info.location = locMatch[3] ? `${city}, ${state}, ${locMatch[3].trim()}` : `${city}, ${state}`;
         break;

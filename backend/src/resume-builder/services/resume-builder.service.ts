@@ -382,7 +382,7 @@ export class ResumeBuilderService {
 
         return {
           id: resume.id,
-          headline: resume.headline || 'Untitled Resume',
+          headline: resume.headline || '',
           created_on: resume.created_on,
           updated_on: resume.updated_on,
           completeness_percent: resume.completeness_percent || 0,
