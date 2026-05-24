@@ -1893,42 +1893,48 @@ Never omit personal_info. If you do not know the values, return empty strings.
       }
     }
 
-    // Email
+    // Email — works even in concatenated text
     const emailMatch = parsedText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
     if (emailMatch) info.email = emailMatch[0];
 
-    // Phone
-    const phoneMatch = parsedText.match(/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
+    // Phone — handle concatenated text (no spaces around phone)
+    const phoneMatch = parsedText.match(/\+?1?[-.\s]?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
     if (phoneMatch) info.phone = phoneMatch[0];
 
-    // LinkedIn — require word boundary after username so adjacent text isn't absorbed
-    const linkedinMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/([a-zA-Z0-9_-]+)(?=[\s,;|\n\r"'<>]|$)/i);
+    // LinkedIn — handle concatenated text where URL runs into next content
+    // Match the full LinkedIn URL up to the next URL start or non-URL character
+    const linkedinMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_-]+/i);
     if (linkedinMatch) info.linkedin_url = linkedinMatch[0];
 
-    // GitHub — require word boundary after username so adjacent city/words aren't absorbed
-    const githubMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/([a-zA-Z0-9_-]+)(?=[\s,;|\n\r"'<>]|$)/i);
+    // GitHub — handle concatenated text (URL may be followed immediately by another URL or text)
+    const githubMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/([a-zA-Z0-9_-]+)/i);
     if (githubMatch) info.github_url = `https://github.com/${githubMatch[1]}`;
 
-    // Website — only match strings with http/https or www prefix (not bare domains)
-    const websiteMatches = parsedText.match(/(?:https?:\/\/(?:www\.)?|www\.)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,5}(?:\/[^\s"'<>]*)?/gi) || [];
-    for (const match of websiteMatches) {
-      if (!/linkedin\.com/i.test(match) && !/github\.com/i.test(match) && !/@/.test(match)) {
-        info.website_url = match;
+    // Website — match URLs that are NOT linkedin/github
+    // Handle concatenated text: look for http/https/www followed by domain
+    const websiteRegex = /(?:https?:\/\/(?:www\.)?|www\.)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,5}(?:\/[^\s"'<>]*)?/gi;
+    let wsMatch;
+    while ((wsMatch = websiteRegex.exec(parsedText)) !== null) {
+      const url = wsMatch[0];
+      if (!/linkedin\.com/i.test(url) && !/github\.com/i.test(url) && !/@/.test(url)) {
+        info.website_url = url;
         break;
       }
     }
 
-    // Location: "City, State" pattern in first 15 lines
-    const locationLines = lines.slice(0, 15).join('\n');
-    const locationRegex = /\b([A-Z][a-zA-Z\s.]{1,29}),\s*([A-Z][a-zA-Z\s.]{1,19})\b/g;
-    let locMatch;
+    // Location: "City, State" or "City, State, Country" pattern
+    // Handle concatenated text — location often appears after URLs
+    const locationRegex = /([A-Z][a-zA-Z\s]{1,25}),\s*([A-Z][a-zA-Z\s]{1,25})(?:,\s*([A-Z][a-zA-Z\s]{1,15}))?/g;
     const invalidWords = ['experience', 'education', 'summary', 'skills', 'projects', 'engineering', 'development', 'management', 'integration', 'software', 'professional', 'technical'];
-    while ((locMatch = locationRegex.exec(locationLines)) !== null) {
+    // Search in first 15 lines or first 2000 chars
+    const searchText = lines.slice(0, 15).join('\n').slice(0, 2000);
+    let locMatch;
+    while ((locMatch = locationRegex.exec(searchText)) !== null) {
       const city = locMatch[1].trim();
       const state = locMatch[2].trim();
       const hasInvalid = invalidWords.some(w => city.toLowerCase().includes(w) || state.toLowerCase().includes(w));
       if (city.length > 2 && state.length >= 2 && !hasInvalid) {
-        info.location = `${city}, ${state}`;
+        info.location = locMatch[3] ? `${city}, ${state}, ${locMatch[3].trim()}` : `${city}, ${state}`;
         break;
       }
     }
@@ -2221,15 +2227,25 @@ Never omit personal_info. If you do not know the values, return empty strings.
       })
       .filter((cert: any) => cert.name);
 
-    const normalizedPublications = (optimizedContent.publications || [])
-      .map((pub: any) => ({
-        title: pub.title || '',
-        publisher: pub.publisher || pub.journal || '',
-        publication_date: pub.publication_date || '',
-        url: pub.url || '',
-        description: pub.description || pub.abstract || '',
-      }))
-      .filter((pub: any) => pub.title);
+    // Publications: ALWAYS use source data as-is — never trust AI modifications
+    // Publications are factual records that should never be rewritten or invented
+    const normalizedPublications = (sourceResume?.publications || []).length > 0
+      ? (sourceResume!.publications || []).map((pub: any) => ({
+          title: pub.title || '',
+          publisher: pub.publisher || pub.journal || '',
+          publication_date: pub.publication_date || pub.issue_date || '',
+          url: pub.url || '',
+          description: pub.description || pub.abstract || '',
+        })).filter((pub: any) => pub.title)
+      : (optimizedContent.publications || [])
+          .map((pub: any) => ({
+            title: pub.title || '',
+            publisher: pub.publisher || pub.journal || '',
+            publication_date: pub.publication_date || '',
+            url: pub.url || '',
+            description: pub.description || pub.abstract || '',
+          }))
+          .filter((pub: any) => pub.title);
 
     const normalizedSkills = (optimizedContent.skills || [])
       .map((skill: any) =>
@@ -2293,20 +2309,38 @@ Never omit personal_info. If you do not know the values, return empty strings.
     const updateDto = {
       headline: optimizedContent.headline,
       about: optimizedContent.about,
-      personal_info: optimizedContent.personal_info
-        ? {
-            first_name: validatePersonalInfoField(optimizedContent.personal_info.first_name, sourceResume?.first_name ?? undefined),
-            last_name: validatePersonalInfoField(optimizedContent.personal_info.last_name, sourceResume?.last_name ?? undefined),
-            email: validatePersonalInfoField(optimizedContent.personal_info.email, sourceResume?.email ?? undefined),
-            phone: validatePersonalInfoField(optimizedContent.personal_info.phone, sourceResume?.mobile_no ?? undefined),
-            linkedin: validatePersonalInfoField(optimizedContent.personal_info.linkedin_url, sourceResume?.linkedin_url ?? undefined),
-            github: validatePersonalInfoField((optimizedContent.personal_info as any).github_url, sourceResume?.github_url ?? undefined),
-            website: validatePersonalInfoField(optimizedContent.personal_info.website_url, sourceResume?.website_url ?? undefined),
-            // Location: prefer sourceResume.city, validate AI value against parsed text
-            address: validateLocationField(optimizedContent.personal_info.location, sourceResume?.city ?? undefined),
-          }
+      personal_info: (() => {
+        if (!optimizedContent.personal_info) return undefined;
 
-        : undefined,
+        // For saved resumes (non-manual): use resume fields directly
+        // For uploaded/manual resumes: extract from parsed_text and use as source (same as ATS optimizer)
+        if (sourceResume && !sourceResume.is_manual) {
+          // Saved resume: use stored fields directly, no validation needed
+          return {
+            first_name: sourceResume.first_name || '',
+            last_name: sourceResume.last_name || '',
+            email: sourceResume.email || '',
+            phone: sourceResume.mobile_no || '',
+            linkedin: sourceResume.linkedin_url || '',
+            github: sourceResume.github_url || '',
+            website: sourceResume.website_url || '',
+            address: sourceResume.city || '',
+          };
+        }
+
+        // Uploaded/manual resume: extract from parsed_text, prefer extracted over AI
+        const extractedInfo = this.extractContactInfoFromParsedText(sourceResume?.parsed_text || '');
+        return {
+          first_name: sourceResume?.first_name || extractedInfo.first_name || validatePersonalInfoField(optimizedContent.personal_info.first_name, undefined),
+          last_name: sourceResume?.last_name || extractedInfo.last_name || validatePersonalInfoField(optimizedContent.personal_info.last_name, undefined),
+          email: sourceResume?.email || extractedInfo.email || validatePersonalInfoField(optimizedContent.personal_info.email, undefined),
+          phone: sourceResume?.mobile_no || extractedInfo.phone || validatePersonalInfoField(optimizedContent.personal_info.phone, undefined),
+          linkedin: sourceResume?.linkedin_url || extractedInfo.linkedin_url || validatePersonalInfoField(optimizedContent.personal_info.linkedin_url, undefined),
+          github: sourceResume?.github_url || extractedInfo.github_url || validatePersonalInfoField((optimizedContent.personal_info as any).github_url, undefined),
+          website: sourceResume?.website_url || extractedInfo.website_url || validatePersonalInfoField(optimizedContent.personal_info.website_url, undefined),
+          address: sourceResume?.city || extractedInfo.location || validateLocationField((optimizedContent.personal_info as any).location, undefined),
+        };
+      })(),
       experiences: normalizedExperiences,
       educations: normalizedEducations,
       skills: normalizedSkills,

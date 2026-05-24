@@ -319,12 +319,15 @@ function buildImprovements(source: Resume, optimized: Resume, isJobMatchFlow = f
     }
     if (summaryItems.length > 0) {
         const changeCount = summaryItems.filter((i) => i.type !== 'unchanged').length;
+        // Only show summary section if there are actual changes
+        if (changeCount > 0) {
         improvements.push({
             title: 'Professional Summary',
             icon: '📋',
             count: changeCount,
             items: summaryItems,
         });
+        }
     }
     } // end templateSupportsSummary
 
@@ -592,7 +595,7 @@ function buildImprovements(source: Resume, optimized: Resume, isJobMatchFlow = f
             pubItems.push({ type: 'unchanged', text: `${p.title || 'Publication'}${p.publisher || p.journal ? ' · ' + (p.publisher || p.journal) : ''}` });
         }
     }
-    if (pubItems.length > 0) {
+    if (pubItems.length > 0 && pubChangeCount > 0) {
         improvements.push({ title: 'Publications', icon: '📄', count: pubChangeCount, items: pubItems });
     }
 
