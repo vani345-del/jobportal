@@ -1923,13 +1923,12 @@ Never omit personal_info. If you do not know the values, return empty strings.
     }
 
     // Website — look for www. or http(s):// that is NOT linkedin/github
-    // Handle concatenated text: the www might be glued to previous text
-    // Try to find 'www.' or 'http' patterns even in concatenated text
+    // Handle concatenated text: www might be glued to previous text (e.g., "Ijjadawww.vanixgen.com")
     const websitePatterns = [
       // Standard URL with protocol
       /https?:\/\/(?:www\.)?([a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?\.(?:com|org|net|io|dev|co|ai|app|me|xyz|tech)(?:\/[^\s"'<>]*)?)/gi,
-      // www. prefix (may be concatenated after other text)
-      /(?<=[^a-zA-Z]|^)www\.([a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?\.(?:com|org|net|io|dev|co|ai|app|me|xyz|tech)(?:\/[^\s"'<>]*)?)/gi,
+      // www. prefix — allow even when concatenated (no lookbehind needed)
+      /www\.([a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?\.(?:com|org|net|io|dev|co|ai|app|me|xyz|tech)(?:\/[^\s"'<>]*)?)/gi,
     ];
     for (const pattern of websitePatterns) {
       let wsMatch;
@@ -1943,8 +1942,7 @@ Never omit personal_info. If you do not know the values, return empty strings.
       if (info.website_url) break;
     }
 
-    // Location: "City, State" or "City, State, Country" pattern
-    // Must NOT match job titles like "Product Manager, Ad Formats"
+    // Location: Try multiple patterns
     const locationInvalidWords = [
       'experience', 'education', 'summary', 'skills', 'projects',
       'engineering', 'development', 'management', 'integration', 'software',
@@ -1956,6 +1954,8 @@ Never omit personal_info. If you do not know the values, return empty strings.
       'content', 'digital', 'strategy', 'business', 'finance',
     ];
     const searchText = lines.slice(0, 15).join('\n').slice(0, 2000);
+
+    // Pattern 1: "City, State" (proper case with comma)
     const locationRegex = /([A-Z][a-zA-Z\s]{1,25}),\s*([A-Z][a-zA-Z\s]{1,25})(?:,\s*([A-Z][a-zA-Z\s]{1,15}))?/g;
     let locMatch;
     while ((locMatch = locationRegex.exec(searchText)) !== null) {
@@ -1965,6 +1965,33 @@ Never omit personal_info. If you do not know the values, return empty strings.
       if (city.length > 2 && state.length >= 2 && !hasInvalid) {
         info.location = locMatch[3] ? `${city}, ${state}, ${locMatch[3].trim()}` : `${city}, ${state}`;
         break;
+      }
+    }
+
+    // Pattern 2: If no comma-separated location found, try well-known city names
+    // (handles concatenated/lowercase text like "...comnewyork" or "newyork")
+    if (!info.location) {
+      const knownCities = [
+        'new york', 'newyork', 'los angeles', 'chicago', 'houston', 'phoenix',
+        'philadelphia', 'san antonio', 'san diego', 'dallas', 'san jose',
+        'austin', 'san francisco', 'seattle', 'denver', 'boston', 'nashville',
+        'portland', 'atlanta', 'miami', 'charlotte', 'raleigh', 'detroit',
+        'pittsburgh', 'cincinnati', 'columbus', 'indianapolis',
+        'london', 'toronto', 'vancouver', 'sydney', 'melbourne', 'mumbai',
+        'bangalore', 'bengaluru', 'hyderabad', 'chennai', 'pune', 'delhi',
+        'kolkata', 'singapore', 'hong kong', 'tokyo', 'berlin', 'paris', 'dublin',
+      ];
+      const textLower = parsedText.toLowerCase();
+      for (const city of knownCities) {
+        const idx = textLower.indexOf(city);
+        if (idx >= 0) {
+          // Capitalize properly
+          const formatted = city === 'newyork' ? 'New York'
+            : city === 'bengaluru' ? 'Bengaluru'
+            : city.replace(/\b\w/g, c => c.toUpperCase());
+          info.location = formatted;
+          break;
+        }
       }
     }
 
