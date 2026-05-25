@@ -194,6 +194,9 @@ export class AtsOptimizerService {
       atsReport,
       resumeContent: {
         personal_info: {
+          // For uploaded resumes with empty structured fields, pass the field as empty
+          // so the AI knows to EXTRACT from parsed_text. The AI prompt instructs:
+          // "Extract ONLY if found in resume content/parsed_text"
           first_name: sanitize(sourceResume.first_name || extractedInfo.first_name || ''),
           last_name: sanitize(sourceResume.last_name || extractedInfo.last_name || ''),
           email: sanitize(sourceResume.email || extractedInfo.email || ''),
@@ -819,7 +822,7 @@ The system will merge your improvements with the original resume, preserving eve
 
 === ABSOLUTE RULES (NEVER VIOLATE) ===
 1. NEVER invent fake experience, companies, education, degrees, dates, or metrics
-2. NEVER add contact details not already present (phone, email, LinkedIn, address, website, GitHub). If a field is not in the source resume, return empty string '' for that field in personal_info.
+2. ALWAYS extract contact details (name, phone, email, LinkedIn, address, website, GitHub) from the parsed_text even if the personal_info fields are empty. The parsed_text is the source of truth for contact information. Return empty string '' ONLY if the field truly does not exist anywhere in the parsed_text.
 3. NEVER add achievements or numbers not in the original resume
 4. NEVER create fake URLs or credentials. If no LinkedIn/website/GitHub URL exists in the resume, return '' — do NOT generate placeholder URLs like "www.website.com"
 5. ONLY work with content that exists in the original resume
@@ -948,14 +951,14 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
 
 {
   "personal_info": {
-    "first_name": "Extract ONLY if found in resume content/parsed_text. Return empty string '' if not present. NEVER invent.",
-    "last_name": "Extract ONLY if found in resume content/parsed_text. Return empty string '' if not present. NEVER invent.",
-    "email": "Extract ONLY if an actual email address exists in the resume. Return empty string '' if not found. NEVER fabricate.",
-    "phone": "Extract ONLY if an actual phone number exists in the resume. Return empty string '' if not found. NEVER fabricate.",
-    "location": "Extract ONLY if a city/address exists in the resume. Return empty string '' if not found. NEVER fabricate.",
-    "linkedin_url": "Extract ONLY if an actual LinkedIn URL exists in the resume. Return empty string '' if not found. NEVER fabricate a URL.",
-    "website_url": "Extract ONLY if an actual website URL exists in the resume. Return empty string '' if not found. NEVER fabricate a URL.",
-    "github_url": "Extract ONLY if an actual GitHub URL exists in the resume. Return empty string '' if not found. NEVER fabricate a URL."
+    "first_name": "REQUIRED: Extract the person's first name from parsed_text. Look at the top of the resume for the full name. NEVER return empty if a name exists in the text.",
+    "last_name": "REQUIRED: Extract the person's last name from parsed_text. Look at the top of the resume for the full name. NEVER return empty if a name exists in the text.",
+    "email": "REQUIRED: Extract the email address from parsed_text. NEVER return empty if an email exists in the text.",
+    "phone": "REQUIRED: Extract the phone number from parsed_text. NEVER return empty if a phone exists in the text.",
+    "location": "Extract city/state/address from parsed_text. Return empty string '' ONLY if no location exists anywhere in the text.",
+    "linkedin_url": "Extract LinkedIn URL from parsed_text. Return empty string '' if not found.",
+    "website_url": "Extract website URL from parsed_text. Return empty string '' if not found.",
+    "github_url": "Extract GitHub URL from parsed_text. Return empty string '' if not found."
   },
   "headline": "string — ATS-friendly professional headline. Use the source headline AS-IS if it already contains a valid role title. Only replace it if it looks like a file name. If the headline is empty or missing, return an empty string.",
   "about": "string — professional summary. If the source already has a good summary, PRESERVE its structure and length — only fix pronouns, buzzwords, and grammar. Only generate a new 3-4 sentence summary if the source summary is empty or very poor quality. Never use personal pronouns.",
@@ -1236,16 +1239,17 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       // regardless of resume layout (name might not be on first line, etc.)
       // Priority: sourceResume fields → AI-extracted → regex fallback
       const parsedTextForInfo = sourceResume.parsed_text || '';
+      const extractedInfoFallback = this.extractContactInfo(parsedTextForInfo);
 
       resolvedPersonalInfo = {
-        first_name: sourceResume.first_name || (optimizedContent.personal_info?.first_name || '').trim() || '',
-        last_name: sourceResume.last_name || (optimizedContent.personal_info?.last_name || '').trim() || '',
-        email: sourceResume.email || (optimizedContent.personal_info?.email || '').trim() || '',
-        phone: sourceResume.mobile_no || (optimizedContent.personal_info?.phone || '').trim() || '',
-        address: sourceResume.city || (optimizedContent.personal_info?.location || optimizedContent.personal_info?.address || '').trim() || '',
-        linkedin: sourceResume.linkedin_url || (optimizedContent.personal_info?.linkedin_url || optimizedContent.personal_info?.linkedin || '').trim() || '',
-        website: sourceResume.website_url || (optimizedContent.personal_info?.website_url || optimizedContent.personal_info?.website || '').trim() || '',
-        github: sourceResume.github_url || (optimizedContent.personal_info?.github_url || optimizedContent.personal_info?.github || '').trim() || '',
+        first_name: sourceResume.first_name || (optimizedContent.personal_info?.first_name || '').trim() || extractedInfoFallback.first_name || '',
+        last_name: sourceResume.last_name || (optimizedContent.personal_info?.last_name || '').trim() || extractedInfoFallback.last_name || '',
+        email: sourceResume.email || (optimizedContent.personal_info?.email || '').trim() || extractedInfoFallback.email || '',
+        phone: sourceResume.mobile_no || (optimizedContent.personal_info?.phone || '').trim() || extractedInfoFallback.phone || '',
+        address: sourceResume.city || (optimizedContent.personal_info?.location || optimizedContent.personal_info?.address || '').trim() || extractedInfoFallback.location || '',
+        linkedin: sourceResume.linkedin_url || (optimizedContent.personal_info?.linkedin_url || optimizedContent.personal_info?.linkedin || '').trim() || extractedInfoFallback.linkedin_url || '',
+        website: sourceResume.website_url || (optimizedContent.personal_info?.website_url || optimizedContent.personal_info?.website || '').trim() || extractedInfoFallback.website_url || '',
+        github: sourceResume.github_url || (optimizedContent.personal_info?.github_url || optimizedContent.personal_info?.github || '').trim() || extractedInfoFallback.github_url || '',
       };
     }
 

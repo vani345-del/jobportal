@@ -491,6 +491,65 @@ export class AIOptimizerService {
       `Optimized content about field: "${optimizedContent.about?.substring(0, 100) || '(empty)'}"`,
     );
 
+    // ── BULLET COUNT ENFORCEMENT ──────────────────────────────────────────────
+    // The AI often reduces bullet count despite prompt instructions.
+    // Enforce: output must have >= same bullet count as source for each experience/project.
+    // If AI returned fewer bullets, pad with enhanced versions of the dropped source bullets.
+    const countBullets = (desc: string | string[] | undefined | null): number => {
+      if (!desc) return 0;
+      if (Array.isArray(desc)) return desc.length;
+      return (desc as string).split('\n').filter((l: string) => l.trim().length > 0).length;
+    };
+
+    // Enforce experience bullet counts
+    const srcExperiences = sourceResume.experiences || [];
+    const aiExperiences = optimizedContent.experiences || [];
+    for (let i = 0; i < aiExperiences.length && i < srcExperiences.length; i++) {
+      const srcDesc = (srcExperiences[i] as any)?.description || '';
+      const aiDesc = aiExperiences[i]?.description || '';
+      const srcCount = countBullets(srcDesc);
+      const aiCount = countBullets(aiDesc);
+      if (srcCount > 0 && aiCount < srcCount) {
+        this.logger.warn(
+          `[JobOpt] Experience ${i} bullet count reduced: ${srcCount} → ${aiCount}. Padding with source bullets.`,
+        );
+        // Get source bullets that were dropped
+        const srcBullets = srcDesc.split('\n').filter((l: string) => l.trim().length > 0);
+        const aiBullets = (typeof aiDesc === 'string' ? aiDesc : '').split('\n').filter((l: string) => l.trim().length > 0);
+        // Append missing source bullets (from the end) to reach the original count
+        const needed = srcCount - aiCount;
+        const extraBullets = srcBullets.slice(srcBullets.length - needed).map((b: string) => {
+          // Ensure bullet format
+          const stripped = b.replace(/^[•\-\*]\s*/, '').trim();
+          return stripped ? `• ${stripped}` : '';
+        }).filter(Boolean);
+        aiExperiences[i].description = [...aiBullets, ...extraBullets].join('\n');
+      }
+    }
+
+    // Enforce project bullet counts
+    const srcProjects = sourceResume.projects || [];
+    const aiProjects = optimizedContent.projects || [];
+    for (let i = 0; i < aiProjects.length && i < srcProjects.length; i++) {
+      const srcDesc = (srcProjects[i] as any)?.description || '';
+      const aiDesc = aiProjects[i]?.description || '';
+      const srcCount = countBullets(srcDesc);
+      const aiCount = countBullets(aiDesc);
+      if (srcCount > 0 && aiCount < srcCount) {
+        this.logger.warn(
+          `[JobOpt] Project ${i} bullet count reduced: ${srcCount} → ${aiCount}. Padding with source bullets.`,
+        );
+        const srcBullets = srcDesc.split('\n').filter((l: string) => l.trim().length > 0);
+        const aiBullets = (typeof aiDesc === 'string' ? aiDesc : '').split('\n').filter((l: string) => l.trim().length > 0);
+        const needed = srcCount - aiCount;
+        const extraBullets = srcBullets.slice(srcBullets.length - needed).map((b: string) => {
+          const stripped = b.replace(/^[•\-\*]\s*/, '').trim();
+          return stripped ? `• ${stripped}` : '';
+        }).filter(Boolean);
+        aiProjects[i].description = [...aiBullets, ...extraBullets].join('\n');
+      }
+    }
+
     // Fallback: If the AI dropped user-owned sections that should be preserved,
     // restore them from the source resume. Publications and certifications are
     // never rewritten — they are always preserved as-is from source data.
@@ -1163,30 +1222,31 @@ SUMMARY (about field) — PRESERVE AND ENHANCE, NEVER REPLACE:
 
 EXPERIENCE (CRITICAL — rewrite every bullet to target the role):
 - If any experience entry has an empty description (description="") OR experiences[] is empty, EXTRACT the relevant work history from parsed_text and REWRITE into bullets for that entry. NEVER return an empty description.
-- PRESERVE the same number of bullet points as the source. If the source has 7 bullets, output AT LEAST 7 bullets. NEVER reduce the bullet count.
-- If the source has fewer than 5 bullets, expand to MINIMUM 5 bullet points starting with • character.
-- REWRITE each bullet to highlight relevance to THIS specific job:
+- COUNT the bullet points in each source experience entry. Your output MUST have AT LEAST the same count. Example: source has 8 bullets → output MUST have 8 or more bullets. NEVER output fewer bullets than the source.
+- REWRITE each existing bullet to maximize relevance to the target job:
   • Lead with a strong past-tense action verb (Built, Led, Designed, Implemented, Optimized, Reduced, Increased, Delivered, Architected, Scaled...)
-  • Naturally incorporate relevant keywords from the JD into the bullet text
+  • Naturally weave in relevant keywords and skills from the JD into the bullet text
   • Include quantified impact where available (%, scale, user count, time saved) — do not invent metrics
-  • Keep bullets concise but complete — do NOT strip detail or context from the original
+  • Keep the FULL detail and context from the original bullet — make it BETTER, not shorter
+  • If a bullet is already good, enhance it with JD keywords — do NOT replace it with a generic sentence
+- You MAY add NEW bullets (beyond the source count) to highlight additional JD-relevant skills demonstrated in that role
 - Preserve ALL company names, school names, dates, and job titles EXACTLY as given
 - Do NOT remove or shorten existing quantified achievements
-- Do NOT reduce content length — enhance and expand, never shrink
+- NEVER summarize multiple bullets into one — each original bullet must remain as a separate bullet
 
 PROJECTS (CRITICAL — rewrite every project to demonstrate relevance to the target role):
 - ALWAYS rewrite every project entry — never copy project descriptions unchanged from source.
 - If any project entry has an empty description (description="") OR projects[] is empty but parsed_text mentions projects, EXTRACT from parsed_text and REWRITE.
-- PRESERVE the same number of bullet points as the source. If the source has 6 bullets, output AT LEAST 6 bullets. NEVER reduce the bullet count.
-- If the source has fewer than 5 bullets, expand to MINIMUM 5 bullet points starting with • character.
+- COUNT the bullet points in each source project entry. Your output MUST have AT LEAST the same count. NEVER output fewer bullets than the source.
 - REWRITE each bullet to connect the project to THIS specific job's tech stack and responsibilities:
   • Lead with a strong action verb (Built, Designed, Developed, Architected, Deployed, Integrated, Engineered, Implemented, Optimized...)
   • Highlight specific technologies, frameworks, or tools from the JD that this project used or demonstrates
   • Include quantified metrics where available (users, performance gain, scale) — do not invent metrics
-  • Keep bullets concise but complete — do NOT strip detail or context from the original
+  • Keep the FULL detail and context — make it BETTER, not shorter
+- You MAY add NEW bullets to highlight additional JD-relevant aspects of the project
 - Preserve ALL project names and dates EXACTLY as given
 - Do NOT invent new projects or remove existing ones
-- Do NOT reduce content length — enhance and expand, never shrink
+- NEVER summarize multiple bullets into one
 
 PUBLICATIONS & CERTIFICATIONS: Copy these EXACTLY as SEPARATE entries — do NOT merge, rewrite, or modify.
 - Each certification is a SEPARATE entry in the certifications[] array. NEVER combine multiple certifications into one entry.
