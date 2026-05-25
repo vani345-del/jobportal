@@ -860,6 +860,48 @@ export class DownloadService {
                 break-after: auto !important;
                 page-break-after: auto !important;
             }
+            /* Fix: The DB-stored Krishna template may still have education-dates
+               set to display:none from an older version. Force it visible here so
+               the download always shows education start/end dates.
+               Also restore the full grid layout for education items. */
+            html body.t165 .education-item {
+                display: grid !important;
+                grid-template-columns: 1fr auto !important;
+                grid-template-areas:
+                    "eduhead eduloc"
+                    "eduinst edudates"
+                    "edudesc edudesc" !important;
+                column-gap: 12px !important;
+            }
+            html body.t165 .education-header {
+                grid-area: eduhead !important;
+            }
+            html body.t165 .education-location {
+                display: block !important;
+                grid-area: eduloc !important;
+                text-align: right !important;
+                white-space: nowrap !important;
+                align-self: start !important;
+            }
+            html body.t165 .institution {
+                grid-area: eduinst !important;
+            }
+            html body.t165 .education-gpa {
+                display: none !important;
+            }
+            html body.t165 .education-dates {
+                display: block !important;
+                grid-area: edudates !important;
+                font-size: 14px !important;
+                font-style: italic !important;
+                text-align: right !important;
+                white-space: nowrap !important;
+                align-self: start !important;
+                color: #000 !important;
+            }
+            html body.t165 .education-description {
+                grid-area: edudesc !important;
+            }
             /* t167 (Morgon/Michael): Override template's page-break-inside:avoid on experience/project items.
                The template forces each item to stay on one page, but ATS-optimized resumes have
                15+ bullet points per item which are too tall to fit. This causes large gaps.
@@ -874,6 +916,42 @@ export class DownloadService {
             html body.t167 .certification-item {
                 page-break-inside: avoid !important;
                 break-inside: avoid !important;
+            }
+            /* t167 education: r-edu-row flex layout for 2x2 alignment */
+            body.t167 .r-edu-item {
+                margin-bottom: 6pt !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+            body.t167 .r-edu-row {
+                display: flex !important;
+                justify-content: space-between !important;
+                align-items: baseline !important;
+                flex-wrap: nowrap !important;
+                gap: 0 12px !important;
+            }
+            body.t167 .r-edu-row .r-edu-left {
+                font-size: 10.5pt !important;
+                flex: 1 !important;
+                min-width: 0 !important;
+                color: #000 !important;
+            }
+            body.t167 .r-edu-row .r-edu-left strong {
+                font-weight: bold !important;
+                font-size: 10.5pt !important;
+                color: #000 !important;
+            }
+            body.t167 .r-edu-row.meta-row .r-edu-left {
+                font-style: italic !important;
+                font-size: 10.5pt !important;
+            }
+            body.t167 .r-edu-row .r-edu-right {
+                font-size: 10.5pt !important;
+                font-style: italic !important;
+                color: #000 !important;
+                white-space: nowrap !important;
+                text-align: right !important;
+                flex-shrink: 0 !important;
             }
             body.t165 .skill-list {
                 margin: 0 !important;
@@ -1116,6 +1194,28 @@ export class DownloadService {
                     break-after: auto !important;
                     page-break-after: auto !important;
                 }
+
+                /* t165 education: ensure grid layout and dates visibility in print */
+                html body.t165 .education-item {
+                    display: grid !important;
+                    grid-template-columns: 1fr auto !important;
+                    grid-template-areas:
+                        "eduhead eduloc"
+                        "eduinst edudates"
+                        "edudesc edudesc" !important;
+                    column-gap: 12px !important;
+                }
+                html body.t165 .education-dates {
+                    display: block !important;
+                    grid-area: edudates !important;
+                    text-align: right !important;
+                    white-space: nowrap !important;
+                    color: #000 !important;
+                }
+                html body.t165 .education-gpa {
+                    display: none !important;
+                }
+
 
                 /* t167 (Morgon/Michael): override template's page-break-inside:avoid on items */
                 html body.t167 .experience-item,

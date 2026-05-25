@@ -1993,38 +1993,23 @@ export class ResumeBuilderService {
       (resume as any).skills_category_order,
     );
 
-    // Sort all related arrays by id to guarantee stable ordering.
-    // TypeORM 0.3.x does not reliably ORDER nested relations via findOne options,
-    // so we sort in JS after fetch. id-ascending = insertion order = user's original order.
-    const sortById = <T extends { id?: any }>(arr: T[]): T[] =>
-      [...arr].sort((a, b) => Number(a.id || 0) - Number(b.id || 0));
-
-    const isTemplate201 = [201, 202].includes(Number(resume.template_id));
-    const isTemplate204 = Number(resume.template_id) === 204;
 
     const sortedExperiences = [...(resume.experiences || [])].sort((a, b) => {
-      if (isTemplate201 || isTemplate204) {
-        // Respect the user's dragged order (which corresponds to sequential updated_on timestamps)
-        const aTime = a.updated_on ? new Date(a.updated_on).getTime() : 0;
-        const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
-        return aTime - bTime;
-      }
-
-      // Fallback for other templates: newest-first
-      if (a.is_current && !b.is_current) return -1;
-      if (!a.is_current && b.is_current) return 1;
-      const aDate = a.start_date ? new Date(a.start_date).getTime() : 0;
-      const bDate = b.start_date ? new Date(b.start_date).getTime() : 0;
-      return bDate - aDate;
+      // For ALL templates: sort by updated_on ascending.
+      // Experiences are saved with sequential updated_on = Date.now() + i * 10
+      // so updated_on ascending matches the user's arranged order in the editor.
+      // The frontend sorts by is_current/start_date at load time, and
+      // user drag-and-drop reordering is preserved through the sequential timestamps.
+      const aTime = a.updated_on ? new Date(a.updated_on).getTime() : 0;
+      const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
+      return aTime - bTime;
     });
     const sortedCertifications = [...(resume.certifications || [])].sort(
       (a, b) => {
-        if (isTemplate201 || isTemplate204) {
-          const aTime = a.updated_on ? new Date(a.updated_on).getTime() : 0;
-          const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
-          return aTime - bTime;
-        }
-        return Number(a.id || 0) - Number(b.id || 0);
+        // For ALL templates: sort by updated_on ascending to match editor order.
+        const aTime = a.updated_on ? new Date(a.updated_on).getTime() : 0;
+        const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
+        return aTime - bTime;
       },
     );
 
@@ -2041,21 +2026,17 @@ export class ResumeBuilderService {
 
 
     const sortedProjects = [...(resume.projects || [])].sort((a, b) => {
-      if (isTemplate201 || isTemplate204) {
-        const aTime = a.updated_on ? new Date(a.updated_on).getTime() : 0;
-        const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
-        return aTime - bTime;
-      }
-      return Number(a.id || 0) - Number(b.id || 0);
+      // For ALL templates: sort by updated_on ascending to match editor order.
+      const aTime = a.updated_on ? new Date(a.updated_on).getTime() : 0;
+      const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
+      return aTime - bTime;
     });
 
     const sortedPublications = [...(resume.publications || [])].sort((a, b) => {
-      if (isTemplate201 || isTemplate204) {
-        const aTime = a.updated_on ? new Date(a.updated_on).getTime() : 0;
-        const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
-        return aTime - bTime;
-      }
-      return Number(a.id || 0) - Number(b.id || 0);
+      // For ALL templates: sort by updated_on ascending to match editor order.
+      const aTime = a.updated_on ? new Date(a.updated_on).getTime() : 0;
+      const bTime = b.updated_on ? new Date(b.updated_on).getTime() : 0;
+      return aTime - bTime;
     });
 
     return {

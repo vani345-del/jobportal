@@ -937,6 +937,7 @@ ${(() => {
 - Adding spaces after colons in skills — this is whitespace, not content
 - Re-ordering bullet points — this is structural, not content
 - Converting paragraphs to bullet lists — this is formatting, not content
+- Extracting text into structured fields (e.g., skills) from parsed text — this is parsing, not improvement. HOWEVER, if you fix buzzwords, pronouns, or action verbs while structuring the text, you MUST report those wording changes as improvements!
 
 === ONLY report improvements where WORDS ACTUALLY CHANGED ===
 - A buzzword was replaced with a specific descriptor
@@ -1033,7 +1034,7 @@ RULES FOR IMPROVEMENTS:
 3. For EACH buzzword you remove, add an improvement entry with type "buzzword"
 4. For EACH pronoun you remove, add an improvement entry with type "pronoun"
 5. If you improve/add a summary, add an improvement entry with type "summary"
-6. If you categorize skills, add an improvement entry with type "formatting"
+6. DO NOT report skills categorization or text extraction as an improvement. Only report actual wording changes.
 7. If you improve structure, add an improvement entry with type "structure"
 8. The "original" field must show the ACTUAL original text (the exact bullet point or text BEFORE your change)
 9. The "improved" field must show the ACTUAL improved text (the exact bullet point or text AFTER your change)
@@ -1100,6 +1101,7 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       for (const section of missingSectionsToExtract) {
         userMessage += `- ${section} (extract all items for this section from parsed_text and populate the '${section}' array in the output JSON. Do NOT omit or leave it empty!)\n`;
       }
+      userMessage += `\nNOTE: Do NOT report the mere extraction or categorization of these sections as "improvements". Only report actual optimizations (like rewrites, buzzword removal, action verbs) that you apply TO the extracted text.\n`;
     }
 
     try {
@@ -1489,39 +1491,87 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     // Auto-generate experience improvements
     const srcExperiences = sourceResume.experiences || [];
     const optExperiences = optimizedContent.experiences || [];
-    for (let i = 0; i < Math.min(srcExperiences.length, optExperiences.length); i++) {
-      const srcDesc = (srcExperiences[i]?.description || '').trim();
-      const optDesc = (optExperiences[i]?.description || '').trim();
-      if (!srcDesc || !optDesc || srcDesc === optDesc) continue;
+    
+    // Fallback for unstructured parsed text
+    let parsedTextBullets: string[] = [];
+    if (srcExperiences.length === 0 && sourceResume.parsed_text) {
+      parsedTextBullets = sourceResume.parsed_text
+        .split(/(?:•|\n|\.\s+(?=[A-Z]))/)
+        .map(b => b.replace(/^[•\-\*]\s*/, '').trim())
+        .filter(b => b.length > 15);
+    }
 
-      const srcBullets = srcDesc.split(/(?:•|\n)/).map((b: string) => b.replace(/^[•\-\*]\s*/, '').trim()).filter(Boolean);
-      const optBullets = optDesc.split(/(?:•|\n)/).map((b: string) => b.replace(/^[•\-\*]\s*/, '').trim()).filter(Boolean);
+    if (srcExperiences.length > 0) {
+      for (let i = 0; i < Math.min(srcExperiences.length, optExperiences.length); i++) {
+        const srcDesc = (srcExperiences[i]?.description || '').trim();
+        const optDesc = (optExperiences[i]?.description || '').trim();
+        if (!srcDesc || !optDesc || srcDesc === optDesc) continue;
 
-      // For each source bullet, find the best matching optimized bullet (by token overlap)
-      for (const srcBullet of srcBullets) {
-        if (documentedOriginals.has(srcBullet.toLowerCase())) continue;
-        const srcTokens = srcBullet.toLowerCase().split(/\s+/);
-        let bestMatch = '';
-        let bestOverlap = 0;
-        for (const optBullet of optBullets) {
-          const optTokens = optBullet.toLowerCase().split(/\s+/);
-          const overlap = srcTokens.filter(t => optTokens.includes(t)).length / Math.max(srcTokens.length, optTokens.length);
-          if (overlap > bestOverlap) {
-            bestOverlap = overlap;
-            bestMatch = optBullet;
+        const srcBullets = srcDesc.split(/(?:•|\n)/).map((b: string) => b.replace(/^[•\-\*]\s*/, '').trim()).filter(Boolean);
+        const optBullets = optDesc.split(/(?:•|\n)/).map((b: string) => b.replace(/^[•\-\*]\s*/, '').trim()).filter(Boolean);
+
+        // For each source bullet, find the best matching optimized bullet (by token overlap)
+        for (const srcBullet of srcBullets) {
+          if (documentedOriginals.has(srcBullet.toLowerCase())) continue;
+          const srcTokens = srcBullet.toLowerCase().split(/\s+/);
+          let bestMatch = '';
+          let bestOverlap = 0;
+          for (const optBullet of optBullets) {
+            const optTokens = optBullet.toLowerCase().split(/\s+/);
+            const overlap = srcTokens.filter(t => optTokens.includes(t)).length / Math.max(srcTokens.length, optTokens.length);
+            if (overlap > bestOverlap) {
+              bestOverlap = overlap;
+              bestMatch = optBullet;
+            }
+          }
+          // If there's a partial match (30-90% overlap) it means the bullet was rewritten
+          if (bestMatch && bestOverlap >= 0.3 && bestOverlap < 0.95 && srcBullet.toLowerCase() !== bestMatch.toLowerCase()) {
+            const classification = classifyImprovement(srcBullet, bestMatch, detectedBuzzwords, detectedPronouns);
+            aiImprovements.push({
+              section: 'experiences',
+              type: classification.type,
+              original: srcBullet,
+              improved: bestMatch,
+              reason: classification.reason,
+            });
+            documentedOriginals.add(srcBullet.toLowerCase());
           }
         }
-        // If there's a partial match (30-90% overlap) it means the bullet was rewritten
-        if (bestMatch && bestOverlap >= 0.3 && bestOverlap < 0.95 && srcBullet.toLowerCase() !== bestMatch.toLowerCase()) {
-          const classification = classifyImprovement(srcBullet, bestMatch, detectedBuzzwords, detectedPronouns);
-          aiImprovements.push({
-            section: 'experiences',
-            type: classification.type,
-            original: srcBullet,
-            improved: bestMatch,
-            reason: classification.reason,
-          });
-          documentedOriginals.add(srcBullet.toLowerCase());
+      }
+    } else if (parsedTextBullets.length > 0) {
+      // For unstructured resumes, match each optimized bullet against the parsed text
+      for (const optExp of optExperiences) {
+        const optDesc = (optExp.description || '').trim();
+        if (!optDesc) continue;
+        const optBullets = optDesc.split(/(?:•|\n)/).map((b: string) => b.replace(/^[•\-\*]\s*/, '').trim()).filter(Boolean);
+        
+        for (const optBullet of optBullets) {
+          const optTokens = optBullet.toLowerCase().split(/\s+/);
+          if (optTokens.length < 3) continue;
+
+          let bestMatch = '';
+          let bestOverlap = 0;
+          for (const srcBullet of parsedTextBullets) {
+            if (documentedOriginals.has(srcBullet.toLowerCase())) continue;
+            const srcTokens = srcBullet.toLowerCase().split(/\s+/);
+            const overlap = srcTokens.filter(t => optTokens.includes(t)).length / Math.max(srcTokens.length, optTokens.length);
+            if (overlap > bestOverlap) {
+              bestOverlap = overlap;
+              bestMatch = srcBullet;
+            }
+          }
+          
+          if (bestMatch && bestOverlap >= 0.3 && bestOverlap < 0.95 && bestMatch.toLowerCase() !== optBullet.toLowerCase()) {
+            const classification = classifyImprovement(bestMatch, optBullet, detectedBuzzwords, detectedPronouns);
+            aiImprovements.push({
+              section: 'experiences',
+              type: classification.type,
+              original: bestMatch,
+              improved: optBullet,
+              reason: classification.reason,
+            });
+            documentedOriginals.add(bestMatch.toLowerCase());
+          }
         }
       }
     }

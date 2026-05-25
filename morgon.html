@@ -155,49 +155,42 @@
       page-break-inside: avoid !important;
       position: relative !important;
     }
-    .t167 .education-item {
-      display: grid !important;
-      grid-template-columns: 1fr auto !important;
-      grid-template-rows: auto auto auto !important;
-      grid-template-areas:
-        "eduhead edugpa"
-        "eduinst edudates"
-        "edudesc edudesc" !important;
-      column-gap: 10px !important;
-      row-gap: 0 !important;
+    .t167 .r-edu-item {
       margin-bottom: 6pt !important;
       page-break-inside: avoid !important;
     }
-    .t167 .education-item .education-header {
-      grid-area: eduhead !important;
-      padding-right: 0 !important;
+    .t167 .r-edu-row {
+      display: flex !important;
+      justify-content: space-between !important;
+      align-items: baseline !important;
+      flex-wrap: nowrap !important;
+      gap: 0 10px !important;
     }
-    .t167 .education-item .education-gpa {
-      grid-area: edugpa !important;
-      text-align: right !important;
-      white-space: nowrap !important;
+    .t167 .r-edu-row .r-edu-left {
+      font-size: 10pt !important;
+      flex: 1 !important;
+      min-width: 0 !important;
+      color: #000 !important;
+    }
+    .t167 .r-edu-row .r-edu-left strong {
+      font-weight: 700 !important;
+      font-size: 10pt !important;
+      color: #000 !important;
+    }
+    .t167 .r-edu-row.meta-row .r-edu-left {
+      font-style: italic !important;
+    }
+    .t167 .r-edu-row .r-edu-right {
       font-size: 10pt !important;
       font-style: italic !important;
       color: #000 !important;
-      align-self: baseline !important;
-    }
-    .t167 .education-item .institution {
-      grid-area: eduinst !important;
-      font-size: 10pt !important;
-      color: #000 !important;
-    }
-    .t167 .education-item .education-dates {
-      grid-area: edudates !important;
-      position: static !important;
-      text-align: right !important;
       white-space: nowrap !important;
-      font-style: italic !important;
-      font-size: 10pt !important;
-      color: #000 !important;
-      align-self: baseline !important;
+      text-align: right !important;
+      flex-shrink: 0 !important;
     }
-    .t167 .education-item .education-description {
-      grid-area: edudesc !important;
+    .t167 .r-edu-item .education-description {
+      font-size: 10pt !important;
+      margin-top: 2px !important;
     }
     .t167 .experience-description,
     .t167 .education-description,
@@ -227,13 +220,7 @@
       top: 0 !important;
       right: 0 !important;
     }
-    .t167 .education-gpa {
-      font-size: 10pt !important;
-      color: #000 !important;
-      line-height: 1.15 !important;
-    } color: #000 !important;
-      line-height: 1.15 !important;
-    }
+
     .t167 .publication-date {
       font-style: italic !important;
       font-size: 10pt !important;

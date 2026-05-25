@@ -1764,7 +1764,6 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
     const projects = useSelector(selectProjects);
     const certifications = useSelector(selectCertifications);
     const publications = useSelector(selectPublications);
-    const templateId = useSelector((state: RootState) => state.resumeEditor.templateId);
     const [generatingFields, setGeneratingFields] = useState<Record<string, boolean>>({});
     const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
     const [aiModalState, setAiModalState] = useState<{ isOpen: boolean; index: number | null; fieldName: string | null }>({
@@ -1782,27 +1781,6 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
             case 'publications': return publications;
             default: return [];
         }
-    })();
-
-    // Sort entries for display to match the resume preview order.
-    // For experiences on generic templates (not t201/t202/t204): is_current first, then newest start_date.
-    // Track original Redux indices so update/delete/reorder/AI operations target the correct items.
-    const sortedIndexedEntries: Array<{ entry: Record<string, unknown>; originalIndex: number }> = (() => {
-        const indexed = entries.map((entry, i) => ({ entry: entry as Record<string, unknown>, originalIndex: i }));
-        const tid = Number(templateId);
-        const isUserOrderTemplate = tid === 201 || tid === 202 || tid === 204 || tid === 169;
-        if (sectionType === 'experience' && !isUserOrderTemplate) {
-            return [...indexed].sort((a, b) => {
-                const aExp = a.entry as unknown as Experience;
-                const bExp = b.entry as unknown as Experience;
-                if (aExp.is_current && !bExp.is_current) return -1;
-                if (!aExp.is_current && bExp.is_current) return 1;
-                const aDate = aExp.start_date ? new Date(aExp.start_date).getTime() : 0;
-                const bDate = bExp.start_date ? new Date(bExp.start_date).getTime() : 0;
-                return bDate - aDate;
-            });
-        }
-        return indexed;
     })();
 
     const handleAiMagic = async (index: number, fieldName: string, userInstruction?: string) => {
@@ -2001,36 +1979,36 @@ const GenericMultiEntrySection: React.FC<GenericMultiEntrySectionProps> = ({ sec
                 addButtonText={addButtonText}
                 helperText="Reorder items by dragging the handle or using the up/down arrows on each card."
             >
-                {sortedIndexedEntries.length === 0 ? (
+                {entries.length === 0 ? (
                     <p style={{ color: '#9ca3af', fontSize: '14px', textAlign: 'center', padding: '20px', background: '#f9fafb', borderRadius: '8px', margin: 0 }}>
                         No {config.title.toLowerCase()} added yet. Click the button above to add one.
                     </p>
                 ) : (
-                    sortedIndexedEntries.map(({ entry, originalIndex }, displayIndex) => (
+                    entries.map((entry, index) => (
                         <EntryForm
-                            key={(entry as any).id || originalIndex}
+                            key={entry.id || index}
                             fields={config.fields}
-                            entry={entry}
-                            index={originalIndex}
+                            entry={entry as Record<string, unknown>}
+                            index={index}
                             onUpdate={handleUpdate}
                             onRemove={handleRemove}
                             getEntryTitle={config.getEntryTitle}
                             onAiMagic={(sectionType === 'experience' || sectionType === 'projects' || sectionType === 'education') ? openAiInstructionModal : undefined}
                             generatingFields={generatingFields}
-                            isDragging={draggingIndex === originalIndex}
-                            onDragStart={() => setDraggingIndex(originalIndex)}
+                            isDragging={draggingIndex === index}
+                            onDragStart={() => setDraggingIndex(index)}
                             onDragEnd={() => setDraggingIndex(null)}
                             onDragOver={(e) => e.preventDefault()}
                             onDrop={() => {
                                 if (draggingIndex !== null) {
-                                    handleReorder(draggingIndex, originalIndex);
+                                    handleReorder(draggingIndex, index);
                                 }
                                 setDraggingIndex(null);
                             }}
-                            canMoveUp={displayIndex > 0}
-                            canMoveDown={displayIndex < sortedIndexedEntries.length - 1}
-                            onMoveUp={() => handleReorder(originalIndex, sortedIndexedEntries[displayIndex - 1]?.originalIndex ?? originalIndex)}
-                            onMoveDown={() => handleReorder(originalIndex, sortedIndexedEntries[displayIndex + 1]?.originalIndex ?? originalIndex)}
+                            canMoveUp={index > 0}
+                            canMoveDown={index < entries.length - 1}
+                            onMoveUp={() => handleReorder(index, index - 1)}
+                            onMoveDown={() => handleReorder(index, index + 1)}
                         />
                     ))
                 )}

@@ -183,18 +183,11 @@ const renderExperiences = (experiences: Experience[], templateHtml?: string | nu
     const isTemplate204 = (parsedType === 204 || parsedType === 169) || 
         /\b(t169|t204)\b/i.test(templateHtml ?? '');
 
-    // Sort to match the backend renderForDownload order so preview = download.
-    // For generic templates: is_current first, then newest start_date first.
-    // For t201/t202/t204: updated_on ascending (user's drag-and-drop order).
-    const orderedExperiences = (!isTemplate201 && !isTemplate204)
-        ? [...experiences].sort((a, b) => {
-            if (a.is_current && !b.is_current) return -1;
-            if (!a.is_current && b.is_current) return 1;
-            const aDate = a.start_date ? new Date(a.start_date).getTime() : 0;
-            const bDate = b.start_date ? new Date(b.start_date).getTime() : 0;
-            return bDate - aDate;
-        })
-        : experiences;
+    // Experiences are sorted at load time (ResumeEditor.tsx) so the Redux store
+    // already has the correct order (is_current first, then newest start_date).
+    // We render in Redux order so drag-and-drop reordering is respected.
+    // For t201/t202/t204: user's drag-and-drop order (stored order) is used as-is.
+    const orderedExperiences = experiences;
 
     return orderedExperiences.map(exp => {
         const dateRange = exp.is_current
@@ -273,36 +266,25 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
 
         if (isTemplate201) {
             // 2x2 layout:
-            // Top-left: degree + school | Top-right: GPA
-            // Bottom-left: location | Bottom-right: dates
-            const degreeLabel = sanitizeUserInput(edu.degree);
+            // Top-left: degree, field of study | Top-right: GPA
+            // Bottom-left: institution, location | Bottom-right: dates
+            const degreeText = sanitizeUserInput(edu.degree).trim() + (edu.field_of_study ? `, ${sanitizeUserInput(edu.field_of_study).trim()}` : '');
             
-            // Strip location from institution name if it's appended (e.g., "University of Dayton, Ohio" → "University of Dayton")
-            let cleanInstitution = institutionName;
-            if (location && institutionName.toLowerCase().includes(location.split(',')[0].trim().toLowerCase())) {
-                // Remove the location suffix (after last comma)
-                const commaIdx = institutionName.lastIndexOf(',');
-                if (commaIdx > 0) {
-                    const afterComma = institutionName.slice(commaIdx + 1).trim().toLowerCase();
-                    if (location.toLowerCase().includes(afterComma) || afterComma.includes(location.toLowerCase())) {
-                        cleanInstitution = institutionName.slice(0, commaIdx).trim();
-                    }
-                }
-            }
-            const schoolLabel = cleanInstitution ? `, <span class="r-edu-school">${cleanInstitution}</span>` : '';
+            const institutionWithLocation = (location && !locationAlreadyInInstitution)
+                ? `${institutionName}, ${location}`
+                : institutionName;
 
             const topRow = `
   <div class="r-edu-row">
-    <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
+    <div class="r-edu-left"><span class="r-edu-degree">${degreeText}</span></div>
     ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
   </div>`;
 
             let bottomRow = '';
-            // Always show location in bottom row (we stripped it from institution above)
-            if (location || dateRange) {
+            if (institutionWithLocation || dateRange) {
                 bottomRow = `
   <div class="r-edu-row meta-row">
-    <div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>
+    <div class="r-edu-left"><span class="r-edu-school">${institutionWithLocation}</span></div>
     ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
   </div>`;
             }
@@ -311,35 +293,26 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
         }
 
         if (isTemplate204) {
-            const degreeLabel = sanitizeUserInput(edu.degree);
+            const degreeText = sanitizeUserInput(edu.degree).trim() + (edu.field_of_study ? `, ${sanitizeUserInput(edu.field_of_study).trim()}` : '');
             
-            // Strip location from institution name if it's appended
-            let cleanInstitution = institutionName;
-            if (location && institutionName.toLowerCase().includes(location.split(',')[0].trim().toLowerCase())) {
-                const commaIdx = institutionName.lastIndexOf(',');
-                if (commaIdx > 0) {
-                    const afterComma = institutionName.slice(commaIdx + 1).trim().toLowerCase();
-                    if (location.toLowerCase().includes(afterComma) || afterComma.includes(location.toLowerCase())) {
-                        cleanInstitution = institutionName.slice(0, commaIdx).trim();
-                    }
-                }
-            }
-            const schoolLabel = cleanInstitution ? `, <span class="r-edu-school">${cleanInstitution}</span>` : '';
+            const institutionWithLocation = (location && !locationAlreadyInInstitution)
+                ? `${institutionName}, ${location}`
+                : institutionName;
 
             // Use r-edu-row flex layout (same as t201) for proper 2x2 grid:
-            // Top row: degree + school (left) | GPA (right)
-            // Bottom row: location (left) | dates (right)
+            // Top row: degree, field of study (left) | GPA (right)
+            // Bottom row: institution, location (left) | dates (right)
             const topRow = `
   <div class="r-edu-row">
-    <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
+    <div class="r-edu-left"><span class="r-edu-degree">${degreeText}</span></div>
     ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
   </div>`;
 
             let bottomRow = '';
-            if (location || dateRange) {
+            if (institutionWithLocation || dateRange) {
                 bottomRow = `
   <div class="r-edu-row meta-row">
-    <div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>
+    <div class="r-edu-left"><span class="r-edu-school">${institutionWithLocation}</span></div>
     ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
   </div>`;
             }
@@ -348,22 +321,32 @@ const renderEducations = (educations: Education[], templateHtml?: string | null,
         }
 
         if (isTemplate167) {
-            // Morgan (LaTeX style): 2x2 grid layout
-            // Top-left: degree + institution, Top-right: GPA
-            // Bottom-left: location, Bottom-right: dates
-            const degreeText = sanitizeUserInput(edu.degree) + (edu.field_of_study ? `, ${sanitizeUserInput(edu.field_of_study)}` : '');
-            const showLocation = location && !locationAlreadyInInstitution;
-            return `
-                <div class="education-item" data-resume-item="education">
-                    <div class="education-header">
-                        <strong>${degreeText}</strong>
-                    </div>
-                    ${gpa ? `<div class="education-gpa">GPA: ${gpa}</div>` : ''}
-                    <div class="institution">${institutionName}</div>
-                    ${dateRange ? `<div class="education-dates">${sanitizeUserInput(dateRange)}</div>` : ''}
-                    ${edu.description ? `<div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : ''}
-                </div>
-            `.trim();
+            // Morgan (LaTeX style): 2x2 flex-row layout
+            // Top-left: degree, field of study  |  Top-right: GPA
+            // Bottom-left: institution, location  |  Bottom-right: dates
+            const degreeText = sanitizeUserInput(edu.degree).trim() + (edu.field_of_study ? `, ${sanitizeUserInput(edu.field_of_study).trim()}` : '');
+            const institutionWithLocation = (location && !locationAlreadyInInstitution)
+                ? `${institutionName}, ${location}`
+                : institutionName;
+
+            const topRow = `
+  <div class="r-edu-row">
+    <div class="r-edu-left"><strong>${degreeText}</strong></div>
+    ${gpa ? `<div class="r-edu-right">GPA: ${gpa}</div>` : ''}
+  </div>`;
+
+            let bottomRow = '';
+            if (institutionWithLocation || dateRange) {
+                bottomRow = `
+  <div class="r-edu-row meta-row">
+    <div class="r-edu-left">${institutionWithLocation}</div>
+    ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
+  </div>`;
+            }
+
+            const descHtml = edu.description ? `\n  <div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : '';
+
+            return `<div class="r-edu-item" data-resume-item="education">\n${topRow}${bottomRow}${descHtml}\n</div>`;
         }
 
         if (isTemplate165) {
@@ -1831,10 +1814,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 display: grid !important;
                 grid-template-columns: 1fr auto !important;
                 grid-template-rows: auto auto auto !important;
-                grid-template-areas:
-                    "eduhead edugpa"
-                    "eduinst edudates"
-                    "edudesc edudesc" !important;
+                grid-template-areas: "eduhead edugpa" "eduinst edudates" "edudesc edudesc" !important;
                 column-gap: 10px !important;
                 row-gap: 0 !important;
                 margin-bottom: 5pt !important;
@@ -1865,6 +1845,43 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             }
             body.t167 .education-item .education-description {
                 grid-area: edudesc !important;
+            }
+            /* t167 education: r-edu-row flex layout (robust alternative to grid) */
+            body.t167 .r-edu-item {
+                margin-bottom: 5pt !important;
+            }
+            body.t167 .r-edu-row {
+                display: flex !important;
+                justify-content: space-between !important;
+                align-items: baseline !important;
+                flex-wrap: nowrap !important;
+                gap: 0 10px !important;
+            }
+            body.t167 .r-edu-row .r-edu-left {
+                font-size: 10pt !important;
+                flex: 1 !important;
+                min-width: 0 !important;
+                color: #000 !important;
+            }
+            body.t167 .r-edu-row .r-edu-left strong {
+                font-weight: 700 !important;
+                font-size: 10pt !important;
+                color: #000 !important;
+            }
+            body.t167 .r-edu-row.meta-row .r-edu-left {
+                font-style: italic !important;
+            }
+            body.t167 .r-edu-row .r-edu-right {
+                font-size: 10pt !important;
+                font-style: italic !important;
+                color: #000 !important;
+                white-space: nowrap !important;
+                text-align: right !important;
+                flex-shrink: 0 !important;
+            }
+            body.t167 .r-edu-item .education-description {
+                font-size: 10pt !important;
+                margin-top: 2px !important;
             }
             body.t167 .certification-item {
                 display: grid !important;

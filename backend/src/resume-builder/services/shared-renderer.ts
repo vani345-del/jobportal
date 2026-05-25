@@ -389,101 +389,63 @@ export const renderEducations = (
         ? `${institutionName}, ${location}`
         : institutionName;
 
-      if (isTemplate201) {
+      if (isTemplate201 || isTemplate204) {
         // 2x2 layout:
-        // Top-left: degree + school | Top-right: GPA
-        // Bottom-left: location | Bottom-right: dates
-        const degreeLabel = sanitizeUserInput(edu.degree);
+        // Top-left: degree, field of study | Top-right: GPA
+        // Bottom-left: institution, location | Bottom-right: dates
+        const degreeText = sanitizeUserInput(edu.degree).trim() + (edu.field_of_study ? `, ${sanitizeUserInput(edu.field_of_study).trim()}` : '');
         
-        // Strip location from institution name if it's appended
-        let cleanInstitution = institutionName;
-        if (location && institutionName.toLowerCase().includes(location.split(',')[0].trim().toLowerCase())) {
-          const commaIdx = institutionName.lastIndexOf(',');
-          if (commaIdx > 0) {
-            const afterComma = institutionName.slice(commaIdx + 1).trim().toLowerCase();
-            if (location.toLowerCase().includes(afterComma) || afterComma.includes(location.toLowerCase())) {
-              cleanInstitution = institutionName.slice(0, commaIdx).trim();
-            }
-          }
-        }
-        const schoolLabel = cleanInstitution
-          ? `, <span class="r-edu-school">${cleanInstitution}</span>`
-          : '';
+        const institutionWithLocation = (location && !locationAlreadyInInstitution)
+            ? `${institutionName}, ${location}`
+            : institutionName;
 
         const topRow = `
   <div class="r-edu-row">
-    <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
+    <div class="r-edu-left"><span class="r-edu-degree">${degreeText}</span></div>
     ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
   </div>`;
 
         let bottomRow = '';
-        if (location || dateRange) {
-          bottomRow = `
+        if (institutionWithLocation || dateRange) {
+            bottomRow = `
   <div class="r-edu-row meta-row">
-    <div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>
+    <div class="r-edu-left"><span class="r-edu-school">${institutionWithLocation}</span></div>
     ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
   </div>`;
         }
 
-        return `<div class="r-edu-item" data-resume-item="education">\n${topRow}${bottomRow}\n</div>`;
-      }
+        const descHtml = edu.description ? `\n  <div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : '';
 
-      if (isTemplate204) {
-        const degreeLabel = sanitizeUserInput(edu.degree);
-        const institutionName = sanitizeUserInput(edu.institution);
-        
-        // Strip location from institution name if it's appended
-        let cleanInstitution = institutionName;
-        if (location && institutionName.toLowerCase().includes(location.split(',')[0].trim().toLowerCase())) {
-          const commaIdx = institutionName.lastIndexOf(',');
-          if (commaIdx > 0) {
-            const afterComma = institutionName.slice(commaIdx + 1).trim().toLowerCase();
-            if (location.toLowerCase().includes(afterComma) || afterComma.includes(location.toLowerCase())) {
-              cleanInstitution = institutionName.slice(0, commaIdx).trim();
-            }
-          }
-        }
-        const schoolLabel = cleanInstitution
-          ? `, <span class="r-edu-school">${cleanInstitution}</span>`
-          : '';
-
-        // Use r-edu-row flex layout for proper 2x2 grid:
-        // Top row: degree + school (left) | GPA (right)
-        // Bottom row: location (left) | dates (right)
-        const topRow = `
-  <div class="r-edu-row">
-    <div class="r-edu-left"><span class="r-edu-degree">${degreeLabel}</span>${schoolLabel}</div>
-    ${gpa ? `<div class="r-edu-right">GPA: ${sanitizeUserInput(gpa)}</div>` : ''}
-  </div>`;
-
-        let bottomRow = '';
-        if (location || dateRange) {
-          bottomRow = `
-  <div class="r-edu-row meta-row">
-    <div class="r-edu-left">${location ? sanitizeUserInput(location) : ''}</div>
-    ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
-  </div>`;
-        }
-
-        return `<div class="r-edu-item" data-resume-item="education">\n${topRow}${bottomRow}\n</div>`;
+        return `<div class="r-edu-item" data-resume-item="education">\n${topRow}${bottomRow}${descHtml}\n</div>`;
       }
 
       if (isTemplate167) {
-        // Morgan (LaTeX style): 2x2 grid layout
-        // Top-left: degree + institution, Top-right: GPA
-        // Bottom-left: location (via institution name), Bottom-right: dates
-        const degreeText = sanitizeUserInput(edu.degree) + (edu.field_of_study ? `, ${sanitizeUserInput(edu.field_of_study)}` : '');
-        return `
-                <div class="education-item" data-resume-item="education">
-                    <div class="education-header">
-                        <strong>${degreeText}</strong>
-                    </div>
-                    ${gpa ? `<div class="education-gpa">GPA: ${gpa}</div>` : ''}
-                    <div class="institution">${institutionName}</div>
-                    ${dateRange ? `<div class="education-dates">${sanitizeUserInput(dateRange)}</div>` : ''}
-                    ${edu.description ? `<div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : ''}
-                </div>
-            `.trim();
+        // Morgan (LaTeX style): 2x2 flex-row layout
+        // Top-left: degree, field of study  |  Top-right: GPA
+        // Bottom-left: institution, location  |  Bottom-right: dates
+        const degreeText = sanitizeUserInput(edu.degree).trim() + (edu.field_of_study ? `, ${sanitizeUserInput(edu.field_of_study).trim()}` : '');
+        const institutionWithLocation = (location && !locationAlreadyInInstitution)
+            ? `${institutionName}, ${location}`
+            : institutionName;
+
+        const topRow = `
+  <div class="r-edu-row">
+    <div class="r-edu-left"><strong>${degreeText}</strong></div>
+    ${gpa ? `<div class="r-edu-right">GPA: ${gpa}</div>` : ''}
+  </div>`;
+
+        let bottomRow = '';
+        if (institutionWithLocation || dateRange) {
+            bottomRow = `
+  <div class="r-edu-row meta-row">
+    <div class="r-edu-left">${institutionWithLocation}</div>
+    ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
+  </div>`;
+        }
+
+        const descHtml = edu.description ? `\n  <div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : '';
+
+        return `<div class="r-edu-item" data-resume-item="education">\n${topRow}${bottomRow}${descHtml}\n</div>`;
       }
 
       if (isTemplate165) {

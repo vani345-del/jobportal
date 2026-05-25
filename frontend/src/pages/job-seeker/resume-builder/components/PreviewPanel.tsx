@@ -586,8 +586,8 @@ const PreviewPanel: React.FC<PreviewPanelProps> = ({
         templateHtml,
         content,
         selectedFont,
-        // prefer the template's native template_type, fall back to templateId
-        currentTemplate?.template_type ?? templateId,
+        // Pass numeric templateId so template-specific rendering rules (t165, t167, t201, etc.) are detected
+        templateId,
         hiddenSections,
         sectionOrder,
     );

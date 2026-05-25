@@ -674,7 +674,15 @@ export const ResumeEditor: React.FC = () => {
                         end_date: exp.end_date || '',
                         is_current: exp.is_current || false,
                         description: exp.description || '',
-                    })),
+                    })).sort((a: any, b: any) => {
+                        // Sort: is_current first, then newest start_date first.
+                        // This matches the preview renderer order so editor and preview are in sync.
+                        if (a.is_current && !b.is_current) return -1;
+                        if (!a.is_current && b.is_current) return 1;
+                        const aDate = a.start_date ? new Date(a.start_date).getTime() : 0;
+                        const bDate = b.start_date ? new Date(b.start_date).getTime() : 0;
+                        return bDate - aDate;
+                    }),
                     educations: (resume.educations || []).map((edu: any) => normalizeEducationFromApi(edu)),
                     skills: [...(resume.profile_skills || [])].sort((a: any, b: any) => {
                         const aCat = (a.resume_category || 'Skills').trim() || 'Skills';
@@ -1010,7 +1018,13 @@ export const ResumeEditor: React.FC = () => {
                     end_date: exp.end_date || '',
                     is_current: exp.is_current || false,
                     description: exp.description || '',
-                })),
+                })).sort((a: any, b: any) => {
+                    if (a.is_current && !b.is_current) return -1;
+                    if (!a.is_current && b.is_current) return 1;
+                    const aDate = a.start_date ? new Date(a.start_date).getTime() : 0;
+                    const bDate = b.start_date ? new Date(b.start_date).getTime() : 0;
+                    return bDate - aDate;
+                }),
                 educations: (resume.educations || []).map((edu: any) => normalizeEducationFromApi(edu)),
                 skills: [...(resume.profile_skills || [])].sort((a: any, b: any) => {
                     const aCat = (a.resume_category || 'Skills').trim() || 'Skills';
