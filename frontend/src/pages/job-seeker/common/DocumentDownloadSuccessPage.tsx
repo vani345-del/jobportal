@@ -14,10 +14,15 @@ import {
     selectCurrentCoverLetter,
     selectCoverLettersStatus,
 } from '../../../store/slices/cover-letters/coverLettersSlice';
-import { selectSelectedFont, selectSectionOrder, selectHiddenSections } from '../../../store/slices/resume-builder/editorSlice';
-import { resetJobOptimizer } from '../../../store/slices/resume-builder/jobOptimizerSlice';
+import { selectSelectedFont, selectSectionOrder, selectHiddenSections, setSectionOrder } from '../../../store/slices/resume-builder/editorSlice';
+import { resetJobOptimizer, selectTemplateSections } from '../../../store/slices/resume-builder/jobOptimizerSlice';
 import { resumeBuilderApi } from '../resume-builder/api/resumeBuilderApi';
 import { coverLettersApi } from '../cover-letters/api/coverLettersApi';
+import { extractSectionOrderFromTemplate } from '../resume-builder/utils/templateParser';
+import {
+    fetchResumeTemplates,
+    selectResumeTemplates,
+} from '../../../store/slices/resume-builder/templatesSlice';
 import type { AppDispatch, RootState } from '../../../store';
 import toast from 'react-hot-toast';
 
@@ -34,6 +39,8 @@ const fallbackNameByKind: Record<DocumentKind, string> = {
 
 function sanitizeFileName(value: string): string {
     return value
+        // Strip file extensions first to prevent double-extension (e.g. "Krishna.pdf.pdf")
+        .replace(/(\.(pdf|docx|doc|txt))+$/i, '')
         .replace(/[\\/:*?"<>|]+/g, '')
         .replace(/\s+/g, '_')
         .replace(/_+/g, '_')
@@ -75,15 +82,10 @@ function buildResumeFallbackName(resume: any): string {
         `${resume?.user?.first_name || ''} ${resume?.user?.last_name || ''}`.trim(),
         'User'
     );
-    const role = normalizeDownloadSegment(resume?.headline || '', 'Role');
-    const company = normalizeDownloadSegment(
-        resume?.experiences?.[0]?.company_name || resume?.experiences?.[0]?.company || '',
-        ''
-    );
+    const role = normalizeDownloadSegment(resume?.headline || '', 'Resume');
 
-    const includeCompany = Boolean(resume?.job_id || resume?.resume_origin === 'ai_generated');
+    // File name format: "FirstName_LastName_Role" — no company name
     const parts = [fullName, role];
-    if (includeCompany && company) parts.push(company);
     return parts.join('_');
 }
 
@@ -113,6 +115,8 @@ export default function DocumentDownloadSuccessPage({ kind }: DocumentDownloadSu
     const selectedFont = useSelector((state: RootState) => selectSelectedFont(state));
     const sectionOrder = useSelector((state: RootState) => selectSectionOrder(state));
     const hiddenSections = useSelector((state: RootState) => selectHiddenSections(state));
+    const templates = useSelector(selectResumeTemplates);
+    const optimizerTemplateSections = useSelector((state: RootState) => selectTemplateSections(state as any));
 
     const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
     const [isDownloadingDOCX, setIsDownloadingDOCX] = useState(false);
@@ -151,6 +155,61 @@ export default function DocumentDownloadSuccessPage({ kind }: DocumentDownloadSu
 
         void load();
     }, [kind, id, navigate, getToken, dispatch, resume, coverLetter]);
+
+    // Load templates if needed for section order derivation
+    useEffect(() => {
+        if (kind !== 'resume') return;
+        const loadTemplates = async () => {
+            if (templates.length === 0) {
+                const token = await getToken();
+                if (token) dispatch(fetchResumeTemplates(token));
+            }
+        };
+        loadTemplates();
+    }, [kind, dispatch, templates.length, getToken]);
+
+    // Initialize section order from resume data (same logic as JobOptimizerSuccess)
+    // This ensures the PDF download renders sections in the correct order
+    useEffect(() => {
+        if (kind !== 'resume') return;
+
+        // Priority 1: optimizer-run section order from Redux state
+        if (optimizerTemplateSections && optimizerTemplateSections.length > 0) {
+            dispatch(setSectionOrder(optimizerTemplateSections));
+            return;
+        }
+
+        // Priority 2: persisted section_order on the loaded resume row
+        const persisted = (resume as any)?.section_order;
+        if (persisted) {
+            let parsed: string[] | null = null;
+            if (Array.isArray(persisted)) {
+                parsed = persisted as string[];
+            } else if (typeof persisted === 'string') {
+                try {
+                    const maybe = JSON.parse(persisted);
+                    if (Array.isArray(maybe)) parsed = maybe;
+                } catch {
+                    parsed = null;
+                }
+            }
+            if (parsed && parsed.length > 0) {
+                dispatch(setSectionOrder(parsed));
+                return;
+            }
+        }
+
+        // Priority 3: derive from the template HTML
+        if (!resume?.template_id || templates.length === 0) return;
+        const template = templates.find((t: any) => t.id === resume.template_id);
+        if (!template) return;
+        const htmlCode = (template as any)?.html_code || (template as any)?.htmlCode || '';
+        if (!htmlCode) return;
+        const order = extractSectionOrderFromTemplate(htmlCode);
+        if (order.length > 0) {
+            dispatch(setSectionOrder(order));
+        }
+    }, [kind, optimizerTemplateSections, resume, templates, dispatch]);
 
     const docTitle = useMemo(() => {
         if (kind === 'resume') {

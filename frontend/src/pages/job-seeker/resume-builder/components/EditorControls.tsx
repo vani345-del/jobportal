@@ -76,6 +76,8 @@ function getTemplateDefaultFontLabel(
 
 const sanitizeFileName = (value: string): string => {
     return value
+        // Strip file extensions first to prevent double-extension (e.g. "Krishna.pdf.pdf")
+        .replace(/(\.(pdf|docx|doc|txt))+$/i, '')
         .replace(/[\\/:*?"<>|]+/g, '')
         .replace(/\s+/g, '_')
         .replace(/_+/g, '_')

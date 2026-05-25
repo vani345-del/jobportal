@@ -638,9 +638,17 @@ export class DownloadService {
                 page-break-inside: auto;
             }
 
-            /* Only avoid breaking short items (not skill-category-group which can be large) */
-            .experience-item, .education-item, .project-item,
-            .certification-item, .publication-item {
+            /* Allow experience/project items to break across pages to prevent large gaps.
+               When items have many bullet points (ATS-optimized resumes often have 10-15+),
+               forcing break-inside:avoid pushes the entire item to the next page, leaving
+               a visible gap at the bottom of the previous page.
+               The heading stays with content via "h2 + * { break-before: avoid }" rule below.
+               Education/certification items are short (2-3 lines) so they keep avoid. */
+            .experience-item, .project-item {
+                break-inside: auto;
+                page-break-inside: auto;
+            }
+            .education-item, .certification-item, .publication-item {
                 break-inside: avoid;
                 page-break-inside: avoid;
             }
@@ -670,18 +678,19 @@ export class DownloadService {
                 display: block !important;
             }
 
-            /* Headings should stay with content */
-            h1, h2, h3, h4 {
+            /* Headings: allow section headings (h2) to appear at page bottom.
+               When a section has long content (ATS-optimized resumes), forcing the heading
+               to stay with content causes large gaps. Let headings flow naturally.
+               The experience-header/project-header rules below handle item-level orphaning. */
+            h1, h3, h4 {
                 break-after: avoid;
                 page-break-after: avoid;
                 orphans: 3;
                 widows: 3;
             }
-
-            /* Keep heading with next element */
-            h2 + *, h3 + * {
-                break-before: avoid;
-                page-break-before: avoid;
+            h2 {
+                orphans: 3;
+                widows: 3;
             }
 
             /* Lists can break but items should stay together */
@@ -770,8 +779,40 @@ export class DownloadService {
             }
             body.t165 .skill-category-group {
                 margin-bottom: 8px !important;
-                break-inside: avoid !important;
+                break-inside: auto !important;
+                page-break-inside: auto !important;
+            }
+            /* Fix: Override template's h2 break-after:avoid which causes large gaps
+               when the next section has long content (ATS-optimized resumes).
+               Template uses "html body.t165 h2" (specificity 0,1,2) — we match it. */
+            html body.t165 h2 {
+                break-after: auto !important;
+                page-break-after: auto !important;
+            }
+            /* Fix: Override template's experience-header break-after:avoid.
+               When there's only a few lines left on a page after the section heading,
+               the experience-header + description can't fit, pushing the entire item
+               to the next page and leaving a gap. Allow the header to appear at page
+               bottom — the description will continue on the next page naturally. */
+            html body.t165 .experience-header,
+            html body.t165 .project-header {
+                break-after: auto !important;
+                page-break-after: auto !important;
+            }
+            /* t167 (Morgon/Michael): Override template's page-break-inside:avoid on experience/project items.
+               The template forces each item to stay on one page, but ATS-optimized resumes have
+               15+ bullet points per item which are too tall to fit. This causes large gaps.
+               Allow items to break across pages naturally — same fix as Charlotte (t169/t204). */
+            html body.t167 .experience-item,
+            html body.t167 .project-item {
+                page-break-inside: auto !important;
+                break-inside: auto !important;
+            }
+            /* Keep education/certification items together (they are short) */
+            html body.t167 .education-item,
+            html body.t167 .certification-item {
                 page-break-inside: avoid !important;
+                break-inside: avoid !important;
             }
             body.t165 .skill-list {
                 margin: 0 !important;
@@ -959,9 +1000,13 @@ export class DownloadService {
                     break-inside: auto;
                 }
 
-                /* Keep short items together, but allow large ones to split */
-                .experience-item, .education-item, .project-item,
-                .certification-item, .publication-item {
+                /* Allow experience/project items to break across pages (same as base CSS).
+                   Education/certification items are short so they keep avoid. */
+                .experience-item, .project-item {
+                    break-inside: auto;
+                    page-break-inside: auto;
+                }
+                .education-item, .certification-item, .publication-item {
                     break-inside: avoid;
                     page-break-inside: avoid;
                 }
@@ -992,10 +1037,30 @@ export class DownloadService {
                     display: block !important;
                 }
 
-                /* Keep headings with content */
-                h1, h2, h3, h4 {
+                /* Keep headings with content — but allow h2 section headings to flow naturally
+                   to prevent large gaps when the next section has long content */
+                h1, h3, h4 {
                     break-after: avoid;
                     page-break-after: avoid;
+                }
+
+                /* t165 (Krishna): override template's break-after:avoid on h2 and experience-header.
+                   These rules cause large gaps when content is too long to fit on the current page. */
+                html body.t165 h2 {
+                    break-after: auto !important;
+                    page-break-after: auto !important;
+                }
+                html body.t165 .experience-header,
+                html body.t165 .project-header {
+                    break-after: auto !important;
+                    page-break-after: auto !important;
+                }
+
+                /* t167 (Morgon/Michael): override template's page-break-inside:avoid on items */
+                html body.t167 .experience-item,
+                html body.t167 .project-item {
+                    page-break-inside: auto !important;
+                    break-inside: auto !important;
                 }
 
                 /* Charlotte (t169/t204): undo template-level page-break-inside: avoid.

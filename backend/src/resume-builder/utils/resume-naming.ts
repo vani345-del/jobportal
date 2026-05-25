@@ -88,11 +88,43 @@ export function buildDefaultResumeFileName(resume: ResumeNameSource): string {
 
   const headlineRaw = (resume.headline || '').trim();
   // Extract just the role title — remove "with X years..." and similar suffixes
-  const roleClean = headlineRaw
+  let roleClean = headlineRaw
     .replace(/\s+with\s+\d+.*$/i, '')  // Remove "with 8+ years of experience"
     .replace(/\s*[-–—]\s*.*$/, '')      // Remove anything after dash
     .replace(/\s*\|.*$/, '')            // Remove anything after pipe
     .trim();
+
+  // Remove company name if it appears appended to the role title.
+  // This handles cases where headline was set to "Role CompanyName" (concatenated).
+  const firstCompany = (
+    resume.experiences?.[0]?.company_name ||
+    resume.experiences?.[0]?.company ||
+    ''
+  ).trim();
+  if (firstCompany && roleClean.length > firstCompany.length) {
+    const companyLower = firstCompany.toLowerCase();
+    const roleLower = roleClean.toLowerCase();
+    // Check if company name appears at the end of the role string
+    if (roleLower.endsWith(companyLower)) {
+      roleClean = roleClean.slice(0, roleClean.length - firstCompany.length).trim();
+    }
+    // Also check with common separators that might not have been caught above
+    const separatorPatterns = [` ${companyLower}`, ` at ${companyLower}`, ` - ${companyLower}`];
+    for (const sep of separatorPatterns) {
+      const idx = roleLower.indexOf(sep);
+      if (idx > 0) {
+        roleClean = roleClean.slice(0, idx).trim();
+        break;
+      }
+    }
+  }
+
+  // Cap role to first 4 words max — role titles are rarely more than 4 words.
+  // This prevents any remaining company/description text from leaking into the filename.
+  const roleWords = roleClean.split(/\s+/);
+  if (roleWords.length > 4) {
+    roleClean = roleWords.slice(0, 4).join(' ');
+  }
 
   // Check if headline looks like a filename (not a real role title)
   const headlineLooksLikeFilename = roleClean
