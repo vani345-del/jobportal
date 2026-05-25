@@ -1193,11 +1193,20 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     // File name logic:
     // Use the same naming logic as the job match flow: buildDefaultResumeFileName
     // This generates a clean "FirstName_LastName_Role" format without extensions or suffixes.
-    // Strip any existing .pdf/.docx extension from source file_name to prevent double-extension issues.
+    // For uploaded resumes, use AI-extracted personal info (same as job match flow does).
+    const extractedInfoForName = this.extractContactInfo(parsedText);
     const fileName = buildDefaultResumeFileName({
-      first_name: sourceResume.first_name || (sourceResume as any).user?.first_name || '',
-      last_name: sourceResume.last_name || (sourceResume as any).user?.last_name || '',
-      headline: resolvedHeadline || sourceResume.headline || '',
+      first_name:
+        optimizedContent.personal_info?.first_name ||
+        sourceResume.first_name ||
+        extractedInfoForName.first_name ||
+        (sourceResume as any).user?.first_name || '',
+      last_name:
+        optimizedContent.personal_info?.last_name ||
+        sourceResume.last_name ||
+        extractedInfoForName.last_name ||
+        (sourceResume as any).user?.last_name || '',
+      headline: resolvedHeadline || optimizedContent.headline || sourceResume.headline || '',
       job_id: null,
       resume_origin: 'ai_generated',
       experiences: sourceResume.experiences || [],
@@ -1222,63 +1231,21 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         github: sourceResume.github_url || '',
       };
     } else {
-      // Uploaded/manual resume: extract from parsed text + use AI output with lenient validation
-      // Match the job match flow pattern: prefer source fields → extracted info → AI value
+      // Uploaded/manual resume: TRUST AI-extracted personal info first.
+      // The AI sees the full parsed text and correctly identifies user details
+      // regardless of resume layout (name might not be on first line, etc.)
+      // Priority: sourceResume fields → AI-extracted → regex fallback
       const parsedTextForInfo = sourceResume.parsed_text || '';
-      const extractedInfo = this.extractContactInfo(parsedTextForInfo);
-
-      // For location, use the more lenient approach (same as job match flow):
-      // Accept AI value if it looks geographic, even if not found verbatim in parsed text
-      const validateLocationLenient = (aiValue: string | undefined): string => {
-        const ai = (aiValue || '').trim();
-        if (!ai) return '';
-        // If parsed text exists, check if any part of the location appears in it
-        if (parsedTextForInfo && parsedTextForInfo.length > 50) {
-          const textLower = parsedTextForInfo.toLowerCase();
-          if (textLower.includes(ai.toLowerCase())) return ai;
-          // Check individual segments (e.g. "New York" from "New York, NY, USA")
-          const segments = ai.split(',').map(s => s.trim().toLowerCase()).filter(s => s.length > 2);
-          if (segments.some(seg => textLower.includes(seg))) return ai;
-        }
-        // If no parsed text or too short, accept AI value as-is
-        if (!parsedTextForInfo || parsedTextForInfo.length < 50) return ai;
-        // Accept if it looks like a real location (contains comma or country codes)
-        if (ai.includes(',') || /\b(USA|US|UK|India|Canada|Australia)\b/i.test(ai) || /\b[A-Z]{2}\b/.test(ai)) {
-          return ai;
-        }
-        return '';
-      };
-
-      // For other fields, use a simpler validation: prefer source → extracted → AI (if found in text)
-      const validateSimple = (aiValue: string | undefined, sourceValue: string, extractedValue: string, label: string): string => {
-        if (sourceValue) return sourceValue;
-        if (extractedValue) return extractedValue;
-        const ai = (aiValue || '').trim();
-        if (!ai) return '';
-        // For email/phone/url, verify it appears in parsed text
-        if (label === 'email' && parsedTextForInfo.toLowerCase().includes(ai.toLowerCase())) return ai;
-        if (label === 'phone' && parsedTextForInfo.replace(/[^\d]/g, '').includes(ai.replace(/[^\d]/g, ''))) return ai;
-        if (label === 'url') {
-          const cleanAi = ai.toLowerCase().replace(/https?:\/\/(www\.)?/, '');
-          if (parsedTextForInfo.toLowerCase().includes(cleanAi)) return ai;
-        }
-        if (label === 'name') {
-          const words = ai.toLowerCase().split(/\s+/);
-          const textLower = parsedTextForInfo.toLowerCase();
-          if (words.every(w => w.length <= 2 || textLower.includes(w))) return ai;
-        }
-        return ai; // Be lenient — accept AI value for uploaded resumes
-      };
 
       resolvedPersonalInfo = {
-        first_name: validateSimple(optimizedContent.personal_info?.first_name, sourceResume.first_name || '', extractedInfo.first_name, 'name'),
-        last_name: validateSimple(optimizedContent.personal_info?.last_name, sourceResume.last_name || '', extractedInfo.last_name, 'name'),
-        email: validateSimple(optimizedContent.personal_info?.email, sourceResume.email || '', extractedInfo.email, 'email'),
-        phone: validateSimple(optimizedContent.personal_info?.phone, sourceResume.mobile_no || '', extractedInfo.phone, 'phone'),
-        address: sourceResume.city || extractedInfo.location || validateLocationLenient(optimizedContent.personal_info?.location || optimizedContent.personal_info?.address),
-        linkedin: validateSimple(optimizedContent.personal_info?.linkedin_url || optimizedContent.personal_info?.linkedin, sourceResume.linkedin_url || '', extractedInfo.linkedin_url, 'url'),
-        website: validateSimple(optimizedContent.personal_info?.website_url || optimizedContent.personal_info?.website, sourceResume.website_url || '', extractedInfo.website_url, 'url'),
-        github: validateSimple(optimizedContent.personal_info?.github_url || optimizedContent.personal_info?.github, sourceResume.github_url || '', extractedInfo.github_url, 'url'),
+        first_name: sourceResume.first_name || (optimizedContent.personal_info?.first_name || '').trim() || '',
+        last_name: sourceResume.last_name || (optimizedContent.personal_info?.last_name || '').trim() || '',
+        email: sourceResume.email || (optimizedContent.personal_info?.email || '').trim() || '',
+        phone: sourceResume.mobile_no || (optimizedContent.personal_info?.phone || '').trim() || '',
+        address: sourceResume.city || (optimizedContent.personal_info?.location || optimizedContent.personal_info?.address || '').trim() || '',
+        linkedin: sourceResume.linkedin_url || (optimizedContent.personal_info?.linkedin_url || optimizedContent.personal_info?.linkedin || '').trim() || '',
+        website: sourceResume.website_url || (optimizedContent.personal_info?.website_url || optimizedContent.personal_info?.website || '').trim() || '',
+        github: sourceResume.github_url || (optimizedContent.personal_info?.github_url || optimizedContent.personal_info?.github || '').trim() || '',
       };
     }
 
@@ -1903,13 +1870,22 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     if (lines.length > 0) {
       const firstLine = lines[0];
       // Name shouldn't be too long, shouldn't contain email, phone, or website patterns
+      // Also reject common section headings that might appear first in parsed text
+      const sectionHeadings = ['summary', 'experience', 'education', 'skills', 'projects',
+        'certifications', 'publications', 'profile', 'objective', 'contact',
+        'work history', 'employment', 'technical skills', 'professional'];
+      const firstLineLower = firstLine.toLowerCase();
+      const isSectionHeading = sectionHeadings.some(h => firstLineLower === h || firstLineLower.startsWith(h + ':'));
       if (
         firstLine.length > 2 &&
         firstLine.length < 40 &&
         !firstLine.includes('@') &&
         !/\d{4,}/.test(firstLine) &&
         !/linkedin\.com/i.test(firstLine) &&
-        !/github\.com/i.test(firstLine)
+        !/github\.com/i.test(firstLine) &&
+        !isSectionHeading &&
+        // Reject ALL-CAPS single words that are likely headings
+        !(firstLine === firstLine.toUpperCase() && firstLine.split(/\s+/).length === 1 && firstLine.length < 15)
       ) {
         const parts = firstLine.split(/\s+/);
         info.first_name = parts[0] || '';
@@ -1987,6 +1963,11 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       'agile', 'scrum', 'kanban', 'jira', 'confluence', 'github', 'gitlab',
       'bitbucket', 'cicd', 'helm', 'prometheus', 'grafana', 'datadog',
       'aws', 'azure', 'gcp', 'linux', 'unix', 'windows', 'macos',
+      // Virtualization / storage / hardware tech that looks like "City, State" patterns
+      'vmware', 'vsphere', 'nutanix', 'ahv', 'hyper-v', 'hyperv', 'esxi',
+      'veeam', 'rubrik', 'cisco', 'dell', 'hpe', 'netapp', 'nimble',
+      'poweredge', 'proliant', 'vxrail', 'san', 'nas', 'iscsi', 'nvme',
+      'vmotion', 'vcenter', 'hadoop', 'spark', 'flink', 'tableau',
     ];
 
     const isInvalidLocationWord = (text: string): boolean => {

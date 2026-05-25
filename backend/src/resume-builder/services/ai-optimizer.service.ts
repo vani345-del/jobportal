@@ -1163,31 +1163,38 @@ SUMMARY (about field) — PRESERVE AND ENHANCE, NEVER REPLACE:
 
 EXPERIENCE (CRITICAL — rewrite every bullet to target the role):
 - If any experience entry has an empty description (description="") OR experiences[] is empty, EXTRACT the relevant work history from parsed_text and REWRITE into bullets for that entry. NEVER return an empty description.
-- Every experience entry needs MINIMUM 5 bullet points starting with • character
+- PRESERVE the same number of bullet points as the source. If the source has 7 bullets, output AT LEAST 7 bullets. NEVER reduce the bullet count.
+- If the source has fewer than 5 bullets, expand to MINIMUM 5 bullet points starting with • character.
 - REWRITE each bullet to highlight relevance to THIS specific job:
   • Lead with a strong past-tense action verb (Built, Led, Designed, Implemented, Optimized, Reduced, Increased, Delivered, Architected, Scaled...)
   • Naturally incorporate relevant keywords from the JD into the bullet text
   • Include quantified impact where available (%, scale, user count, time saved) — do not invent metrics
-  • Max 20 words per bullet (split longer ones into two)
+  • Keep bullets concise but complete — do NOT strip detail or context from the original
 - Preserve ALL company names, school names, dates, and job titles EXACTLY as given
 - Do NOT remove or shorten existing quantified achievements
+- Do NOT reduce content length — enhance and expand, never shrink
 
 PROJECTS (CRITICAL — rewrite every project to demonstrate relevance to the target role):
 - ALWAYS rewrite every project entry — never copy project descriptions unchanged from source.
 - If any project entry has an empty description (description="") OR projects[] is empty but parsed_text mentions projects, EXTRACT from parsed_text and REWRITE.
-- Every project entry needs MINIMUM 5 bullet points starting with • character
+- PRESERVE the same number of bullet points as the source. If the source has 6 bullets, output AT LEAST 6 bullets. NEVER reduce the bullet count.
+- If the source has fewer than 5 bullets, expand to MINIMUM 5 bullet points starting with • character.
 - REWRITE each bullet to connect the project to THIS specific job's tech stack and responsibilities:
   • Lead with a strong action verb (Built, Designed, Developed, Architected, Deployed, Integrated, Engineered, Implemented, Optimized...)
   • Highlight specific technologies, frameworks, or tools from the JD that this project used or demonstrates
   • Include quantified metrics where available (users, performance gain, scale) — do not invent metrics
-  • Max 20 words per bullet (split longer ones into two)
+  • Keep bullets concise but complete — do NOT strip detail or context from the original
 - Preserve ALL project names and dates EXACTLY as given
 - Do NOT invent new projects or remove existing ones
+- Do NOT reduce content length — enhance and expand, never shrink
 
-PUBLICATIONS & CERTIFICATIONS: Copy these EXACTLY — do NOT rewrite or modify any entry.
+PUBLICATIONS & CERTIFICATIONS: Copy these EXACTLY as SEPARATE entries — do NOT merge, rewrite, or modify.
+- Each certification is a SEPARATE entry in the certifications[] array. NEVER combine multiple certifications into one entry.
 - Look FIRST in the Structured Resume Data (certifications[] and publications[] arrays).
-- If those arrays are empty, scan the Parsed Resume Text for sections labelled "Certifications" and "Publications" and extract every item listed there verbatim.
+- If those arrays are empty, scan the Parsed Resume Text for sections labelled "Certifications" and "Publications" and extract every item listed there as a SEPARATE entry.
 - Return every publication and certification you find. Missing even one entry is an error.
+- Preserve the EXACT name, issuer, dates, and credential IDs. Do NOT abbreviate or reformat names.
+- Example: If source has 3 certifications, return EXACTLY 3 separate certification objects.
 
 EDUCATION: Copy EXACTLY — do NOT add, remove, or modify any field.
 - Copy every education entry VERBATIM from the Structured Resume Data (educations[] array) or from the Parsed Resume Text if the array is empty.
@@ -1284,9 +1291,9 @@ Never omit personal_info. If you do not know the values, return empty strings.
               ``,
               `SECTION-BY-SECTION OPTIMIZATION TARGETS:`,
               `  SUMMARY: Preserve the existing summary structure and length. Only make targeted edits: update the job title to match the target role, weave in 2-3 matched skills naturally, and fix any pronouns or buzzwords. Do NOT rewrite from scratch.`,
-              `  EXPERIENCE BULLETS: For each role, rewrite 5+ bullets to incorporate matched skills and JD keywords. Show impact with metrics.`,
-              `  PROJECTS: Rewrite EVERY project into 5+ bullet points (• format). Each bullet must reference matched technologies or JD keywords. Use action verbs. Connect each project explicitly to the target role's tech stack and responsibilities.`,
-              `  PUBLICATIONS & CERTIFICATIONS: Copy every entry EXACTLY. If certifications[] / publications[] in Structured Resume Data are empty, extract them from the Parsed Resume Text instead. Do not modify or drop any entry.`,
+              `  EXPERIENCE BULLETS: For each role, preserve AT LEAST the same number of bullets as the source. Rewrite each bullet to incorporate matched skills and JD keywords. Show impact with metrics. NEVER reduce bullet count.`,
+              `  PROJECTS: Rewrite EVERY project preserving AT LEAST the same number of bullets as source. Each bullet must reference matched technologies or JD keywords. Use action verbs. Connect each project explicitly to the target role's tech stack and responsibilities. NEVER reduce bullet count.`,
+              `  PUBLICATIONS & CERTIFICATIONS: Copy every entry EXACTLY as a SEPARATE item. If certifications[] / publications[] in Structured Resume Data are empty, extract them from the Parsed Resume Text instead. Do not modify, merge, or drop any entry.`,
               `  EDUCATION: Copy VERBATIM — do NOT add CGPA, grades, honours, or any field not already in the source data.`,
               `  SKILLS: Add ALL missing skills above. Retain all existing skills.`,
               ``,
@@ -1724,7 +1731,7 @@ Never omit personal_info. If you do not know the values, return empty strings.
         .join('\n');
     };
 
-    // Apply all ATS post-processing to bullet text (buzzwords, pronouns, bullet length)
+    // Apply all ATS post-processing to bullet text (buzzwords, pronouns)
     const applyBulletPostProcessing = (text: string): string => {
       if (!text) return text;
       const lines = text.split('\n');
@@ -1744,9 +1751,8 @@ Never omit personal_info. If you do not know the values, return empty strings.
               : match;
           },
         );
-        // Step 3: split long bullets (>25 words)
-        const splitLines = splitLongBulletLine(l);
-        processed.push(...splitLines);
+        // Do NOT split long bullets — preserve original detail and length
+        processed.push(l);
       }
       return processed.join('\n');
     };

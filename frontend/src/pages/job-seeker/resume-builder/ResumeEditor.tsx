@@ -203,13 +203,12 @@ const buildResumeDownloadBaseName = (
         ''
     );
     const role = normalizeDownloadSegment(content.personal_info?.headline, '');
-    const safeCompany = normalizeDownloadSegment(company || '', '');
 
-    // Build parts: prefer name + headline format
+    // Build parts: name + role only. Never include company name in the download filename.
+    // Format: "FirstName_LastName_Role" or "FirstName_LastName" if no role.
     const parts: string[] = [];
     if (fullName) parts.push(fullName);
     if (role) parts.push(role);
-    if (includeCompany && safeCompany) parts.push(safeCompany);
 
     // If we have at least name or role, use the generated name
     if (parts.length > 0) {

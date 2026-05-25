@@ -548,14 +548,22 @@ export class ResumeBuilderService {
       const website = dto.personal_info.website;
       const address = dto.personal_info.address;
 
-      if (isNonEmptyString(firstName)) resume.first_name = firstName.trim();
-      if (isNonEmptyString(lastName)) resume.last_name = lastName.trim();
-      if (isNonEmptyString(phone)) resume.mobile_no = phone.trim();
-      if (isNonEmptyString(email)) resume.email = email.trim();
-      if (isNonEmptyString(linkedin)) resume.linkedin_url = linkedin.trim();
-      if (isNonEmptyString(github)) resume.github_url = github.trim();
-      if (isNonEmptyString(website)) resume.website_url = website.trim();
-      if (isNonEmptyString(address)) resume.city = address.trim();
+      if (isNonEmptyString(firstName)) resume.first_name = firstName.trim().slice(0, 100);
+      if (isNonEmptyString(lastName)) resume.last_name = lastName.trim().slice(0, 100);
+      // mobile_no column is varchar(15) — strip spaces/dashes to fit, keep only digits and leading +
+      if (isNonEmptyString(phone)) {
+        const cleaned = phone.trim().replace(/[\s\-().]/g, '');
+        resume.mobile_no = cleaned.slice(0, 15);
+      }
+      if (isNonEmptyString(email)) resume.email = email.trim().slice(0, 255);
+      if (isNonEmptyString(linkedin)) resume.linkedin_url = linkedin.trim().slice(0, 500);
+      if (isNonEmptyString(github)) resume.github_url = github.trim().slice(0, 500);
+      if (isNonEmptyString(website)) resume.website_url = website.trim().slice(0, 500);
+      // city column — only store clean location text, not multi-line garbage
+      if (isNonEmptyString(address)) {
+        const cleanAddress = address.trim().split('\n')[0].trim().slice(0, 255);
+        resume.city = cleanAddress;
+      }
     }
 
     // Increment version (version V → V+1)
