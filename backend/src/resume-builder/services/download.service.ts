@@ -341,10 +341,11 @@ export class DownloadService {
         );
       });
 
-      // ── Education items: 2-row table when GPA is present ─────────────────────────
+      // ── Education items: 2-row table when GPA or location is present ─────────────
       // Templates 166/167 use a CSS Grid: row1=(header|gpa), row2=(institution|dates).
+      // Template 165 uses: row1=(header|location), row2=(institution+GPA|dates).
       // DOCX does not support CSS Grid, so we build a 2×2 table manually.
-      // When there is no GPA, fall back to a single-row (header | dates) table.
+      // When there is no GPA/location, fall back to a single-row (header | dates) table.
       Array.from(document.querySelectorAll('.education-item')).forEach(
         (item: any) => {
           if (item.querySelector('table.cp-docx-row-table')) return;
@@ -361,6 +362,9 @@ export class DownloadService {
           const dates =
             getDirectChildByClass(item, 'education-dates') ||
             item.querySelector('.education-dates');
+          const location =
+            getDirectChildByClass(item, 'education-location') ||
+            item.querySelector('.education-location');
 
           if (gpa) {
             // 2-row × 2-col table: row1=(header, gpa), row2=(institution, dates)
@@ -419,8 +423,65 @@ export class DownloadService {
 
             table.appendChild(tbody);
             item.insertBefore(table, item.firstChild);
+          } else if (location) {
+            // t165 layout: 2-row table: row1=(header, location), row2=(institution, dates)
+            const table = document.createElement('table');
+            table.className = 'cp-docx-row-table';
+            table.setAttribute('role', 'presentation');
+            table.setAttribute('border', '0');
+            table.setAttribute('cellpadding', '0');
+            table.setAttribute('cellspacing', '0');
+            table.style.width = '100%';
+            table.style.borderCollapse = 'collapse';
+            table.style.tableLayout = 'fixed';
+            table.style.margin = '0';
+            table.style.padding = '0';
+            table.style.border = 'none';
+
+            const tbody = document.createElement('tbody');
+            tbody.style.border = 'none';
+
+            const makeTd = (
+              content: any,
+              rightAligned: boolean,
+              widthPercent: number,
+            ): any => {
+              const td = document.createElement('td');
+              td.style.width = `${widthPercent}%`;
+              td.style.verticalAlign = 'top';
+              td.style.padding = '0';
+              td.style.textAlign = rightAligned ? 'right' : 'left';
+              td.style.whiteSpace = rightAligned ? 'nowrap' : 'normal';
+              td.style.border = 'none';
+              td.style.outline = 'none';
+              td.style.background = 'transparent';
+              if (content) {
+                content.parentNode?.removeChild(content);
+                td.appendChild(content);
+              }
+              return td;
+            };
+
+            // Row 1: education-header (left) | education-location (right)
+            const tr1 = document.createElement('tr');
+            tr1.style.border = 'none';
+            tr1.appendChild(makeTd(header, false, 68));
+            tr1.appendChild(makeTd(location, true, 32));
+            tbody.appendChild(tr1);
+
+            // Row 2: institution (left) | education-dates (right)
+            if (institution || dates) {
+              const tr2 = document.createElement('tr');
+              tr2.style.border = 'none';
+              tr2.appendChild(makeTd(institution, false, 68));
+              tr2.appendChild(makeTd(dates, true, 32));
+              tbody.appendChild(tr2);
+            }
+
+            table.appendChild(tbody);
+            item.insertBefore(table, item.firstChild);
           } else {
-            // No GPA: single-row fallback (header | dates)
+            // No GPA and no location: single-row fallback (header | dates)
             if (!header || !dates) return;
             const t = createTwoColTable(header, dates, 'cp-docx-row-table', 32);
             if (!t) return;
@@ -663,17 +724,17 @@ export class DownloadService {
                flex-wrap:wrap can cause children to reorder when content is clipped at page bounds.
                Forcing nowrap keeps the header row intact in both preview and PDF. */
             .experience-header,
-            .education-header,
+            body:not(.t165) .education-header,
             .project-header {
                 flex-wrap: nowrap !important;
             }
             .experience-item,
-            .education-item,
+            body:not(.t165) .education-item,
             .project-item {
                 display: block !important;
             }
             .experience-dates,
-            .education-dates,
+            body:not(.t165) .education-dates,
             .project-dates {
                 display: block !important;
             }
@@ -1021,18 +1082,18 @@ export class DownloadService {
                    flex-wrap:wrap in preview CSS can cause children to reorder at page breaks in print mode.
                    Forcing nowrap + normal block display keeps the experience header row intact. */
                 .experience-header,
-                .education-header,
+                body:not(.t165) .education-header,
                 .project-header {
                     flex-wrap: nowrap !important;
                     display: flex !important;
                 }
                 .experience-item,
-                .education-item,
+                body:not(.t165) .education-item,
                 .project-item {
                     display: block !important;
                 }
                 .experience-dates,
-                .education-dates,
+                body:not(.t165) .education-dates,
                 .project-dates {
                     display: block !important;
                 }

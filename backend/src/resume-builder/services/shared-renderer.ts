@@ -487,15 +487,21 @@ export const renderEducations = (
       }
 
       if (isTemplate165) {
+        // Krishna (t165): 2x2 grid layout
+        // Top-left: degree, field of study  |  Top-right: location
+        // Bottom-left: institution, GPA     |  Bottom-right: dates
+        const institutionWithGpa = gpa
+          ? `${institutionName} - GPA: ${gpa}`
+          : institutionName;
         return `
                 <div class="education-item" data-resume-item="education">
                     <div class="education-header">
                         <strong>${sanitizeUserInput(edu.degree)}</strong>
                         <span class="field">${sanitizeUserInput(edu.field_of_study)}</span>
                     </div>
-                    ${dateRange ? `<div class="education-location">${sanitizeUserInput(dateRange)}</div>` : ''}
-                    <div class="institution">${institutionLine}</div>
-                    ${gpa ? `<div class="education-gpa">GPA: ${gpa}</div>` : ''}
+                    ${location ? `<div class="education-location">${sanitizeUserInput(location)}</div>` : ''}
+                    <div class="institution">${institutionWithGpa}</div>
+                    ${dateRange ? `<div class="education-dates">${sanitizeUserInput(dateRange)}</div>` : ''}
                     ${edu.description ? `<div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : ''}
                 </div>
             `.trim();
@@ -1741,13 +1747,12 @@ const getPreviewStyles = (
                 page-break-inside: avoid !important;
                 position: relative !important;
             }
-            body.t165 .education-item {
+            html body.t165 .education-item {
                 display: grid !important;
                 grid-template-columns: 1fr auto !important;
                 grid-template-areas:
                     "eduhead eduloc"
-                    "eduinst edugpa"
-                    "edudates edudates"
+                    "eduinst edudates"
                     "edudesc edudesc" !important;
                 column-gap: 12px !important;
                 margin-bottom: 5px !important;
@@ -1773,30 +1778,30 @@ const getPreviewStyles = (
             body.t165 .certification-header {
                 display: block !important;
             }
-            body.t165 .education-header {
+            html body.t165 .education-header {
                 display: block !important;
                 grid-area: eduhead !important;
                 font-size: 14px !important;
                 line-height: 1.38 !important;
             }
-            body.t165 .institution {
+            html body.t165 .institution {
                 grid-area: eduinst !important;
             }
-            body.t165 .education-dates {
+            html body.t165 .education-dates {
                 grid-area: edudates !important;
             }
-            body.t165 .education-description {
+            html body.t165 .education-description {
                 grid-area: edudesc !important;
             }
-            body.t165 .education-header .field {
+            html body.t165 .education-header .field {
                 font-style: italic !important;
                 font-weight: 400 !important;
             }
-            body.t165 .education-header .field::before {
+            html body.t165 .education-header .field::before {
                 content: ", " !important;
             }
             body.t165 .experience-header strong,
-            body.t165 .education-header strong,
+            html body.t165 .education-header strong,
             body.t165 .project-header strong {
                 font-size: 14px !important;
                 color: #000 !important;
@@ -1811,7 +1816,7 @@ const getPreviewStyles = (
                 font-weight: 400 !important;
             }
             body.t165 .company,
-            body.t165 .institution,
+            html body.t165 .institution,
             body.t165 .certification-issuer {
                 font-size: 14px !important;
                 font-style: italic !important;
@@ -1823,19 +1828,22 @@ const getPreviewStyles = (
                 line-height: 1.2 !important;
                 color: #000 !important;
             }
-            body.t165 .education-location {
+            html body.t165 .education-location {
                 display: block !important;
                 grid-area: eduloc !important;
                 font-size: 14px !important;
-                font-weight: 700 !important;
+                font-weight: 400 !important;
                 text-align: right !important;
                 white-space: nowrap !important;
                 line-height: 1.2 !important;
                 align-self: start !important;
             }
-            body.t165 .education-gpa {
+            html body.t165 .education-gpa {
+                display: none !important;
+            }
+            html body.t165 .education-dates {
                 display: block !important;
-                grid-area: edugpa !important;
+                grid-area: edudates !important;
                 font-size: 14px !important;
                 font-style: italic !important;
                 font-weight: 400 !important;
@@ -1843,13 +1851,7 @@ const getPreviewStyles = (
                 white-space: nowrap !important;
                 line-height: 1.2 !important;
                 align-self: start !important;
-            }
-            body.t165 .education-dates {
-                font-size: 14px !important;
-                font-style: italic !important;
-                font-weight: 400 !important;
-                line-height: 1.2 !important;
-                color: #333 !important;
+                color: #000 !important;
             }
             body.t165 .experience-dates,
             body.t165 .project-dates {

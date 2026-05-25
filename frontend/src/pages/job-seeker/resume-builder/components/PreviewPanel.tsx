@@ -123,12 +123,12 @@ const PDF_PARITY_CSS = `
         flex-wrap: nowrap !important;
     }
     .experience-item,
-    .education-item,
+    body:not(.t165) .education-item,
     .project-item {
         display: block !important;
     }
     .experience-dates,
-    .education-dates,
+    body:not(.t165) .education-dates,
     .project-dates {
         display: block !important;
     }
@@ -157,8 +157,42 @@ const PDF_PARITY_CSS = `
     body.t165 .project-item {
         margin-bottom: 8px !important;
     }
-    body.t165 .education-item {
+    html body.t165 .education-item {
+        display: grid !important;
+        grid-template-columns: 1fr auto !important;
+        grid-template-areas:
+            "eduhead eduloc"
+            "eduinst edudates"
+            "edudesc edudesc" !important;
+        column-gap: 12px !important;
         margin-bottom: 5px !important;
+        page-break-inside: avoid !important;
+    }
+    html body.t165 .education-header {
+        grid-area: eduhead !important;
+    }
+    html body.t165 .education-location {
+        display: block !important;
+        grid-area: eduloc !important;
+        text-align: right !important;
+        white-space: nowrap !important;
+        align-self: start !important;
+    }
+    html body.t165 .institution {
+        grid-area: eduinst !important;
+    }
+    html body.t165 .education-gpa {
+        display: none !important;
+    }
+    html body.t165 .education-dates {
+        display: block !important;
+        grid-area: edudates !important;
+        text-align: right !important;
+        white-space: nowrap !important;
+        align-self: start !important;
+    }
+    html body.t165 .education-description {
+        grid-area: edudesc !important;
     }
     body.t165 .certification-item {
         margin-bottom: 3px !important;

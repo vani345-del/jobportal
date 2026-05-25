@@ -117,18 +117,22 @@
       text-align: justify !important;
     }
 
-    /* Stabilized Education with Flexbox to avoid grid printing issues */
+    /* Stabilized Education with CSS Grid for 2x2 layout */
     html body.t165 .education-item {
-      display: flex !important;
-      flex-wrap: wrap !important;
-      justify-content: space-between !important;
-      margin-bottom: 12px !important;
+      display: grid !important;
+      grid-template-columns: 1fr auto !important;
+      grid-template-areas:
+        "eduhead eduloc"
+        "eduinst edudates"
+        "edudesc edudesc" !important;
+      column-gap: 12px !important;
+      margin-bottom: 5px !important;
       page-break-inside: avoid !important;
       break-inside: avoid !important;
     }
 
     html body.t165 .education-header {
-      width: 70% !important;
+      grid-area: eduhead !important;
       font-size: 13.5px !important;
       font-weight: 700 !important;
       line-height: 1.15 !important;
@@ -150,16 +154,18 @@
 
     html body.t165 .education-location {
       display: block !important;
-      width: 30% !important;
+      grid-area: eduloc !important;
       font-size: 13.5px !important;
       font-weight: 400 !important;
       text-align: right !important;
       line-height: 1.15 !important;
+      white-space: nowrap !important;
+      align-self: start !important;
     }
 
     html body.t165 .institution {
       display: block !important;
-      width: 70% !important;
+      grid-area: eduinst !important;
       font-size: 13.5px !important;
       font-style: italic !important;
       font-weight: 400 !important;
@@ -170,23 +176,27 @@
     }
 
     html body.t165 .education-gpa {
+      display: none !important;
+    }
+
+    html body.t165 .education-dates {
       display: block !important;
-      width: 30% !important;
+      grid-area: edudates !important;
       font-size: 13.5px !important;
       font-style: italic !important;
       font-weight: 400 !important;
       text-align: right !important;
       line-height: 1.15 !important;
-    }
-
-    html body.t165 .education-dates {
-      display: none !important;
+      white-space: nowrap !important;
+      align-self: start !important;
     }
 
     html body.t165 .education-description {
+      grid-area: edudesc !important;
       width: 100% !important;
       margin-top: 3px !important;
     }
+
 
     /* Stabilized Skills with Flexbox */
     html body.t165 .skills-grid {

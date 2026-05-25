@@ -309,18 +309,44 @@ export default function DocumentDownloadSuccessPage({ kind }: DocumentDownloadSu
             document.body.removeChild(link);
             window.URL.revokeObjectURL(url);
         } catch (error: any) {
-            const errorMessage = error?.response?.data?.message || error?.message || `Failed to download ${format.toUpperCase()}`;
             const statusCode = error?.response?.status || error?.status;
 
-            // Detect download limit exceeded (400 with specific message)
-            const isLimitExceeded = statusCode === 400 && (
-                errorMessage.toLowerCase().includes('download') ||
-                errorMessage.toLowerCase().includes('upgrade') ||
-                errorMessage.toLowerCase().includes('limit')
-            );
+            // Download endpoints return arraybuffer, so error.response.data may be a Blob.
+            // We need to decode it to extract the JSON message.
+            let errorMessage = error?.message || `Failed to download ${format.toUpperCase()}`;
+            try {
+                const rawData = error?.response?.data;
+                if (rawData instanceof Blob) {
+                    const text = await rawData.text();
+                    const parsed = JSON.parse(text);
+                    errorMessage = parsed?.message || parsed?.error || errorMessage;
+                } else if (rawData && typeof rawData === 'object' && rawData.message) {
+                    errorMessage = rawData.message;
+                } else if (typeof rawData === 'string' && rawData.length > 0) {
+                    try {
+                        const parsed = JSON.parse(rawData);
+                        errorMessage = parsed?.message || parsed?.error || errorMessage;
+                    } catch {
+                        errorMessage = rawData;
+                    }
+                }
+            } catch {
+                // keep default errorMessage
+            }
+
+            // Detect download limit exceeded (400/402/429 with specific message)
+            const isLimitExceeded =
+                (statusCode === 400 || statusCode === 402 || statusCode === 429) && (
+                    errorMessage.toLowerCase().includes('download') ||
+                    errorMessage.toLowerCase().includes('upgrade') ||
+                    errorMessage.toLowerCase().includes('limit') ||
+                    errorMessage.toLowerCase().includes('reach')
+                );
 
             if (isLimitExceeded) {
                 setShowUpgradeModal(true);
+                setDownloadError(null);
+                setLastFailedAction(null);
             } else {
                 setDownloadError(errorMessage);
                 setLastFailedAction(format);
