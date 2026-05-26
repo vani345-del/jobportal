@@ -323,10 +323,10 @@ const PDF_PARITY_CSS = `
        In PDF: @page { margin: 12mm; } (~45px) and @media print { body.t167 { padding: 14px 10px; margin: 0; max-width: 100%; } }
        This yields top/bottom offset of 45px, and left/right of 45px. */
     body.t167 .cp-resume-page-content {
-        top: 45px !important;
-        bottom: 45px !important;
-        left: 45px !important;
-        right: 45px !important;
+        top: 45.35px !important;
+        bottom: 45.35px !important;
+        left: 45.35px !important;
+        right: 45.35px !important;
         height: auto !important;
     }
     body.t167 {
@@ -367,12 +367,12 @@ const PDF_PARITY_CSS = `
        override above. Charlotte uses .r-exp-header for experience items (not .experience-header),
        so experience is unaffected by that global rule — but .project-header IS affected, making
        project titles visually smaller than experience titles in the preview only.
-       Restore to the 11.5pt the template CSS declares (matches PDF output exactly). */
+       Restore to the 10.9pt the template CSS declares (matches PDF output exactly). */
     body.t169 .project-header,
     body.t204 .project-header,
     body.t169 .project-header strong,
     body.t204 .project-header strong {
-        font-size: 11.5pt !important;
+        font-size: 10.9pt !important;
         font-weight: 700 !important;
     }
     /* t169 / t204 (Charlotte): bullets span full width, date only on header row.

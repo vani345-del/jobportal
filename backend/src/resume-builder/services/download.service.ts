@@ -667,7 +667,7 @@ export class DownloadService {
                 margin-bottom: 0 !important;
             }
             
-            .summary p, .resume-summary-text p,
+            .summary p, .resume-summary-text p, .r-summary-text p,
             .experience-description p, .education-description p,
             .project-description p,
             .certification-description p,
@@ -969,6 +969,12 @@ export class DownloadService {
                     max-width: 794px !important;
                     padding: 0 36px !important;
                     margin: 0 auto !important;
+                }
+                body.t169, body.t204 {
+                    padding: 0 !important;
+                    margin: 0 auto !important;
+                    width: 100% !important;
+                    max-width: 100% !important;
                 }
                 /* Reinforce <p> margin removal inside @media print context */
                 body.t165 p {
