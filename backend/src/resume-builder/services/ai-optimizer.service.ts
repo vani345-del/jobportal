@@ -1300,12 +1300,52 @@ OUTPUT FORMAT: Return a single JSON object with EXACTLY these 9 keys. Always inc
   "headline": "string",
   "about": "string",
   "personal_info": { "first_name": "", "last_name": "", "email": "", "phone": "", "location": "", "linkedin_url": "", "website_url": "" },
-  "experiences": [],
-  "educations": [],
+  "experiences": [
+    {
+      "company": "string",
+      "role": "string",
+      "start_date": "string",
+      "end_date": "string",
+      "is_current": false,
+      "description": "bullet points separated by \\n"
+    }
+  ],
+  "educations": [
+    {
+      "institution": "string",
+      "degree": "string",
+      "field_of_study": "string",
+      "start_date": "string",
+      "end_date": "string",
+      "gpa": "string",
+      "location": "string"
+    }
+  ],
   "skills": [{"name": "SkillName", "category": "CategoryName"}],
-  "projects": [],
-  "certifications": [],
-  "publications": []
+  "projects": [
+    {
+      "name": "string",
+      "description": "bullet points separated by \\n",
+      "start_date": "string",
+      "end_date": "string"
+    }
+  ],
+  "certifications": [
+    {
+      "name": "string",
+      "issuer": "string",
+      "issue_date": "string",
+      "expiry_date": "string"
+    }
+  ],
+  "publications": [
+    {
+      "title": "string",
+      "publisher": "string",
+      "publication_date": "string",
+      "url": "string"
+    }
+  ]
 }
 Never omit personal_info. If you do not know the values, return empty strings.
 
@@ -2382,7 +2422,7 @@ Never omit personal_info. If you do not know the values, return empty strings.
               ? sourceEdu.end_date.toISOString().split('T')[0]
               : '';
         }
-        let institution = (edu.institution || edu.school_name || edu.school || sourceEdu?.school_name || '').trim();
+        let institution = (edu.institution || edu.school_name || edu.school || sourceEdu?.school_name || sourceEdu?.institution || '').trim();
         const location = (edu.location || sourceEdu?.location || '').trim();
 
         // Strip location from institution name if it's appended with a comma

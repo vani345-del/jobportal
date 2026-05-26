@@ -257,33 +257,7 @@ export class AtsOptimizerService {
 
     // ── 7b. Fix dates for uploaded resumes from parsed_text ───────────────────
     // If source has no structured data for ANY section, extract dates from parsed_text
-    // This handles: fully uploaded resumes (no structured data at all) AND
-    // partially structured resumes (has experiences but no projects/educations)
-    if (sourceResume.parsed_text) {
-      const hasNoStructuredExperiences = !sourceResume.experiences || sourceResume.experiences.length === 0;
-      const hasNoStructuredProjects = !sourceResume.projects || sourceResume.projects.length === 0;
-      const hasNoStructuredEducations = !sourceResume.educations || sourceResume.educations.length === 0;
-      const hasNoStructuredCertifications = !sourceResume.certifications || sourceResume.certifications.length === 0;
-      const hasNoStructuredPublications = !sourceResume.publications || sourceResume.publications.length === 0;
-
-      if (
-        hasNoStructuredExperiences ||
-        hasNoStructuredProjects ||
-        hasNoStructuredEducations ||
-        hasNoStructuredCertifications ||
-        hasNoStructuredPublications
-      ) {
-        this.fixDatesFromParsedText(
-          optimizedContent,
-          sourceResume.parsed_text,
-          hasNoStructuredExperiences,
-          hasNoStructuredProjects,
-          hasNoStructuredEducations,
-          hasNoStructuredCertifications,
-          hasNoStructuredPublications,
-        );
-      }
-    }
+    // Rely exclusively on sourceResume for structured dates to prevent cross-section date bleeding.
 
     // ── 7c. Ensure bullet points are preserved in descriptions ────────────────
     this.ensureBulletPoints(optimizedContent);
@@ -574,235 +548,7 @@ export class AtsOptimizerService {
     }
   }
 
-  /**
-   * Extract dates from parsed text and fix placeholder dates.
-   * For uploaded resumes where we have no structured date data.
-   *
-   * Mirrors the Job Match flow's defensive posture: NEVER trust an AI-emitted
-   * date. If the regex extraction can't find a real date in parsed_text for a
-   * given section, null the AI's date instead of letting it through.
-   */
-  private fixDatesFromParsedText(
-    optimizedContent: any,
-    parsedText: string,
-    fixExperiences = true,
-    fixProjects = true,
-    fixEducations = true,
-    fixCertifications = true,
-    fixPublications = true,
-  ): void {
-    // Extract date patterns from parsed text - covers many common formats:
-    // "02/2024 – present", "09/2021 – 07/2022", "08/2022 - 04/2024"
-    // "Feb 2024 – Present", "Jan 2021 - Dec 2023"
-    // "2021 – 2024"
-    const datePatterns = [
-      // MM/YYYY – MM/YYYY or MM/YYYY – Present
-      /(\d{1,2}\/\d{4})\s*[-–—to]+\s*(\d{1,2}\/\d{4}|[Pp]resent|[Cc]urrent)/g,
-      // Month YYYY – Month YYYY or Month YYYY – Present  
-      /([A-Za-z]{3,9}\s+\d{4})\s*[-–—to]+\s*([A-Za-z]{3,9}\s+\d{4}|[Pp]resent|[Cc]urrent)/g,
-      // YYYY – YYYY or YYYY – Present
-      /(\d{4})\s*[-–—to]+\s*(\d{4}|[Pp]resent|[Cc]urrent)/g,
-    ];
 
-    // Helper: extract date ranges from a text block
-    const extractDatesFromBlock = (text: string): Array<{ start: string; end: string }> => {
-      const dates: Array<{ start: string; end: string }> = [];
-      for (const pattern of datePatterns) {
-        let match: RegExpExecArray | null;
-        const p = new RegExp(pattern.source, pattern.flags);
-        while ((match = p.exec(text)) !== null) {
-          const exists = dates.some(d => d.start === match![1] && d.end === match![2]);
-          if (!exists) {
-            dates.push({ start: match[1], end: match[2] });
-          }
-        }
-      }
-      return dates;
-    };
-
-    // Helper: split parsed text into sections
-    const sectionHeadingRe = /^(PROFESSIONAL EXPERIENCE|WORK EXPERIENCE|EXPERIENCE|EMPLOYMENT|PROJECTS?|EDUCATION|ACADEMIC|CERTIFICATIONS?|LICENSES?|PUBLICATIONS?)\s*$/im;
-    const lines = parsedText.split(/\r?\n/);
-    const sections: Record<string, string> = {};
-    let currentSection = 'header';
-    let currentLines: string[] = [];
-
-    for (const line of lines) {
-      const headingMatch = line.trim().match(sectionHeadingRe);
-      if (headingMatch) {
-        sections[currentSection] = currentLines.join('\n');
-        currentSection = headingMatch[1].toLowerCase().replace(/s$/, '');
-        currentLines = [];
-      } else {
-        currentLines.push(line);
-      }
-    }
-    sections[currentSection] = currentLines.join('\n');
-
-    // Normalize section keys
-    const getSection = (...keys: string[]): string => {
-      for (const key of keys) {
-        for (const [k, v] of Object.entries(sections)) {
-          if (k.includes(key)) return v;
-        }
-      }
-      return '';
-    };
-
-    const experienceText = getSection('experience', 'employment', 'work');
-    const projectText = getSection('project');
-    const educationText = getSection('education', 'academic');
-    const certificationText = getSection('certification', 'license');
-    const publicationText = getSection('publication');
-
-    // Extract dates for each section
-    const experienceDates = experienceText ? extractDatesFromBlock(experienceText) : extractDatesFromBlock(parsedText);
-    const projectDates = extractDatesFromBlock(projectText);
-    const educationDates = extractDatesFromBlock(educationText);
-    const certificationDates = extractDatesFromBlock(certificationText);
-    const publicationDates = extractDatesFromBlock(publicationText);
-
-    // Helpers: single-date extraction (e.g. "Issued: Sep 2024", "(May 2025)") for items that have one date
-    const singleDatePatterns = [
-      /\(([A-Za-z]{3,9}\s+\d{4})\)/g,                    // "(Sep 2024)"
-      /(?:issued|published|date)[:\s]+([A-Za-z]{3,9}\s+\d{4})/gi, // "Issued: Sep 2024"
-      /(?:issued|published|date)[:\s]+(\d{1,2}\/\d{4})/gi,        // "Issued: 09/2024"
-      /(?:issued|published|date)[:\s]+(\d{4})/gi,                 // "Issued: 2024"
-    ];
-    const extractSingleDates = (text: string): string[] => {
-      const out: string[] = [];
-      for (const pattern of singleDatePatterns) {
-        const p = new RegExp(pattern.source, pattern.flags);
-        let m: RegExpExecArray | null;
-        while ((m = p.exec(text)) !== null) {
-          if (!out.includes(m[1])) out.push(m[1]);
-        }
-      }
-      return out;
-    };
-    const publicationSingleDates = publicationText ? extractSingleDates(publicationText) : [];
-    const certificationSingleDates = certificationText ? extractSingleDates(certificationText) : [];
-
-    this.logger.log(
-      `[ATS-OPT] Extracted dates from parsed text — experiences: ${experienceDates.length}, projects: ${projectDates.length}, educations: ${educationDates.length}, certifications: ${certificationDates.length} (single: ${certificationSingleDates.length}), publications: ${publicationDates.length} (single: ${publicationSingleDates.length})`,
-    );
-
-    // Apply extracted dates to experiences (in order)
-    if (fixExperiences) {
-      const aiExperiences = optimizedContent.experiences || [];
-      for (let i = 0; i < aiExperiences.length && i < experienceDates.length; i++) {
-        const exp = aiExperiences[i];
-        const dates = experienceDates[i];
-        
-        // ALWAYS overwrite with extracted dates from parsed text
-        // (AI dates are unreliable for uploaded resumes)
-        exp.start_date = dates.start;
-        const isCurrent = /^(present|current)$/i.test(dates.end);
-        if (isCurrent) {
-          exp.end_date = null;
-          exp.is_current = true;
-        } else {
-          exp.end_date = dates.end;
-          exp.is_current = false;
-        }
-      }
-    }
-
-    // Apply extracted dates to projects (in order)
-    if (fixProjects) {
-      const aiProjects = optimizedContent.projects || [];
-      if (projectDates.length > 0) {
-        // We have real dates from parsed text — apply them
-        for (let i = 0; i < aiProjects.length && i < projectDates.length; i++) {
-          const proj = aiProjects[i];
-          const dates = projectDates[i];
-          proj.start_date = dates.start;
-          const isCurrent = /^(present|current)$/i.test(dates.end);
-          proj.end_date = isCurrent ? null : dates.end;
-        }
-      } else {
-        // No real project dates found — null out any AI-invented dates to prevent fake data
-        for (const proj of aiProjects) {
-          proj.start_date = null;
-          proj.end_date = null;
-        }
-      }
-    }
-
-    // Apply extracted dates to educations (in order)
-    if (fixEducations) {
-      const aiEducations = optimizedContent.educations || [];
-      for (let i = 0; i < aiEducations.length && i < educationDates.length; i++) {
-        const edu = aiEducations[i];
-        const dates = educationDates[i];
-        edu.start_date = dates.start;
-        edu.start_year = dates.start;
-        const isCurrent = /^(present|current)$/i.test(dates.end);
-        edu.end_date = isCurrent ? null : dates.end;
-        edu.end_year = isCurrent ? null : dates.end;
-      }
-    }
-
-    // Apply extracted dates to certifications (use start date only — certs typically have issue_date)
-    if (fixCertifications) {
-      const aiCertifications = optimizedContent.certifications || [];
-      if (certificationDates.length > 0) {
-        // We have real dates from parsed text — apply them
-        for (let i = 0; i < aiCertifications.length && i < certificationDates.length; i++) {
-          const cert = aiCertifications[i];
-          const dates = certificationDates[i];
-          cert.issue_date = dates.start;
-        }
-        // Always null expiry — handled by source-only persistence
-        for (const cert of aiCertifications) cert.expiry_date = null;
-      } else if (certificationSingleDates.length > 0) {
-        // Single-date format like "Cert Name (Sep 2024)" or "Issued: Sep 2024"
-        for (let i = 0; i < aiCertifications.length && i < certificationSingleDates.length; i++) {
-          aiCertifications[i].issue_date = certificationSingleDates[i];
-          aiCertifications[i].expiry_date = null;
-        }
-        // Null any AI-only dates beyond the single dates we found
-        for (let i = certificationSingleDates.length; i < aiCertifications.length; i++) {
-          aiCertifications[i].issue_date = null;
-          aiCertifications[i].expiry_date = null;
-        }
-      } else {
-        // No real cert dates found — null out AI-invented dates entirely.
-        // (The previous substring check on parsed_text was too lenient and let
-        //  AI-fabricated dates through whenever the text happened to contain
-        //  a year like "2024".)
-        for (const cert of aiCertifications) {
-          cert.issue_date = null;
-          cert.expiry_date = null;
-        }
-      }
-    }
-
-    // Apply extracted dates to publications. Mirror the certification logic:
-    // never trust AI-emitted dates — only keep dates we extracted from parsed_text.
-    if (fixPublications) {
-      const aiPublications = optimizedContent.publications || [];
-      if (publicationDates.length > 0) {
-        for (let i = 0; i < aiPublications.length && i < publicationDates.length; i++) {
-          aiPublications[i].publication_date = publicationDates[i].start;
-        }
-        for (let i = publicationDates.length; i < aiPublications.length; i++) {
-          aiPublications[i].publication_date = null;
-        }
-      } else if (publicationSingleDates.length > 0) {
-        for (let i = 0; i < aiPublications.length && i < publicationSingleDates.length; i++) {
-          aiPublications[i].publication_date = publicationSingleDates[i];
-        }
-        for (let i = publicationSingleDates.length; i < aiPublications.length; i++) {
-          aiPublications[i].publication_date = null;
-        }
-      } else {
-        for (const pub of aiPublications) {
-          pub.publication_date = null;
-        }
-      }
-    }
-  }
 
 
   /**
@@ -1094,7 +840,7 @@ The system will merge your improvements with the original resume, preserving eve
 - Improve bullet point formatting and structure
 - Improve ATS readability (clear section headings, clean structure)
 - Improve professional tone throughout
-- Replace the headline ONLY if it looks like a file name (contains underscores, version numbers, file extensions, or parenthetical numbers) — derive a proper role-based headline from the resume's most recent job title
+- Replace the headline ONLY if it looks like a file name (contains underscores, version numbers, file extensions, or parenthetical numbers) — extract the actual headline/role from the top of the resume text (e.g., "Backend Developer"), or derive it from the most recent job title.
 - If the headline is empty or missing, do NOT generate one — leave the headline field as an empty string
 - Do NOT rewrite the headline if it already contains a valid professional role/title (e.g., "Software Engineer", "Senior Data Analyst")
 - Improve skills section formatting and completeness (based on what is actually in the resume)
@@ -1211,6 +957,7 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
       "field_of_study": "exact from source",
       "school_name": "exact institution name from source — NEVER include city/state/location here (put that in the location field instead). Example: 'University of Dayton' NOT 'University of Dayton, Ohio'",
       "location": "exact from source — NEVER omit city/state/country",
+      "gpa": "Use ONLY the numeric value (e.g. '4.0' or '9.0') — NEVER prefix it with 'GPA:'. If none exists, leave empty.",
       "description": "optional improved description, factual only"
     }
   ],
@@ -1435,7 +1182,7 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         sourceResume.last_name ||
         extractedInfoForName.last_name ||
         (sourceResume as any).user?.last_name || '',
-      headline: resolvedHeadline || optimizedContent.headline || sourceResume.headline || '',
+      headline: resolvedHeadline || optimizedContent.headline || (headlineLooksLikeFilename ? '' : sourceResume.headline) || '',
       job_id: null,
       resume_origin: 'ai_generated',
       experiences: sourceResume.experiences || [],
@@ -1520,6 +1267,15 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
           }
         }
         
+        // Clean up GPA if AI emitted "GPA: 9.0"
+        const sourceGpaRaw = sourceEdu?.gpa != null ? String(sourceEdu.gpa).trim() : '';
+        let rawAiGpa = (edu.gpa || edu.cgpa || '').toString().trim();
+        rawAiGpa = rawAiGpa
+          .replace(/^GPA\s*[:\-–]?\s*/i, '')
+          .replace(/\s*GPA\s*$/i, '')
+          .trim();
+        const finalGpa = sourceGpaRaw || rawAiGpa || null;
+
         return {
           institution,
           degree: edu.degree || sourceEdu?.degree || '',
@@ -1529,7 +1285,7 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
           end_date: sourceEdu?.end_date || edu.end_date || null,
           // Preserve location and GPA from source
           location,
-          gpa: sourceEdu?.gpa || edu.gpa || null,
+          gpa: finalGpa,
           description: edu.description || sourceEdu?.description || '',
         };
       }),
