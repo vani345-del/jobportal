@@ -1145,7 +1145,7 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         
         // If extraction still fails, try using the most recent experience role
         if (!resolvedHeadline && sourceResume.experiences && sourceResume.experiences.length > 0) {
-          resolvedHeadline = sourceResume.experiences[0].role || '';
+          resolvedHeadline = (sourceResume.experiences[0] as any).role || (sourceResume.experiences[0] as any).title || '';
         }
       } else {
         resolvedHeadline = '';
