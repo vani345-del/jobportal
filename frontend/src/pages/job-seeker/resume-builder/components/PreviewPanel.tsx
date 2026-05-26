@@ -320,10 +320,8 @@ const PDF_PARITY_CSS = `
         height: auto !important;
     }
     /* Sync preview pagination offsets to the @page margins used in the PDF for t167.
-       Download (puppeteer) uses @page { margin: 12mm } and @media print { body.t167
-       { padding: 0 } }, so the page-content box is 794 - 90.7 = 703.3px wide and
-       1123 - 90.7 = 1032.3px tall on every page (continuation pages included).
-       Preview iframe must use the same insets so wrap and page-break positions match. */
+       In PDF: @page { margin: 12mm; } (~45px) and @media print { body.t167 { padding: 14px 10px; margin: 0; max-width: 100%; } }
+       This yields top/bottom offset of 45px, and left/right of 45px. */
     body.t167 .cp-resume-page-content {
         top: 45.35px !important;
         bottom: 45.35px !important;
@@ -331,14 +329,10 @@ const PDF_PARITY_CSS = `
         right: 45.35px !important;
         height: auto !important;
     }
-    /* In the preview iframe, body padding is zero so the iframe's
-       cp-resume-page-content insets above are the only horizontal/vertical gutter,
-       matching the download's @media print body.t167 padding: 0 rule. */
     body.t167 {
-        padding: 0 !important;
+        padding: 14px 10px !important;
         max-width: 100% !important;
         margin: 0 !important;
-        width: 100% !important;
     }
     /* Charlotte (t169/t204): PDF uses @page { margin: 13mm 16mm }.
        13mm = ~49px top/bottom. 16mm = ~60px left/right.

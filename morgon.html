@@ -324,29 +324,11 @@
     }
 
     /* ── PRINT ── */
-    /* Print rule sets page margins on continuation pages and shrinks body padding
-       so total content area = preview content area exactly.
-       Math:
-         Preview iframe (794px wide):
-           cp-resume-page-content insets: 45.35px top/bottom, 45.35px left/right
-           → content width = 794 - 90.7 = 703.3px
-           → content height = 1123 - 90.7 = 1032.3px
-         Download (puppeteer A4 = 794×1123):
-           page.pdf margin = 12mm = 45.35px top/bottom/left/right (continuation gutter)
-           body padding = 0 (so first-page top is also exactly 45.35px from edge)
-           → content width = 794 - 90.7 = 703.3px
-           → content height (per page) = 1123 - 90.7 = 1032.3px
-       This way preview and download have identical content boxes. */
     @media print {
-      @page {
-        size: A4;
-        margin: 12mm;
-      }
       body.t167 {
-        padding: 0 !important;
+        padding: 14px 10px !important;
         max-width: 100% !important;
         margin: 0 !important;
-        width: 100% !important;
       }
     }
   </style>
