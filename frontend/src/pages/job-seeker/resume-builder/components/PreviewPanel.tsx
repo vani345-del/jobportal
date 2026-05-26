@@ -341,11 +341,16 @@ const PDF_PARITY_CSS = `
         width: 100% !important;
     }
     /* Charlotte (t169/t204): PDF uses @page { margin: 13mm 16mm }.
-       13mm = ~49px top/bottom. 16mm = ~60px left/right. */
+       13mm = ~49px top/bottom. 16mm = ~60px left/right.
+       The bottom inset is shaved by ~14px (one bullet line) to compensate for
+       puppeteer rendering ~1 bullet of additional vertical content per page
+       compared to the iframe preview's clientHeight measurement (subpixel
+       rounding + render quantization). Without this, preview tends to break
+       one bullet earlier than the downloaded PDF, causing visible mismatch. */
     body.t169 .cp-resume-page-content,
     body.t204 .cp-resume-page-content {
         top: 49.13px !important;
-        bottom: 49.13px !important;
+        bottom: 35.13px !important;
         left: 60.47px !important;
         right: 60.47px !important;
         height: auto !important;
