@@ -351,9 +351,17 @@ const PDF_PARITY_CSS = `
         margin: 0 !important;
     }
     body.t167 .experience-item,
-    body.t167 .project-item {
+    body.t167 .project-item,
+    body.t167 .r-exp-item {
         break-inside: auto !important;
         page-break-inside: auto !important;
+    }
+    body.t167 .education-item,
+    body.t167 .r-edu-item,
+    body.t167 .certification-item,
+    body.t167 .publication-item {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
     }
     /* t169 / t204 (Charlotte): undo the generic ".project-header strong { font-size: 13px }"
        override above. Charlotte uses .r-exp-header for experience items (not .experience-header),
@@ -388,8 +396,10 @@ const RESUME_ITEM_SELECTOR = [
     '.r-edu-item',
     '.project-item',
     '.certification-item',
+    '.cert-item',
     '.publication-item',
     '.skill-category-group',
+    '.skill-item',
 ].join(', ');
 
 interface FontOption {

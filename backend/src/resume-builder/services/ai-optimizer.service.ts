@@ -742,8 +742,9 @@ export class AIOptimizerService {
         }
       }
 
-      // Layer 5 (last resort): extract tech/tool keywords from the job description text
-      if (skillsMap.size === 0 && dto.job_description) {
+      // Layer 5: Also aggressively extract basic tech/tool keywords from the job description text
+      // to ensure we don't miss anything if the AI dropped them.
+      if (dto.job_description) {
         const jdSkillMatches = (
           dto.job_description.match(
             /\b(?:[A-Z][a-zA-Z0-9+#]*(?:\.js|\.py|\.ts|\.go)?|[A-Z]{2,10}|[a-z]+(?:js|\.js|ts|\.ts|\.py))\b/g,
@@ -1239,7 +1240,7 @@ SUMMARY (about field) — PRESERVE AND ENHANCE, NEVER REPLACE:
 
 EXPERIENCE (CRITICAL — rewrite every bullet to target the role):
 - If any experience entry has an empty description (description="") OR experiences[] is empty, EXTRACT the relevant work history from parsed_text and REWRITE into bullets for that entry. NEVER return an empty description.
-- COUNT the bullet points in each source experience entry. Your output MUST have AT LEAST the same count. Example: source has 8 bullets → output MUST have 8 or more bullets. NEVER output fewer bullets than the source.
+- STRICT BULLET COUNT RULE: COUNT the exact number of bullet points in the source experience. Your output MUST have EXACTLY the same number of bullets (or more). DO NOT REMOVE ANY BULLETS. If an experience has 10 bullets, you MUST output 10 bullets. NEVER summarize multiple bullets into one.
 - REWRITE each existing bullet to maximize relevance to the target job:
   • Lead with a strong past-tense action verb (Built, Led, Designed, Implemented, Optimized, Reduced, Increased, Delivered, Architected, Scaled...)
   • Naturally weave in relevant keywords and skills from the JD into the bullet text
@@ -1281,6 +1282,7 @@ EDUCATION: Copy EXACTLY — do NOT add, remove, or modify any field.
 
 SKILLS (most important ATS lever):
 - Final skills array = EVERY skill/tool/framework/language/methodology/platform from ALL JD sections (Required, Preferred, Bonus, Nice-to-Have) UNION all candidate's existing skills
+- You MUST deeply analyze the Job Description and extract EVERY SINGLE missing skill. Add them to the output alongside the user's existing skills. Do not ignore the Job Description skills!
 - NEVER use "Skills" as a category name. Always use specific categories such as: Programming Languages, Frameworks & Libraries, Databases, Cloud & Infrastructure, DevOps & Tools, Testing, Version Control, IDEs & Tools, Methodologies, Soft Skills, etc.
 - Return every skill as a JSON object: {"name": "SkillName", "category": "CategoryName"}
 - Group related skills under the same specific category (e.g. Python and JavaScript both under "Programming Languages", not separate categories)

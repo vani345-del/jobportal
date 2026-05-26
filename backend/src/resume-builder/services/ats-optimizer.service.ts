@@ -758,7 +758,7 @@ The system will merge your improvements with the original resume, preserving eve
 - Improve bullet point formatting and structure
 - Improve ATS readability (clear section headings, clean structure)
 - Improve professional tone throughout
-- Replace the headline ONLY if it looks like a file name (contains underscores, version numbers, file extensions, or parenthetical numbers) — extract the actual headline/role from the top of the resume text (e.g., "Backend Developer"), or derive it from the most recent job title.
+- Replace the headline ONLY if it looks like a file name (contains underscores, version numbers, file extensions, or parenthetical numbers) — extract the actual headline/role from the top of the resume text (e.g., "Backend Developer"). If no explicit professional title exists at the top, leave it as an empty string. DO NOT derive or fallback to a job title from the experience section.
 - If the headline is empty or missing, do NOT generate one — leave the headline field as an empty string
 - Do NOT rewrite the headline if it already contains a valid professional role/title (e.g., "Software Engineer", "Senior Data Analyst")
 - Improve skills section formatting and completeness (based on what is actually in the resume)

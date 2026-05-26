@@ -667,6 +667,7 @@ export class DownloadService {
                 margin-bottom: 0 !important;
             }
             
+            .summary p, .resume-summary-text p,
             .experience-description p, .education-description p,
             .project-description p,
             .certification-description p,
@@ -695,8 +696,8 @@ export class DownloadService {
             
             /* Page break rules — allow natural flow, match JS preview pagination */
             section, [data-section] {
-                break-inside: auto;
-                page-break-inside: auto;
+                break-inside: auto !important;
+                page-break-inside: auto !important;
             }
 
             /* Allow experience/project items to break across pages to prevent large gaps.
@@ -705,19 +706,19 @@ export class DownloadService {
                a visible gap at the bottom of the previous page.
                The heading stays with content via "h2 + * { break-before: avoid }" rule below.
                Education/certification items are short (2-3 lines) so they keep avoid. */
-            .experience-item, .project-item {
-                break-inside: auto;
-                page-break-inside: auto;
+            .experience-item, .project-item, .r-exp-item {
+                break-inside: auto !important;
+                page-break-inside: auto !important;
             }
-            .education-item, .certification-item, .publication-item {
-                break-inside: avoid;
-                page-break-inside: avoid;
+            .education-item, .r-edu-item, .certification-item, .publication-item {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
             }
 
             /* skill-category-group must flow freely — avoid causes large gaps */
             .skill-category-group {
-                break-inside: auto;
-                page-break-inside: auto;
+                break-inside: auto !important;
+                page-break-inside: auto !important;
             }
 
             /* Prevent flex-reflow from swapping role/company/dates inside experience entries.
@@ -929,25 +930,25 @@ export class DownloadService {
                 justify-content: space-between !important;
                 align-items: baseline !important;
                 flex-wrap: nowrap !important;
-                gap: 0 12px !important;
+                gap: 0 10px !important;
             }
             body.t167 .r-edu-row .r-edu-left {
-                font-size: 10.5pt !important;
+                font-size: 10pt !important;
                 flex: 1 !important;
                 min-width: 0 !important;
                 color: #000 !important;
             }
             body.t167 .r-edu-row .r-edu-left strong {
                 font-weight: bold !important;
-                font-size: 10.5pt !important;
+                font-size: 10pt !important;
                 color: #000 !important;
             }
             body.t167 .r-edu-row.meta-row .r-edu-left {
                 font-style: italic !important;
-                font-size: 10.5pt !important;
+                font-size: 10pt !important;
             }
             body.t167 .r-edu-row .r-edu-right {
-                font-size: 10.5pt !important;
+                font-size: 10pt !important;
                 font-style: italic !important;
                 color: #000 !important;
                 white-space: nowrap !important;
