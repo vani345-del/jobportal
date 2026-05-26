@@ -1482,15 +1482,21 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             }
             html body.t165 .education-dates {
                 display: block !important;
-                grid-area: edudates !important;
                 font-size: 14px !important;
                 font-style: italic !important;
                 font-weight: 400 !important;
                 text-align: right !important;
                 white-space: nowrap !important;
                 line-height: 1.2 !important;
-                align-self: start !important;
                 color: #000 !important;
+                flex-shrink: 0 !important;
+            }
+            body.t165 .experience-header,
+            body.t165 .education-header,
+            body.t165 .project-header,
+            body.t165 .certification-header {
+                flex-wrap: nowrap !important;
+                justify-content: space-between !important;
             }
             body.t165 .experience-dates,
             body.t165 .project-dates {
@@ -1502,6 +1508,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 white-space: nowrap !important;
                 font-weight: 700 !important;
                 line-height: 1.2 !important;
+                flex-shrink: 0 !important;
             }
             body.t165 .experience-location {
                 font-size: 14px !important;
@@ -1511,11 +1518,11 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 line-height: 1.2 !important;
             }
             body.t165 .certification-dates {
-                position: absolute !important;
-                top: 0 !important;
-                right: 0 !important;
+                position: static !important;
                 font-size: 14px !important;
                 font-weight: 400 !important;
+                white-space: nowrap !important;
+                flex-shrink: 0 !important;
             }
             body.t165 .certification-item {
                 position: relative !important;

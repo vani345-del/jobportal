@@ -2422,7 +2422,7 @@ Never omit personal_info. If you do not know the values, return empty strings.
               ? sourceEdu.end_date.toISOString().split('T')[0]
               : '';
         }
-        let institution = (edu.institution || edu.school_name || edu.school || sourceEdu?.school_name || sourceEdu?.institution || '').trim();
+        let institution = (edu.institution || edu.school_name || edu.school || sourceEdu?.school_name || (sourceEdu as any)?.institution || '').trim();
         const location = (edu.location || sourceEdu?.location || '').trim();
 
         // Strip location from institution name if it's appended with a comma
