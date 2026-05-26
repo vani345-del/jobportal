@@ -940,7 +940,7 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
     "website_url": "Extract website URL from parsed_text. Return empty string '' if not found.",
     "github_url": "Extract GitHub URL from parsed_text. Return empty string '' if not found."
   },
-  "headline": "string — ATS-friendly professional headline. Use the source headline AS-IS if it already contains a valid role title. Only replace it if it looks like a file name. If the headline is empty or missing, return an empty string.",
+  "headline": "string — ATS-friendly professional headline. Extract it EXACTLY from the top of the resume (e.g., 'Backend Developer'). If there is no explicit professional title at the top, return an empty string. NEVER generate or make up a title, and NEVER return a file name.",
   "about": "string — professional summary. If the source already has a good summary, PRESERVE its structure and length — only fix pronouns, buzzwords, and grammar. Only generate a new 3-4 sentence summary if the source summary is empty or very poor quality. Never use personal pronouns.",
   "experiences": [
     {
@@ -1138,25 +1138,14 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       : false;
 
     let resolvedHeadline: string;
-    if (headlineIsEmpty) {
-      // If headline is empty on an uploaded resume, try to extract it from parsed_text
-      // (the line right after the name line often contains the job title)
+    if (headlineIsEmpty || headlineLooksLikeFilename) {
+      // If headline is empty or a filename on an uploaded resume, try to extract from parsed_text
       if (isUploadedResume && parsedText) {
         resolvedHeadline = this.extractJobTitleFromParsedText(parsedText, templateHtml);
-        // Fall back to AI-returned headline if extraction found nothing but AI detected a role
-        if (!resolvedHeadline && optimizedContent.headline) {
-          resolvedHeadline = (optimizedContent.headline || '').trim();
-        }
-      } else {
-        resolvedHeadline = '';
-      }
-    } else if (headlineLooksLikeFilename) {
-      // If headline looks like a filename, try to extract from parsed_text instead
-      if (isUploadedResume && parsedText) {
-        resolvedHeadline = this.extractJobTitleFromParsedText(parsedText, templateHtml);
-        // Fall back to AI-returned headline if extraction found nothing but AI detected a role
-        if (!resolvedHeadline && optimizedContent.headline) {
-          resolvedHeadline = (optimizedContent.headline || '').trim();
+        
+        // If extraction still fails, try using the most recent experience role
+        if (!resolvedHeadline && sourceResume.experiences && sourceResume.experiences.length > 0) {
+          resolvedHeadline = sourceResume.experiences[0].role || '';
         }
       } else {
         resolvedHeadline = '';
@@ -1182,7 +1171,7 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         sourceResume.last_name ||
         extractedInfoForName.last_name ||
         (sourceResume as any).user?.last_name || '',
-      headline: resolvedHeadline || optimizedContent.headline || (headlineLooksLikeFilename ? '' : sourceResume.headline) || '',
+      headline: resolvedHeadline || (headlineLooksLikeFilename ? '' : sourceResume.headline) || '',
       job_id: null,
       resume_origin: 'ai_generated',
       experiences: sourceResume.experiences || [],
@@ -1251,7 +1240,20 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         
         // Resolve institution name — strip location suffix if it was appended
         let institution = edu.school_name || edu.institution || edu.school || sourceEdu?.school_name || '';
-        const location = edu.location || sourceEdu?.location || '';
+        let location = edu.location || sourceEdu?.location || '';
+
+        // If location is missing but institution contains a comma, extract the location
+        // to ensure it renders correctly on the right side of the template.
+        if (!location && institution.includes(',')) {
+          const commaIdx = institution.lastIndexOf(',');
+          const afterComma = institution.slice(commaIdx + 1).trim();
+          const isNotInstitution = !/college|university|academy|institute|school/i.test(afterComma);
+          // Verify it looks like a location (e.g. "Secunderabad", "New York, NY")
+          if (afterComma.length > 2 && afterComma.length < 30 && !/inc|llc|ltd|pvt/i.test(afterComma) && isNotInstitution) {
+            location = afterComma;
+            institution = institution.slice(0, commaIdx).trim();
+          }
+        }
         
         // If institution contains the location as a suffix (e.g., "University of Dayton, Ohio"),
         // strip it to avoid duplication since location is stored separately
@@ -1283,8 +1285,8 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
           // ALWAYS use source dates — never trust AI for education dates
           start_date: sourceEdu?.start_date || edu.start_date || null,
           end_date: sourceEdu?.end_date || edu.end_date || null,
-          start_year: sourceEdu?.start_year || edu.start_year || null,
-          end_year: sourceEdu?.end_year || edu.end_year || null,
+          start_year: (sourceEdu as any)?.start_year || edu.start_year || null,
+          end_year: (sourceEdu as any)?.end_year || edu.end_year || null,
           // Preserve location and GPA from source
           location,
           gpa: finalGpa,
@@ -1828,8 +1830,8 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     // the template renders it — it's also used for the PDF filename.
 
     const lines = parsedText.split('\n').map((l) => l.trim()).filter(Boolean);
-    // Check lines 1 to 4 (skip line 0 which is usually the name)
-    for (let i = 1; i <= Math.min(4, lines.length - 1); i++) {
+    // Check lines 1 to 8 (skip line 0 which is usually the name, give more leeway for contact info)
+    for (let i = 1; i <= Math.min(8, lines.length - 1); i++) {
       const line = lines[i];
 
       // If line contains pipes or bullets, check each segment individually

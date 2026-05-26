@@ -2424,14 +2424,27 @@ Never omit personal_info. If you do not know the values, return empty strings.
               ? sourceEdu.end_date.toISOString().split('T')[0]
               : '';
         }
-        if (!startYear && sourceEdu?.start_year) {
-          startYear = sourceEdu.start_year;
+        if (!startYear && (sourceEdu as any)?.start_year) {
+          startYear = (sourceEdu as any).start_year;
         }
-        if (!endYear && sourceEdu?.end_year) {
-          endYear = sourceEdu.end_year;
+        if (!endYear && (sourceEdu as any)?.end_year) {
+          endYear = (sourceEdu as any).end_year;
         }
         let institution = (edu.institution || edu.school_name || edu.school || sourceEdu?.school_name || (sourceEdu as any)?.institution || '').trim();
-        const location = (edu.location || sourceEdu?.location || '').trim();
+        let location = (edu.location || sourceEdu?.location || '').trim();
+
+        // If location is missing but institution contains a comma, extract the location
+        // to ensure it renders correctly on the right side of the template.
+        if (!location && institution.includes(',')) {
+          const commaIdx = institution.lastIndexOf(',');
+          const afterComma = institution.slice(commaIdx + 1).trim();
+          const isNotInstitution = !/college|university|academy|institute|school/i.test(afterComma);
+          // Verify it looks like a location (e.g. "Secunderabad", "New York, NY")
+          if (afterComma.length > 2 && afterComma.length < 30 && !/inc|llc|ltd|pvt/i.test(afterComma) && isNotInstitution) {
+            location = afterComma;
+            institution = institution.slice(0, commaIdx).trim();
+          }
+        }
 
         // Strip location from institution name if it's appended with a comma
         // e.g. "University of Dayton, Ohio" with location "Ohio" → "University of Dayton"
@@ -2701,25 +2714,40 @@ Never omit personal_info. If you do not know the values, return empty strings.
           address: (() => {
             const storedCity = (sourceResume?.city || '').trim();
             const aiLocation = (optimizedContent.personal_info?.location || (optimizedContent.personal_info as any)?.address || '').trim();
+            const pt = sourceResume?.parsed_text || '';
+            
+            // Priority 1: Use stored city directly if it exists, as it represents the user's saved data
+            // or the full parsed address. This matches the ATS optimizer behavior.
+            if (storedCity) {
+                // If storedCity is just a short city name (e.g. "Hyderabad"), try to find the full address line in parsed_text
+                if (pt && storedCity.length < 20) {
+                  const headerLines = pt.split('\n').slice(0, 15).map((l: string) => l.trim()).filter(Boolean);
+                  for (const line of headerLines) {
+                    if (line.includes('@') || /\d{8,}/.test(line) || /https?:\/\//i.test(line) ||
+                        /linkedin|github/i.test(line) || /^[A-Z\s]{4,}$/.test(line)) continue;
+                    const lineLower = line.toLowerCase();
+                    if (lineLower.includes(storedCity.toLowerCase()) &&
+                        (line.includes(',') || /\d/.test(line)) &&
+                        line.length > storedCity.length + 3) {
+                      return line;
+                    }
+                  }
+                }
+                return storedCity;
+            }
+
+            // Priority 2: Use AI location if it passes validation
             if (aiLocation) {
               const validated = validateLocationField(aiLocation, undefined);
               if (validated) return validated;
             }
-            const pt = sourceResume?.parsed_text || '';
-            if (pt && storedCity) {
-              const headerLines = pt.split('\n').slice(0, 12).map((l: string) => l.trim()).filter(Boolean);
-              for (const line of headerLines) {
-                if (line.includes('@') || /\d{8,}/.test(line) || /https?:\/\//i.test(line) ||
-                    /linkedin|github/i.test(line) || /^[A-Z\s]{4,}$/.test(line)) continue;
-                const lineLower = line.toLowerCase();
-                if (lineLower.includes(storedCity.toLowerCase()) &&
-                    (line.includes(',') || /\d/.test(line)) &&
-                    line.length > storedCity.length + 3) {
-                  return line;
-                }
-              }
+            
+            // Priority 3: Fallback to extracted info
+            if (extractedInfo.location) {
+                return extractedInfo.location;
             }
-            return storedCity;
+
+            return '';
           })(),
         };
       })(),
