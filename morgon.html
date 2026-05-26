@@ -105,6 +105,10 @@
       border-bottom: 0.5pt solid #000 !important; /* Thinner black border */
       line-height: 21px !important;
       letter-spacing: 0.01em !important;
+      /* Keep section heading attached to its first item so a heading is never
+         orphaned at the bottom of a page. */
+      break-after: avoid !important;
+      page-break-after: avoid !important;
     }
 
     /* ── SUMMARY ── */
@@ -153,12 +157,26 @@
     .t167 .project-item,
     .t167 .publication-item {
       margin-bottom: 6pt !important;
+      break-inside: auto !important;
       page-break-inside: auto !important;
       position: relative !important;
     }
+    /* Glue the role/company header to its first bullet so the header is never
+       orphaned at the bottom of a page when the item is allowed to split. */
+    .t167 .experience-header,
+    .t167 .project-header {
+      break-after: avoid !important;
+      page-break-after: avoid !important;
+    }
+    .t167 .experience-description,
+    .t167 .project-description {
+      break-before: avoid !important;
+      page-break-before: avoid !important;
+    }
     .t167 .r-edu-item {
       margin-bottom: 6pt !important;
-      page-break-inside: auto !important;
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
     }
     .t167 .r-edu-row {
       display: flex !important;
@@ -239,7 +257,8 @@
       column-gap: 10px !important;
       row-gap: 0 !important;
       margin-bottom: 3pt !important;
-      page-break-inside: auto !important;
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
     }
     .certification-header { 
       grid-area: certhead; 

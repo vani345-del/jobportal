@@ -338,10 +338,10 @@ const PDF_PARITY_CSS = `
        13mm = ~49px top/bottom. 16mm = ~60px left/right. */
     body.t169 .cp-resume-page-content,
     body.t204 .cp-resume-page-content {
-        top: 49px !important;
-        bottom: 49px !important;
-        left: 60px !important;
-        right: 60px !important;
+        top: 49.13px !important;
+        bottom: 49.13px !important;
+        left: 60.47px !important;
+        right: 60.47px !important;
         height: auto !important;
     }
     body.t169,

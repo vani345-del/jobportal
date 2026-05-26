@@ -903,58 +903,9 @@ export class DownloadService {
                 page-break-before: avoid !important;
             }
 
-            /* t167 (Morgon/Michael): Override template's page-break-inside:avoid on experience/project items.
-               The template forces each item to stay on one page, but ATS-optimized resumes have
-               15+ bullet points per item which are too tall to fit. This causes large gaps.
-               Allow items to break across pages naturally — same fix as Charlotte (t169/t204). */
-            html body.t167 .experience-item,
-            html body.t167 .project-item {
-                page-break-inside: auto !important;
-                break-inside: auto !important;
-            }
-            /* Keep education/certification items together (they are short) */
-            html body.t167 .education-item,
-            html body.t167 .certification-item {
-                page-break-inside: avoid !important;
-                break-inside: avoid !important;
-            }
-
-            /* t167 education: r-edu-row flex layout for 2x2 alignment */
-            body.t167 .r-edu-item {
-                margin-bottom: 6pt !important;
-                page-break-inside: avoid !important;
-                break-inside: avoid !important;
-            }
-            body.t167 .r-edu-row {
-                display: flex !important;
-                justify-content: space-between !important;
-                align-items: baseline !important;
-                flex-wrap: nowrap !important;
-                gap: 0 10px !important;
-            }
-            body.t167 .r-edu-row .r-edu-left {
-                font-size: 10pt !important;
-                flex: 1 !important;
-                min-width: 0 !important;
-                color: #000 !important;
-            }
-            body.t167 .r-edu-row .r-edu-left strong {
-                font-weight: bold !important;
-                font-size: 10pt !important;
-                color: #000 !important;
-            }
-            body.t167 .r-edu-row.meta-row .r-edu-left {
-                font-style: italic !important;
-                font-size: 10pt !important;
-            }
-            body.t167 .r-edu-row .r-edu-right {
-                font-size: 10pt !important;
-                font-style: italic !important;
-                color: #000 !important;
-                white-space: nowrap !important;
-                text-align: right !important;
-                flex-shrink: 0 !important;
-            }
+            /* t167 (Morgon/Michael): page-break and education-row layout rules
+               now live directly in morgon.html so preview and download apply the
+               same single source of truth. No t167-specific overrides needed here. */
             body.t165 .skill-list {
                 margin: 0 !important;
                 padding: 0 !important;
@@ -1191,33 +1142,23 @@ export class DownloadService {
                 }
 
 
-                /* Charlotte (t169/t204): undo template-level page-break-inside: avoid.
-                   Charlotte.html sets avoid on project-item, skill-item, r-exp-item, etc.
-                   with specificity (0,2,0). Override with (0,2,1) + !important here. */
-                html body.t169 .r-exp-item,
+                /* Charlotte (t169/t204): page-break and bullet-grid rules now live
+                   directly in Charlotte.html so preview and download apply the same
+                   single source of truth. The t204-class branch (used by some legacy
+                   wrappers) keeps a minimal mirror here so download stays in sync
+                   even if the t204 wrapper omits the t169 rules. */
                 html body.t204 .r-exp-item,
-                html body.t169 .project-item,
-                html body.t204 .project-item,
-                html body.t169 .skill-item,
-                html body.t204 .skill-item,
-                html body.t169 .cert-item,
-                html body.t204 .cert-item,
-                html body.t169 .publication-item,
-                html body.t204 .publication-item {
+                html body.t204 .project-item {
                     break-inside: auto !important;
                     page-break-inside: auto !important;
                 }
-                html body.t169 .r-edu-item,
                 html body.t204 .r-edu-item {
                     break-inside: avoid !important;
                     page-break-inside: avoid !important;
                 }
-                /* Charlotte (t169/t204): bullets span full width, date only on header row */
-                html body.t169 .r-exp-bullets,
                 html body.t204 .r-exp-bullets {
                     grid-column: 1 / -1 !important;
                 }
-                html body.t169 .r-exp-right,
                 html body.t204 .r-exp-right {
                     grid-row: 1 !important;
                 }
