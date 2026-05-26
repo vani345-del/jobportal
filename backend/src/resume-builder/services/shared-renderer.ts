@@ -142,6 +142,40 @@ export const sanitizeUserInput = (input: unknown): string => {
   return sanitized;
 };
 
+/**
+ * Detect whether the active template belongs to a CSS family identified by a
+ * `t<N>` body class (e.g. `t165`, `t167`, `t201`).
+ *
+ * IMPORTANT: `templateType` is the DB row id (e.g. 1, 2, 3), NOT the CSS class
+ * suffix. The CSS family identifier lives in the template HTML as
+ * `body class="t165"`. Older code wrote `Number(templateType) === 165`, but
+ * that only fires by coincidence when the DB id happens to equal the family
+ * number. The correct check ALWAYS falls through to a regex on the template
+ * HTML when the numeric id does not match.
+ *
+ * Pass one or more `t<N>` family identifiers; returns true if any of them
+ * matches the active template.
+ */
+export const matchesTemplateFamily = (
+  templateHtml: string | null | undefined,
+  templateType: string | number | null | undefined,
+  ...families: string[]
+): boolean => {
+  if (typeof templateType === 'number') {
+    for (const fam of families) {
+      const famNum = Number(fam.replace(/^t/i, ''));
+      if (!isNaN(famNum) && Number(templateType) === famNum) return true;
+    }
+  }
+  const tStr = typeof templateType === 'string' ? templateType : '';
+  for (const fam of families) {
+    const re = new RegExp(`\\b${fam}\\b`, 'i');
+    if (templateHtml && re.test(templateHtml)) return true;
+    if (tStr && re.test(tStr)) return true;
+  }
+  return false;
+};
+
 export const formatDescriptionToHtml = (text: unknown): string => {
   const raw = toSafeText(text);
   if (!raw) return '';
@@ -287,15 +321,8 @@ export const renderExperiences = (
 ): string => {
   if (!experiences || experiences.length === 0) return '';
 
-  const isTemplate201 =
-    typeof templateType === 'number'
-      ? [201, 202].includes(Number(templateType))
-      : /\b(t201|t202)\b/i.test(templateHtml ?? String(templateType ?? ''));
-
-  const isTemplate204 =
-    typeof templateType === 'number'
-      ? Number(templateType) === 204
-      : /\b(t169|t204)\b/i.test(templateHtml ?? String(templateType ?? ''));
+  const isTemplate201 = matchesTemplateFamily(templateHtml, templateType, 't201', 't202');
+  const isTemplate204 = matchesTemplateFamily(templateHtml, templateType, 't169', 't204');
 
   return experiences
     .map((exp) => {
@@ -358,22 +385,10 @@ export const renderEducations = (
 
   return educations
     .map((edu) => {
-      const isTemplate165 =
-        typeof templateType === 'number'
-          ? Number(templateType) === 165
-          : /\bt165\b/i.test(templateHtml ?? '');
-      const isTemplate167 =
-        typeof templateType === 'number'
-          ? Number(templateType) === 167
-          : /\bt167\b/i.test(templateHtml ?? '');
-      const isTemplate201 =
-        typeof templateType === 'number'
-          ? [201, 202].includes(Number(templateType))
-          : /\b(t201|t202)\b/i.test(templateHtml ?? String(templateType ?? ''));
-      const isTemplate204 =
-        typeof templateType === 'number'
-          ? Number(templateType) === 204
-          : /\b(t169|t204)\b/i.test(templateHtml ?? String(templateType ?? ''));
+      const isTemplate165 = matchesTemplateFamily(templateHtml, templateType, 't165');
+      const isTemplate167 = matchesTemplateFamily(templateHtml, templateType, 't167');
+      const isTemplate201 = matchesTemplateFamily(templateHtml, templateType, 't201', 't202');
+      const isTemplate204 = matchesTemplateFamily(templateHtml, templateType, 't169', 't204');
       const start = formatDate(edu.start_date);
       const end = formatDate(edu.end_date);
       // Avoid showing duplicate dates like "May 2026 - May 2026"
@@ -502,20 +517,9 @@ export const renderSkills = (
   };
 
   // Check template identity
-  const isTemplate201 =
-    typeof templateType === 'number'
-      ? [201, 202, 204].includes(Number(templateType))
-      : /\b(t169|t201|t202|t204)\b/i.test(
-          templateHtml ?? String(templateType ?? ''),
-        );
-  const isTemplate165 =
-    typeof templateType === 'number'
-      ? Number(templateType) === 165
-      : /\bt165\b/i.test(templateHtml ?? '');
-  const isTemplate167 =
-    typeof templateType === 'number'
-      ? Number(templateType) === 167
-      : /\bt167\b/i.test(templateHtml ?? '');
+  const isTemplate201 = matchesTemplateFamily(templateHtml, templateType, 't169', 't201', 't202', 't204');
+  const isTemplate165 = matchesTemplateFamily(templateHtml, templateType, 't165');
+  const isTemplate167 = matchesTemplateFamily(templateHtml, templateType, 't167');
 
   // Ã¢â€â‚¬Ã¢â€â‚¬ Template 201: flat bullet-grid items Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
   // The t201 template wraps {{skills}} in <div class="r-skills-grid">.
@@ -733,12 +737,7 @@ export const renderCertifications = (
 ): string => {
   if (!certifications || certifications.length === 0) return '';
 
-  const isTemplate201 =
-    typeof templateType === 'number'
-      ? [201, 202, 204].includes(Number(templateType))
-      : /\b(t169|t201|t202|t204)\b/i.test(
-          templateHtml ?? String(templateType ?? ''),
-        );
+  const isTemplate201 = matchesTemplateFamily(templateHtml, templateType, 't169', 't201', 't202', 't204');
 
   if (isTemplate201) {
     return certifications
@@ -1205,10 +1204,7 @@ const getPreviewStyles = (
 ): string => {
   // Detect template 201/202 (Garamond Classic) by numeric template ID first
   // then fall back to scanning templateHtml for class="t20[12]"
-  const isGaramondTemplate =
-    typeof templateType === 'number'
-      ? [201, 202].includes(Number(templateType))
-      : /\bt20[12]\b/i.test(templateHtml ?? '');
+  const isGaramondTemplate = matchesTemplateFamily(templateHtml, templateType, 't201', 't202');
 
   // Only apply font override if a font is explicitly selected (not empty string)
   const hasSelectedFont = selectedFont && selectedFont.trim().length > 0;
@@ -2553,10 +2549,18 @@ export function renderForDownload(
   // 8. Inject preview styles (same styles the frontend uses)
   const previewStyles = getPreviewStyles(font, templateHtml, templateType);
 
-  if (typeof templateType === 'number') {
-    const tClass = 't' + templateType;
-    const regex = new RegExp('\\b' + tClass + '\\b', 'i');
-    if (!regex.test(rendered)) {
+  // Defensive: ensure the rendered HTML's <body> carries SOME `t<N>` family
+  // class so the family-scoped CSS rules apply. We skip this entirely when the
+  // body already has any `t<N>` class — which is the normal case for our
+  // templates (Krishna sets `t165` directly in its template HTML). Adding a
+  // class derived from `template.id` would be wrong because the CSS uses CSS
+  // family numbers (t165, t167, t201) which DO NOT match DB row ids.
+  const bodyAlreadyHasFamilyClass = /<body[^>]*class\s*=\s*['"][^'"]*\bt\d+\b/i.test(rendered);
+  if (!bodyAlreadyHasFamilyClass && typeof templateType === 'number') {
+    // Only inject when templateType is one of the known CSS family numbers.
+    const KNOWN_FAMILY_NUMBERS = new Set([165, 166, 167, 169, 201, 202, 204]);
+    if (KNOWN_FAMILY_NUMBERS.has(Number(templateType))) {
+      const tClass = 't' + templateType;
       if (/<body[^>]*>/i.test(rendered)) {
         rendered = rendered.replace(/<body([^>]*)>/i, (_match, attrs) => {
           if (/class\s*=/.test(attrs)) {

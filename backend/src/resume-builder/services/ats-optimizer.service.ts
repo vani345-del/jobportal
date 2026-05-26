@@ -288,6 +288,12 @@ export class AtsOptimizerService {
     // ── 7c. Ensure bullet points are preserved in descriptions ────────────────
     this.ensureBulletPoints(optimizedContent);
 
+    // ── 7d. FINAL SAFETY NET: nuke any AI-emitted date that does not exist
+    //        anywhere in parsed_text. This is the last line of defence after
+    //        preserveSourceDates and fixDatesFromParsedText. If the AI sneaks a
+    //        date past those, this will catch it. Source rows always win first.
+    this.scrubFakeDatesAgainstSource(optimizedContent, sourceResume);
+
     // ── 8. Create new resume row with LOCKED section order ────────────────────
     // Pass the locked section order directly - do NOT compute or modify it
     const newResume = await this.createOptimizedResume(
@@ -796,6 +802,121 @@ export class AtsOptimizerService {
         }
       }
     }
+  }
+
+
+  /**
+   * FINAL safety net for fake AI dates.
+   *
+   * Policy (per-section, applied after preserveSourceDates + fixDatesFromParsedText):
+   *  - If a source row exists at the same index and HAS a date, force it onto
+   *    the AI item. The AI value is never trusted over a real source value.
+   *  - If a source row exists at the same index but has NO date, AND the AI
+   *    date does not appear as a substring in parsed_text in any plausible
+   *    format (MM/YYYY, M/YYYY, YYYY, "Month YYYY"), null the AI date.
+   *  - If there is no source row at all (uploaded resume), apply the same
+   *    parsed_text validation: only keep AI dates that literally appear there.
+   *
+   * Kept conservative: we accept a wide set of date-like substrings to avoid
+   * stripping legitimate values. False negatives (a real date the AI emitted
+   * that we strip) can be re-extracted by fixDatesFromParsedText on the next
+   * run; false positives (a fabricated date that survives) is the bug we're
+   * fixing, and that costs the user trust.
+   */
+  private scrubFakeDatesAgainstSource(
+    optimizedContent: any,
+    sourceResume: Resume,
+  ): void {
+    const parsedText = (sourceResume.parsed_text || '').toLowerCase();
+
+    // Build candidate string forms of a date so a substring check works
+    // regardless of how the date is written in the parsed_text.
+    const dateCandidates = (raw: any): string[] => {
+      if (!raw) return [];
+      const s = String(raw).trim();
+      if (!s) return [];
+      const out = new Set<string>();
+      out.add(s.toLowerCase());
+      // Date object → ISO
+      const d = raw instanceof Date ? raw : new Date(s);
+      if (!isNaN(d.getTime())) {
+        const y = d.getUTCFullYear();
+        const m = d.getUTCMonth(); // 0-11
+        const monthNames = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+        const longMonths = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+        out.add(`${y}`);
+        out.add(`${m + 1}/${y}`);
+        out.add(`${String(m + 1).padStart(2, '0')}/${y}`);
+        out.add(`${m + 1}-${y}`);
+        out.add(`${String(m + 1).padStart(2, '0')}-${y}`);
+        out.add(`${y}-${String(m + 1).padStart(2, '0')}`);
+        out.add(`${monthNames[m]} ${y}`);
+        out.add(`${longMonths[m]} ${y}`);
+      }
+      return Array.from(out);
+    };
+
+    const isPresentValue = (raw: any): boolean => {
+      if (!raw) return false;
+      const s = String(raw).trim().toLowerCase();
+      return ['present', 'current', 'now', 'ongoing'].includes(s);
+    };
+
+    const dateAppearsInSource = (raw: any): boolean => {
+      if (isPresentValue(raw)) return parsedText.includes('present') || parsedText.includes('current');
+      const candidates = dateCandidates(raw);
+      return candidates.some(c => c && parsedText.includes(c));
+    };
+
+    const scrubItem = (
+      item: any,
+      sourceItem: any,
+      dateFields: Array<{ ai: string; src?: string }>,
+    ) => {
+      for (const { ai, src } of dateFields) {
+        const sourceVal = src ? sourceItem?.[src] : sourceItem?.[ai];
+        if (sourceVal != null && sourceVal !== '') {
+          // Source has a real date — always wins.
+          item[ai] = sourceVal;
+          continue;
+        }
+        // Source has no date for this field. Validate the AI date against parsed_text.
+        const aiVal = item[ai];
+        if (aiVal == null || aiVal === '') continue;
+        if (!dateAppearsInSource(aiVal)) {
+          this.logger.warn(
+            `[ATS-OPT][SCRUB] Nulling fabricated ${ai}=${String(aiVal).slice(0, 30)} (not found in parsed_text)`,
+          );
+          item[ai] = null;
+        }
+      }
+    };
+
+    const expFields = [{ ai: 'start_date' }, { ai: 'end_date' }];
+    const eduFields = [{ ai: 'start_date' }, { ai: 'end_date' }, { ai: 'start_year' }, { ai: 'end_year' }];
+    const projFields = [{ ai: 'start_date' }, { ai: 'end_date' }];
+    const certFields = [{ ai: 'issue_date' }, { ai: 'expiry_date' }];
+    const pubFields = [
+      { ai: 'publication_date', src: 'publication_date' },
+      { ai: 'publication_date', src: 'issue_date' },
+      { ai: 'issue_date' },
+    ];
+
+    (optimizedContent.experiences || []).forEach((item: any, i: number) =>
+      scrubItem(item, (sourceResume.experiences || [])[i], expFields),
+    );
+    (optimizedContent.educations || []).forEach((item: any, i: number) =>
+      scrubItem(item, (sourceResume.educations || [])[i], eduFields),
+    );
+    (optimizedContent.projects || []).forEach((item: any, i: number) =>
+      scrubItem(item, (sourceResume.projects || [])[i], projFields),
+    );
+    (optimizedContent.certifications || []).forEach((item: any, i: number) =>
+      scrubItem(item, (sourceResume.certifications || [])[i], certFields),
+    );
+    (optimizedContent.publications || []).forEach((item: any, i: number) =>
+      scrubItem(item, (sourceResume.publications || [])[i], pubFields),
+    );
   }
 
 
