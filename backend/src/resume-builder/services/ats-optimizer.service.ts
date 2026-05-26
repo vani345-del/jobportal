@@ -1107,17 +1107,18 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         github: sourceResume.github_url || '',
       };
     } else {
-      // Uploaded/manual resume: trust source DB fields first, then AI-extracted values.
-      // Do NOT use regex extractContactInfo — it guesses from text and hallucates wrong values.
+      // Uploaded/manual resume: trust source DB fields first, then AI-extracted values,
+      // then regex-extracted values from parsed_text as final fallback.
+      // The regex extractContactInfo reliably extracts emails, phones, URLs from text.
       resolvedPersonalInfo = {
-        first_name: sourceResume.first_name || (optimizedContent.personal_info?.first_name || '').trim() || '',
-        last_name: sourceResume.last_name || (optimizedContent.personal_info?.last_name || '').trim() || '',
-        email: sourceResume.email || (optimizedContent.personal_info?.email || '').trim() || '',
-        phone: sourceResume.mobile_no || (optimizedContent.personal_info?.phone || '').trim() || '',
-        address: sourceResume.city || (optimizedContent.personal_info?.location || optimizedContent.personal_info?.address || '').trim() || '',
-        linkedin: sourceResume.linkedin_url || (optimizedContent.personal_info?.linkedin_url || optimizedContent.personal_info?.linkedin || '').trim() || '',
-        website: sourceResume.website_url || (optimizedContent.personal_info?.website_url || optimizedContent.personal_info?.website || '').trim() || '',
-        github: sourceResume.github_url || (optimizedContent.personal_info?.github_url || optimizedContent.personal_info?.github || '').trim() || '',
+        first_name: sourceResume.first_name || (optimizedContent.personal_info?.first_name || '').trim() || extractedInfoForName.first_name || '',
+        last_name: sourceResume.last_name || (optimizedContent.personal_info?.last_name || '').trim() || extractedInfoForName.last_name || '',
+        email: sourceResume.email || (optimizedContent.personal_info?.email || '').trim() || extractedInfoForName.email || '',
+        phone: sourceResume.mobile_no || (optimizedContent.personal_info?.phone || '').trim() || extractedInfoForName.phone || '',
+        address: sourceResume.city || (optimizedContent.personal_info?.location || optimizedContent.personal_info?.address || '').trim() || extractedInfoForName.location || '',
+        linkedin: sourceResume.linkedin_url || (optimizedContent.personal_info?.linkedin_url || optimizedContent.personal_info?.linkedin || '').trim() || extractedInfoForName.linkedin_url || '',
+        website: sourceResume.website_url || (optimizedContent.personal_info?.website_url || optimizedContent.personal_info?.website || '').trim() || extractedInfoForName.website_url || '',
+        github: sourceResume.github_url || (optimizedContent.personal_info?.github_url || optimizedContent.personal_info?.github || '').trim() || extractedInfoForName.github_url || '',
       };
     }
 
