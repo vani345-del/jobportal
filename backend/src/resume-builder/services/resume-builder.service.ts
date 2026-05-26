@@ -1942,7 +1942,11 @@ export class ResumeBuilderService {
           html += '</ul>\n';
           inList = false;
         }
-        html += '<br/>\n';
+        // Empty line: ignore if in a list to keep consecutive bullets together.
+        // If outside a list, add a break to preserve paragraph spacing.
+        if (!inList) {
+            html += '<br/>\n';
+        }
         return;
       }
       const isBullet = /^[\u2022\-\*]\s+(.*)$/.exec(trimmed);

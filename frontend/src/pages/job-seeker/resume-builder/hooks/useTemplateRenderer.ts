@@ -62,12 +62,11 @@ export const formatDescriptionToHtml = (text: unknown): string => {
     lines.forEach(line => {
         const trimmed = line.trim();
         if (!trimmed) {
-            // Empty line: close any open list and add a single break
-            if (inList) {
-                html += '</ul>\n';
-                inList = false;
+            // Empty line: ignore if in a list to keep consecutive bullets together.
+            // If outside a list, add a break to preserve paragraph spacing.
+            if (!inList) {
+                html += '<br/>\n';
             }
-            html += '<br/>\n';
             return;
         }
 
@@ -1807,7 +1806,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             }
             body.t167 .experience-item,
             body.t167 .project-item {
-                margin-bottom: 5pt !important;
+                margin-bottom: 6pt !important;
             }
             /* t167 education: 2x2 grid — degree+GPA on top, institution+dates on bottom */
             body.t167 .education-item {

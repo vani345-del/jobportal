@@ -306,6 +306,21 @@ const PDF_PARITY_CSS = `
         right: 36px !important;
         height: auto !important;
     }
+    /* Sync preview pagination offsets to the @page margins used in the PDF for t167.
+       In PDF: @page { margin: 12mm; } (~45px) and @media print { body.t167 { padding: 14px 10px; margin: 0; max-width: 100%; } }
+       This yields top/bottom offset of 45px, and left/right of 45px. */
+    body.t167 .cp-resume-page-content {
+        top: 45px !important;
+        bottom: 45px !important;
+        left: 45px !important;
+        right: 45px !important;
+        height: auto !important;
+    }
+    body.t167 {
+        padding: 14px 10px !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+    }
     /* t169 / t204 (Charlotte): undo the generic ".project-header strong { font-size: 13px }"
        override above. Charlotte uses .r-exp-header for experience items (not .experience-header),
        so experience is unaffected by that global rule — but .project-header IS affected, making
