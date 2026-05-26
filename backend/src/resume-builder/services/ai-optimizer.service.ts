@@ -2407,6 +2407,8 @@ Never omit personal_info. If you do not know the values, return empty strings.
         let endDate = sanitizeDate(
           edu.end_date || (edu.end_year ? `${edu.end_year}-01-01` : ''),
         );
+        let startYear = edu.start_year || null;
+        let endYear = edu.end_year || null;
         // Fallback to source resume dates when AI returns empty/invalid dates
         if (!startDate && sourceEdu?.start_date) {
           startDate = typeof sourceEdu.start_date === 'string'
@@ -2421,6 +2423,12 @@ Never omit personal_info. If you do not know the values, return empty strings.
             : sourceEdu.end_date instanceof Date
               ? sourceEdu.end_date.toISOString().split('T')[0]
               : '';
+        }
+        if (!startYear && sourceEdu?.start_year) {
+          startYear = sourceEdu.start_year;
+        }
+        if (!endYear && sourceEdu?.end_year) {
+          endYear = sourceEdu.end_year;
         }
         let institution = (edu.institution || edu.school_name || edu.school || sourceEdu?.school_name || (sourceEdu as any)?.institution || '').trim();
         const location = (edu.location || sourceEdu?.location || '').trim();
@@ -2464,6 +2472,8 @@ Never omit personal_info. If you do not know the values, return empty strings.
           field_of_study: edu.field_of_study || edu.major || edu.field || '',
           start_date: startDate,
           end_date: endDate,
+          start_year: startYear,
+          end_year: endYear,
           gpa,
           location,
           description: edu.description || '',
@@ -2516,11 +2526,44 @@ Never omit personal_info. If you do not know the values, return empty strings.
     const normalizedCertifications = (optimizedContent.certifications || [])
       .map((cert: any, idx: number) => {
         const sourceCert = (sourceResume?.certifications || [])[idx];
+        
+        // Scrub hallucinated AI dates if not in parsed_text
+        let issueDate = cert.issue_date || (cert.year ? `${cert.year}-01-01` : '');
+        let expiryDate = cert.expiry_date || '';
+        
+        const parsedLower = (sourceResume?.parsed_text || '').toLowerCase();
+        const dateCandidates = (raw: any): string[] => {
+          if (!raw) return [];
+          const s = String(raw).trim();
+          if (!s) return [];
+          const out = new Set<string>();
+          out.add(s.toLowerCase());
+          const d = new Date(s);
+          if (!isNaN(d.getTime())) {
+            const y = d.getUTCFullYear();
+            out.add(`${y}`);
+          }
+          return Array.from(out);
+        };
+        
+        if (issueDate && !sourceCert?.issue_date) {
+          if (!dateCandidates(issueDate).some(c => c && parsedLower.includes(c))) {
+             this.logger.warn(`[Job-OPT][SCRUB] Nulling fabricated issue_date=${String(issueDate).slice(0, 30)} (not found in parsed_text)`);
+             issueDate = '';
+          }
+        }
+        if (expiryDate && !sourceCert?.expiry_date) {
+          if (!dateCandidates(expiryDate).some(c => c && parsedLower.includes(c))) {
+             this.logger.warn(`[Job-OPT][SCRUB] Nulling fabricated expiry_date=${String(expiryDate).slice(0, 30)} (not found in parsed_text)`);
+             expiryDate = '';
+          }
+        }
+
         return {
           name: cert.name || '',
           issuer: cert.issuer || cert.issuing_organization || '',
-          issue_date: cert.issue_date || (cert.year ? `${cert.year}-01-01` : '') || (sourceCert?.issue_date ? (typeof sourceCert.issue_date === 'string' ? sourceCert.issue_date : sourceCert.issue_date instanceof Date ? sourceCert.issue_date.toISOString().split('T')[0] : '') : ''),
-          expiry_date: cert.expiry_date || '',
+          issue_date: (sourceCert?.issue_date ? (typeof sourceCert.issue_date === 'string' ? sourceCert.issue_date : sourceCert.issue_date instanceof Date ? sourceCert.issue_date.toISOString().split('T')[0] : '') : '') || issueDate,
+          expiry_date: (sourceCert?.expiry_date ? (typeof sourceCert.expiry_date === 'string' ? sourceCert.expiry_date : sourceCert.expiry_date instanceof Date ? sourceCert.expiry_date.toISOString().split('T')[0] : '') : '') || expiryDate,
           credential_id: cert.credential_id || '',
           credential_url: cert.credential_url || '',
         };

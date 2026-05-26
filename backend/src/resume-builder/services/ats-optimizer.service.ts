@@ -1283,6 +1283,8 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
           // ALWAYS use source dates — never trust AI for education dates
           start_date: sourceEdu?.start_date || edu.start_date || null,
           end_date: sourceEdu?.end_date || edu.end_date || null,
+          start_year: sourceEdu?.start_year || edu.start_year || null,
+          end_year: sourceEdu?.end_year || edu.end_year || null,
           // Preserve location and GPA from source
           location,
           gpa: finalGpa,

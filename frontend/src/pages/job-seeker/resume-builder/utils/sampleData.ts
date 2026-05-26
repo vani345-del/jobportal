@@ -14,9 +14,9 @@ export const defaultSampleResumeData = {
         <div class="experience-item">
             <div class="experience-header">
                 <strong>Infrastructure Engineer</strong>
-                <span class="experience-dates">02/2024 - Present</span>
+                <span class="company">Tech Solutions Inc | United States</span>
             </div>
-            <span class="company">Tech Solutions Inc | United States</span>
+            <div class="experience-dates">02/2024 - Present</div>
             <div class="experience-description">
                 <ul style="padding-left: 18px; margin-top: 2px;">
                     <li>Managed backup and recovery operations for 500+ virtual machines using Veeam Backup & Replication and Rubrik, achieving 99.99% recovery success rate</li>
@@ -30,9 +30,9 @@ export const defaultSampleResumeData = {
         <div class="experience-item">
             <div class="experience-header">
                 <strong>Virtual Infrastructure Engineer</strong>
-                <span class="experience-dates">08/2022 - 04/2024</span>
+                <span class="company">University Systems | Cincinnati, United States</span>
             </div>
-            <span class="company">University Systems | Cincinnati, United States</span>
+            <div class="experience-dates">08/2022 - 04/2024</div>
             <div class="experience-description">
                 <ul style="padding-left: 18px; margin-top: 2px;">
                     <li>Led troubleshooting and resolution of Veeam Backup & Replication issues, reducing backup job failure rate by 60%</li>
@@ -44,10 +44,10 @@ export const defaultSampleResumeData = {
         </div>
         <div class="experience-item">
             <div class="experience-header">
-                <strong>Senior Software Engineer</strong>
-                <span class="experience-dates">09/2021 - 07/2022</span>
+                <strong>Systems Administrator</strong>
+                <span class="company">Cloud Services Ltd | Pune, India</span>
             </div>
-            <span class="company">Cloud Services Ltd | Pune, India</span>
+            <div class="experience-dates">03/2019 - 08/2021</div>
             <div class="experience-description">
                 <ul style="padding-left: 18px; margin-top: 2px;">
                     <li>Provided in-depth troubleshooting for Veeam backup failures, including VM snapshot creation/removal errors</li>
@@ -61,9 +61,10 @@ export const defaultSampleResumeData = {
         <div class="education-item">
             <div class="education-header">
                 <strong>Master of Science, Information Technology</strong>
-                <span class="education-dates">2023</span>
+                <span class="field"></span>
             </div>
-            <span class="institution">University of Cincinnati | GPA - 4.0</span>
+            <div class="institution">University of Cincinnati | GPA - 4.0</div>
+            <div class="education-dates">2023</div>
         </div>
     `,
     skills: `
@@ -107,11 +108,42 @@ export const defaultSampleResumeData = {
             </div>
         </div>
     `,
-    projects: '',
+    projects: `
+        <div class="project-item">
+            <div class="project-header">
+                <strong>Cloud Migration Strategy</strong>
+                <span class="project-link">github.com/tech-migration</span>
+            </div>
+            <div class="project-dates">01/2023 - 06/2023</div>
+            <div class="project-description">
+                <ul style="padding-left: 18px; margin-top: 2px;">
+                    <li>Designed and executed the migration of 200+ legacy on-premise VMs to AWS/Azure</li>
+                    <li>Implemented infrastructure as code using Terraform to ensure reproducible environments</li>
+                </ul>
+            </div>
+        </div>
+    `,
     certifications: `
-        <div class="certification-item">Microsoft Azure Administrator</div>
-        <div class="certification-item">Amazon Cloud Solution Architect Associate</div>
-        <div class="certification-item">NCP-MCI - Nutanix Certified Professional</div>
+        <div class="certification-item">
+            <div class="certification-header">
+                <strong>VMware Certified Professional (VCP-DCV)</strong>
+                <span class="certification-issuer">VMware</span>
+            </div>
+            <div class="certification-dates">2023</div>
+        </div>
+        <div class="certification-item">
+            <div class="certification-header">
+                <strong>Nutanix Certified Professional (NCP-MCI)</strong>
+                <span class="certification-issuer">Nutanix</span>
+            </div>
+            <div class="certification-dates">2022</div>
+        </div>
+        <div class="certification-item">
+            <div class="certification-header">
+                <strong>AWS Certified Solutions Architect</strong>
+                <span class="certification-issuer">Amazon Web Services</span>
+            </div>
+        </div>
     `,
     publications: '',
 };
