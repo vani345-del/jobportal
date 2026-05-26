@@ -784,14 +784,14 @@ export class DownloadService {
             }
             body.t165 section,
             body.t165 [data-section] {
-                margin-top: 12px !important;
+                margin-top: 8px !important;
                 margin-bottom: 0 !important;
                 padding-bottom: 0 !important;
                 padding-top: 0 !important;
             }
             body.t165 section:first-of-type,
             body.t165 [data-section]:first-of-type {
-                margin-top: 12px !important;
+                margin-top: 0 !important;
             }
             body.t165 h2,
             body.t165 section[data-section] > h2 {
@@ -996,6 +996,9 @@ export class DownloadService {
                 /* Consistent section spacing on page 2+ continuations */
                 body.t165 section[data-section] {
                     margin-top: 8px !important;
+                }
+                body.t165 section[data-section]:first-of-type {
+                    margin-top: 0 !important;
                 }
             }
             /* t201 (Olivia Bennett): restore template bullet and body sizing.

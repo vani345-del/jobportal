@@ -156,6 +156,8 @@ const PDF_PARITY_CSS = `
     body.t165 .experience-item,
     body.t165 .project-item {
         margin-bottom: 8px !important;
+        break-inside: auto !important;
+        page-break-inside: auto !important;
     }
     html body.t165 .education-item {
         display: grid !important;

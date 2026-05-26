@@ -1617,7 +1617,7 @@ const getPreviewStyles = (
                 background: #fff !important;
                 width: 794px !important;
                 max-width: 794px !important;
-                padding: 20px 44px 28px 44px !important;
+                padding: 20px 36px 28px 36px !important;
                 margin: 0 auto !important;
             }
             body.t165,
@@ -1667,7 +1667,7 @@ const getPreviewStyles = (
                 padding-top: 0 !important;
             }
             body.t165 section[data-section]:first-of-type {
-                margin-top: 8px !important;
+                margin-top: 0 !important;
             }
             body.t165 section[data-section] > h2 {
                 font-size: 14px !important;
@@ -1698,11 +1698,12 @@ const getPreviewStyles = (
             
             /* Sync Preview & PDF Layout */
             body.t165 {
-                padding: 45px 68px !important;
+                padding: 20px 36px 28px 36px !important;
             }
             body.t165 .experience-item {
                 margin-bottom: 8px !important;
-                page-break-inside: avoid !important;
+                break-inside: auto !important;
+                page-break-inside: auto !important;
                 position: relative !important;
             }
             html body.t165 .education-item {
@@ -1718,7 +1719,8 @@ const getPreviewStyles = (
             }
             body.t165 .project-item {
                 margin-bottom: 8px !important;
-                page-break-inside: avoid !important;
+                break-inside: auto !important;
+                page-break-inside: auto !important;
                 position: relative !important;
             }
             body.t165 .certification-item {

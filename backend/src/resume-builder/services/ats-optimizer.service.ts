@@ -251,9 +251,8 @@ export class AtsOptimizerService {
     // Merge back any content that AI may have dropped
     this.preserveSourceContent(optimizedContent, sourceResume);
 
-    // ── 7. Date preservation — overwrite ALL dates with source dates ──────────
-    // Never trust AI-provided dates; always use source dates
-    this.preserveSourceDates(optimizedContent, sourceResume);
+    // Date preservation is now handled directly in createOptimizedResume via sanitizeDate
+    // + source fallback logic — no separate pass needed here.
 
     // ── 7b. Fix dates for uploaded resumes from parsed_text ───────────────────
     // If source has no structured data for ANY section, extract dates from parsed_text
@@ -1333,8 +1332,6 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
           title: p.title || sourcePub?.title || '',
           publisher: p.publisher || sourcePub?.publisher || '',
           publication_date: pubDate || null,
-          // handles publications, replacing AI dates with parsed-text dates or null.
-          publication_date: sourcePub?.publication_date || sourcePub?.issue_date || p.publication_date || null,
           type: sourcePub?.type || 'article',
           authors: sourcePub?.authors || p.authors || '',
           journal: sourcePub?.journal || p.journal || '',
