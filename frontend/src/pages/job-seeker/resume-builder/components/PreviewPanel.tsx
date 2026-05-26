@@ -320,19 +320,20 @@ const PDF_PARITY_CSS = `
         height: auto !important;
     }
     /* Sync preview pagination offsets to the @page margins used in the PDF for t167.
-       In PDF: @page { margin: 12mm; } (~45px) and @media print { body.t167 { padding: 14px 10px; margin: 0; max-width: 100%; } }
-       This yields top/bottom offset of 45px, and left/right of 45px. */
+       After the morgon.html refactor, BOTH paths use 0 @page margin and rely on
+       body.t167 { padding: 22px 42px 28px 42px } as the single source of truth.
+       So the preview iframe insets are also 0 — body padding handles the gutters. */
     body.t167 .cp-resume-page-content {
-        top: 45.35px !important;
-        bottom: 45.35px !important;
-        left: 45.35px !important;
-        right: 45.35px !important;
+        top: 0 !important;
+        bottom: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
         height: auto !important;
     }
     body.t167 {
-        padding: 14px 10px !important;
-        max-width: 100% !important;
-        margin: 0 !important;
+        padding: 22px 42px 28px 42px !important;
+        max-width: 820px !important;
+        margin: 0 auto !important;
     }
     /* Charlotte (t169/t204): PDF uses @page { margin: 13mm 16mm }.
        13mm = ~49px top/bottom. 16mm = ~60px left/right. */

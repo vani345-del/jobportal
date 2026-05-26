@@ -21,6 +21,12 @@
     }
 
     /* ── GLOBAL ── */
+    /* Single padding rule used by BOTH preview and download.
+       Previously @media print { body.t167 { padding: 14px 10px } } shrank the
+       horizontal padding in puppeteer (download) but not in the preview iframe,
+       which made the download text wider, wrap to fewer lines, and land page
+       breaks at different positions than the preview. Using one rule for both
+       paths gives identical content widths so wrap and page breaks match. */
     body.t167 {
       font-family: "Computer Modern Serif", "CMU Serif", "Latin Modern Roman", Georgia, serif !important;
       font-size: 10.5pt !important;
@@ -318,11 +324,14 @@
     }
 
     /* ── PRINT ── */
+    /* Intentionally NO body.t167 padding override here. The single rule above
+       applies to both preview and download (puppeteer emulates print) so
+       horizontal padding stays identical between the two paths and page
+       breaks land at the same positions. */
     @media print {
-      body.t167 {
-        padding: 14px 10px !important;
-        max-width: 100% !important;
-        margin: 0 !important;
+      @page {
+        size: A4;
+        margin: 12mm;
       }
     }
   </style>

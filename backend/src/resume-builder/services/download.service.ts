@@ -1035,7 +1035,10 @@ export class DownloadService {
     // Setting @page { margin } in CSS takes precedence over Puppeteer margin option in Chrome.
     // Use '20px 0 28px 0' (top right bottom left) so top/bottom spacing renders on every page.
     // Left/right is 0 here because body.t165 { padding: 0 36px } handles horizontal spacing.
-    // For t167, use standard 10mm page margins; Computer Modern is loaded via CDN.
+    // For t167 (Morgon), use 0 page margin so the body padding rule in morgon.html
+    // (`body.t167 { padding: 22px 42px 28px 42px }`) is the single source of truth
+    // for content insets in BOTH preview and download. Mixing @page margins with body
+    // padding gave preview/download different content widths and thus different page breaks.
     // For t201/t202, use 46px 56px to match the template's own @media print { @page } rule exactly.
     const isT201 =
       /class=["'][^"']*\b(t201|t202)\b[^"']*["']/i.test(html) ||
@@ -1046,7 +1049,9 @@ export class DownloadService {
         ? '46px 56px'
         : isT204
           ? '13mm 16mm'
-          : '12mm';
+          : isT167
+            ? '0mm'
+            : '12mm';
     const pdfOnlyCss = !isDocx
       ? `
             ${baseParityCss}
@@ -1307,13 +1312,20 @@ export class DownloadService {
       const isT201 =
         /class=["'][^"']*\b(t201|t202)\b[^"']*["']/i.test(html) ||
         /body\.(t201|t202)\b/i.test(html);
+      // t167 (Morgon): use 0 page margin so body.t167 padding in morgon.html is the
+      // single source of truth for content insets, matching the preview iframe.
+      const isT167 =
+        /class=["'][^"']*\bt167\b[^"']*["']/i.test(html) ||
+        /body\.t167\b/i.test(html);
       const pageMargin = isT165
         ? '0mm'
         : isT204
           ? '13mm 16mm'
           : isT201
             ? '46px 56px'
-            : '12mm';
+            : isT167
+              ? '0mm'
+              : '12mm';
       const wrappedHTML = this.wrapForDownload(html, 'pdf', font);
 
       const launchOptions: puppeteer.PuppeteerLaunchOptions = {
@@ -1471,7 +1483,9 @@ export class DownloadService {
             ? { top: '13mm', right: '16mm', bottom: '13mm', left: '16mm' }
             : isT201
               ? { top: '46px', right: '56px', bottom: '46px', left: '56px' }
-              : { top: '12mm', right: '12mm', bottom: '12mm', left: '12mm' };
+              : isT167
+                ? { top: '0px', right: '0px', bottom: '0px', left: '0px' }
+                : { top: '12mm', right: '12mm', bottom: '12mm', left: '12mm' };
         this.logger.log(`[PDF DEBUG] t165=${isT165} htmlLength=${html.length}`);
         this.logger.log(`[PDF DEBUG] pdfMargins=${JSON.stringify(pdfMargins)}`);
         this.logger.log(
@@ -1512,7 +1526,9 @@ export class DownloadService {
             ? { top: '13mm', right: '16mm', bottom: '13mm', left: '16mm' }
             : isT201
               ? { top: '46px', right: '56px', bottom: '46px', left: '56px' }
-              : { top: '12mm', right: '12mm', bottom: '12mm', left: '12mm' },
+              : isT167
+                ? { top: '0px', right: '0px', bottom: '0px', left: '0px' }
+                : { top: '12mm', right: '12mm', bottom: '12mm', left: '12mm' },
         timeout: 30000,
       });
 
