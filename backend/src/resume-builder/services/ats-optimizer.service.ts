@@ -1058,13 +1058,9 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
 
     let resolvedHeadline: string;
     if (headlineIsEmpty || headlineLooksLikeFilename) {
-      // Prefer AI-extracted headline
+      // Prefer AI-extracted headline. If AI couldn't find one, leave empty.
+      // Do NOT fall back to experience role — that causes hallucinated headlines.
       resolvedHeadline = (optimizedContent.headline || '').trim();
-      
-      // If AI didn't extract a headline, fallback to the most recent experience role
-      if (!resolvedHeadline && sourceResume.experiences && sourceResume.experiences.length > 0) {
-        resolvedHeadline = (sourceResume.experiences[0] as any).job_title || (sourceResume.experiences[0] as any).role || (sourceResume.experiences[0] as any).title || '';
-      }
     } else {
       // Keep the existing role name
       resolvedHeadline = sourceHeadline;
@@ -1111,22 +1107,17 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         github: sourceResume.github_url || '',
       };
     } else {
-      // Uploaded/manual resume: TRUST AI-extracted personal info first.
-      // The AI sees the full parsed text and correctly identifies user details
-      // regardless of resume layout (name might not be on first line, etc.)
-      // Priority: sourceResume fields → AI-extracted → regex fallback
-      const parsedTextForInfo = sourceResume.parsed_text || '';
-      const extractedInfoFallback = this.extractContactInfo(parsedTextForInfo);
-
+      // Uploaded/manual resume: trust source DB fields first, then AI-extracted values.
+      // Do NOT use regex extractContactInfo — it guesses from text and hallucates wrong values.
       resolvedPersonalInfo = {
-        first_name: sourceResume.first_name || (optimizedContent.personal_info?.first_name || '').trim() || extractedInfoFallback.first_name || '',
-        last_name: sourceResume.last_name || (optimizedContent.personal_info?.last_name || '').trim() || extractedInfoFallback.last_name || '',
-        email: sourceResume.email || (optimizedContent.personal_info?.email || '').trim() || extractedInfoFallback.email || '',
-        phone: sourceResume.mobile_no || (optimizedContent.personal_info?.phone || '').trim() || extractedInfoFallback.phone || '',
-        address: sourceResume.city || (optimizedContent.personal_info?.location || optimizedContent.personal_info?.address || '').trim() || extractedInfoFallback.location || '',
-        linkedin: sourceResume.linkedin_url || (optimizedContent.personal_info?.linkedin_url || optimizedContent.personal_info?.linkedin || '').trim() || extractedInfoFallback.linkedin_url || '',
-        website: sourceResume.website_url || (optimizedContent.personal_info?.website_url || optimizedContent.personal_info?.website || '').trim() || extractedInfoFallback.website_url || '',
-        github: sourceResume.github_url || (optimizedContent.personal_info?.github_url || optimizedContent.personal_info?.github || '').trim() || extractedInfoFallback.github_url || '',
+        first_name: sourceResume.first_name || (optimizedContent.personal_info?.first_name || '').trim() || '',
+        last_name: sourceResume.last_name || (optimizedContent.personal_info?.last_name || '').trim() || '',
+        email: sourceResume.email || (optimizedContent.personal_info?.email || '').trim() || '',
+        phone: sourceResume.mobile_no || (optimizedContent.personal_info?.phone || '').trim() || '',
+        address: sourceResume.city || (optimizedContent.personal_info?.location || optimizedContent.personal_info?.address || '').trim() || '',
+        linkedin: sourceResume.linkedin_url || (optimizedContent.personal_info?.linkedin_url || optimizedContent.personal_info?.linkedin || '').trim() || '',
+        website: sourceResume.website_url || (optimizedContent.personal_info?.website_url || optimizedContent.personal_info?.website || '').trim() || '',
+        github: sourceResume.github_url || (optimizedContent.personal_info?.github_url || optimizedContent.personal_info?.github || '').trim() || '',
       };
     }
 

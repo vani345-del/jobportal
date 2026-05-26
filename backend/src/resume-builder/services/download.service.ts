@@ -843,23 +843,7 @@ export class DownloadService {
                 break-inside: auto !important;
                 page-break-inside: auto !important;
             }
-            /* Fix: Override template's h2 break-after:avoid which causes large gaps
-               when the next section has long content (ATS-optimized resumes).
-               Template uses "html body.t165 h2" (specificity 0,1,2) — we match it. */
-            html body.t165 h2 {
-                break-after: auto !important;
-                page-break-after: auto !important;
-            }
-            /* Fix: Override template's experience-header break-after:avoid.
-               When there's only a few lines left on a page after the section heading,
-               the experience-header + description can't fit, pushing the entire item
-               to the next page and leaving a gap. Allow the header to appear at page
-               bottom — the description will continue on the next page naturally. */
-            html body.t165 .experience-header,
-            html body.t165 .project-header {
-                break-after: auto !important;
-                page-break-after: auto !important;
-            }
+
             /* Fix: The DB-stored Krishna template may still have education-dates
                set to display:none from an older version. Force it visible here so
                the download always shows education start/end dates.
@@ -933,10 +917,7 @@ export class DownloadService {
                 page-break-inside: avoid !important;
                 break-inside: avoid !important;
             }
-            /* t167 (Morgon): Keep section headings (h2) with the first item of content.
-               Without this, the heading can appear orphaned at the bottom of a page
-               while all items start on the next page. */
-            }
+
             /* t167 education: r-edu-row flex layout for 2x2 alignment */
             body.t167 .r-edu-item {
                 margin-bottom: 6pt !important;
@@ -1206,17 +1187,7 @@ export class DownloadService {
                     page-break-after: avoid;
                 }
 
-                /* t165 (Krishna): override template's break-after:avoid on h2 and experience-header.
-                   These rules cause large gaps when content is too long to fit on the current page. */
-                html body.t165 h2 {
-                    break-after: auto !important;
-                    page-break-after: auto !important;
-                }
-                html body.t165 .experience-header,
-                html body.t165 .project-header {
-                    break-after: auto !important;
-                    page-break-after: auto !important;
-                }
+
 
                 /* t165 education: ensure grid layout and dates visibility in print */
                 html body.t165 .education-item {
@@ -1246,15 +1217,7 @@ export class DownloadService {
                     page-break-inside: auto !important;
                     break-inside: auto !important;
                 }
-                /* t167 (Morgon): Keep section headings with first content item in print */
-                html body.t167 section > h2 {
-                    break-after: avoid !important;
-                    page-break-after: avoid !important;
-                }
-                html body.t167 section > h2 + * {
-                    break-before: avoid !important;
-                    page-break-before: avoid !important;
-                }
+
 
                 /* Charlotte (t169/t204): undo template-level page-break-inside: avoid.
                    Charlotte.html sets avoid on project-item, skill-item, r-exp-item, etc.

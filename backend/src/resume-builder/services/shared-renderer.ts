@@ -1600,6 +1600,20 @@ const getPreviewStyles = (
                 font-size: 11.5pt !important;
                 font-weight: 700 !important;
             }
+            /* t167 (Morgon/Michael): Override generic page-break-inside:avoid on items
+               so that preview matches PDF. This allows items with many bullets to split
+               across pages naturally instead of leaving massive gaps. */
+            body.t167 .experience-item,
+            body.t167 .project-item {
+                break-inside: auto !important;
+                page-break-inside: auto !important;
+            }
+            body.t169,
+            body.t204 {
+                padding: 0 !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+            }
             /*
              * Template 165: Classic Enterprise (Krishna).
              * Override generic preview CSS so the template's styling shows.

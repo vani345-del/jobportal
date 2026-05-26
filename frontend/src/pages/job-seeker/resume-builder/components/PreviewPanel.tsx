@@ -334,6 +334,27 @@ const PDF_PARITY_CSS = `
         max-width: 100% !important;
         margin: 0 !important;
     }
+    /* Charlotte (t169/t204): PDF uses @page { margin: 13mm 16mm }.
+       13mm = ~49px top/bottom. 16mm = ~60px left/right. */
+    body.t169 .cp-resume-page-content,
+    body.t204 .cp-resume-page-content {
+        top: 49px !important;
+        bottom: 49px !important;
+        left: 60px !important;
+        right: 60px !important;
+        height: auto !important;
+    }
+    body.t169,
+    body.t204 {
+        padding: 0 !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+    }
+    body.t167 .experience-item,
+    body.t167 .project-item {
+        break-inside: auto !important;
+        page-break-inside: auto !important;
+    }
     /* t169 / t204 (Charlotte): undo the generic ".project-header strong { font-size: 13px }"
        override above. Charlotte uses .r-exp-header for experience items (not .experience-header),
        so experience is unaffected by that global rule — but .project-header IS affected, making
