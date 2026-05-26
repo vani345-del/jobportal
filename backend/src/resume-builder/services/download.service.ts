@@ -1129,10 +1129,10 @@ export class DownloadService {
     // Use '20px 0 28px 0' (top right bottom left) so top/bottom spacing renders on every page.
     // Left/right is 0 here because body.t165 { padding: 0 36px } handles horizontal spacing.
     // For t167, use standard 10mm page margins; Computer Modern is loaded via CDN.
-    // For t201, use 46px 56px to match the template's own @media print { @page } rule exactly.
+    // For t201/t202, use 46px 56px to match the template's own @media print { @page } rule exactly.
     const isT201 =
-      /class=[\"'][^\"']*\bt201\b[^\"']*[\"']/i.test(html) ||
-      /body\.t201\b/i.test(html);
+      /class=["'][^"']*\b(t201|t202)\b[^"']*["']/i.test(html) ||
+      /body\.(t201|t202)\b/i.test(html);
     const pageMargin = isT165
       ? '20px 0 28px 0'
       : isT201
@@ -1421,7 +1421,20 @@ export class DownloadService {
       const isT204 =
         /class=["'][^"']*\b(t169|t204)\b[^"']*["']/i.test(html) ||
         /body\.(t169|t204)\b/i.test(html);
-      const pageMargin = isT165 ? '0mm' : isT204 ? '13mm 16mm' : '12mm';
+      // t201/202 (Garamond): use 46px 56px to match the @page rule already injected
+      // by wrapForDownload (download.service.ts:1138-1139). Without this, the
+      // page.pdf({ margin }) default of 12mm conflicts with the @page CSS,
+      // and the preview viewport (which uses 46/56) won't match the PDF page boundaries.
+      const isT201 =
+        /class=["'][^"']*\b(t201|t202)\b[^"']*["']/i.test(html) ||
+        /body\.(t201|t202)\b/i.test(html);
+      const pageMargin = isT165
+        ? '0mm'
+        : isT204
+          ? '13mm 16mm'
+          : isT201
+            ? '46px 56px'
+            : '12mm';
       const wrappedHTML = this.wrapForDownload(html, 'pdf', font);
 
       const launchOptions: puppeteer.PuppeteerLaunchOptions = {
@@ -1577,7 +1590,9 @@ export class DownloadService {
           ? { top: '20px', right: '0px', bottom: '28px', left: '0px' }
           : isT204
             ? { top: '13mm', right: '16mm', bottom: '13mm', left: '16mm' }
-            : { top: '12mm', right: '12mm', bottom: '12mm', left: '12mm' };
+            : isT201
+              ? { top: '46px', right: '56px', bottom: '46px', left: '56px' }
+              : { top: '12mm', right: '12mm', bottom: '12mm', left: '12mm' };
         this.logger.log(`[PDF DEBUG] t165=${isT165} htmlLength=${html.length}`);
         this.logger.log(`[PDF DEBUG] pdfMargins=${JSON.stringify(pdfMargins)}`);
         this.logger.log(
@@ -1616,7 +1631,9 @@ export class DownloadService {
           ? { top: '20px', right: '0px', bottom: '28px', left: '0px' }
           : isT204
             ? { top: '13mm', right: '16mm', bottom: '13mm', left: '16mm' }
-            : { top: '12mm', right: '12mm', bottom: '12mm', left: '12mm' },
+            : isT201
+              ? { top: '46px', right: '56px', bottom: '46px', left: '56px' }
+              : { top: '12mm', right: '12mm', bottom: '12mm', left: '12mm' },
         timeout: 30000,
       });
 

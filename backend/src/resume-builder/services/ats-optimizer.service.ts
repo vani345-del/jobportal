@@ -653,12 +653,21 @@ export class AtsOptimizerService {
     // Apply extracted dates to projects (in order)
     if (fixProjects) {
       const aiProjects = optimizedContent.projects || [];
-      for (let i = 0; i < aiProjects.length && i < projectDates.length; i++) {
-        const proj = aiProjects[i];
-        const dates = projectDates[i];
-        proj.start_date = dates.start;
-        const isCurrent = /^(present|current)$/i.test(dates.end);
-        proj.end_date = isCurrent ? null : dates.end;
+      if (projectDates.length > 0) {
+        // We have real dates from parsed text — apply them
+        for (let i = 0; i < aiProjects.length && i < projectDates.length; i++) {
+          const proj = aiProjects[i];
+          const dates = projectDates[i];
+          proj.start_date = dates.start;
+          const isCurrent = /^(present|current)$/i.test(dates.end);
+          proj.end_date = isCurrent ? null : dates.end;
+        }
+      } else {
+        // No real project dates found — null out any AI-invented dates to prevent fake data
+        for (const proj of aiProjects) {
+          proj.start_date = null;
+          proj.end_date = null;
+        }
       }
     }
 
@@ -679,13 +688,32 @@ export class AtsOptimizerService {
     // Apply extracted dates to certifications (use start date only — certs typically have issue_date)
     if (fixCertifications) {
       const aiCertifications = optimizedContent.certifications || [];
-      for (let i = 0; i < aiCertifications.length && i < certificationDates.length; i++) {
-        const cert = aiCertifications[i];
-        const dates = certificationDates[i];
-        cert.issue_date = dates.start;
+      if (certificationDates.length > 0) {
+        // We have real dates from parsed text — apply them
+        for (let i = 0; i < aiCertifications.length && i < certificationDates.length; i++) {
+          const cert = aiCertifications[i];
+          const dates = certificationDates[i];
+          cert.issue_date = dates.start;
+        }
+      } else {
+        // No real cert dates found — null out AI-invented dates to prevent fake data
+        // EXCEPTION: if the AI returned a date that exactly matches text found in the parsed_text,
+        // keep it (the AI might have correctly extracted a date like "Sep 2024" from the text)
+        for (const cert of aiCertifications) {
+          if (cert.issue_date) {
+            // Only keep if the date string actually appears somewhere in the parsed text
+            const dateStr = String(cert.issue_date || '').trim();
+            if (dateStr && !parsedText.includes(dateStr)) {
+              cert.issue_date = null;
+            }
+          }
+          // Always null expiry if source had no expiry info
+          cert.expiry_date = null;
+        }
       }
     }
   }
+
 
   /**
    * Ensure experience/project descriptions use bullet points (newline-separated with • prefix).
@@ -1051,44 +1079,40 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     const lowerText = parsedText.toLowerCase();
 
     if ((resumeContent.educations || []).length === 0) {
+      // Only extract if the keyword appears as a standalone section heading, not mid-sentence
       if (
-        lowerText.includes('education') ||
-        lowerText.includes('university') ||
-        lowerText.includes('college') ||
-        lowerText.includes('degree') ||
-        lowerText.includes('bachelor') ||
-        lowerText.includes('master') ||
-        lowerText.includes('school of')
+        /^\s*(EDUCATION|ACADEMIC BACKGROUND|EDUCATIONAL QUALIFICATIONS)\s*$/im.test(lowerText) ||
+        /^\s*(university|college)\b/im.test(lowerText) ||
+        /^\s*(bachelor|master|degree|diploma|b\.?s\.?c|m\.?s\.?c|mca|bca)\b/im.test(lowerText)
       ) {
         missingSectionsToExtract.push('educations');
       }
     }
 
     if ((resumeContent.experiences || []).length === 0) {
+      // Only extract if there is an actual EXPERIENCE / WORK HISTORY heading line
       if (
-        lowerText.includes('experience') ||
-        lowerText.includes('employment') ||
-        lowerText.includes('work history') ||
-        lowerText.includes('professional history')
+        /^\s*(PROFESSIONAL EXPERIENCE|WORK EXPERIENCE|EMPLOYMENT HISTORY|WORK HISTORY|EXPERIENCE)\s*$/im.test(parsedText) ||
+        /^\s*(EMPLOYMENT|PROFESSIONAL HISTORY)\s*$/im.test(parsedText)
       ) {
         missingSectionsToExtract.push('experiences');
       }
     }
 
     if ((resumeContent.projects || []).length === 0) {
-      if (lowerText.includes('projects') || lowerText.includes('personal projects')) {
+      if (/^\s*(PROJECTS?|PERSONAL PROJECTS?|ACADEMIC PROJECTS?)\s*$/im.test(parsedText)) {
         missingSectionsToExtract.push('projects');
       }
     }
 
     if ((resumeContent.certifications || []).length === 0) {
-      if (lowerText.includes('certifications') || lowerText.includes('certified') || lowerText.includes('licenses')) {
+      if (/^\s*(CERTIFICATIONS?|LICENSES?|CREDENTIALS?)\s*$/im.test(parsedText)) {
         missingSectionsToExtract.push('certifications');
       }
     }
 
     if ((resumeContent.publications || []).length === 0) {
-      if (lowerText.includes('publications') || lowerText.includes('published') || lowerText.includes('patents')) {
+      if (/^\s*(PUBLICATIONS?|PUBLISHED WORKS?|PATENTS?)\s*$/im.test(parsedText)) {
         missingSectionsToExtract.push('publications');
       }
     }
@@ -1322,9 +1346,11 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         return {
           name: p.title || p.name || p.project_name || sourceProject?.title || '',
           description: p.description || sourceProject?.description || '',
-          // Use source dates if available, otherwise use AI-extracted dates (for uploaded resumes)
-          start_date: sourceProject?.start_date || p.start_date || null,
-          end_date: sourceProject?.end_date || p.end_date || null,
+          // For saved resumes: prefer source dates (authoritative)
+          // For uploaded resumes: fixDatesFromParsedText has already set correct dates or nulled them
+          //   — never use AI-generated dates as a fallback (they may be fabricated)
+          start_date: sourceProject?.start_date ?? p.start_date ?? null,
+          end_date: sourceProject?.end_date ?? p.end_date ?? null,
           url: p.project_url || p.url || sourceProject?.project_url || '',
         };
       }),
@@ -1333,9 +1359,11 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         return {
           name: c.name || sourceCert?.name || '',
           issuer: c.issuer || sourceCert?.issuer || '',
-          // Use source dates if available, otherwise use AI-extracted dates (for uploaded resumes)
-          issue_date: sourceCert?.issue_date || c.issue_date || null,
-          expiry_date: sourceCert?.expiry_date || c.expiry_date || null,
+          // For saved resumes: prefer source dates (authoritative)
+          // For uploaded resumes: fixDatesFromParsedText has already validated AI dates against
+          //   the parsed text — only real dates survive; fake AI dates are already nulled
+          issue_date: sourceCert?.issue_date ?? c.issue_date ?? null,
+          expiry_date: sourceCert?.expiry_date ?? null,
           credential_id: sourceCert?.credential_id || '',
           credential_url: sourceCert?.credential_url || '',
           description: sourceCert?.description || '',
@@ -1886,6 +1914,8 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         /https?:\/\//.test(line) ||
         /linkedin\.com/i.test(line) ||
         /github\.com/i.test(line) ||
+        // Skip skill-category label lines — they contain a colon and look like "Framework: Django"
+        /:\s*\S/.test(line) ||
         line.split(/\s+/).length > 5 // Too long to be a title (role titles are 1-4 words)
       ) {
         continue;
@@ -1899,7 +1929,10 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
           'summary', 'experience', 'education', 'skills', 'projects',
           'certifications', 'publications', 'profile', 'objective',
           'work history', 'employment', 'technical skills',
-        ].some((h) => lowerLine === h || lowerLine.startsWith(h + ':'));
+          // Skill category keywords that appear near the top of skills-heavy resumes
+          'languages', 'frameworks', 'framework', 'database', 'databases',
+          'tools', 'platforms', 'technologies', 'version control', 'apis',
+        ].some((h) => lowerLine === h || lowerLine.startsWith(h + ':') || lowerLine.startsWith(h + ' :'));
         if (!isLikelySectionHeading) {
           return line;
         }
@@ -1958,16 +1991,43 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       info.email = emailMatch[0];
     }
 
-    // Phone
-    const phoneMatch = parsedText.match(/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
-    if (phoneMatch) {
-      info.phone = phoneMatch[0];
+    // Phone — support international formats (India +91, UK +44, US +1, etc.)
+    const atsPhonePatterns = [
+      /(?:\+\d{1,3}[\s.-])?(?:\d{1,4}[\s.-]){1,4}\d{2,4}/,
+      /(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/,
+      /(?:\+\d{1,3}[\s])?\d{4,5}[\s.-]\d{4,5}(?:[\s.-]\d{2,4})?/,
+    ];
+    for (const phonePat of atsPhonePatterns) {
+      const phoneMatch = parsedText.match(phonePat);
+      if (phoneMatch) {
+        const candidate = phoneMatch[0].trim();
+        if ((candidate.match(/\d/g) || []).length >= 7) {
+          info.phone = candidate;
+          break;
+        }
+      }
     }
 
-    // LinkedIn
+    // LinkedIn — match full URL first
     const linkedinMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_-]+/i);
     if (linkedinMatch) {
       info.linkedin_url = linkedinMatch[0];
+    }
+
+    // LinkedIn fallback — extract plain profile name from "LinkedIn Profile: name" or "LinkedIn: name"
+    // (resumes that list the profile name without a full URL)
+    if (!info.linkedin_url) {
+      const linkedinNameMatch = parsedText.match(
+        /(?:linkedin\s*(?:profile|id|url)?\s*[:\-]\s*)([a-zA-Z0-9 .\-_]{3,60}?)(?:\s*[|\n|;,]|$)/i
+      );
+      if (linkedinNameMatch) {
+        const raw = linkedinNameMatch[1].trim();
+        // Convert name like "karumoju swapna" → slug "karumoju-swapna" and build URL
+        const slug = raw.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9\-]/g, '');
+        if (slug.length >= 3) {
+          info.linkedin_url = `https://www.linkedin.com/in/${slug}`;
+        }
+      }
     }
 
     // GitHub — require word boundary after the username so adjacent city/words aren't absorbed

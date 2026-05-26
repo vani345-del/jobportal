@@ -212,6 +212,14 @@ export const JobMatchAnalyzer: React.FC = () => {
         const file = e.target.files?.[0];
         if (!file) return;
 
+        // Check if the resume name already exists
+        const nameExists = resumes.some(r => r.file_name === file.name);
+        if (nameExists) {
+            setUploadError(`The resume name "${file.name}" already exists.`);
+            if (fileInputRef.current) fileInputRef.current.value = '';
+            return;
+        }
+
         const validTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
         if (!validTypes.includes(file.type)) {
             setUploadError('Only PDF and DOCX files are accepted.');

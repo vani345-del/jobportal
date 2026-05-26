@@ -215,8 +215,10 @@ const PDF_PARITY_CSS = `
        so preview page count and layout are identical to the downloaded PDF. */
     body.t165 .skill-category-group {
         margin-bottom: 8px !important;
-        break-inside: avoid !important;
-        page-break-inside: avoid !important;
+        /* Match PDF DL-BASE (download.service.ts:843): auto, not avoid.
+           Otherwise preview pushes the whole skills list to next page while PDF doesn't. */
+        break-inside: auto !important;
+        page-break-inside: auto !important;
     }
     body.t165 .skill-category-inline {
         margin-bottom: 2px !important;
@@ -288,12 +290,21 @@ const PDF_PARITY_CSS = `
     body.t201 .r-cert-grid { display: flex !important; flex-wrap: wrap !important; gap: 3px 8px !important; }
     body.t201 .r-cert-grid .cert-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
     /* Sync preview pagination offsets to the @page margins used in the PDF.
-       Template uses @page { margin: 53px 68px } — match those exactly here. */
+       Actual PDF @page is { margin: 46px 56px } (download.service.ts:1138-1139),
+       which is what Chromium honors over page.pdf({ margin }). Match here so
+       preview viewport matches PDF page boundaries exactly. */
     body.t201 .cp-resume-page-content {
-        top: 53px !important;
-        bottom: 53px !important;
-        left: 68px !important;
-        right: 68px !important;
+        top: 46px !important;
+        bottom: 46px !important;
+        left: 56px !important;
+        right: 56px !important;
+        height: auto !important;
+    }
+    body.t202 .cp-resume-page-content {
+        top: 46px !important;
+        bottom: 46px !important;
+        left: 56px !important;
+        right: 56px !important;
         height: auto !important;
     }
     /* Sync preview pagination offsets to the @page margins used in the PDF for t165.

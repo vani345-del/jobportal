@@ -1587,8 +1587,11 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             }
             body.t165 .skill-category-group {
                 margin-bottom: 8px !important;
-                page-break-inside: avoid !important;
-                break-inside: avoid !important;
+                /* Match PDF DL-BASE (download.service.ts:843): skill-category-group flows freely.
+                   Was avoid which caused preview to push entire skill list to next page,
+                   while PDF kept it on the same page → page-break mismatch. */
+                page-break-inside: auto !important;
+                break-inside: auto !important;
             }
             body.t165 .skill-category-inline {
                 display: flex !important;
@@ -1901,6 +1904,16 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             body.t167 .publication-item {
                 margin-bottom: 2pt !important;
                 page-break-inside: avoid !important;
+            }
+            /* t167: mirror PDF behavior (download.service.ts:925-930) — long experience
+               and project items must be allowed to split across pages, otherwise the
+               whole item gets pushed to the next page leaving a gap. The DB template's
+               own CSS sets these to page-break-inside:avoid; the PDF overrides to auto.
+               The preview must do the same so its page boundaries match the PDF. */
+            body.t167 .experience-item,
+            body.t167 .project-item {
+                page-break-inside: auto !important;
+                break-inside: auto !important;
             }
             body.t167 ul { margin: 1px 0 0 0 !important; padding-left: 16px !important; }
             body.t167 li { margin-bottom: 1px !important; line-height: 1.32 !important; padding-left: 0 !important; text-align: justify !important; }

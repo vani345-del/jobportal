@@ -659,22 +659,44 @@ export class AIOptimizerService {
     }
     // Skills merge — ALWAYS run, regardless of how many skills the AI returned.
     //
-    // The optimizer must produce a skills section that covers ALL JD skills.
-    // The AI sometimes returns only a subset of JD skills even when instructed to add
-    // all of them. This post-processing step guarantees full JD coverage by merging:
-    //   Layer 1: AI-returned skills (preserve AI's category assignments)
-    //   Layer 2: Source resume's existing profile_skills
-    //   Layer 3: ALL JD skills from pre-computed job match analysis (matched + missing)
+    // Priority order (highest → lowest):
+    //   Layer 1: Source resume's OWN skills (profile_skills + parsed_text) — NEVER removed
+    //   Layer 2: AI-returned skills that are NOT already covered by user's own skills
+    //   Layer 3: Only the MISSING JD skills from job match analysis that aren't in user data
     //   Layer 4 (fallback): parsed_text skills section if still empty
     //   Layer 5 (last resort): tech keywords extracted from JD text
+    //
+    // KEY RULE: The user's existing skills always survive. We only ADD new skills on top.
+    // We never replace a user's rich categorized skill with a JD keyword.
     {
       const aiSkillsBefore = (optimizedContent.skills || []).length;
       const skillsMap = new Map<string, { name: string; category: string }>();
 
-      // Layer 1: AI-returned skills first (preserve their category assignments)
+      // ── Build a set of all user's existing skill names (for deduplication) ──
+      // This includes both the structured profile_skills AND the AI-returned skills
+      // that were derived from the user's actual resume content.
+      const userOwnedSkillNames = new Set<string>();
+      for (const ps of sourceResume.profile_skills || []) {
+        const name = ((ps as any).skill?.name || (ps as any).name || '').trim();
+        if (name) userOwnedSkillNames.add(name.toLowerCase());
+      }
+
+      // Layer 1 (HIGHEST PRIORITY): Source resume profile_skills — always preserved first
+      // These carry the original categories (e.g. "Server Management", "Virtualization")
+      for (const ps of sourceResume.profile_skills || []) {
+        const name = ((ps as any).skill?.name || (ps as any).name || '').trim();
+        const category = ((ps as any).resume_category || (ps as any).category || 'Skills').trim();
+        if (name) {
+          skillsMap.set(name.toLowerCase(), { name, category });
+        }
+      }
+
+      // Layer 2: AI-returned skills — only add skills NOT already in user's own data
+      // (The AI may have correctly re-categorized or renamed some user skills; we keep
+      // those only when they don't replace an existing user skill entry)
       for (const s of optimizedContent.skills || []) {
         const name = (typeof s === 'string' ? s : s.name || '').trim();
-        if (name) {
+        if (name && !userOwnedSkillNames.has(name.toLowerCase()) && !skillsMap.has(name.toLowerCase())) {
           skillsMap.set(name.toLowerCase(), {
             name,
             category:
@@ -685,27 +707,20 @@ export class AIOptimizerService {
         }
       }
 
-      // Layer 2: source resume profile_skills (don't overwrite AI's category for existing)
-      for (const ps of sourceResume.profile_skills || []) {
-        const name = ((ps as any).skill?.name || (ps as any).name || '').trim();
-        if (name && !skillsMap.has(name.toLowerCase())) {
-          skillsMap.set(name.toLowerCase(), { name, category: 'Skills' });
-        }
-      }
-
-      // Layer 3: ALL JD skills from job match analysis (matched + missing = full JD coverage).
-      // This is the key fix: even if the AI returned 5 out of 15 JD skills, the other 10
-      // are added here so the job match score reflects the full optimized skill set.
+      // Layer 3: Only MISSING JD skills from job match analysis.
+      // IMPORTANT: We deliberately skip matchedSkills here — those are skills already
+      // present in the user's resume and handled by Layer 1. Adding them again would
+      // duplicate or overwrite entries with flat "Skills" category labels.
+      // We only add skills that the job match analysis flagged as MISSING from the user's resume.
       if (jobMatchAnalysis) {
-        const jdSkills = [
-          ...(jobMatchAnalysis.matchedSkills || []),
-          ...(jobMatchAnalysis.missingSkills || []),
-        ];
-        for (const name of jdSkills) {
+        for (const name of jobMatchAnalysis.missingSkills || []) {
           if (name && !skillsMap.has(name.toLowerCase())) {
             skillsMap.set(name.toLowerCase(), { name, category: 'Skills' });
           }
         }
+        this.logger.log(
+          `[SkillsMerge] Layer-3: added ${(jobMatchAnalysis.missingSkills || []).filter(n => n && !userOwnedSkillNames.has(n.toLowerCase())).length} missing JD skills`,
+        );
       }
 
       // Layer 4: extract from parsed_text Skills section (PDF-only resumes with no other source)
@@ -1128,7 +1143,9 @@ export class AIOptimizerService {
 
     const hasExperiences =
       (sourceResume.experiences?.length || 0) > 0 ||
-      has(/\b(experience|work history|employment|professional experience)\b/);
+      // Only detect experience section if there is an actual experience HEADING line
+      // (not just the word 'experience' appearing mid-sentence in a summary/description)
+      /^\s*(PROFESSIONAL EXPERIENCE|WORK EXPERIENCE|EMPLOYMENT HISTORY|WORK HISTORY|EXPERIENCE|EMPLOYMENT)\s*$/im.test(parsedText);
     const hasEducations =
       (sourceResume.educations?.length || 0) > 0 ||
       has(
@@ -1295,7 +1312,7 @@ Never omit personal_info. If you do not know the values, return empty strings.
 `;
       const normalizedSystemPrompt = systemPrompt.replace(
         /Keep formatting ATS-friendly:[^\n]*/g,
-        'Keep formatting ATS-friendly: no tables; use the bullet character (â€¢) only; keep lines short',
+        'Keep formatting ATS-friendly: no tables; use the bullet character (•) only; keep lines short',
       );
 
       const userPrompt = [
@@ -1332,6 +1349,41 @@ Never omit personal_info. If you do not know the values, return empty strings.
           }
           return lines.join('\n');
         })(),
+        // Per-entry bullet count table — gives the AI a hard reference so it
+        // cannot reduce bullet count for any individual experience or project.
+        (() => {
+          const countBullets = (desc: string): number => {
+            if (!desc) return 0;
+            return desc.split('\n').filter((l) => /^[\u2022\-\*]\s/.test(l.trim())).length;
+          };
+          const expCounts = (payload.resumeContent.experiences || [])
+            .map((e: any, i: number) => {
+              const count = countBullets(e.description || '');
+              const label = e.role || e.job_title || `Experience ${i + 1}`;
+              const company = e.company || e.company_name || '';
+              return count > 0 ? `  [${i + 1}] ${label} @ ${company}: MINIMUM ${count} bullets required` : null;
+            })
+            .filter(Boolean);
+          const projCounts = (payload.resumeContent.projects || [])
+            .map((p: any, i: number) => {
+              const count = countBullets(p.description || '');
+              const label = p.name || p.title || `Project ${i + 1}`;
+              return count > 0 ? `  [${i + 1}] ${label}: MINIMUM ${count} bullets required` : null;
+            })
+            .filter(Boolean);
+          const lines: string[] = [];
+          if (expCounts.length > 0) {
+            lines.push(`## BULLET COUNT ENFORCEMENT (HARD LIMIT — never go below these):`);
+            lines.push(`### Experience Entries:`);
+            lines.push(...(expCounts as string[]));
+          }
+          if (projCounts.length > 0) {
+            lines.push(`### Project Entries:`);
+            lines.push(...(projCounts as string[]));
+          }
+          if (lines.length > 0) lines.push('');
+          return lines.join('\n');
+        })(),
         payload.jobMatchAnalysis
           ? [
               `## PRE-COMPUTED JOB MATCH ANALYSIS`,
@@ -1351,10 +1403,10 @@ Never omit personal_info. If you do not know the values, return empty strings.
               ``,
               `SECTION-BY-SECTION OPTIMIZATION TARGETS:`,
               `  SUMMARY: Preserve the existing summary structure and length. Only make targeted edits: update the job title to match the target role, weave in 2-3 matched skills naturally, and fix any pronouns or buzzwords. Do NOT rewrite from scratch.`,
-              `  EXPERIENCE BULLETS: For each role, preserve AT LEAST the same number of bullets as the source. Rewrite each bullet to incorporate matched skills and JD keywords. Show impact with metrics. NEVER reduce bullet count.`,
-              `  PROJECTS: Rewrite EVERY project preserving AT LEAST the same number of bullets as source. Each bullet must reference matched technologies or JD keywords. Use action verbs. Connect each project explicitly to the target role's tech stack and responsibilities. NEVER reduce bullet count.`,
+              `  EXPERIENCE BULLETS: For each role, preserve AT LEAST the same number of bullets as the source (see BULLET COUNT ENFORCEMENT above). Rewrite each bullet to incorporate matched skills and JD keywords. Show impact with metrics. NEVER reduce bullet count.`,
+              `  PROJECTS: Rewrite EVERY project preserving AT LEAST the same number of bullets as source (see BULLET COUNT ENFORCEMENT above). Each bullet must reference matched technologies or JD keywords. Use action verbs. Connect each project explicitly to the target role's tech stack and responsibilities. NEVER reduce bullet count.`,
               `  PUBLICATIONS & CERTIFICATIONS: Copy every entry EXACTLY as a SEPARATE item. If certifications[] / publications[] in Structured Resume Data are empty, extract them from the Parsed Resume Text instead. Do not modify, merge, or drop any entry.`,
-              `  EDUCATION: Copy VERBATIM — do NOT add CGPA, grades, honours, or any field not already in the source data.`,
+              `  EDUCATION: Copy VERBATIM — do NOT add CGPA, grades, honours, or any field not already in the source data. When returning the gpa field, use ONLY the numeric value (e.g. "4.0") — NEVER prefix it with "GPA:", "GPA -", or similar text.`,
               `  SKILLS: Add ALL missing skills above. Retain all existing skills.`,
               ``,
               payload.jobMatchAnalysis.optimizationAdvice.length > 0
@@ -1963,17 +2015,53 @@ Never omit personal_info. If you do not know the values, return empty strings.
     const emailMatch = parsedText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
     if (emailMatch) info.email = emailMatch[0];
 
-    // Phone — handle concatenated text (no spaces around phone)
-    const phoneMatch = parsedText.match(/\+?1?[-.\s]?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
-    if (phoneMatch) info.phone = phoneMatch[0];
+    // Phone — support international formats:
+    //   US/Canada: +1 (555) 123-4567 or 555-123-4567
+    //   India:     +91 9121 6285 49  (4+4+2 with spaces)
+    //   UK/EU:     +44 7911 123456, +33 6 12 34 56 78
+    // Strategy: try progressively broader patterns
+    const phonePatterns = [
+      // International with country code (handles India, UK, etc.)
+      /(?:\+\d{1,3}[\s.-])?(?:\d{1,4}[\s.-]){1,4}\d{2,4}/,
+      // US/Canada format
+      /\+?1?[-.\s]?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/,
+      // 10+ digits possibly with separators (catches Indian mobile numbers)
+      /(?:\+\d{1,3}[\s])?\d{4,5}[\s.-]\d{4,5}(?:[\s.-]\d{2,4})?/,
+    ];
+    for (const phonePat of phonePatterns) {
+      const phoneMatch = parsedText.match(phonePat);
+      if (phoneMatch) {
+        const candidate = phoneMatch[0].trim();
+        // Must have at least 7 digits total to be a real phone number
+        if ((candidate.match(/\d/g) || []).length >= 7) {
+          info.phone = candidate;
+          break;
+        }
+      }
+    }
 
-    // LinkedIn — stop at the first character that can't be part of a LinkedIn username
-    // LinkedIn usernames only contain letters, digits, and hyphens
+    // LinkedIn — match full URL first
     const linkedinMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/([a-zA-Z0-9-]+)/i);
     if (linkedinMatch) {
       // Remove trailing hyphens and take only valid username chars
       const username = linkedinMatch[1].replace(/-+$/, '');
       info.linkedin_url = `https://www.linkedin.com/in/${username}`;
+    }
+
+    // LinkedIn fallback — extract plain profile name from "LinkedIn Profile: name" or "LinkedIn: name"
+    // (resumes that list the profile name without a full URL)
+    if (!info.linkedin_url) {
+      const linkedinNameMatch = parsedText.match(
+        /(?:linkedin\s*(?:profile|id|url)?\s*[:\-]\s*)([a-zA-Z0-9 .\-_]{3,60}?)(?:\s*[|\n|;,]|$)/i
+      );
+      if (linkedinNameMatch) {
+        const raw = linkedinNameMatch[1].trim();
+        // Convert name like "karumoju swapna" → slug "karumoju-swapna" and build URL
+        const slug = raw.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9\-]/g, '');
+        if (slug.length >= 3) {
+          info.linkedin_url = `https://www.linkedin.com/in/${slug}`;
+        }
+      }
     }
 
     // GitHub — username contains only letters, digits, hyphens (NOT underscores on GitHub)
@@ -2006,6 +2094,15 @@ Never omit personal_info. If you do not know the values, return empty strings.
         }
       }
       if (info.website_url) break;
+    }
+
+    // Safety check: if website_url ended up being the same as github_url, clear it
+    // (this prevents GitHub URL appearing twice — once as GitHub and once as website)
+    if (info.website_url && info.github_url) {
+      const normalizeUrl = (u: string) => u.replace(/\/+$/, '').toLowerCase();
+      if (normalizeUrl(info.website_url) === normalizeUrl(info.github_url)) {
+        info.website_url = '';
+      }
     }
 
     // Location: Only return REAL locations — never return skills, tech, or job titles
@@ -2291,10 +2388,9 @@ Never omit personal_info. If you do not know the values, return empty strings.
         // Strip location from institution name if it's appended with a comma
         // e.g. "University of Dayton, Ohio" with location "Ohio" → "University of Dayton"
         if (institution && location) {
-          const locationLower = location.toLowerCase();
           const instLower = institution.toLowerCase();
           // Check if institution ends with ", <location>" or ", <first segment of location>"
-          const locationSegments = location.split(',').map(s => s.trim()).filter(Boolean);
+          const locationSegments = location.split(',').map((s: string) => s.trim()).filter(Boolean);
           for (const seg of locationSegments) {
             const suffix = `, ${seg.toLowerCase()}`;
             if (instLower.endsWith(suffix)) {
@@ -2303,11 +2399,24 @@ Never omit personal_info. If you do not know the values, return empty strings.
             }
           }
           // Also check full location match at end
-          const fullSuffix = `, ${locationLower}`;
+          const fullSuffix = `, ${location.toLowerCase()}`;
           if (institution.toLowerCase().endsWith(fullSuffix)) {
             institution = institution.substring(0, institution.length - fullSuffix.length).trim();
           }
         }
+
+        // ── GPA: ALWAYS prefer the source education's GPA value. ──────────────
+        // The AI sometimes returns "GPA: 4.0", "GPA - 4.0", or "4.0 GPA" instead of
+        // just "4.0". Strip any "GPA" prefix/suffix and fall back to source GPA.
+        const sourceGpaRaw = sourceEdu?.gpa != null ? String(sourceEdu.gpa).trim() : '';
+        let rawAiGpa = (edu.gpa || edu.cgpa || '').toString().trim();
+        // Strip common "GPA:" / "GPA -" / "GPA " prefixes
+        rawAiGpa = rawAiGpa
+          .replace(/^GPA\s*[:\-–]?\s*/i, '')
+          .replace(/\s*GPA\s*$/i, '')
+          .trim();
+        // Always prefer source GPA to avoid AI reformatting
+        const gpa = sourceGpaRaw || rawAiGpa;
 
         return {
           institution,
@@ -2315,7 +2424,7 @@ Never omit personal_info. If you do not know the values, return empty strings.
           field_of_study: edu.field_of_study || edu.major || edu.field || '',
           start_date: startDate,
           end_date: endDate,
-          gpa: edu.gpa || edu.cgpa || '',
+          gpa,
           location,
           description: edu.description || '',
         };
@@ -2485,11 +2594,52 @@ Never omit personal_info. If you do not know the values, return empty strings.
           first_name: sourceResume?.first_name || extractedInfo.first_name || validatePersonalInfoField(optimizedContent.personal_info.first_name, undefined),
           last_name: sourceResume?.last_name || extractedInfo.last_name || validatePersonalInfoField(optimizedContent.personal_info.last_name, undefined),
           email: sourceResume?.email || extractedInfo.email || validatePersonalInfoField(optimizedContent.personal_info.email, undefined),
-          phone: sourceResume?.mobile_no || extractedInfo.phone || validatePersonalInfoField(optimizedContent.personal_info.phone, undefined),
+          phone: (() => {
+            // Priority: stored phone → regex-extracted (now handles intl) → AI-returned (validated)
+            if (sourceResume?.mobile_no) return sourceResume.mobile_no;
+            if (extractedInfo.phone) return extractedInfo.phone;
+            // Fall back to AI-returned phone — the AI sees the raw text and correctly handles
+            // international formats that the regex might still miss.
+            // Only reject obvious hallucinations (phone not found anywhere in parsed text)
+            const aiPhone = (optimizedContent.personal_info?.phone || '').trim();
+            if (aiPhone) {
+              const digits = aiPhone.replace(/\D/g, '');
+              // Accept if the digit sequence appears in the parsed text
+              if (digits.length >= 7 && (sourceResume?.parsed_text || '').replace(/\D/g, '').includes(digits)) {
+                return aiPhone;
+              }
+            }
+            return '';
+          })(),
           linkedin: sourceResume?.linkedin_url || extractedInfo.linkedin_url || validatePersonalInfoField(optimizedContent.personal_info.linkedin_url, undefined),
           github: sourceResume?.github_url || extractedInfo.github_url || validatePersonalInfoField((optimizedContent.personal_info as any).github_url, undefined),
           website: sourceResume?.website_url || extractedInfo.website_url || validatePersonalInfoField(optimizedContent.personal_info.website_url, undefined),
-          address: sourceResume?.city || extractedInfo.location || validateLocationField((optimizedContent.personal_info as any).location, undefined),
+          // ── Address / Location ─────────────────────────────────────────────
+          // ONLY use the user's actual city field from the resume/profile.
+          // Do NOT fall back to extractedInfo.location — that function scans the
+          // full resume text and commonly picks up the university location (e.g.
+          // "Cincinnati" from "University of Cincinnati") and treats it as the
+          // user's home address. If the user has no city on file, leave blank.
+          address: (() => {
+            // Priority: full address line from parsed_text header (if more detail than stored city)
+            // → stored city → blank. Never use AI-invented location or university city bleed-over.
+            const storedCity = (sourceResume?.city || '').trim();
+            const pt = sourceResume?.parsed_text || '';
+            if (pt && storedCity) {
+              const headerLines = pt.split('\n').slice(0, 12).map((l: string) => l.trim()).filter(Boolean);
+              for (const line of headerLines) {
+                if (line.includes('@') || /\d{8,}/.test(line) || /https?:\/\//i.test(line) ||
+                    /linkedin|github/i.test(line) || /^[A-Z\s]{4,}$/.test(line)) continue;
+                const lineLower = line.toLowerCase();
+                if (lineLower.includes(storedCity.toLowerCase()) &&
+                    (line.includes(',') || /\d/.test(line)) &&
+                    line.length > storedCity.length + 3) {
+                  return line; // Full address line found in resume header
+                }
+              }
+            }
+            return storedCity; // Fall back to just the city
+          })(),
         };
       })(),
       experiences: normalizedExperiences,
