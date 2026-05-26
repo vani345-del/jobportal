@@ -693,15 +693,19 @@ export const ResumeEditor: React.FC = () => {
                         const bEff = bCatIdx === -1 ? Infinity : bCatIdx;
                         if (aEff !== bEff) return aEff - bEff;
                         const catOrder = dbSkillOrderMap[aCat] || [];
-                        const aSkill = catOrder.indexOf(a.skill?.name || a.skill_name || '');
-                        const bSkill = catOrder.indexOf(b.skill?.name || b.skill_name || '');
-                        return (aSkill === -1 ? Infinity : aSkill) - (bSkill === -1 ? Infinity : bSkill);
+                        const aSkillName = a.skill?.name || a.skill_name || a.name || '';
+                        const bSkillName = b.skill?.name || b.skill_name || b.name || '';
+                        const aSkill = catOrder.indexOf(aSkillName);
+                        const bSkill = catOrder.indexOf(bSkillName);
+                        const aVal = aSkill === -1 ? 999999 : aSkill;
+                        const bVal = bSkill === -1 ? 999999 : bSkill;
+                        return aVal - bVal;
                     }).map((s: any) => {
                         if (typeof s === 'string') {
                             return { name: s, category: 'Skills' };
                         }
                         return {
-                            name: s.skill?.name || s.skill_name || '',
+                            name: s.skill?.name || s.skill_name || s.name || '',
                             category: s.resume_category || 'Skills',
                             rating: s.proficiency || undefined,
                         };
@@ -1035,15 +1039,19 @@ export const ResumeEditor: React.FC = () => {
                     const bEff = bCatIdx === -1 ? Infinity : bCatIdx;
                     if (aEff !== bEff) return aEff - bEff;
                     const catOrder = dbSkillOrderMap[aCat] || [];
-                    const aSkill = catOrder.indexOf(a.skill?.name || a.skill_name || '');
-                    const bSkill = catOrder.indexOf(b.skill?.name || b.skill_name || '');
-                    return (aSkill === -1 ? Infinity : aSkill) - (bSkill === -1 ? Infinity : bSkill);
+                    const aSkillName = a.skill?.name || a.skill_name || a.name || '';
+                    const bSkillName = b.skill?.name || b.skill_name || b.name || '';
+                    const aSkill = catOrder.indexOf(aSkillName);
+                    const bSkill = catOrder.indexOf(bSkillName);
+                    const aVal = aSkill === -1 ? 999999 : aSkill;
+                    const bVal = bSkill === -1 ? 999999 : bSkill;
+                    return aVal - bVal;
                 }).map((s: any) => {
                     if (typeof s === 'string') {
                         return { name: s, category: 'Skills' };
                     }
                     return {
-                        name: s.skill?.name || s.skill_name || '',
+                        name: s.skill?.name || s.skill_name || s.name || '',
                         category: s.resume_category || 'Skills',
                         rating: s.proficiency || undefined,
                     };

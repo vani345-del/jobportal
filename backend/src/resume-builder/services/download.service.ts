@@ -1011,50 +1011,6 @@ export class DownloadService {
                 max-width: none !important;
                 margin: 0 auto !important;
             }
-            /* Charlotte (t169/t204): undo all page-break-inside: avoid rules from Charlotte.html.
-               The template's own CSS (lines 129, 198, 270, 284, 322, 344) sets avoid on:
-               .r-exp-item, .r-edu-item, .skill-item, .project-item, .cert-item, .publication-item
-               These are specificity (0,2,0) which beats our generic (0,1,0) rules above.
-               Using html body.t169 (specificity 0,1,1 + 0,1,0 = 0,2,1) wins the cascade.
-               This lets Puppeteer split content naturally — matching the JS preview pagination. */
-            html body.t169 .skill-item, html body.t204 .skill-item,
-            html body.t169 .cert-item, html body.t204 .cert-item,
-            html body.t169 .publication-item, html body.t204 .publication-item {
-                break-inside: auto !important;
-                page-break-inside: auto !important;
-            }
-            
-            /* CRITICAL FIX for Charlotte (t169/t204): Puppeteer cannot fragment CSS Grid containers 
-               across pages. If .r-exp-item or .project-item are grid, Puppeteer pushes the entire 
-               item to the next page, leaving a massive blank gap at the bottom of the previous page.
-               Converting to block + float allows the ul/li lists inside them to break perfectly. */
-            html body.t169 .r-exp-item, html body.t204 .r-exp-item,
-            html body.t169 .project-item, html body.t204 .project-item {
-                display: block !important;
-                break-inside: auto !important;
-                page-break-inside: auto !important;
-            }
-            html body.t169 .r-exp-header, html body.t204 .r-exp-header,
-            html body.t169 .project-header, html body.t204 .project-header {
-                float: left !important;
-            }
-            html body.t169 .r-exp-right, html body.t204 .r-exp-right,
-            html body.t169 .project-dates, html body.t204 .project-dates {
-                float: right !important;
-            }
-            html body.t169 .r-exp-bullets, html body.t204 .r-exp-bullets,
-            html body.t169 .project-description, html body.t204 .project-description {
-                clear: both !important;
-                display: block !important;
-            }
-
-            /* Keep education items together (they are short — 2 rows only) */
-            html body.t169 .r-edu-item,
-            html body.t204 .r-edu-item {
-                break-inside: avoid !important;
-                page-break-inside: avoid !important;
-            }
-
             /* t201/t202: Garamond Classic / Olivia Bennett overrides to match PreviewPanel.tsx exactly */
             body.t201 section[data-section], body.t202 section[data-section] {
                 margin-top: 0 !important;
