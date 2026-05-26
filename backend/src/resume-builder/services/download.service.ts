@@ -917,6 +917,13 @@ export class DownloadService {
                 page-break-inside: avoid !important;
                 break-inside: avoid !important;
             }
+            /* t167 (Morgon): Keep section headings (h2) with the first item of content.
+               Without this, the heading can appear orphaned at the bottom of a page
+               while all items start on the next page. */
+            html body.t167 section > h2 {
+                break-after: avoid !important;
+                page-break-after: avoid !important;
+            }
             /* t167 education: r-edu-row flex layout for 2x2 alignment */
             body.t167 .r-edu-item {
                 margin-bottom: 6pt !important;
@@ -1222,6 +1229,11 @@ export class DownloadService {
                 html body.t167 .project-item {
                     page-break-inside: auto !important;
                     break-inside: auto !important;
+                }
+                /* t167 (Morgon): Keep section headings with first content item in print */
+                html body.t167 section > h2 {
+                    break-after: avoid !important;
+                    page-break-after: avoid !important;
                 }
 
                 /* Charlotte (t169/t204): undo template-level page-break-inside: avoid.

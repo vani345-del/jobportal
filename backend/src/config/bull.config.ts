@@ -10,10 +10,12 @@ export const getBullConfig = (
     password: configService.get('REDIS_PASSWORD', '') || undefined,
     maxRetriesPerRequest: null, // Don't throw MaxRetriesPerRequestError
     enableReadyCheck: false, // Don't block on Redis connection
+    lazyConnect: true, // Don't connect immediately — prevents crash on startup
     retryStrategy: (times: number) => {
-      if (times > 3) return null; // Stop retrying after 3 attempts — don't crash
-      return Math.min(times * 500, 3000);
+      if (times > 10) return null; // Stop retrying after 10 attempts
+      return Math.min(times * 1000, 10000); // Wait up to 10s between retries
     },
+    reconnectOnError: () => true, // Always attempt reconnect on error
   },
   defaultJobOptions: {
     attempts: 3,

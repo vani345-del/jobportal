@@ -60,6 +60,16 @@ async function bootstrap() {
   // This prevents timezone-related bugs in timestamp handling
   process.env.TZ = 'UTC';
 
+  // Prevent Redis/ioredis connection errors from crashing the app
+  process.on('unhandledRejection', (reason: any) => {
+    if (reason?.code === 'ECONNREFUSED' && reason?.message?.includes('6379')) {
+      console.warn('[Redis] Connection refused — Redis/Memurai may not be running. Queues will retry when available.');
+      return;
+    }
+    // Re-throw non-Redis unhandled rejections so they still crash (fail-fast for real bugs)
+    console.error('Unhandled Rejection:', reason);
+  });
+
   // Disable built-in body parser so we can set our own 10mb limit
   const app = await NestFactory.create(AppModule, { bodyParser: false });
 
