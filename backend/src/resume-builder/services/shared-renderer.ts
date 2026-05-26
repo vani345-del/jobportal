@@ -453,7 +453,7 @@ export const renderEducations = (
         // Top-left: degree, field of study  |  Top-right: location
         // Bottom-left: institution, GPA     |  Bottom-right: dates
         const institutionWithGpa = gpa
-          ? `${institutionName} - GPA: ${gpa}`
+          ? (institutionName ? `${institutionName} - GPA: ${gpa}` : `GPA: ${gpa}`)
           : institutionName;
         return `
                 <div class="education-item" data-resume-item="education">
@@ -2329,7 +2329,7 @@ export function renderForDownload(
       buildHtml: () => {
         if (!resumeData.experiences || resumeData.experiences.length === 0)
           return '';
-        const inner = renderExperiences(resumeData.experiences);
+        const inner = renderExperiences(resumeData.experiences, templateHtml, templateType);
         return inner
           ? `<section data-section="experiences"><h2>Work Experience</h2>${inner}</section>`
           : '';
@@ -2341,7 +2341,7 @@ export function renderForDownload(
       buildHtml: () => {
         if (!resumeData.educations || resumeData.educations.length === 0)
           return '';
-        const inner = renderEducations(resumeData.educations, templateHtml);
+        const inner = renderEducations(resumeData.educations, templateHtml, templateType);
         return inner
           ? `<section data-section="educations"><h2>Education</h2>${inner}</section>`
           : '';
@@ -2356,6 +2356,7 @@ export function renderForDownload(
           resumeData.skills,
           templateHtml,
           resumeData.skills_category_order,
+          templateType,
         );
         return inner
           ? `<section data-section="skills"><h2>Skills</h2>${inner}</section>`

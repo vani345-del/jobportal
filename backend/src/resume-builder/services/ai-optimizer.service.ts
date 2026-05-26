@@ -2382,7 +2382,7 @@ Never omit personal_info. If you do not know the values, return empty strings.
               ? sourceEdu.end_date.toISOString().split('T')[0]
               : '';
         }
-        let institution = (edu.institution || edu.school_name || edu.school || '').trim();
+        let institution = (edu.institution || edu.school_name || edu.school || sourceEdu?.school_name || '').trim();
         const location = (edu.location || sourceEdu?.location || '').trim();
 
         // Strip location from institution name if it's appended with a comma
@@ -2615,15 +2615,13 @@ Never omit personal_info. If you do not know the values, return empty strings.
           github: sourceResume?.github_url || extractedInfo.github_url || validatePersonalInfoField((optimizedContent.personal_info as any).github_url, undefined),
           website: sourceResume?.website_url || extractedInfo.website_url || validatePersonalInfoField(optimizedContent.personal_info.website_url, undefined),
           // ── Address / Location ─────────────────────────────────────────────
-          // ONLY use the user's actual city field from the resume/profile.
-          // Do NOT fall back to extractedInfo.location — that function scans the
-          // full resume text and commonly picks up the university location (e.g.
-          // "Cincinnati" from "University of Cincinnati") and treats it as the
-          // user's home address. If the user has no city on file, leave blank.
           address: (() => {
-            // Priority: full address line from parsed_text header (if more detail than stored city)
-            // → stored city → blank. Never use AI-invented location or university city bleed-over.
             const storedCity = (sourceResume?.city || '').trim();
+            const aiLocation = (optimizedContent.personal_info?.location || (optimizedContent.personal_info as any)?.address || '').trim();
+            if (aiLocation) {
+              const validated = validateLocationField(aiLocation, undefined);
+              if (validated) return validated;
+            }
             const pt = sourceResume?.parsed_text || '';
             if (pt && storedCity) {
               const headerLines = pt.split('\n').slice(0, 12).map((l: string) => l.trim()).filter(Boolean);
@@ -2634,11 +2632,11 @@ Never omit personal_info. If you do not know the values, return empty strings.
                 if (lineLower.includes(storedCity.toLowerCase()) &&
                     (line.includes(',') || /\d/.test(line)) &&
                     line.length > storedCity.length + 3) {
-                  return line; // Full address line found in resume header
+                  return line;
                 }
               }
             }
-            return storedCity; // Fall back to just the city
+            return storedCity;
           })(),
         };
       })(),

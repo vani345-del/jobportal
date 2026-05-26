@@ -264,8 +264,15 @@ export class AtsOptimizerService {
       const hasNoStructuredProjects = !sourceResume.projects || sourceResume.projects.length === 0;
       const hasNoStructuredEducations = !sourceResume.educations || sourceResume.educations.length === 0;
       const hasNoStructuredCertifications = !sourceResume.certifications || sourceResume.certifications.length === 0;
+      const hasNoStructuredPublications = !sourceResume.publications || sourceResume.publications.length === 0;
 
-      if (hasNoStructuredExperiences || hasNoStructuredProjects || hasNoStructuredEducations || hasNoStructuredCertifications) {
+      if (
+        hasNoStructuredExperiences ||
+        hasNoStructuredProjects ||
+        hasNoStructuredEducations ||
+        hasNoStructuredCertifications ||
+        hasNoStructuredPublications
+      ) {
         this.fixDatesFromParsedText(
           optimizedContent,
           sourceResume.parsed_text,
@@ -273,6 +280,7 @@ export class AtsOptimizerService {
           hasNoStructuredProjects,
           hasNoStructuredEducations,
           hasNoStructuredCertifications,
+          hasNoStructuredPublications,
         );
       }
     }
@@ -488,6 +496,10 @@ export class AtsOptimizerService {
   /**
    * Preserve all dates from source resume - never trust AI-provided dates.
    * Overwrites ALL date fields with source resume dates.
+   *
+   * Policy: a present source date REPLACES the AI date, and an absent source
+   * date NULLS the AI date. We never let AI-emitted dates survive when the
+   * source has structured rows but those rows have empty date fields.
    */
   private preserveSourceDates(
     optimizedContent: any,
@@ -495,51 +507,63 @@ export class AtsOptimizerService {
   ): void {
     const srcExperiences = sourceResume.experiences || [];
     const aiExperiences = optimizedContent.experiences || [];
-    
+
     // Only overwrite dates if source has structured experiences
     // For uploaded resumes with no structured data, trust AI-extracted dates from parsed_text
     if (srcExperiences.length > 0) {
       // Match experiences by index and overwrite dates
       for (let i = 0; i < aiExperiences.length && i < srcExperiences.length; i++) {
         const srcExp = srcExperiences[i] as any;
-        if (srcExp.start_date) aiExperiences[i].start_date = srcExp.start_date;
-        if (srcExp.end_date) aiExperiences[i].end_date = srcExp.end_date;
+        // Always copy the source's value (including null) so AI dates can't leak through
+        aiExperiences[i].start_date = srcExp.start_date ?? null;
+        aiExperiences[i].end_date = srcExp.end_date ?? null;
         aiExperiences[i].is_current = srcExp.is_current || false;
       }
     }
 
     const srcEducations = sourceResume.educations || [];
     const aiEducations = optimizedContent.educations || [];
-    
+
     if (srcEducations.length > 0) {
       for (let i = 0; i < aiEducations.length && i < srcEducations.length; i++) {
         const srcEdu = srcEducations[i] as any;
-        if (srcEdu.start_year) aiEducations[i].start_year = srcEdu.start_year;
-        if (srcEdu.end_year) aiEducations[i].end_year = srcEdu.end_year;
-        if (srcEdu.start_date) aiEducations[i].start_date = srcEdu.start_date;
-        if (srcEdu.end_date) aiEducations[i].end_date = srcEdu.end_date;
+        aiEducations[i].start_year = srcEdu.start_year ?? null;
+        aiEducations[i].end_year = srcEdu.end_year ?? null;
+        aiEducations[i].start_date = srcEdu.start_date ?? null;
+        aiEducations[i].end_date = srcEdu.end_date ?? null;
       }
     }
 
     const srcProjects = sourceResume.projects || [];
     const aiProjects = optimizedContent.projects || [];
-    
+
     if (srcProjects.length > 0) {
       for (let i = 0; i < aiProjects.length && i < srcProjects.length; i++) {
         const srcProj = srcProjects[i] as any;
-        if (srcProj.start_date) aiProjects[i].start_date = srcProj.start_date;
-        if (srcProj.end_date) aiProjects[i].end_date = srcProj.end_date;
+        aiProjects[i].start_date = srcProj.start_date ?? null;
+        aiProjects[i].end_date = srcProj.end_date ?? null;
       }
     }
 
     const srcCertifications = sourceResume.certifications || [];
     const aiCertifications = optimizedContent.certifications || [];
-    
+
     if (srcCertifications.length > 0) {
       for (let i = 0; i < aiCertifications.length && i < srcCertifications.length; i++) {
         const srcCert = srcCertifications[i] as any;
-        if (srcCert.issue_date) aiCertifications[i].issue_date = srcCert.issue_date;
-        if (srcCert.expiry_date) aiCertifications[i].expiry_date = srcCert.expiry_date;
+        aiCertifications[i].issue_date = srcCert.issue_date ?? null;
+        aiCertifications[i].expiry_date = srcCert.expiry_date ?? null;
+      }
+    }
+
+    const srcPublications = sourceResume.publications || [];
+    const aiPublications = optimizedContent.publications || [];
+
+    if (srcPublications.length > 0) {
+      for (let i = 0; i < aiPublications.length && i < srcPublications.length; i++) {
+        const srcPub = srcPublications[i] as any;
+        aiPublications[i].publication_date = srcPub.publication_date ?? srcPub.issue_date ?? null;
+        aiPublications[i].issue_date = srcPub.issue_date ?? srcPub.publication_date ?? null;
       }
     }
   }
@@ -547,6 +571,10 @@ export class AtsOptimizerService {
   /**
    * Extract dates from parsed text and fix placeholder dates.
    * For uploaded resumes where we have no structured date data.
+   *
+   * Mirrors the Job Match flow's defensive posture: NEVER trust an AI-emitted
+   * date. If the regex extraction can't find a real date in parsed_text for a
+   * given section, null the AI's date instead of letting it through.
    */
   private fixDatesFromParsedText(
     optimizedContent: any,
@@ -555,6 +583,7 @@ export class AtsOptimizerService {
     fixProjects = true,
     fixEducations = true,
     fixCertifications = true,
+    fixPublications = true,
   ): void {
     // Extract date patterns from parsed text - covers many common formats:
     // "02/2024 – present", "09/2021 – 07/2022", "08/2022 - 04/2024"
@@ -618,15 +647,38 @@ export class AtsOptimizerService {
     const projectText = getSection('project');
     const educationText = getSection('education', 'academic');
     const certificationText = getSection('certification', 'license');
+    const publicationText = getSection('publication');
 
     // Extract dates for each section
     const experienceDates = experienceText ? extractDatesFromBlock(experienceText) : extractDatesFromBlock(parsedText);
     const projectDates = extractDatesFromBlock(projectText);
     const educationDates = extractDatesFromBlock(educationText);
     const certificationDates = extractDatesFromBlock(certificationText);
+    const publicationDates = extractDatesFromBlock(publicationText);
+
+    // Helpers: single-date extraction (e.g. "Issued: Sep 2024", "(May 2025)") for items that have one date
+    const singleDatePatterns = [
+      /\(([A-Za-z]{3,9}\s+\d{4})\)/g,                    // "(Sep 2024)"
+      /(?:issued|published|date)[:\s]+([A-Za-z]{3,9}\s+\d{4})/gi, // "Issued: Sep 2024"
+      /(?:issued|published|date)[:\s]+(\d{1,2}\/\d{4})/gi,        // "Issued: 09/2024"
+      /(?:issued|published|date)[:\s]+(\d{4})/gi,                 // "Issued: 2024"
+    ];
+    const extractSingleDates = (text: string): string[] => {
+      const out: string[] = [];
+      for (const pattern of singleDatePatterns) {
+        const p = new RegExp(pattern.source, pattern.flags);
+        let m: RegExpExecArray | null;
+        while ((m = p.exec(text)) !== null) {
+          if (!out.includes(m[1])) out.push(m[1]);
+        }
+      }
+      return out;
+    };
+    const publicationSingleDates = publicationText ? extractSingleDates(publicationText) : [];
+    const certificationSingleDates = certificationText ? extractSingleDates(certificationText) : [];
 
     this.logger.log(
-      `[ATS-OPT] Extracted dates from parsed text — experiences: ${experienceDates.length}, projects: ${projectDates.length}, educations: ${educationDates.length}, certifications: ${certificationDates.length}`,
+      `[ATS-OPT] Extracted dates from parsed text — experiences: ${experienceDates.length}, projects: ${projectDates.length}, educations: ${educationDates.length}, certifications: ${certificationDates.length} (single: ${certificationSingleDates.length}), publications: ${publicationDates.length} (single: ${publicationSingleDates.length})`,
     );
 
     // Apply extracted dates to experiences (in order)
@@ -695,20 +747,52 @@ export class AtsOptimizerService {
           const dates = certificationDates[i];
           cert.issue_date = dates.start;
         }
+        // Always null expiry — handled by source-only persistence
+        for (const cert of aiCertifications) cert.expiry_date = null;
+      } else if (certificationSingleDates.length > 0) {
+        // Single-date format like "Cert Name (Sep 2024)" or "Issued: Sep 2024"
+        for (let i = 0; i < aiCertifications.length && i < certificationSingleDates.length; i++) {
+          aiCertifications[i].issue_date = certificationSingleDates[i];
+          aiCertifications[i].expiry_date = null;
+        }
+        // Null any AI-only dates beyond the single dates we found
+        for (let i = certificationSingleDates.length; i < aiCertifications.length; i++) {
+          aiCertifications[i].issue_date = null;
+          aiCertifications[i].expiry_date = null;
+        }
       } else {
-        // No real cert dates found — null out AI-invented dates to prevent fake data
-        // EXCEPTION: if the AI returned a date that exactly matches text found in the parsed_text,
-        // keep it (the AI might have correctly extracted a date like "Sep 2024" from the text)
+        // No real cert dates found — null out AI-invented dates entirely.
+        // (The previous substring check on parsed_text was too lenient and let
+        //  AI-fabricated dates through whenever the text happened to contain
+        //  a year like "2024".)
         for (const cert of aiCertifications) {
-          if (cert.issue_date) {
-            // Only keep if the date string actually appears somewhere in the parsed text
-            const dateStr = String(cert.issue_date || '').trim();
-            if (dateStr && !parsedText.includes(dateStr)) {
-              cert.issue_date = null;
-            }
-          }
-          // Always null expiry if source had no expiry info
+          cert.issue_date = null;
           cert.expiry_date = null;
+        }
+      }
+    }
+
+    // Apply extracted dates to publications. Mirror the certification logic:
+    // never trust AI-emitted dates — only keep dates we extracted from parsed_text.
+    if (fixPublications) {
+      const aiPublications = optimizedContent.publications || [];
+      if (publicationDates.length > 0) {
+        for (let i = 0; i < aiPublications.length && i < publicationDates.length; i++) {
+          aiPublications[i].publication_date = publicationDates[i].start;
+        }
+        for (let i = publicationDates.length; i < aiPublications.length; i++) {
+          aiPublications[i].publication_date = null;
+        }
+      } else if (publicationSingleDates.length > 0) {
+        for (let i = 0; i < aiPublications.length && i < publicationSingleDates.length; i++) {
+          aiPublications[i].publication_date = publicationSingleDates[i];
+        }
+        for (let i = publicationSingleDates.length; i < aiPublications.length; i++) {
+          aiPublications[i].publication_date = null;
+        }
+      } else {
+        for (const pub of aiPublications) {
+          pub.publication_date = null;
         }
       }
     }
@@ -856,7 +940,7 @@ The system will merge your improvements with the original resume, preserving eve
 5. ONLY work with content that exists in the original resume
 6. DO NOT introduce new buzzwords or vague claims (e.g., "hardworking", "motivated", "dynamic")
 7. You MUST preserve ALL original content - never remove jobs, education, projects, skills, certifications, or achievements
-8. Copy ALL dates exactly as they appear in the source - never modify, omit, or replace dates
+8. DO NOT emit dates of any kind. Omit start_date, end_date, issue_date, expiry_date, publication_date and any other date fields entirely. The system preserves all dates from the source resume and parsed text. If you output a date the system will discard it. Never invent, guess, or copy dates — leave them out.
 
 === CONTENT PRESERVATION RULES ===
 - If the source has 5 jobs, your output MUST have 5 jobs
@@ -869,10 +953,10 @@ The system will merge your improvements with the original resume, preserving eve
 - Do NOT merge multiple bullet points into a single paragraph
 - Do NOT summarize or condense bullet points — keep each one as a separate line
 - PRESERVE ALL SKILLS: Include every skill category and every skill from the source. You may ADD skills found in the resume text but NEVER REMOVE existing skills. The output skills array must be a SUPERSET of the input skills.
-- PRESERVE ALL DATES: Copy start_date, end_date exactly as they appear (e.g., "09/2021", "04/2024", "Present")
+- DO NOT EMIT DATES: Omit every date field (start_date, end_date, issue_date, expiry_date, publication_date). The system attaches the correct dates from the source resume. Any date you emit will be discarded.
 - PRESERVE ALL PROJECT TITLES: Copy project titles EXACTLY as they appear in the source. Never rename, abbreviate, or omit project titles.
 - If the source has certifications, projects, or publications sections, your output MUST include them
-- NEVER output "May 2026" or current date — use the EXACT dates from the source resume
+- NEVER output "May 2026" or current date — and do not output any other date either; leave date fields out entirely
 
 === TEMPLATE LAYOUT CONSTRAINTS ===
 - Keep bullet points under 150 characters to fit template column width
@@ -995,8 +1079,6 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
     {
       "role": "exact role from source",
       "company": "exact company from source",
-      "start_date": "REQUIRED: exact date from source in MM/YYYY format (e.g., '02/2024', '09/2021'). Extract from parsed_text if structured data missing. NEVER use today's date or 2026.",
-      "end_date": "exact date from source in MM/YYYY format, or null if current job",
       "is_current": "boolean: true if 'Present' or 'Current' in source, false otherwise",
       "description": "REQUIRED: bullet points joined with \\n newlines. Each line starts with • U+2022. Example: '• Managed backup operations for 500+ VMs achieving 99.99% uptime\\n• Deployed VMware vSphere environments including vCenter Server and ESXi hosts\\n• Monitored system performance using vRealize Operations'. NEVER return as a single paragraph. NEVER merge bullets. ALWAYS separate with \\n.",
       "bullets": ["alternative format: array of bullet strings (without • prefix). System will join them. Use this if you find it easier."]
@@ -1007,10 +1089,6 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
       "degree": "exact from source",
       "field_of_study": "exact from source",
       "school_name": "exact institution name from source — NEVER include city/state/location here (put that in the location field instead). Example: 'University of Dayton' NOT 'University of Dayton, Ohio'",
-      "start_year": "exact from source — NEVER omit",
-      "end_year": "exact from source — NEVER omit",
-      "start_date": "exact start date/year from source (e.g. '09/2017' or '2017'). Extract from parsed_text if structured data missing.",
-      "end_date": "exact end date/year from source (e.g. '05/2021' or '2021'), or null if current/present. Extract from parsed_text if structured data missing.",
       "location": "exact from source — NEVER omit city/state/country",
       "description": "optional improved description, factual only"
     }
@@ -1022,23 +1100,19 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
     {
       "title": "EXACT title from source — NEVER change or omit project titles",
       "description": "REQUIRED: bullet points joined with \\n newlines. Each line starts with • U+2022. NEVER return as a paragraph. ALWAYS separate bullets with \\n.",
-      "bullets": ["alternative: array of bullet strings"],
-      "start_date": "EXACT from source — NEVER omit project dates",
-      "end_date": "EXACT from source — NEVER omit project dates"
+      "bullets": ["alternative: array of bullet strings"]
     }
   ],
   "certifications": [
     {
       "name": "exact from source",
-      "issuer": "exact from source",
-      "issue_date": "EXACT from source ONLY. If source has NO date, return empty string ''. NEVER invent, guess, or fabricate dates for certifications."
+      "issuer": "exact from source"
     }
   ],
   "publications": [
     {
       "title": "exact from source",
       "publisher": "exact from source",
-      "publication_date": "exact from source — NEVER omit or invent",
       "authors": "exact from source",
       "journal": "exact from source",
       "url": "exact from source"
@@ -1308,7 +1382,7 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         const sourceEdu = (sourceResume.educations || [])[idx] as any;
         
         // Resolve institution name — strip location suffix if it was appended
-        let institution = edu.school_name || sourceEdu?.school_name || '';
+        let institution = edu.school_name || edu.institution || edu.school || sourceEdu?.school_name || '';
         const location = edu.location || sourceEdu?.location || '';
         
         // If institution contains the location as a suffix (e.g., "University of Dayton, Ohio"),
@@ -1346,9 +1420,11 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         return {
           name: p.title || p.name || p.project_name || sourceProject?.title || '',
           description: p.description || sourceProject?.description || '',
-          // For saved resumes: prefer source dates (authoritative)
-          // For uploaded resumes: fixDatesFromParsedText has already set correct dates or nulled them
-          //   — never use AI-generated dates as a fallback (they may be fabricated)
+          // Date policy: source row dates win when present (saved resumes).
+          // For uploaded resumes there is no source row, so we read p.start_date /
+          // p.end_date — but those have already been overwritten by
+          // fixDatesFromParsedText() with either a real parsed-text date or null.
+          // AI-fabricated dates never survive that helper.
           start_date: sourceProject?.start_date ?? p.start_date ?? null,
           end_date: sourceProject?.end_date ?? p.end_date ?? null,
           url: p.project_url || p.url || sourceProject?.project_url || '',
@@ -1359,9 +1435,9 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         return {
           name: c.name || sourceCert?.name || '',
           issuer: c.issuer || sourceCert?.issuer || '',
-          // For saved resumes: prefer source dates (authoritative)
-          // For uploaded resumes: fixDatesFromParsedText has already validated AI dates against
-          //   the parsed text — only real dates survive; fake AI dates are already nulled
+          // Date policy: same as Projects above. fixDatesFromParsedText() either set
+          // c.issue_date to an extracted parsed-text date or nulled it; we never
+          // accept a raw AI date here.
           issue_date: sourceCert?.issue_date ?? c.issue_date ?? null,
           expiry_date: sourceCert?.expiry_date ?? null,
           credential_id: sourceCert?.credential_id || '',
@@ -1374,15 +1450,16 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         return {
           title: p.title || sourcePub?.title || '',
           publisher: p.publisher || sourcePub?.publisher || '',
-          // ALWAYS use source dates and metadata
-          publication_date: sourcePub?.publication_date || sourcePub?.issue_date || null,
+          // Date policy: same as Projects above. fixDatesFromParsedText() now also
+          // handles publications, replacing AI dates with parsed-text dates or null.
+          publication_date: sourcePub?.publication_date || sourcePub?.issue_date || p.publication_date || null,
           type: sourcePub?.type || 'article',
-          authors: sourcePub?.authors || '',
-          journal: sourcePub?.journal || '',
+          authors: sourcePub?.authors || p.authors || '',
+          journal: sourcePub?.journal || p.journal || '',
           volume: sourcePub?.volume || '',
           issue: sourcePub?.issue || '',
-          issue_date: sourcePub?.issue_date || null,
-          url: sourcePub?.url || '',
+          issue_date: sourcePub?.issue_date || sourcePub?.publication_date || p.publication_date || null,
+          url: sourcePub?.url || p.url || '',
           abstract: sourcePub?.abstract || '',
         };
       }),
