@@ -1299,7 +1299,7 @@ OUTPUT FORMAT: Return a single JSON object with EXACTLY these 9 keys. Always inc
 {
   "headline": "string",
   "about": "string",
-  "personal_info": { "first_name": "", "last_name": "", "email": "", "phone": "", "location": "", "linkedin_url": "", "website_url": "" },
+  "personal_info": { "first_name": "", "last_name": "", "email": "", "phone": "", "location": "Extract FULL address/city/state from parsed_text. Do not shorten.", "linkedin_url": "", "website_url": "" },
   "experiences": [
     {
       "company": "string",
@@ -1334,8 +1334,8 @@ OUTPUT FORMAT: Return a single JSON object with EXACTLY these 9 keys. Always inc
     {
       "name": "string",
       "issuer": "string",
-      "issue_date": "string",
-      "expiry_date": "string"
+      "issue_date": "extract exactly from source (e.g. 'Sep 2024') or empty string if none",
+      "expiry_date": "extract exactly from source or empty string if none"
     }
   ],
   "publications": [
@@ -2549,14 +2549,7 @@ Never omit personal_info. If you do not know the values, return empty strings.
           if (!raw) return [];
           const s = String(raw).trim();
           if (!s) return [];
-          const out = new Set<string>();
-          out.add(s.toLowerCase());
-          const d = new Date(s);
-          if (!isNaN(d.getTime())) {
-            const y = d.getUTCFullYear();
-            out.add(`${y}`);
-          }
-          return Array.from(out);
+          return [s.toLowerCase()];
         };
         
         if (issueDate && !sourceCert?.issue_date) {

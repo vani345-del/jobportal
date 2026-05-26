@@ -807,7 +807,7 @@ The system will merge your improvements with the original resume, preserving eve
 5. ONLY work with content that exists in the original resume
 6. DO NOT introduce new buzzwords or vague claims (e.g., "hardworking", "motivated", "dynamic")
 7. You MUST preserve ALL original content - never remove jobs, education, projects, skills, certifications, or achievements
-8. DO NOT emit dates of any kind. Omit start_date, end_date, issue_date, expiry_date, publication_date and any other date fields entirely. The system preserves all dates from the source resume and parsed text. If you output a date the system will discard it. Never invent, guess, or copy dates — leave them out.
+8. PRESERVE DATES: Extract start_date and end_date EXACTLY as they appear in the parsed text (e.g., 'Oct 2023', '2020-05-01', 'Present'). NEVER invent or hallucinate dates. If a date is missing, return an empty string.
 
 === CONTENT PRESERVATION RULES ===
 - If the source has 5 jobs, your output MUST have 5 jobs
@@ -823,7 +823,7 @@ The system will merge your improvements with the original resume, preserving eve
 - DO NOT EMIT DATES: Omit every date field (start_date, end_date, issue_date, expiry_date, publication_date). The system attaches the correct dates from the source resume. Any date you emit will be discarded.
 - PRESERVE ALL PROJECT TITLES: Copy project titles EXACTLY as they appear in the source. Never rename, abbreviate, or omit project titles.
 - If the source has certifications, projects, or publications sections, your output MUST include them
-- NEVER output "May 2026" or current date — and do not output any other date either; leave date fields out entirely
+- NEVER invent "May 2026" or current date — only extract dates that actually exist in the text
 
 === TEMPLATE LAYOUT CONSTRAINTS ===
 - Keep bullet points under 150 characters to fit template column width
@@ -946,6 +946,8 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
     {
       "role": "exact role from source",
       "company": "exact company from source",
+      "start_date": "extract exactly from source (e.g. 'Oct 2023' or '2020-05-01')",
+      "end_date": "extract exactly from source (e.g. 'Jul 2025' or 'Present')",
       "is_current": "boolean: true if 'Present' or 'Current' in source, false otherwise",
       "description": "REQUIRED: bullet points joined with \\n newlines. Each line starts with • U+2022. Example: '• Managed backup operations for 500+ VMs achieving 99.99% uptime\\n• Deployed VMware vSphere environments including vCenter Server and ESXi hosts\\n• Monitored system performance using vRealize Operations'. NEVER return as a single paragraph. NEVER merge bullets. ALWAYS separate with \\n.",
       "bullets": ["alternative format: array of bullet strings (without • prefix). System will join them. Use this if you find it easier."]
@@ -957,6 +959,8 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
       "field_of_study": "exact from source",
       "school_name": "exact institution name from source — NEVER include city/state/location here (put that in the location field instead). Example: 'University of Dayton' NOT 'University of Dayton, Ohio'",
       "location": "exact from source — NEVER omit city/state/country",
+      "start_date": "extract exactly from source (e.g. 'Oct 2023' or '2020-05-01')",
+      "end_date": "extract exactly from source (e.g. 'Jul 2025' or 'Present')",
       "gpa": "Use ONLY the numeric value (e.g. '4.0' or '9.0') — NEVER prefix it with 'GPA:'. If none exists, leave empty.",
       "description": "optional improved description, factual only"
     }
@@ -1120,9 +1124,6 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     templateHtml: string = '',
     parsedText: string = '',
   ): Promise<Resume> {
-    // Determine the headline to use for the optimized resume
-    // If source already has a valid headline (not a filename), keep it
-    // If headline is empty on an uploaded resume, try to extract from parsed_text
     const sourceHeadline = (sourceResume.headline || '').trim();
     const isUploadedResume = sourceResume.resume_origin === 'user_upload' || sourceResume.is_manual;
     const headlineIsEmpty = !sourceHeadline;
@@ -1145,7 +1146,7 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         
         // If extraction still fails, try using the most recent experience role
         if (!resolvedHeadline && sourceResume.experiences && sourceResume.experiences.length > 0) {
-          resolvedHeadline = (sourceResume.experiences[0] as any).role || (sourceResume.experiences[0] as any).title || '';
+          resolvedHeadline = (sourceResume.experiences[0] as any).job_title || (sourceResume.experiences[0] as any).role || (sourceResume.experiences[0] as any).title || '';
         }
       } else {
         resolvedHeadline = '';
@@ -1282,9 +1283,32 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
           institution,
           degree: edu.degree || sourceEdu?.degree || '',
           field_of_study: edu.field_of_study || sourceEdu?.field_of_study || '',
-          // ALWAYS use source dates — never trust AI for education dates
-          start_date: sourceEdu?.start_date || edu.start_date || null,
-          end_date: sourceEdu?.end_date || edu.end_date || null,
+          start_date: (() => {
+            let d = edu.start_date || '';
+            if (d && typeof d === 'string') d = d.trim();
+            if (!d && edu.start_year) d = `${edu.start_year}-01-01`;
+            if (!d && sourceEdu?.start_date) {
+              d = typeof sourceEdu.start_date === 'string'
+                ? sourceEdu.start_date
+                : sourceEdu.start_date instanceof Date
+                  ? sourceEdu.start_date.toISOString().split('T')[0]
+                  : '';
+            }
+            return d || null;
+          })(),
+          end_date: (() => {
+            let d = edu.end_date || '';
+            if (d && typeof d === 'string') d = d.trim();
+            if (!d && edu.end_year) d = `${edu.end_year}-01-01`;
+            if (!d && sourceEdu?.end_date) {
+              d = typeof sourceEdu.end_date === 'string'
+                ? sourceEdu.end_date
+                : sourceEdu.end_date instanceof Date
+                  ? sourceEdu.end_date.toISOString().split('T')[0]
+                  : '';
+            }
+            return d || null;
+          })(),
           start_year: (sourceEdu as any)?.start_year || edu.start_year || null,
           end_year: (sourceEdu as any)?.end_year || edu.end_year || null,
           // Preserve location and GPA from source
