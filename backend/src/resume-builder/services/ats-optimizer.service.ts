@@ -1177,8 +1177,10 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       // (the line right after the name line often contains the job title)
       if (isUploadedResume && parsedText) {
         resolvedHeadline = this.extractJobTitleFromParsedText(parsedText, templateHtml);
-        // Do NOT fall back to AI-returned headline — AI often invents role names
-        // that don't exist in the original resume. If extraction failed, leave empty.
+        // Fall back to AI-returned headline if extraction found nothing but AI detected a role
+        if (!resolvedHeadline && optimizedContent.headline) {
+          resolvedHeadline = (optimizedContent.headline || '').trim();
+        }
       } else {
         resolvedHeadline = '';
       }
@@ -1186,7 +1188,10 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       // If headline looks like a filename, try to extract from parsed_text instead
       if (isUploadedResume && parsedText) {
         resolvedHeadline = this.extractJobTitleFromParsedText(parsedText, templateHtml);
-        // Do NOT fall back to AI-returned headline — same reason as above
+        // Fall back to AI-returned headline if extraction found nothing but AI detected a role
+        if (!resolvedHeadline && optimizedContent.headline) {
+          resolvedHeadline = (optimizedContent.headline || '').trim();
+        }
       } else {
         resolvedHeadline = '';
       }
@@ -1830,13 +1835,13 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
   /**
    * Extract a job title from the first few lines of parsed_text (resume header).
    * The job title typically appears on the 2nd or 3rd line after the name.
-   * Only returns a value if the template has a {{headline}} placeholder.
+   * Returns the extracted title regardless of template support — it is stored
+   * on the resume entity and used for the PDF filename.
    */
-  private extractJobTitleFromParsedText(parsedText: string, templateHtml: string): string {
-    // Only extract if the template actually supports the headline placeholder
-    if (!templateHtml || !templateHtml.includes('{{headline}}')) {
-      return '';
-    }
+  private extractJobTitleFromParsedText(parsedText: string, _templateHtml: string): string {
+    // Always attempt to extract the job title from parsed text.
+    // The headline is stored on the resume entity regardless of whether
+    // the template renders it — it's also used for the PDF filename.
 
     const lines = parsedText.split('\n').map((l) => l.trim()).filter(Boolean);
     // Check lines 1 to 4 (skip line 0 which is usually the name)
