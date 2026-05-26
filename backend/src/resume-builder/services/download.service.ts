@@ -982,16 +982,16 @@ export class DownloadService {
                     margin-top: 0 !important;
                 }
             }
-            /* t201 (Olivia Bennett): restore template bullet and body sizing.
+            /* t201/t202 (Garamond Classic/Olivia Bennett): restore template bullet and body sizing.
                The global ul/li rules above inject padding-left:28px which shifts bullets right.
                The template uses 14px and list-style-position:outside — restore that here. */
-            html body.t201 ul.r-exp-bullets {
+            html body.t201 ul.r-exp-bullets, html body.t202 ul.r-exp-bullets {
                 margin: 3px 0 0 0 !important;
                 padding-left: 18px !important;
                 list-style: disc !important;
                 list-style-position: outside !important;
             }
-            html body.t201 ul.r-exp-bullets li {
+            html body.t201 ul.r-exp-bullets li, html body.t202 ul.r-exp-bullets li {
                 font-size: 10.8pt !important;
                 margin-bottom: 2px !important;
                 padding-left: 0 !important;
@@ -999,7 +999,7 @@ export class DownloadService {
                 line-height: 1.45 !important;
             }
             /* Let @page margin handle all spacing; body needs 0 padding in PDF */
-            html body.t201 {
+            html body.t201, html body.t202 {
                 padding: 0 !important;
                 width: auto !important;
                 max-width: none !important;
@@ -1017,78 +1017,87 @@ export class DownloadService {
                These are specificity (0,2,0) which beats our generic (0,1,0) rules above.
                Using html body.t169 (specificity 0,1,1 + 0,1,0 = 0,2,1) wins the cascade.
                This lets Puppeteer split content naturally — matching the JS preview pagination. */
-            html body.t169 .r-exp-item,
-            html body.t204 .r-exp-item,
-            html body.t169 .project-item,
-            html body.t204 .project-item,
-            html body.t169 .skill-item,
-            html body.t204 .skill-item,
-            html body.t169 .cert-item,
-            html body.t204 .cert-item,
-            html body.t169 .publication-item,
-            html body.t204 .publication-item {
+            html body.t169 .skill-item, html body.t204 .skill-item,
+            html body.t169 .cert-item, html body.t204 .cert-item,
+            html body.t169 .publication-item, html body.t204 .publication-item {
                 break-inside: auto !important;
                 page-break-inside: auto !important;
             }
+            
+            /* CRITICAL FIX for Charlotte (t169/t204): Puppeteer cannot fragment CSS Grid containers 
+               across pages. If .r-exp-item or .project-item are grid, Puppeteer pushes the entire 
+               item to the next page, leaving a massive blank gap at the bottom of the previous page.
+               Converting to block + float allows the ul/li lists inside them to break perfectly. */
+            html body.t169 .r-exp-item, html body.t204 .r-exp-item,
+            html body.t169 .project-item, html body.t204 .project-item {
+                display: block !important;
+                break-inside: auto !important;
+                page-break-inside: auto !important;
+            }
+            html body.t169 .r-exp-header, html body.t204 .r-exp-header,
+            html body.t169 .project-header, html body.t204 .project-header {
+                float: left !important;
+            }
+            html body.t169 .r-exp-right, html body.t204 .r-exp-right,
+            html body.t169 .project-dates, html body.t204 .project-dates {
+                float: right !important;
+            }
+            html body.t169 .r-exp-bullets, html body.t204 .r-exp-bullets,
+            html body.t169 .project-description, html body.t204 .project-description {
+                clear: both !important;
+                display: block !important;
+            }
+
             /* Keep education items together (they are short — 2 rows only) */
             html body.t169 .r-edu-item,
             html body.t204 .r-edu-item {
                 break-inside: avoid !important;
                 page-break-inside: avoid !important;
             }
-            /* Charlotte (t169/t204): bullets span full width, date only on header row */
-            html body.t169 .r-exp-bullets,
-            html body.t204 .r-exp-bullets {
-                grid-column: 1 / -1 !important;
-            }
-            html body.t169 .r-exp-right,
-            html body.t204 .r-exp-right {
-                grid-row: 1 !important;
-            }
 
-            /* t201: Garamond Classic overrides to match PreviewPanel.tsx exactly */
-            body.t201 section[data-section] {
+            /* t201/t202: Garamond Classic / Olivia Bennett overrides to match PreviewPanel.tsx exactly */
+            body.t201 section[data-section], body.t202 section[data-section] {
                 margin-top: 0 !important;
                 padding-bottom: 0 !important;
                 padding-left: 0 !important;
                 padding-right: 0 !important;
             }
-            body.t201 .r-section { margin-top: 9px !important; }
-            body.t201 .r-section-title {
+            body.t201 .r-section, body.t202 .r-section { margin-top: 9px !important; }
+            body.t201 .r-section-title, body.t202 .r-section-title {
                 font-size: 10pt !important;
                 font-weight: 700 !important;
                 margin-bottom: 6px !important;
                 padding-bottom: 2px !important;
                 margin-top: 0 !important;
             }
-            body.t201 .r-summary { font-size: 9.8pt !important; line-height: 1.45 !important; }
-            body.t201 .r-exp-item { margin-bottom: 7px !important; }
-            body.t201 .r-edu-item { margin-bottom: 3px !important; }
-            body.t201 .publication-item { margin-bottom: 4px !important; }
-            body.t201 .r-exp-company,
-            body.t201 .r-exp-role { font-size: 9.8pt !important; }
-            body.t201 .r-edu-degree,
-            body.t201 .r-edu-school { font-size: 9.8pt !important; }
-            body.t201 .experience-description,
-            body.t201 .experience-description li { font-size: 9.6pt !important; line-height: 1.45 !important; }
-            body.t201 .r-exp-bullets {
+            body.t201 .r-summary, body.t202 .r-summary { font-size: 9.8pt !important; line-height: 1.45 !important; }
+            body.t201 .r-exp-item, body.t202 .r-exp-item { margin-bottom: 7px !important; }
+            body.t201 .r-edu-item, body.t202 .r-edu-item { margin-bottom: 3px !important; }
+            body.t201 .publication-item, body.t202 .publication-item { margin-bottom: 4px !important; }
+            body.t201 .r-exp-company, body.t202 .r-exp-company,
+            body.t201 .r-exp-role, body.t202 .r-exp-role { font-size: 9.8pt !important; }
+            body.t201 .r-edu-degree, body.t202 .r-edu-degree,
+            body.t201 .r-edu-school, body.t202 .r-edu-school { font-size: 9.8pt !important; }
+            body.t201 .experience-description, body.t202 .experience-description,
+            body.t201 .experience-description li, body.t202 .experience-description li { font-size: 9.6pt !important; line-height: 1.45 !important; }
+            body.t201 .r-exp-bullets, body.t202 .r-exp-bullets {
                 margin-top: 3px !important;
                 padding-left: 14px !important;
                 list-style: disc !important;
                 list-style-position: outside !important;
             }
-            body.t201 .r-exp-bullets li {
+            body.t201 .r-exp-bullets li, body.t202 .r-exp-bullets li {
                 font-size: 9.6pt !important;
                 margin-bottom: 2px !important;
                 padding-left: 0 !important;
                 margin-left: 0 !important;
                 line-height: 1.45 !important;
             }
-            body.t201 .r-skills-grid { display: flex !important; flex-wrap: wrap !important; gap: 2px 8px !important; }
-            body.t201 .r-skills-grid .skill-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
-            body.t201 .r-cert-grid { display: flex !important; flex-wrap: wrap !important; gap: 3px 8px !important; }
-            body.t201 .r-cert-grid .cert-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
-            body.t201 .cp-resume-page-content {
+            body.t201 .r-skills-grid, body.t202 .r-skills-grid { display: flex !important; flex-wrap: wrap !important; gap: 2px 8px !important; }
+            body.t201 .r-skills-grid .skill-item, body.t202 .r-skills-grid .skill-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
+            body.t201 .r-cert-grid, body.t202 .r-cert-grid { display: flex !important; flex-wrap: wrap !important; gap: 3px 8px !important; }
+            body.t201 .r-cert-grid .cert-item, body.t202 .r-cert-grid .cert-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
+            body.t201 .cp-resume-page-content, body.t202 .cp-resume-page-content {
                 top: 53px !important;
                 bottom: 53px !important;
                 left: 68px !important;

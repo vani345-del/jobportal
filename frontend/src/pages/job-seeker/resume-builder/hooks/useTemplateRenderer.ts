@@ -791,8 +791,8 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
     const fontFamily = (!isGaramondTemplate && !isMorgonTemplate && hasSelectedFont) ? (fontConfig?.family || selectedFont) : null;
     // Always import font CDNs: Garamond for t201/202, Computer Modern for t167
     const garamondImport = isGaramondTemplate ? `@import url('${GARAMOND_FONT_URL}');` : '';
-    // t167 (Morgon) uses Cambria system font - no CDN needed
-    const computerModernImport = '';
+    // t167 (Morgon) uses Computer Modern - load from CDN
+    const computerModernImport = isMorgonTemplate ? `@import url('https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/fonts.css');` : '';
     const selectedFontImport = (!isGaramondTemplate && !isMorgonTemplate && fontConfig?.importUrl) ? `@import url('${fontConfig.importUrl}');` : '';
     const fontImport = [garamondImport, computerModernImport, selectedFontImport].filter(Boolean).join('\n            ');
 
@@ -1694,59 +1694,64 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
 
             /* t167 (Morgon): mirror morgon.html typography + spacing exactly */
             body.t167 {
-                --cp-preview-base-font-size: 10pt;
-                --cp-preview-item-heading-font-size: 10pt;
-                --cp-preview-section-heading-font-size: 13pt;
-                --cp-preview-main-headline-font-size: 22pt;
+                --cp-preview-base-font-size: 10.5pt;
+                --cp-preview-item-heading-font-size: 10.5pt;
+                --cp-preview-section-heading-font-size: 12.5pt;
+                --cp-preview-main-headline-font-size: 26pt;
                 --cp-preview-text-color: #000;
-                font-family: "LMRoman", "Latin Modern Roman", "CMU Serif", Georgia, serif !important;
-                font-size: 10pt !important;
-                line-height: 1.35 !important;
+                font-family: "Computer Modern Serif", "CMU Serif", "Latin Modern Roman", Georgia, serif !important;
+                font-size: 10.5pt !important;
+                line-height: 1.38 !important;
                 color: #000 !important;
                 margin: 0 !important;
-                padding: 14px 28px !important;
-                max-width: 790px !important;
+                padding: 14px 10px !important;
+                max-width: 100% !important;
             }
             body.t167,
             body.t167 *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon):not(g) {
-                font-family: "LMRoman", "Latin Modern Roman", "CMU Serif", Georgia, serif !important;
+                font-family: "Computer Modern Serif", "CMU Serif", "Latin Modern Roman", Georgia, serif !important;
             }
             body.t167 .header h1,
             body.t167 .full-name,
             body.t167 .full_name,
             body.t167 .resume-name,
             body.t167 .candidate-name {
-                font-size: 22pt !important;
-                line-height: 1.1 !important;
+                font-size: 26pt !important;
+                font-weight: 700 !important;
+                line-height: 1 !important;
                 margin: 0 !important;
                 color: #000 !important;
+                letter-spacing: 0.06em !important;
             }
             body.t167 .header .title {
-                font-size: 11pt !important;
-                line-height: 1.2 !important;
+                font-size: 10.5pt !important;
+                font-weight: 400 !important;
+                line-height: 1.1 !important;
                 margin: 0 !important;
                 color: #000 !important;
             }
             body.t167 .header-contact,
             body.t167 .header-address {
-                font-size: 10pt !important;
-                line-height: 1.3 !important;
+                font-size: 9.5pt !important;
+                line-height: 1.1 !important;
                 color: #000 !important;
             }
             body.t167 section[data-section] {
-                margin-top: 8pt !important;
+                margin-top: 9pt !important;
                 margin-bottom: 0 !important;
+                padding: 0 !important;
             }
             body.t167 section[data-section]:first-of-type {
-                margin-top: 6pt !important;
+                margin-top: 9pt !important;
             }
             body.t167 section[data-section] > h2 {
-                font-size: 13pt !important;
-                line-height: 1.2 !important;
+                font-size: 12.5pt !important;
+                line-height: 1.25 !important;
                 font-weight: 700 !important;
-                padding: 0 !important;
-                margin: 0 0 2pt 0 !important;
-                border-bottom: 0.6pt solid #000 !important;
+                padding: 0 0 2px 0 !important;
+                margin: 0 0 9pt 0 !important;
+                border-bottom: 0.5pt solid #000 !important;
+                letter-spacing: 0.01em !important;
             }
             body.t167 .summary,
             body.t167 .summary p,
@@ -1759,21 +1764,21 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             body.t167 .publication-description,
             body.t167 .publication-description p {
                 font-size: 10pt !important;
-                line-height: 1.35 !important;
+                line-height: 1.15 !important;
                 text-align: justify !important;
                 margin: 0 !important;
                 padding: 0 !important;
             }
             body.t167 .skill-category-group {
                 display: block !important;
-                margin-bottom: 0 !important;
-                line-height: 1.35 !important;
+                margin-bottom: 2pt !important;
+                line-height: 1.15 !important;
             }
             body.t167 .skill-category-inline,
             body.t167 .skill-list {
                 display: inline !important;
                 font-size: 10pt !important;
-                line-height: 1.35 !important;
+                line-height: 1.15 !important;
                 color: #000 !important;
             }
             body.t167 .skill-category-inline strong {
@@ -1879,7 +1884,7 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
             }
             /* t167 education: r-edu-row flex layout (robust alternative to grid) */
             body.t167 .r-edu-item {
-                margin-bottom: 5pt !important;
+                margin-bottom: 6pt !important;
             }
             body.t167 .r-edu-row {
                 display: flex !important;
@@ -1944,8 +1949,8 @@ const getPreviewStyles = (selectedFont?: string, templateHtml?: string | null, t
                 page-break-inside: auto !important;
                 break-inside: auto !important;
             }
-            body.t167 ul { margin: 1px 0 0 0 !important; padding-left: 16px !important; }
-            body.t167 li { margin-bottom: 1px !important; line-height: 1.32 !important; padding-left: 0 !important; text-align: justify !important; }
+            body.t167 ul { margin: 2px 0 0 0 !important; padding-left: 18px !important; list-style-type: disc !important; }
+            body.t167 li { margin-bottom: 1px !important; line-height: 1.15 !important; padding-left: 0 !important; text-align: justify !important; font-size: 10pt !important; }
             @media print {
                 body.t167 {
                     padding: 14px 28px !important;

@@ -244,42 +244,42 @@ const PDF_PARITY_CSS = `
         line-height: 1.38 !important;
     }
 
-    /* t201: Garamond Classic uses .r-section wrappers inside <section> elements.
+    /* t201/t202: Garamond Classic & Olivia Bennett use .r-section wrappers inside <section> elements.
        Override generic section/h2 rules so template-native spacing is preserved. */
-    body.t201 section[data-section] {
+    body.t201 section[data-section], body.t202 section[data-section] {
         margin-top: 0 !important;
         padding-bottom: 0 !important;
         padding-left: 0 !important;
         padding-right: 0 !important;
     }
     /* The actual visual section block is .r-section, not the <section> tag */
-    body.t201 .r-section { margin-top: 9px !important; }
-    body.t201 .r-section-title {
+    body.t201 .r-section, body.t202 .r-section { margin-top: 9px !important; }
+    body.t201 .r-section-title, body.t202 .r-section-title {
         font-size: 10pt !important;
         font-weight: 700 !important;
         margin-bottom: 6px !important;
         padding-bottom: 2px !important;
         margin-top: 0 !important;
     }
-    body.t201 .r-summary { font-size: 9.8pt !important; line-height: 1.45 !important; }
-    body.t201 .r-exp-item { margin-bottom: 7px !important; }
-    body.t201 .r-edu-item { margin-bottom: 3px !important; }
-    body.t201 .publication-item { margin-bottom: 4px !important; }
+    body.t201 .r-summary, body.t202 .r-summary { font-size: 9.8pt !important; line-height: 1.45 !important; }
+    body.t201 .r-exp-item, body.t202 .r-exp-item { margin-bottom: 7px !important; }
+    body.t201 .r-edu-item, body.t202 .r-edu-item { margin-bottom: 3px !important; }
+    body.t201 .publication-item, body.t202 .publication-item { margin-bottom: 4px !important; }
     /* Restore correct font sizes (undo generic 13px override) */
-    body.t201 .r-exp-company,
-    body.t201 .r-exp-role { font-size: 9.8pt !important; }
-    body.t201 .r-edu-degree,
-    body.t201 .r-edu-school { font-size: 9.8pt !important; }
-    body.t201 .experience-description,
-    body.t201 .experience-description li { font-size: 9.6pt !important; line-height: 1.45 !important; }
+    body.t201 .r-exp-company, body.t202 .r-exp-company,
+    body.t201 .r-exp-role, body.t202 .r-exp-role { font-size: 9.8pt !important; }
+    body.t201 .r-edu-degree, body.t202 .r-edu-degree,
+    body.t201 .r-edu-school, body.t202 .r-edu-school { font-size: 9.8pt !important; }
+    body.t201 .experience-description, body.t202 .experience-description,
+    body.t201 .experience-description li, body.t202 .experience-description li { font-size: 9.6pt !important; line-height: 1.45 !important; }
     /* Undo generic ul/li padding overrides so bullet lists align correctly in preview */
-    body.t201 .r-exp-bullets {
+    body.t201 .r-exp-bullets, body.t202 .r-exp-bullets {
         margin-top: 3px !important;
         padding-left: 14px !important;
         list-style: disc !important;
         list-style-position: outside !important;
     }
-    body.t201 .r-exp-bullets li {
+    body.t201 .r-exp-bullets li, body.t202 .r-exp-bullets li {
         font-size: 9.6pt !important;
         margin-bottom: 2px !important;
         padding-left: 0 !important;
@@ -287,10 +287,10 @@ const PDF_PARITY_CSS = `
         line-height: 1.45 !important;
     }
     /* Skills and cert grids: flex keeps DOM order, defeats any residual grid behaviour */
-    body.t201 .r-skills-grid { display: flex !important; flex-wrap: wrap !important; gap: 2px 8px !important; }
-    body.t201 .r-skills-grid .skill-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
-    body.t201 .r-cert-grid { display: flex !important; flex-wrap: wrap !important; gap: 3px 8px !important; }
-    body.t201 .r-cert-grid .cert-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
+    body.t201 .r-skills-grid, body.t202 .r-skills-grid { display: flex !important; flex-wrap: wrap !important; gap: 2px 8px !important; }
+    body.t201 .r-skills-grid .skill-item, body.t202 .r-skills-grid .skill-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
+    body.t201 .r-cert-grid, body.t202 .r-cert-grid { display: flex !important; flex-wrap: wrap !important; gap: 3px 8px !important; }
+    body.t201 .r-cert-grid .cert-item, body.t202 .r-cert-grid .cert-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
     /* Sync preview pagination offsets to the @page margins used in the PDF.
        Actual PDF @page is { margin: 46px 56px } (download.service.ts:1138-1139),
        which is what Chromium honors over page.pdf({ margin }). Match here so
