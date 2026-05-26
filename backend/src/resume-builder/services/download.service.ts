@@ -902,6 +902,22 @@ export class DownloadService {
             html body.t165 .education-description {
                 grid-area: edudesc !important;
             }
+            /* Universal orphaned heading prevention for PDF print:
+               Forces the first item of a section to stick with the section heading,
+               matching the preview's JS pagination grouping logic perfectly. */
+            html body section > h2,
+            html body .r-section-title,
+            html body [data-section] > h2 {
+                break-after: avoid !important;
+                page-break-after: avoid !important;
+            }
+            html body section > h2 + *,
+            html body .r-section-title + *,
+            html body [data-section] > h2 + * {
+                break-before: avoid !important;
+                page-break-before: avoid !important;
+            }
+
             /* t167 (Morgon/Michael): Override template's page-break-inside:avoid on experience/project items.
                The template forces each item to stay on one page, but ATS-optimized resumes have
                15+ bullet points per item which are too tall to fit. This causes large gaps.
@@ -920,9 +936,6 @@ export class DownloadService {
             /* t167 (Morgon): Keep section headings (h2) with the first item of content.
                Without this, the heading can appear orphaned at the bottom of a page
                while all items start on the next page. */
-            html body.t167 section > h2 {
-                break-after: avoid !important;
-                page-break-after: avoid !important;
             }
             /* t167 education: r-edu-row flex layout for 2x2 alignment */
             body.t167 .r-edu-item {
@@ -1234,6 +1247,10 @@ export class DownloadService {
                 html body.t167 section > h2 {
                     break-after: avoid !important;
                     page-break-after: avoid !important;
+                }
+                html body.t167 section > h2 + * {
+                    break-before: avoid !important;
+                    page-break-before: avoid !important;
                 }
 
                 /* Charlotte (t169/t204): undo template-level page-break-inside: avoid.
