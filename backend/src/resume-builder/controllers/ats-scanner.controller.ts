@@ -342,7 +342,7 @@ export class AtsScannerController {
         );
       }
 
-      const { resume, templateSections, beforeScore } =
+      const { resume, templateSections, beforeScore, estimatedAfterScore } =
         await this.atsOptimizerService.optimizeForAts(delegation.userId, dto);
 
       // Consume the tailor limit - ATS optimization counts against job-tailored resumes
@@ -356,6 +356,7 @@ export class AtsScannerController {
           headline: resume.headline,
           template_sections: templateSections,
           before_score: beforeScore,
+          estimated_after_score: estimatedAfterScore,
         },
       };
     } catch (error) {

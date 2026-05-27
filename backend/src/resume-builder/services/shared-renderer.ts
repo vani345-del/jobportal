@@ -323,12 +323,15 @@ export const renderExperiences = (
 
   const isTemplate201 = matchesTemplateFamily(templateHtml, templateType, 't201', 't202');
   const isTemplate204 = matchesTemplateFamily(templateHtml, templateType, 't169', 't204');
+  const isTemplate165 = matchesTemplateFamily(templateHtml, templateType, 't165');
 
   return experiences
     .map((exp) => {
-      const dateRange = exp.is_current
-        ? `${formatDate(exp.start_date)} - Present`
-        : `${formatDate(exp.start_date)} - ${formatDate(exp.end_date)}`;
+      const startFmt = formatDate(exp.start_date);
+      const endFmt = exp.is_current ? 'Present' : formatDate(exp.end_date);
+      const dateRange = startFmt && endFmt
+        ? `${startFmt} - ${endFmt}`
+        : startFmt || endFmt || '';
       const location = sanitizeUserInput((exp as any).location ?? '');
       const rightText = [dateRange, location]
         .filter(Boolean)
@@ -362,11 +365,11 @@ export const renderExperiences = (
 </div>`;
       }
 
+      const separator = isTemplate165 ? '' : ',&nbsp;';
       return `
             <div class="experience-item" data-resume-item="experience">
                 <div class="experience-header">
-                    <strong>${sanitizeUserInput(exp.role)}</strong>
-                    <span class="company">${sanitizeUserInput(exp.company)}</span>
+                    <strong>${sanitizeUserInput(exp.role)}</strong>${sanitizeUserInput(exp.company) ? `${separator}<span class="company">${sanitizeUserInput(exp.company)}</span>` : ''}
                 </div>
                 <div class="experience-dates">${sanitizeUserInput(dateRange)}</div>
                 <div class="experience-description">${formatDescriptionToHtml(exp.description)}</div>
@@ -712,9 +715,11 @@ export const renderProjects = (projects: Project[]): string => {
       const projectUrl = sanitizeUserInput(
         project.url || (project as any).project_url || '',
       );
-      const dateRange = project.start_date
-        ? `${formatDate(project.start_date)}${project.end_date ? ` - ${formatDate(project.end_date)}` : ''}`
-        : '';
+      const startFmt = formatDate(project.start_date);
+      const endFmt = formatDate(project.end_date);
+      const dateRange = startFmt && endFmt
+        ? `${startFmt} - ${endFmt}`
+        : startFmt || endFmt || '';
 
       return `
             <div class="project-item cp-allow-split" data-resume-item="project">

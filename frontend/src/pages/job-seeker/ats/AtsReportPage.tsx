@@ -221,16 +221,6 @@ const SectionHeader: React.FC<{ title: string; score: number; issues: number }> 
     </>
 );
 
-const FixButton: React.FC<{ label: string; onClick: () => void }> = ({ label, onClick }) => (
-    <button
-        type="button"
-        onClick={onClick}
-        className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-violet-300 bg-violet-50 px-3 py-1.5 text-[11px] font-bold text-violet-700 transition-colors hover:bg-violet-100"
-    >
-        {label}
-    </button>
-);
-
 const CheckRowCard: React.FC<{ title: string; description: string; ok: boolean }> = ({ title, description, ok }) => (
     <div className={`flex items-start justify-between gap-3 rounded-xl border px-3.5 py-3 ${ok ? "border-emerald-200 bg-emerald-50/50" : "border-rose-200 bg-rose-50"}`}>
         <div className="min-w-0">
@@ -249,14 +239,13 @@ const CheckRowCard: React.FC<{ title: string; description: string; ok: boolean }
     </div>
 );
 
-const IssueCard: React.FC<{ issue: AtsIssue; tone: "red" | "amber"; onFixClick: () => void }> = ({ issue, tone, onFixClick }) => (
+const IssueCard: React.FC<{ issue: AtsIssue; tone: "red" | "amber" }> = ({ issue, tone }) => (
     <div className={`rounded-xl border px-3.5 py-3 ${tone === "red" ? "border-rose-200 bg-rose-50" : "border-amber-200 bg-amber-50"}`}>
         <p className={`text-xs font-bold uppercase tracking-wide ${tone === "red" ? "text-rose-700" : "text-amber-700"}`}>
             {issue.label || "Issue"}
         </p>
         <p className="mt-1 text-xs leading-relaxed text-gray-700">{issue.explanation || "Update this section to improve ATS readability."}</p>
         {issue.suggestion && <p className="mt-1 text-xs font-medium text-gray-600">Suggestion: {issue.suggestion}</p>}
-        <FixButton label="Fix it now Panda!" onClick={onFixClick} />
     </div>
 );
 
@@ -815,7 +804,6 @@ export const AtsReportPage: React.FC = () => {
                                 <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3">
                                     <p className="text-sm font-bold text-rose-800">Missing Fields</p>
                                     <p className="mt-1 text-xs text-rose-700">{missingSections.join(", ")} need to be added for a stronger ATS profile.</p>
-                                    <FixButton label="Update Missing Fields" onClick={() => navigate(fixTarget)} />
                                 </div>
                             )}
                         </section>
@@ -866,7 +854,6 @@ export const AtsReportPage: React.FC = () => {
                                                 </span>
                                             ))}
                                         </div>
-                                        <FixButton label="Fix pronouns now" onClick={() => navigate(fixTarget)} />
                                     </div>
                                 ) : (
                                     <div className="mt-3 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
@@ -954,7 +941,7 @@ export const AtsReportPage: React.FC = () => {
                             {(spellingIssues.length > 0 || grammarIssues.length > 0) && (
                                 <div className="mt-3 space-y-2">
                                     {[...spellingIssues, ...grammarIssues].map((issue, index) => (
-                                        <IssueCard key={`${issue.label}-${index}`} issue={issue} tone="red" onFixClick={() => navigate(fixTarget)} />
+                                        <IssueCard key={`${issue.label}-${index}`} issue={issue} tone="red" />
                                     ))}
                                 </div>
                             )}
@@ -985,7 +972,7 @@ export const AtsReportPage: React.FC = () => {
                             {(readabilityIssues.length > 0 || bulletLengthIssues.length > 0 || passiveVoiceIssues.length > 0) && (
                                 <div className="mt-3 space-y-2">
                                     {[...readabilityIssues, ...bulletLengthIssues, ...passiveVoiceIssues].map((issue, index) => (
-                                        <IssueCard key={`${issue.label}-${index}`} issue={issue} tone="amber" onFixClick={() => navigate(fixTarget)} />
+                                        <IssueCard key={`${issue.label}-${index}`} issue={issue} tone="amber" />
                                     ))}
                                 </div>
                             )}

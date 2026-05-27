@@ -182,6 +182,8 @@ const renderExperiences = (experiences: Experience[], templateHtml?: string | nu
     const isTemplate204 = (parsedType === 204 || parsedType === 169) || 
         /\b(t169|t204)\b/i.test(templateHtml ?? '');
 
+    const isTemplate165 = parsedType === 165 || /\bt165\b/i.test(templateHtml ?? '');
+
     // Experiences are sorted at load time (ResumeEditor.tsx) so the Redux store
     // already has the correct order (is_current first, then newest start_date).
     // We render in Redux order so drag-and-drop reordering is respected.
@@ -189,9 +191,11 @@ const renderExperiences = (experiences: Experience[], templateHtml?: string | nu
     const orderedExperiences = experiences;
 
     return orderedExperiences.map(exp => {
-        const dateRange = exp.is_current
-            ? `${formatDate(exp.start_date)} - Present`
-            : `${formatDate(exp.start_date)} - ${formatDate(exp.end_date)}`;
+        const startFmt = formatDate(exp.start_date);
+        const endFmt = exp.is_current ? 'Present' : formatDate(exp.end_date);
+        const dateRange = startFmt && endFmt
+            ? `${startFmt} - ${endFmt}`
+            : startFmt || endFmt || '';
         const location = sanitizeUserInput((exp as any).location ?? '');
         // Right column: "period \u00a0|\u00a0 location" â€” exactly matches client HTML
         const rightText = [dateRange, location].filter(Boolean).join(' \u00a0|\u00a0 ');
@@ -224,11 +228,11 @@ const renderExperiences = (experiences: Experience[], templateHtml?: string | nu
 </div>`;
         }
 
+        const separator = isTemplate165 ? '' : ',&nbsp;';
         return `
             <div class="experience-item cp-allow-split" data-resume-item="experience">
                 <div class="experience-header">
-                    <strong>${sanitizeUserInput(exp.role)}</strong>
-                    <span class="company">${sanitizeUserInput(exp.company)}</span>
+                    <strong>${sanitizeUserInput(exp.role)}</strong>${sanitizeUserInput(exp.company) ? `${separator}<span class="company">${sanitizeUserInput(exp.company)}</span>` : ''}
                 </div>
                 <div class="experience-dates">${sanitizeUserInput(dateRange)}</div>
                 <div class="experience-description">${formatDescriptionToHtml(exp.description)}</div>
@@ -588,9 +592,11 @@ const renderProjects = (projects: Project[]): string => {
     return projects.map(project => {
         const projectName = sanitizeUserInput(project.name || (project as any).title || '');
         const projectUrl = sanitizeUserInput(project.url || (project as any).project_url || '');
-        const dateRange = project.start_date
-            ? `${formatDate(project.start_date)}${project.end_date ? ` - ${formatDate(project.end_date)}` : ''}`
-            : '';
+        const startFmt = formatDate(project.start_date);
+        const endFmt = formatDate(project.end_date);
+        const dateRange = startFmt && endFmt
+            ? `${startFmt} - ${endFmt}`
+            : startFmt || endFmt || '';
 
         return `
             <div class="project-item cp-allow-split" data-resume-item="project">

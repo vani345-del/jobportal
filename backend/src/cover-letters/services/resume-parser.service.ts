@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import pdfParse from 'pdf-parse';
+import { getDocumentProxy } from 'unpdf';
 import * as mammoth from 'mammoth';
 import { v2 as cloudinary } from 'cloudinary';
 import type { Multer } from 'multer';
@@ -211,10 +211,78 @@ export class ResumeParserService {
 
   private async parsePDF(buffer: Buffer): Promise<string> {
     try {
-      const data = await pdfParse(buffer);
-      return data.text;
+      const pdf = await getDocumentProxy(new Uint8Array(buffer));
+      let fullText = '';
+
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const textContent = await page.getTextContent();
+        
+        // Items typically contain 'str' and 'transform' matrix
+        // transform[4] is X coordinate, transform[5] is Y coordinate
+        const items = (textContent.items as any[]).filter(
+          item => item.str !== undefined && item.transform !== undefined
+        );
+        
+        if (!items || items.length === 0) continue;
+
+        // Group items by Y coordinate (lines)
+        // Y coordinates might be slightly different for text on the same visual line
+        const Y_THRESHOLD = 5;
+        
+        // Sort first by Y descending (top to bottom) then by X ascending (left to right)
+        // Note: PDF coordinate system usually starts with 0,0 at bottom-left
+        items.sort((a, b) => {
+          const yA = a.transform[5];
+          const yB = b.transform[5];
+          
+          if (Math.abs(yA - yB) > Y_THRESHOLD) {
+            return yB - yA; // Sort Y descending
+          }
+          
+          // If on same line, sort X ascending
+          return a.transform[4] - b.transform[4];
+        });
+
+        let pageText = '';
+        let lastY: number | null = null;
+        let lastX: number | null = null;
+
+        for (const item of items) {
+          const currentY = item.transform[5];
+          const currentX = item.transform[4];
+          const str = item.str;
+          
+          if (lastY !== null) {
+            const yDiff = Math.abs(lastY - currentY);
+            if (yDiff > Y_THRESHOLD) {
+              // New line
+              if (yDiff > Y_THRESHOLD * 3) {
+                // Large gap likely means new paragraph
+                pageText += '\n\n';
+              } else {
+                pageText += '\n';
+              }
+            } else if (lastX !== null && currentX > lastX + 2) {
+              // Same line, but separated by space
+              // Check if we need to add a space manually
+              if (!pageText.endsWith(' ') && !str.startsWith(' ')) {
+                pageText += ' ';
+              }
+            }
+          }
+          
+          pageText += str;
+          lastY = currentY;
+          lastX = currentX + (item.width || 0); // Approximate end X of the item
+        }
+        
+        fullText += pageText + '\n\n';
+      }
+
+      return fullText;
     } catch (error: any) {
-      // Preserve the original pdf-parse error message so the controller
+      // Preserve the original pdfjs error message so the controller
       // (and ops looking at logs) can tell whether the failure was a
       // corrupted PDF, an encrypted PDF, an unsupported PDF version,
       // or some other deterministic reason. Previously this was masked

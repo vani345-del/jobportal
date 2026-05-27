@@ -72,7 +72,6 @@
     "papaparse": "^5.5.3",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
-    "pdf-parse": "^1.1.1",
     "pg": "^8.17.2",
     "puppeteer": "^23.11.1",
     "razorpay": "^2.9.6",
@@ -80,6 +79,7 @@
     "rxjs": "^7.8.1",
     "stripe": "^20.4.1",
     "typeorm": "^0.3.28",
+    "unpdf": "^1.6.2",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
@@ -96,7 +96,6 @@
     "@types/node": "^22.10.7",
     "@types/papaparse": "^5.5.2",
     "@types/passport-jwt": "^4.0.1",
-    "@types/pdf-parse": "^1.1.4",
     "@types/supertest": "^6.0.2",
     "concurrently": "^9.2.1",
     "eslint": "^9.18.0",

@@ -717,14 +717,9 @@ export class ResumeBuilderService {
           job_role_id: roleId,
           is_current: exp.is_current || false,
           description: exp.description || '',
+          start_date: parsedStart ?? new Date(2020, 0, 1),
+          end_date: parsedEnd !== null ? parsedEnd : (null as any),
         };
-        // Only update start_date if we have a valid one (preserve existing date)
-        if (parsedStart) {
-          updateData.start_date = parsedStart;
-        }
-        if (parsedEnd) {
-          updateData.end_date = parsedEnd;
-        }
 
         // Force a unique updated_on timestamp in case of too-fast execution
         // using Date.now() + index so they are strictly sequential
@@ -819,6 +814,8 @@ export class ResumeBuilderService {
       }
 
       if (edu.id && existingIds.includes(Number(edu.id))) {
+        const eduStart = this.parseValidDate(edu.start_date);
+        const eduEnd = this.parseValidDate(edu.end_date);
         const updateData: Partial<Education> = {
           school_name: edu.institution || '',
           degree: edu.degree || '',
@@ -826,11 +823,9 @@ export class ResumeBuilderService {
           description: edu.description || '',
           location: edu.location || '',
           gpa: edu.gpa ? (parseFloat(edu.gpa) as any) : (null as any),
+          start_date: eduStart !== null ? eduStart : (null as any),
+          end_date: eduEnd !== null ? eduEnd : (null as any),
         };
-        const eduStart = this.parseValidDate(edu.start_date);
-        const eduEnd = this.parseValidDate(edu.end_date);
-        if (eduStart) updateData.start_date = eduStart;
-        if (eduEnd) updateData.end_date = eduEnd;
 
         updateData.updated_on = new Date(Date.now() + i * 10);
 
@@ -993,13 +988,9 @@ export class ResumeBuilderService {
           title: proj.name || '',
           description: proj.description || '',
           project_url: proj.url || '',
+          start_date: parsedStart ?? new Date(2020, 0, 1),
+          end_date: parsedEnd !== null ? parsedEnd : (null as any),
         };
-        if (parsedStart) {
-          updateData.start_date = parsedStart;
-        }
-        if (parsedEnd) {
-          updateData.end_date = parsedEnd;
-        }
 
         updateData.updated_on = new Date(Date.now() + i * 10);
 
@@ -1061,13 +1052,9 @@ export class ResumeBuilderService {
           credential_id: cert.credential_id || '',
           credential_url: cert.credential_url || '',
           description: cert.description || '',
+          issue_date: parsedIssue ?? new Date(1970, 0, 1),
+          expiry_date: parsedExpiry !== null ? parsedExpiry : (null as any),
         };
-        if (parsedIssue) {
-          updateData.issue_date = parsedIssue;
-        }
-        if (parsedExpiry) {
-          updateData.expiry_date = parsedExpiry;
-        }
 
         // Force sequential updated_on to preserve order
         updateData.updated_on = new Date(Date.now() + i * 10);
@@ -1130,12 +1117,10 @@ export class ResumeBuilderService {
         const updateData: Partial<Publication> = {
           title: pub.title || '',
           journal: pub.publisher || '',
-          abstract: pub.description || '',
           url: pub.url || '',
+          abstract: pub.description || '',
+          issue_date: parsedDate !== null ? parsedDate : (null as any),
         };
-        if (parsedDate) {
-          updateData.issue_date = parsedDate;
-        }
 
         updateData.updated_on = new Date(Date.now() + i * 10);
 

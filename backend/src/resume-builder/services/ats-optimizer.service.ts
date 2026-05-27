@@ -108,6 +108,7 @@ export class AtsOptimizerService {
     resume: Resume;
     templateSections: string[];
     beforeScore: number;
+    estimatedAfterScore: number;
   }> {
     this.logger.log(
       `[ATS-OPT] Starting ATS optimization for user=${userId} resume=${dto.resume_id} template=${dto.template_id}`,
@@ -284,10 +285,35 @@ export class AtsOptimizerService {
       `[ATS-OPT] Created optimized resume ${newResume.id} for user ${userId}`,
     );
 
+    // ── 9. Estimate after-score from AI improvements ─────────────────────────
+    const estimatedAfterScore = this.estimateAfterScore(atsReport, optimizedContent.improvements || []);
+    this.logger.log(`[ATS-OPT] Estimated after-score: ${beforeScore} → ${estimatedAfterScore}`);
+
+    // ── 10. Store a synthetic ATS run for the optimized resume ────────────────
+    // This lets the frontend show the estimated score on the new resume card
+    // WITHOUT consuming the user's ATS scan quota.
+    try {
+      const estimatedReport = this.buildEstimatedAtsReport(atsReport, optimizedContent.improvements || [], estimatedAfterScore);
+      const syntheticRun = this.atsRunRepository.create({
+        user_id: userId,
+        resume_id: newResume.id,
+        snapshot_version: 1,
+        score: estimatedAfterScore,
+        score_band: this.calculateScoreBand(estimatedAfterScore),
+        result_json: estimatedReport,
+        source: 'builder',
+      });
+      await this.atsRunRepository.save(syntheticRun);
+      this.logger.log(`[ATS-OPT] Stored synthetic ATS run ${syntheticRun.id} for resume ${newResume.id} with estimated score ${estimatedAfterScore}`);
+    } catch (err: any) {
+      this.logger.warn(`[ATS-OPT] Failed to store synthetic ATS run: ${err?.message}`);
+    }
+
     return {
       resume: newResume,
       templateSections: lockedSectionOrder, // Return locked order
       beforeScore,
+      estimatedAfterScore,
     };
   }
 
@@ -318,7 +344,10 @@ export class AtsOptimizerService {
     if (srcSkillNames.length === 0 && sourceResume.parsed_text) {
       // Extract skills section from parsed text
       const text = sourceResume.parsed_text;
-      const skillsMatch = text.match(/(?:SKILLS|TECHNICAL SKILLS|CORE COMPETENCIES)[:\s]*\n([\s\S]*?)(?:\n(?:PROFESSIONAL EXPERIENCE|EXPERIENCE|EDUCATION|CERTIFICATIONS|PROJECTS|$))/i);
+      // Stop at Accomplishments/Activities/Experience/Education sections (not just Experience)
+      const skillsMatch = text.match(
+        /(?:SKILLS|TECHNICAL SKILLS|CORE COMPETENCIES)[:\s]*\n([\s\S]*?)(?:\n(?:PROFESSIONAL EXPERIENCE|EXPERIENCE|EMPLOYMENT|EDUCATION|CERTIFICATIONS|PROJECTS|ACCOMPLISHMENTS?|ACTIVITIES|HONORS?|HOBBIES?|INTERESTS?|LANGUAGES?|$))/i,
+      );
       if (skillsMatch) {
         const skillsBlock = skillsMatch[1];
         // Try to extract categorized skills (e.g., "Hardware: Dell, HPE, Cisco")
@@ -327,13 +356,20 @@ export class AtsOptimizerService {
           for (const line of categoryLines) {
             const colonIdx = line.indexOf(':');
             if (colonIdx > 0) {
-              const category = line.slice(0, colonIdx).replace(/^[-•·*]\s*/, '').trim();
+              const rawCategory = line.slice(0, colonIdx).replace(/^[-•·*]\s*/, '').trim();
+              if (/^languages?$/i.test(rawCategory)) continue; // Do not treat languages as skills
               const skills = line.slice(colonIdx + 1)
                 .split(/[,;]+/)
                 .map((s: string) => s.trim())
                 .filter((s: string) => s.length > 1 && s.length < 60);
               for (const skill of skills) {
-                parsedTextSkillsWithCategories.push({ name: skill, category: category || 'Skills' });
+                // FIX: Skip entries where the skill name equals the category name
+                // (e.g., "Technology: Technology" → category="Technology", skill="Technology" — noise)
+                if (skill.toLowerCase() === rawCategory.toLowerCase()) continue;
+                // FIX: Skip generic category-label-only entries that aren't real skills
+                const genericLabels = ['technology', 'writing', 'business', 'management', 'communication', 'research', 'marketing', 'social sciences', 'languages', 'skills'];
+                if (genericLabels.includes(skill.toLowerCase()) && skills.length === 1) continue;
+                parsedTextSkillsWithCategories.push({ name: skill, category: rawCategory || 'Skills' });
                 parsedTextSkills.push(skill);
               }
             }
@@ -664,6 +700,41 @@ export class AtsOptimizerService {
   // AI call
   // ──────────────────────────────────────────────────────────────────────────────
 
+  /**
+   * Count how many distinct experience entries exist in parsed_text.
+   * Used to inject an explicit count into the AI prompt for uploaded resumes
+   * where sourceResume.experiences[] is empty.
+   */
+  private countExperiencesInParsedText(parsedText: string): number {
+    if (!parsedText) return 0;
+    const lines = parsedText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    let count = 0;
+    // Detect job title lines followed by a date pattern within the next few lines
+    // A job entry typically has: ROLE NAME (all-caps or title case) + date range
+    const datePattern = /(?:\d{1,2}\/\d{2,4}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{4}|\d{4}\s*[-–]\s*(?:\d{4}|present|current))/i;
+    const sectionHeadings = /^(skills?|education|certifications?|projects?|publications?|accomplishments?|activities|honors?|languages?|summary|objective|profile)$/i;
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      // Skip known section headings
+      if (sectionHeadings.test(line)) { i++; continue; }
+      // Check if this line has a date or if the next 3 lines have a date
+      const windowEnd = Math.min(i + 4, lines.length);
+      const window = lines.slice(i, windowEnd).join(' ');
+      if (datePattern.test(window) && line.length > 3 && line.length < 80) {
+        // Make sure this looks like a job title/company line (not a bullet point)
+        if (!/^[•\-\*]/.test(line)) {
+          count++;
+          // Skip ahead past the date lines to avoid double-counting
+          i = windowEnd;
+          continue;
+        }
+      }
+      i++;
+    }
+    return count;
+  }
+
   private async callAtsAI(payload: {
     atsReport: any;
     resumeContent: any;
@@ -727,9 +798,10 @@ The system will merge your improvements with the original resume, preserving eve
 6. DO NOT introduce new buzzwords or vague claims (e.g., "hardworking", "motivated", "dynamic")
 7. You MUST preserve ALL original content - never remove jobs, education, projects, skills, certifications, or achievements
 8. PRESERVE DATES: Extract start_date and end_date EXACTLY as they appear in the parsed text (e.g., 'Oct 2023', '2020-05-01', 'Present'). NEVER invent or hallucinate dates. If a date is missing, return an empty string.
+9. CERTIFICATIONS ONLY: When extracting certifications from parsed_text, ONLY include items from the "Certifications" section. STOP at any of these section headings: Accomplishments, Activities, Honors, Awards, Hobbies, Interests. Do NOT include accomplishments, fellowship memberships, program memberships, or activity items as certifications.
 
 === CONTENT PRESERVATION RULES ===
-- If the source has 5 jobs, your output MUST have 5 jobs
+- If the source structured data has experiences, your output MUST have the SAME number of experience entries
 - If the source has 3 projects, your output MUST have 3 projects  
 - If the source has 10 skills, your output MUST have at least 10 skills
 - NEVER drop or omit any items from any section
@@ -764,6 +836,8 @@ The system will merge your improvements with the original resume, preserving eve
 - Improve skills section formatting and completeness (based on what is actually in the resume)
 - Extract skills and keywords already present in the resume text/experience and include them in the skills section (do NOT invent new skills)
 - NEVER remove any existing skills — you may only ADD skills that are already mentioned elsewhere in the resume
+- NEVER use a category name as a skill name (e.g. do NOT add "Technology" or "Writing" or "Business" as a skill — these are categories, not skills)
+- NEVER include spoken languages (e.g. English, Hindi, Telugu, Spanish) in the skills section. Languages belong in a separate section.
 - If a section exists in the resume text but is missing in structured data, rebuild that section from the existing content only
 - For every ATS issue you fix, add a matching entry in the "improvements" array with the correct type
 
@@ -953,6 +1027,11 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       }
     }
 
+    // Count experiences from parsed_text for uploaded resumes with no structured data
+    const parsedExpCount = (resumeContent.experiences || []).length === 0
+      ? this.countExperiencesInParsedText(parsedText)
+      : 0;
+
     if ((resumeContent.experiences || []).length === 0) {
       // Only extract if there is an actual EXPERIENCE / WORK HISTORY heading line
       if (
@@ -990,6 +1069,12 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         userMessage += `- ${section} (extract all items for this section from parsed_text and populate the '${section}' array in the output JSON. Do NOT omit or leave it empty!)\n`;
       }
       userMessage += `\nNOTE: Do NOT report the mere extraction or categorization of these sections as "improvements". Only report actual optimizations (like rewrites, buzzword removal, action verbs) that you apply TO the extracted text.\n`;
+    }
+
+    // For uploaded resumes, inject the estimated experience count from parsed_text
+    if (parsedExpCount > 0) {
+      userMessage += `\n\n=== EXPERIENCE COUNT ENFORCEMENT ===\n`;
+      userMessage += `This uploaded resume contains approximately ${parsedExpCount} distinct experience/job entries in the parsed_text. Your output MUST contain EXACTLY ${parsedExpCount} experience entries in the "experiences" array. Do NOT merge multiple jobs into one. Do NOT drop any job. Extract every separate role with its own company, dates, and bullet points.\n`;
     }
 
     try {
@@ -1706,6 +1791,197 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       newResume.id,
     );
     return updated;
+  }
+
+  // ──────────────────────────────────────────────────────────────────────────────
+  // Score estimation helpers
+  // ──────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Calculate score band based on ATS score.
+   */
+  private calculateScoreBand(score: number): string {
+    if (score >= 0 && score <= 39) return 'poor';
+    if (score >= 40 && score <= 59) return 'average';
+    if (score >= 60 && score <= 79) return 'good';
+    if (score >= 80 && score <= 100) return 'excellent';
+    return 'unknown';
+  }
+
+  /**
+   * Estimate the ATS score improvement based on what the AI actually changed.
+   * This does NOT run another scan — it applies incremental point gains to each
+   * category based on the types of improvements documented in the improvements[].
+   *
+   * Scoring caps are respected (cannot exceed the max for any category).
+   */
+  private estimateAfterScore(atsReport: any, improvements: any[]): number {
+    const catScores = { ...(atsReport?.category_scores || {}) };
+    const maxScores: Record<string, number> = {
+      resume_structure: 20,
+      formatting_compatibility: 15,
+      content_quality: 15,
+      grammar_spelling: 10,
+      work_experience: 15,
+      achievements_metrics: 10,
+      skills_section: 5,
+      readability: 5,
+      action_verbs: 3,
+      buzzwords: 2,
+    };
+
+    // Count improvement types
+    const typeCounts: Record<string, number> = {};
+    for (const imp of improvements) {
+      const t = (imp.type || 'grammar').toLowerCase();
+      typeCounts[t] = (typeCounts[t] || 0) + 1;
+    }
+
+    const clamp = (val: number, max: number) => Math.min(max, Math.max(0, Math.round(val)));
+
+    // Buzzword removal: each buzzword removed = +0.5 on buzzwords score (max 2)
+    if (typeCounts['buzzword']) {
+      const gain = Math.min(typeCounts['buzzword'] * 0.5, 2);
+      catScores.buzzwords = clamp((catScores.buzzwords || 0) + gain, maxScores.buzzwords);
+      // Also improves content_quality slightly
+      catScores.content_quality = clamp((catScores.content_quality || 0) + Math.min(typeCounts['buzzword'] * 0.3, 2), maxScores.content_quality);
+    }
+
+    // Pronoun removal: improves content_quality (+0.4 each, up to +3)
+    if (typeCounts['pronoun']) {
+      const gain = Math.min(typeCounts['pronoun'] * 0.4, 3);
+      catScores.content_quality = clamp((catScores.content_quality || 0) + gain, maxScores.content_quality);
+    }
+
+    // Action verb improvements: each = +0.3 on action_verbs, +0.2 on work_experience
+    if (typeCounts['action_verb']) {
+      const verbGain = Math.min(typeCounts['action_verb'] * 0.3, 3);
+      catScores.action_verbs = clamp((catScores.action_verbs || 0) + verbGain, maxScores.action_verbs);
+      const expGain = Math.min(typeCounts['action_verb'] * 0.2, 2);
+      catScores.work_experience = clamp((catScores.work_experience || 0) + expGain, maxScores.work_experience);
+    }
+
+    // Grammar fixes: improves grammar_spelling (+0.5 each, up to the max)
+    if (typeCounts['grammar']) {
+      const gain = Math.min(typeCounts['grammar'] * 0.5, 4);
+      catScores.grammar_spelling = clamp((catScores.grammar_spelling || 0) + gain, maxScores.grammar_spelling);
+      catScores.content_quality = clamp((catScores.content_quality || 0) + Math.min(typeCounts['grammar'] * 0.2, 2), maxScores.content_quality);
+    }
+
+    // Summary added/improved: +2 on content_quality, +2 on resume_structure
+    if (typeCounts['summary']) {
+      catScores.content_quality = clamp((catScores.content_quality || 0) + 2, maxScores.content_quality);
+      catScores.resume_structure = clamp((catScores.resume_structure || 0) + 2, maxScores.resume_structure);
+    }
+
+    // Skills added: +1 on skills_section
+    if (typeCounts['formatting'] || typeCounts['skills']) {
+      catScores.skills_section = clamp((catScores.skills_section || 0) + 1, maxScores.skills_section);
+    }
+
+    // Structure improvement: +1 on formatting_compatibility
+    if (typeCounts['structure']) {
+      catScores.formatting_compatibility = clamp((catScores.formatting_compatibility || 0) + 1, maxScores.formatting_compatibility);
+    }
+
+    // Recompute total
+    let total = 0;
+    for (const key of Object.keys(maxScores)) {
+      total += clamp(Number(catScores[key] ?? 0), maxScores[key]);
+    }
+
+    // Must-have section bonus: if summary was added, ensure it's credited
+    const mustHave = atsReport?.must_have_sections || {};
+    if (!mustHave.professional_summary && typeCounts['summary']) {
+      total = Math.min(total + 3, 100);
+    }
+
+    return Math.min(100, Math.max(0, Math.round(total)));
+  }
+
+  /**
+   * Build a synthetic ATS report for the optimized resume.
+   * Copies the original report structure but applies the estimated improvements
+   * to category scores and marks fixed issues as resolved.
+   */
+  private buildEstimatedAtsReport(originalReport: any, improvements: any[], estimatedScore: number): any {
+    const original = originalReport || {};
+    const catScores = { ...(original.category_scores || {}) };
+    const maxScores: Record<string, number> = {
+      resume_structure: 20, formatting_compatibility: 15, content_quality: 15,
+      grammar_spelling: 10, work_experience: 15, achievements_metrics: 10,
+      skills_section: 5, readability: 5, action_verbs: 3, buzzwords: 2,
+    };
+
+    // Re-apply the same scoring logic to get updated category scores
+    const typeCounts: Record<string, number> = {};
+    for (const imp of improvements) {
+      const t = (imp.type || 'grammar').toLowerCase();
+      typeCounts[t] = (typeCounts[t] || 0) + 1;
+    }
+
+    const clamp = (val: number, max: number) => Math.min(max, Math.max(0, Math.round(val)));
+    if (typeCounts['buzzword']) {
+      catScores.buzzwords = clamp((catScores.buzzwords || 0) + Math.min(typeCounts['buzzword'] * 0.5, 2), maxScores.buzzwords);
+      catScores.content_quality = clamp((catScores.content_quality || 0) + Math.min(typeCounts['buzzword'] * 0.3, 2), maxScores.content_quality);
+    }
+    if (typeCounts['pronoun']) catScores.content_quality = clamp((catScores.content_quality || 0) + Math.min(typeCounts['pronoun'] * 0.4, 3), maxScores.content_quality);
+    if (typeCounts['action_verb']) {
+      catScores.action_verbs = clamp((catScores.action_verbs || 0) + Math.min(typeCounts['action_verb'] * 0.3, 3), maxScores.action_verbs);
+      catScores.work_experience = clamp((catScores.work_experience || 0) + Math.min(typeCounts['action_verb'] * 0.2, 2), maxScores.work_experience);
+    }
+    if (typeCounts['grammar']) {
+      catScores.grammar_spelling = clamp((catScores.grammar_spelling || 0) + Math.min(typeCounts['grammar'] * 0.5, 4), maxScores.grammar_spelling);
+      catScores.content_quality = clamp((catScores.content_quality || 0) + Math.min(typeCounts['grammar'] * 0.2, 2), maxScores.content_quality);
+    }
+    if (typeCounts['summary']) {
+      catScores.content_quality = clamp((catScores.content_quality || 0) + 2, maxScores.content_quality);
+      catScores.resume_structure = clamp((catScores.resume_structure || 0) + 2, maxScores.resume_structure);
+    }
+    if (typeCounts['formatting'] || typeCounts['skills']) catScores.skills_section = clamp((catScores.skills_section || 0) + 1, maxScores.skills_section);
+    if (typeCounts['structure']) catScores.formatting_compatibility = clamp((catScores.formatting_compatibility || 0) + 1, maxScores.formatting_compatibility);
+
+    // Build the estimated report - preserve original structure, update scores
+    const gr = original.grammar_readability || {};
+    // Remove fixed issues from the grammar report
+    const resolvedBuzzwords = new Set((improvements.filter(i => i.type === 'buzzword').map(i => (i.original || '').toLowerCase())));
+    const resolvedPronouns = new Set((improvements.filter(i => i.type === 'pronoun').map(i => (i.original || '').toLowerCase())));
+
+    return {
+      ...original,
+      overall_score: estimatedScore,
+      category_scores: catScores,
+      _estimated: true,
+      _improvements_applied: improvements.length,
+      grammar_readability: {
+        ...gr,
+        spelling_issues: (gr.spelling_issues || []).filter((i: any) =>
+          !resolvedBuzzwords.has((i.label || '').toLowerCase())
+        ),
+        grammar_issues: (gr.grammar_issues || []).filter((i: any) =>
+          !resolvedPronouns.has((i.label || '').toLowerCase())
+        ),
+        passive_voice: gr.passive_voice || [],
+        bullet_point_issues: gr.bullet_point_issues || [],
+        readability_issues: gr.readability_issues || [],
+      },
+      buzzwords: {
+        ...original.buzzwords,
+        detected: (original.buzzwords?.detected || []).filter((bw: string) =>
+          !improvements.some(i => i.type === 'buzzword' && (i.original || '').toLowerCase().includes(bw.toLowerCase()))
+        ),
+      },
+      personal_pronouns: {
+        ...original.personal_pronouns,
+        detected: (original.personal_pronouns?.detected || []).filter((p: string) =>
+          !improvements.some(i => i.type === 'pronoun' && (i.original || '').toLowerCase().includes(p.toLowerCase()))
+        ),
+      },
+      must_have_sections: {
+        ...original.must_have_sections,
+        professional_summary: original.must_have_sections?.professional_summary || typeCounts['summary'] > 0,
+      },
+    };
   }
 
   // ──────────────────────────────────────────────────────────────────────────────
