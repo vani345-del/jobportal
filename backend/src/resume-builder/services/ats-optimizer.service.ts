@@ -799,6 +799,7 @@ The system will merge your improvements with the original resume, preserving eve
 7. You MUST preserve ALL original content - never remove jobs, education, projects, skills, certifications, or achievements
 8. PRESERVE DATES: Extract start_date and end_date EXACTLY as they appear in the parsed text (e.g., 'Oct 2023', '2020-05-01', 'Present'). NEVER invent or hallucinate dates. If a date is missing, return an empty string.
 9. CERTIFICATIONS ONLY: When extracting certifications from parsed_text, ONLY include items from the "Certifications" section. STOP at any of these section headings: Accomplishments, Activities, Honors, Awards, Hobbies, Interests. Do NOT include accomplishments, fellowship memberships, program memberships, or activity items as certifications.
+10. PRESERVE EXPERIENCE ORDER: The experiences MUST be extracted and listed in the exact same chronological order as they appear in the parsed_text. Do NOT sort or reorder them.
 
 === CONTENT PRESERVATION RULES ===
 - If the source structured data has experiences, your output MUST have the SAME number of experience entries
@@ -929,7 +930,7 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
     "phone": "REQUIRED: Extract phone number from parsed_text. Return empty string '' if not found. Do NOT hallucinate.",
     "location": "Extract city/state/address from parsed_text. Return empty string '' if not found. Do NOT hallucinate.",
     "linkedin_url": "Extract LinkedIn URL from parsed_text. Return empty string '' if not found.",
-    "website_url": "Extract website URL from parsed_text. Return empty string '' if not found.",
+    "website_url": "Extract personal portfolio/website URL ONLY from the contact info header. Return empty string '' if not found. Do NOT extract company websites from the experience section.",
     "github_url": "Extract GitHub URL from parsed_text. Return empty string '' if not found."
   },
   "headline": "string — ATS-friendly professional headline. Extract it EXACTLY from the top of the resume (e.g., 'Backend Developer'). If there is no explicit professional title at the top, return an empty string. NEVER generate or make up a title, and NEVER return a file name.",
@@ -2263,7 +2264,9 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
 
     // Website — ONLY match strings that clearly look like URLs (have http/https or www prefix).
     // Bare words like "FoxHunt.ai" are company/product names and must NOT be treated as URLs.
-    const websiteMatches = parsedText.match(/(?:https?:\/\/(?:www\.)?|www\.)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,5}(?:\/[^\s"'<>]*)?/gi) || [];
+    // Restrict to the first 20 lines (the header) to avoid extracting company websites from experience bullets.
+    const headerTextForWebsite = lines.slice(0, 20).join('\n');
+    const websiteMatches = headerTextForWebsite.match(/(?:https?:\/\/(?:www\.)?|www\.)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,5}(?:\/[^\s"'<>]*)?/gi) || [];
     const commonEmailDomains = ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'protonmail.com', 'icloud.com', 'aol.com', 'mail.com'];
     for (const match of websiteMatches) {
       const matchLower = match.toLowerCase();

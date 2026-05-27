@@ -1295,13 +1295,14 @@ passionate, impactful, results-driven, committed, hardworking, team player, self
 FACTUAL RULES:
 - Do NOT invent or hallucinate any experience, project, certification, or education not in the source
 - Do NOT modify company names, institution names, job titles, degree names, or numeric metrics
+- PRESERVE EXPERIENCE ORDER: The experiences MUST be extracted and listed in the exact same chronological order as they appear in the parsed_text. Do NOT sort or reorder them.
 - Skills do not require proof — add all JD skills to the skills section unconditionally
 
 OUTPUT FORMAT: Return a single JSON object with EXACTLY these 9 keys. Always include all 9, even if empty:
 {
   "headline": "string",
   "about": "string",
-  "personal_info": { "first_name": "", "last_name": "", "email": "", "phone": "", "location": "Extract FULL address/city/state from parsed_text. Do not shorten.", "linkedin_url": "", "website_url": "" },
+  "personal_info": { "first_name": "", "last_name": "", "email": "", "phone": "", "location": "Extract FULL address/city/state from parsed_text. Do not shorten.", "linkedin_url": "", "website_url": "Extract personal portfolio/website URL ONLY from contact info header. Do NOT extract company websites from the experience section." },
   "experiences": [
     {
       "company": "string",
@@ -2120,6 +2121,8 @@ Never omit personal_info. If you do not know the values, return empty strings.
 
     // Website — look for www. or http(s):// that is NOT linkedin/github
     // Handle concatenated text: www might be glued to previous text (e.g., "Ijjadawww.vanixgen.com")
+    // Restrict to the first 20 lines (the header) to avoid extracting company websites from experience bullets.
+    const headerTextForWebsite = lines.slice(0, 20).join('\n');
     const websitePatterns = [
       // Standard URL with protocol
       /https?:\/\/(?:www\.)?([a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?\.(?:com|org|net|io|dev|co|ai|app|me|xyz|tech)(?:\/[^\s"'<>]*)?)/gi,
@@ -2128,7 +2131,7 @@ Never omit personal_info. If you do not know the values, return empty strings.
     ];
     for (const pattern of websitePatterns) {
       let wsMatch;
-      while ((wsMatch = pattern.exec(parsedText)) !== null) {
+      while ((wsMatch = pattern.exec(headerTextForWebsite)) !== null) {
         const fullUrl = wsMatch[0];
         if (!/linkedin\.com/i.test(fullUrl) && !/github\.com/i.test(fullUrl) && !/@/.test(fullUrl)) {
           info.website_url = fullUrl.startsWith('http') ? fullUrl : `https://${fullUrl}`;
