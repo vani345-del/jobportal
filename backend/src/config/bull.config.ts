@@ -2,6 +2,7 @@ import { BullModuleOptions } from '@nestjs/bull';
 import { ConfigService } from '@nestjs/config';
 import { Logger } from '@nestjs/common';
 import { URL } from 'url';
+import IORedis, { Redis, RedisOptions } from 'ioredis';
 
 const logger = new Logger('BullConfig');
 
@@ -89,6 +90,62 @@ function defaultJobOpts() {
   };
 }
 
+/**
+ * Build ioredis options for a specific Bull connection role.
+ *
+ * Bull v4 spawns three Redis connections internally:
+ *   - `client`      — used for normal commands
+ *   - `subscriber`  — used for pub/sub (must NOT have maxRetriesPerRequest or enableReadyCheck)
+ *   - `bclient`     — used for blocking commands (must NOT have maxRetriesPerRequest or enableReadyCheck)
+ *
+ * If we let `@nestjs/bull` pass a single options object to all three, Bull
+ * throws `Using a redis instance with enableReadyCheck or maxRetriesPerRequest
+ * for bclient/subscriber is not permitted.` (See OptimalBits/bull#1873.)
+ *
+ * The fix is to provide a `createClient` factory that returns a fresh
+ * ioredis instance per role with the correct options.
+ */
+function buildRedisOptions(
+  r: ResolvedRedis,
+  type: 'client' | 'subscriber' | 'bclient',
+): RedisOptions {
+  const base: RedisOptions = {
+    host: r.host,
+    port: r.port,
+    username: r.username,
+    password: r.password,
+    tls: r.tls,
+    lazyConnect: false,
+    retryStrategy: (times: number) => {
+      if (times > 10) {
+        logger.error(
+          `Bull ${type} Redis connection failed after ${times} retries (${r.maskedHost})`,
+        );
+        return null;
+      }
+      return Math.min(times * 1000, 10_000);
+    },
+    reconnectOnError: () => true,
+  };
+
+  if (type === 'client') {
+    // The main client may use ready-check; we keep it permissive so we
+    // don't throw on transient hiccups.
+    return {
+      ...base,
+      enableReadyCheck: false,
+      maxRetriesPerRequest: null,
+    };
+  }
+
+  // Bull strictly requires these to be unset / null for bclient + subscriber.
+  return {
+    ...base,
+    enableReadyCheck: false,
+    maxRetriesPerRequest: null,
+  };
+}
+
 export const getBullConfig = (
   configService: ConfigService,
 ): BullModuleOptions => {
@@ -105,27 +162,14 @@ export const getBullConfig = (
       throw new Error(msg);
     }
     logger.warn(`${msg} Using localhost:6379 fallback (dev).`);
+    const fallback: ResolvedRedis = {
+      host: 'localhost',
+      port: 6379,
+      maskedHost: 'localhost:6379',
+    };
     return {
-      redis: {
-        host: 'localhost',
-        port: 6379,
-        // Bull v4 forbids enableReadyCheck and maxRetriesPerRequest on the
-        // bclient/subscriber connections it spawns internally. Keep these
-        // flags off (matches Bull's required defaults).
-        maxRetriesPerRequest: null,
-        enableReadyCheck: false,
-        lazyConnect: true,
-        retryStrategy: (times: number) => {
-          if (times > 10) {
-            logger.error(
-              `Bull Redis connection failed after ${times} retries (localhost:6379)`,
-            );
-            return null;
-          }
-          return Math.min(times * 1000, 10_000);
-        },
-        reconnectOnError: () => true,
-      },
+      createClient: (type) =>
+        new IORedis(buildRedisOptions(fallback, type)) as Redis,
       defaultJobOptions: defaultJobOpts(),
     };
   }
@@ -133,29 +177,11 @@ export const getBullConfig = (
   logger.log(`Bull queue connecting to Redis at ${r.maskedHost}`);
 
   return {
-    redis: {
-      host: r.host,
-      port: r.port,
-      username: r.username,
-      password: r.password,
-      tls: r.tls,
-      // Bull v4 forbids enableReadyCheck and maxRetriesPerRequest on the
-      // bclient/subscriber connections it spawns internally. Keep these
-      // flags at Bull's required values.
-      maxRetriesPerRequest: null,
-      enableReadyCheck: false,
-      lazyConnect: true,
-      retryStrategy: (times: number) => {
-        if (times > 10) {
-          logger.error(
-            `Bull Redis connection failed after ${times} retries (${r.maskedHost})`,
-          );
-          return null;
-        }
-        return Math.min(times * 1000, 10_000);
-      },
-      reconnectOnError: () => true,
-    },
+    // Use createClient factory so each Bull connection role
+    // (client / subscriber / bclient) gets a fresh, correctly-configured
+    // ioredis instance. This prevents the
+    // "enableReadyCheck or maxRetriesPerRequest is not permitted" error.
+    createClient: (type) => new IORedis(buildRedisOptions(r, type)) as Redis,
     defaultJobOptions: defaultJobOpts(),
   };
 };
