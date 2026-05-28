@@ -109,9 +109,12 @@ export const getBullConfig = (
       redis: {
         host: 'localhost',
         port: 6379,
+        // Bull v4 forbids enableReadyCheck and maxRetriesPerRequest on the
+        // bclient/subscriber connections it spawns internally. Keep these
+        // flags off (matches Bull's required defaults).
         maxRetriesPerRequest: null,
-        enableReadyCheck: true,
-        lazyConnect: false,
+        enableReadyCheck: false,
+        lazyConnect: true,
         retryStrategy: (times: number) => {
           if (times > 10) {
             logger.error(
@@ -136,9 +139,12 @@ export const getBullConfig = (
       username: r.username,
       password: r.password,
       tls: r.tls,
+      // Bull v4 forbids enableReadyCheck and maxRetriesPerRequest on the
+      // bclient/subscriber connections it spawns internally. Keep these
+      // flags at Bull's required values.
       maxRetriesPerRequest: null,
-      enableReadyCheck: true,
-      lazyConnect: false, // connect at startup so failures surface early
+      enableReadyCheck: false,
+      lazyConnect: true,
       retryStrategy: (times: number) => {
         if (times > 10) {
           logger.error(
