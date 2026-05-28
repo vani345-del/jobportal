@@ -38,6 +38,7 @@ import { Repository } from 'typeorm';
 import { ClerkAuthGuard } from '../auth/guards/clerk-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { CampaignFeatureGuard } from './guards/campaign-feature.guard';
 import { User } from '../users/entities/user.entity';
 import {
   CampaignService,
@@ -255,7 +256,12 @@ export class CampaignController {
   @Get()
   async listCampaigns(
     @Query() query: ListCampaignsQueryDto,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<PaginatedResponse<CampaignListItemDto>> {
+    // Task 8: prevent stale browser/proxy caching of campaign state.
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Pragma', 'no-cache');
+
     const result = await this.campaignService.findAll(query);
 
     // Transform campaigns to list item DTOs with computed metrics
@@ -286,6 +292,7 @@ export class CampaignController {
    * @requirements 14.2
    */
   @Post()
+  @UseGuards(CampaignFeatureGuard)
   async createCampaign(
     @Body() dto: CreateCampaignDto,
     @Req() request: AuthenticatedRequest,
@@ -311,7 +318,12 @@ export class CampaignController {
   @Get(':id')
   async getCampaign(
     @Param('id', ParseIntPipe) id: number,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<CampaignDetailDto> {
+    // Task 8: prevent stale browser/proxy caching of campaign state.
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Pragma', 'no-cache');
+
     const campaign = await this.campaignService.findById(id);
     if (!campaign) {
       throw new BadRequestException(`Campaign with ID ${id} not found`);
@@ -333,6 +345,7 @@ export class CampaignController {
    * @requirements 14.4
    */
   @Patch(':id')
+  @UseGuards(CampaignFeatureGuard)
   async updateCampaign(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateCampaignDto,
@@ -362,6 +375,7 @@ export class CampaignController {
    * @requirements 14.5
    */
   @Post(':id/launch')
+  @UseGuards(CampaignFeatureGuard)
   async launchCampaign(
     @Param('id', ParseIntPipe) id: number,
     @Req() request: AuthenticatedRequest,
@@ -387,6 +401,7 @@ export class CampaignController {
    * @requirements 14.6
    */
   @Post(':id/schedule')
+  @UseGuards(CampaignFeatureGuard)
   async scheduleCampaign(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: ScheduleCampaignDto,
@@ -420,6 +435,7 @@ export class CampaignController {
    * @requirements 14.7
    */
   @Post(':id/pause')
+  @UseGuards(CampaignFeatureGuard)
   async pauseCampaign(
     @Param('id', ParseIntPipe) id: number,
     @Req() request: AuthenticatedRequest,
@@ -444,6 +460,7 @@ export class CampaignController {
    * @requirements 14.8
    */
   @Post(':id/resume')
+  @UseGuards(CampaignFeatureGuard)
   async resumeCampaign(
     @Param('id', ParseIntPipe) id: number,
     @Req() request: AuthenticatedRequest,
@@ -468,6 +485,7 @@ export class CampaignController {
    * @requirements 14.9
    */
   @Post(':id/cancel')
+  @UseGuards(CampaignFeatureGuard)
   async cancelCampaign(
     @Param('id', ParseIntPipe) id: number,
     @Req() request: AuthenticatedRequest,

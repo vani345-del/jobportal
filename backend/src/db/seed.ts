@@ -68,7 +68,6 @@ import { AgentAssignment } from '../self-marketing/entities/agent-assignment.ent
 import { ReferralRequest } from '../referrals/entities/referral-request.entity';
 import {
   Campaign,
-  CampaignRecipient,
   CampaignFailedDelivery,
   CampaignAuditLog,
 } from '../campaigns/entities';
@@ -156,7 +155,6 @@ const AppDataSource = new DataSource({
     AgentAssignment,
     ReferralRequest,
     Campaign,
-    CampaignRecipient,
     CampaignFailedDelivery,
     CampaignAuditLog,
     CareerJob,

@@ -335,7 +335,9 @@ export class AtsScannerController {
         throw new HttpException(
           {
             success: false,
-            message: canCreate.message || 'Resume optimization limit reached. Please upgrade your plan.',
+            message:
+              canCreate.message ||
+              'Resume optimization limit reached. Please upgrade your plan.',
             code: 'SUBSCRIPTION_LIMIT',
           },
           402,
@@ -346,7 +348,11 @@ export class AtsScannerController {
         await this.atsOptimizerService.optimizeForAts(delegation.userId, dto);
 
       // Consume the tailor limit - ATS optimization counts against job-tailored resumes
-      await this.subscriptionsService.consumeLimit(delegation.userId, 'tailor', 'ai_generated');
+      await this.subscriptionsService.consumeLimit(
+        delegation.userId,
+        'tailor',
+        'ai_generated',
+      );
 
       return {
         success: true,

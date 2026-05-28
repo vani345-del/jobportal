@@ -461,7 +461,11 @@ export class CampaignMetricsService {
   }
 
   /**
-   * Increment a campaign count field atomically
+   * Increment a campaign count field atomically.
+   *
+   * Also bumps `updated_on` so the scheduler watchdog can detect stalled
+   * campaigns. TypeORM's `@UpdateDateColumn` is only honored on
+   * `repo.save()`, not on raw `UPDATE` query builders.
    */
   private async incrementCampaignCount(
     campaignId: number,
@@ -475,7 +479,10 @@ export class CampaignMetricsService {
     await this.campaignRepo
       .createQueryBuilder()
       .update(Campaign)
-      .set({ [field]: () => `${field} + 1` })
+      .set({
+        [field]: () => `${field} + 1`,
+        updated_on: () => 'NOW()',
+      })
       .where('id = :id', { id: campaignId })
       .execute();
   }

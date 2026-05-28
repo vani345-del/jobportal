@@ -1,5 +1,5 @@
 import { NestFactory } from '@nestjs/core';
-import { RequestMethod, ValidationPipe } from '@nestjs/common';
+import { Logger, RequestMethod, ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
 import * as express from 'express';
 import cookieParser from 'cookie-parser';
@@ -63,7 +63,9 @@ async function bootstrap() {
   // Prevent Redis/ioredis connection errors from crashing the app
   process.on('unhandledRejection', (reason: any) => {
     if (reason?.code === 'ECONNREFUSED' && reason?.message?.includes('6379')) {
-      console.warn('[Redis] Connection refused — Redis/Memurai may not be running. Queues will retry when available.');
+      console.warn(
+        '[Redis] Connection refused — Redis/Memurai may not be running. Queues will retry when available.',
+      );
       return;
     }
     // Re-throw non-Redis unhandled rejections so they still crash (fail-fast for real bugs)
@@ -152,5 +154,49 @@ async function bootstrap() {
   await app.listen(port);
   console.log(`Backend running on port ${port}`);
   console.log('Backend running with Company Jobs support!');
+
+  // ============================================================================
+  // Startup feature-flag banner
+  //
+  // Single-line JSON dump of the env vars that govern campaign processing
+  // so operators can verify configuration from the very first log line
+  // (see campaign-bulk-email-stuck-in-progress spec, Req 5.1-5.3).
+  // The banner intentionally redacts secret material — only presence is
+  // logged for keys.
+  // ============================================================================
+  const bootstrapLogger = new Logger('Bootstrap');
+  const banner = {
+    EMAIL_QUEUE_ENABLED: process.env.EMAIL_QUEUE_ENABLED ?? '<unset>',
+    CAMPAIGN_RECOVERY_MODE: process.env.CAMPAIGN_RECOVERY_MODE ?? 'requeue',
+    SENDGRID_WEBHOOK_SIGNING_KEY: process.env.SENDGRID_WEBHOOK_SIGNING_KEY
+      ? 'set'
+      : 'MISSING',
+    REDIS: process.env.REDIS_URL
+      ? 'url'
+      : process.env.REDIS_HOST
+        ? `${process.env.REDIS_HOST}:${process.env.REDIS_PORT ?? 6379}`
+        : 'MISSING',
+    NODE_ENV: process.env.NODE_ENV ?? '<unset>',
+  };
+  bootstrapLogger.log(`Feature flags: ${JSON.stringify(banner)}`);
+
+  const isProduction = process.env.NODE_ENV === 'production';
+  if (isProduction) {
+    if (process.env.EMAIL_QUEUE_ENABLED !== 'true') {
+      bootstrapLogger.warn(
+        'CAMPAIGN: EMAIL_QUEUE_ENABLED != "true" in production — campaign API endpoints will return 503',
+      );
+    }
+    if (!process.env.SENDGRID_WEBHOOK_SIGNING_KEY) {
+      bootstrapLogger.warn(
+        'CAMPAIGN: SENDGRID_WEBHOOK_SIGNING_KEY is missing — webhook events cannot be verified',
+      );
+    }
+    if (!process.env.REDIS_URL && !process.env.REDIS_HOST) {
+      bootstrapLogger.error(
+        'CAMPAIGN: no Redis configured (set REDIS_URL or REDIS_HOST) — queue will not function',
+      );
+    }
+  }
 }
 bootstrap();

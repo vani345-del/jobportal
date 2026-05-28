@@ -2222,7 +2222,11 @@ export class ConsultationService {
     });
 
     return profiles
-      .filter((p) => p.services && p.services.some((s) => s.is_active && s.service?.status))
+      .filter(
+        (p) =>
+          p.services &&
+          p.services.some((s) => s.is_active && s.service?.status),
+      )
       .map((p) => ({
         id: p.id,
         consultant_id: p.consultant_id,

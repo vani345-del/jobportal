@@ -34,6 +34,13 @@ interface HealthCheckResult {
     redis: ComponentHealth;
     queue: ComponentHealth;
   };
+  webhookSigningKeyConfigured: boolean;
+  queueDepth: {
+    waiting: number;
+    active: number;
+    delayed: number;
+    failed: number;
+  } | null;
   timestamp: string;
 }
 
@@ -84,9 +91,32 @@ export class CampaignHealthController {
       status = 'degraded';
     }
 
+    // Pull live queue depth so operators can see backed-up jobs without
+    // SSHing into Redis. Returns null when the queue is not configured.
+    let queueDepth: HealthCheckResult['queueDepth'] = null;
+    if (this.campaignQueue) {
+      try {
+        const counts = await this.campaignQueue.getJobCounts();
+        queueDepth = {
+          waiting: Number(counts.waiting ?? 0),
+          active: Number(counts.active ?? 0),
+          delayed: Number(counts.delayed ?? 0),
+          failed: Number(counts.failed ?? 0),
+        };
+      } catch (err) {
+        this.logger.warn(
+          `Unable to read queue depth: ${(err as Error).message}`,
+        );
+      }
+    }
+
     return {
       status,
       checks,
+      webhookSigningKeyConfigured: Boolean(
+        process.env.SENDGRID_WEBHOOK_SIGNING_KEY,
+      ),
+      queueDepth,
       timestamp: new Date().toISOString(),
     };
   }

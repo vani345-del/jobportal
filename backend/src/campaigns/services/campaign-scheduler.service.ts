@@ -55,6 +55,14 @@ export class CampaignSchedulerService implements OnModuleInit {
    */
   private readonly JOB_ID_PREFIX = 'campaign-';
 
+  /**
+   * Per-campaign rolling window of failed `queue.add(...)` timestamps.
+   * If three or more failures land in a 60-second window for the same
+   * campaign we emit `campaign.failed` with reason `queue_unavailable`.
+   * In-memory only; reset on process restart.
+   */
+  private readonly recentLaunchFailures = new Map<number, number[]>();
+
   constructor(
     @Optional()
     @InjectQueue(CAMPAIGN_QUEUE_NAME)
@@ -348,12 +356,38 @@ export class CampaignSchedulerService implements OnModuleInit {
   // ============================================================================
 
   /**
+   * Resolve the configured recovery mode for interrupted campaigns.
+   *
+   * Reads `CAMPAIGN_RECOVERY_MODE` (case-insensitive). Anything other
+   * than `pause` or `fail` falls back to `requeue` (the default). This
+   * keeps the legacy pause-on-restart behavior available as a one-flag
+   * rollback without redeploying.
+   */
+  private resolveRecoveryMode(): 'requeue' | 'pause' | 'fail' {
+    const raw = (process.env.CAMPAIGN_RECOVERY_MODE ?? 'requeue')
+      .toString()
+      .trim()
+      .toLowerCase();
+    if (raw === 'pause' || raw === 'fail') {
+      return raw;
+    }
+    return 'requeue';
+  }
+
+  /**
    * Recover campaigns that were interrupted by server restart
    *
-   * Finds campaigns that were in_progress when the server restarted
-   * and marks them as paused so they can be manually resumed.
+   * For each campaign found in `IN_PROGRESS`:
+   *   - if the last update was more than 24 hours ago → mark FAILED with
+   *     reason `recovery_timeout_24h`;
+   *   - else, in `pause` mode → preserve legacy behavior and pause it;
+   *   - else, in `fail` mode → mark FAILED with reason `recovery_fail_mode`;
+   *   - else (`requeue`, default) → log the resume and re-enqueue via
+   *     `executeScheduledCampaign`.
    *
-   * @requirements 17.5, 17.6
+   * Uses existing `updated_on` (or `started_at`) — no schema changes.
+   *
+   * @requirements 3.1, 3.2, 3.3, 3.4, 3.5
    */
   async recoverInterruptedCampaigns(): Promise<void> {
     try {
@@ -374,30 +408,82 @@ export class CampaignSchedulerService implements OnModuleInit {
         return;
       }
 
+      const mode = this.resolveRecoveryMode();
       this.logger.warn(
-        `Found ${interruptedCampaigns.length} interrupted campaign(s), marking as paused`,
+        `Found ${interruptedCampaigns.length} interrupted campaign(s); recovery mode = ${mode}`,
       );
 
-      // Mark each campaign as paused
+      const STALE_MS = 24 * 60 * 60 * 1000;
+      const now = Date.now();
+
       for (const campaign of interruptedCampaigns) {
         try {
-          campaign.status = CampaignStatusNumeric.PAUSED;
-          campaign.paused_at = new Date();
-          await this.campaignRepo.save(campaign);
+          // Determine staleness using whatever timestamp the entity actually
+          // carries. The Campaign entity uses `updated_on` (not `updated_at`)
+          // and falls back to `started_at` and finally to "now" so a row
+          // with no timestamps is treated as fresh.
+          const entityAny = campaign as unknown as {
+            updated_at?: Date | null;
+            updated_on?: Date | null;
+            started_at?: Date | null;
+          };
+          const referenceTime =
+            entityAny.updated_at?.getTime?.() ??
+            entityAny.updated_on?.getTime?.() ??
+            entityAny.started_at?.getTime?.() ??
+            now;
+          const isStale = now - referenceTime > STALE_MS;
 
+          if (isStale) {
+            campaign.status = CampaignStatusNumeric.FAILED;
+            await this.campaignRepo.save(campaign);
+            this.logger.warn(
+              `Campaign ${campaign.id} stale > 24h, marked FAILED (reason=recovery_timeout_24h)`,
+            );
+            this.eventEmitter.emit('campaign.failed', {
+              campaignId: campaign.id,
+              reason: 'recovery_timeout_24h',
+            });
+            continue;
+          }
+
+          if (mode === 'pause') {
+            // Legacy behavior — preserved for instant rollback via env var.
+            campaign.status = CampaignStatusNumeric.PAUSED;
+            campaign.paused_at = new Date();
+            await this.campaignRepo.save(campaign);
+            this.logger.log(
+              `Campaign ${campaign.id} paused (recovery mode = pause)`,
+            );
+            this.eventEmitter.emit('campaign.interrupted', {
+              campaignId: campaign.id,
+              reason: 'server_restart',
+            });
+            continue;
+          }
+
+          if (mode === 'fail') {
+            campaign.status = CampaignStatusNumeric.FAILED;
+            await this.campaignRepo.save(campaign);
+            this.logger.warn(
+              `Campaign ${campaign.id} failed (reason=recovery_fail_mode)`,
+            );
+            this.eventEmitter.emit('campaign.failed', {
+              campaignId: campaign.id,
+              reason: 'recovery_fail_mode',
+            });
+            continue;
+          }
+
+          // Default: requeue and resume processing.
           this.logger.log(
-            `Campaign ${campaign.id} marked as paused due to server restart`,
+            `Recovering campaign ${campaign.id} from sent_count ${campaign.sent_count ?? 0}`,
           );
-
-          // Emit event for any listeners
-          this.eventEmitter.emit('campaign.interrupted', {
-            campaignId: campaign.id,
-            reason: 'server_restart',
-          });
+          await this.executeScheduledCampaign(campaign.id);
         } catch (error) {
           const err = error as Error;
           this.logger.error(
-            `Failed to pause interrupted campaign ${campaign.id}: ${err.message}`,
+            `Failed to recover interrupted campaign ${campaign.id}: ${err.message}`,
             err.stack,
           );
         }
@@ -463,18 +549,126 @@ export class CampaignSchedulerService implements OnModuleInit {
       return;
     }
 
-    // Add job to processing queue
-    await this.campaignQueue.add(
-      CAMPAIGN_JOB_NAME,
-      { campaignId },
-      {
-        jobId: `${this.JOB_ID_PREFIX}process-${campaignId}-${Date.now()}`,
-        removeOnComplete: true,
-        removeOnFail: false,
-      },
-    );
+    // Add job to processing queue. Wrap in try/catch so a Redis outage
+    // doesn't leave the campaign in IN_PROGRESS forever (RC1 + Req 2.1).
+    try {
+      await this.campaignQueue.add(
+        CAMPAIGN_JOB_NAME,
+        { campaignId },
+        {
+          jobId: `${this.JOB_ID_PREFIX}process-${campaignId}-${Date.now()}`,
+          removeOnComplete: true,
+          removeOnFail: false,
+        },
+      );
 
-    this.logger.log(`Campaign ${campaignId} added to processing queue`);
+      this.logger.log(`Campaign ${campaignId} added to processing queue`);
+    } catch (error) {
+      const err = error as Error;
+      this.logger.error(
+        `Failed to enqueue campaign ${campaignId}: ${err.message}`,
+        err.stack,
+      );
+      this.recordLaunchFailure(campaignId);
+    }
+  }
+
+  /**
+   * Record a `queue.add` failure for a campaign. Maintains a rolling
+   * 60-second window of failure timestamps; if three or more failures
+   * land in that window we emit `campaign.failed` with reason
+   * `queue_unavailable` so the campaign is not stuck silently.
+   */
+  private recordLaunchFailure(campaignId: number): void {
+    const now = Date.now();
+    const windowMs = 60 * 1000;
+    const failures = this.recentLaunchFailures.get(campaignId) ?? [];
+
+    // Prune old entries.
+    const recent = failures.filter((ts) => now - ts < windowMs);
+    recent.push(now);
+    this.recentLaunchFailures.set(campaignId, recent);
+
+    if (recent.length >= 3) {
+      this.logger.error(
+        `Campaign ${campaignId} hit ${recent.length} queue.add failures in 60s; emitting campaign.failed (queue_unavailable)`,
+      );
+      this.eventEmitter.emit('campaign.failed', {
+        campaignId,
+        reason: 'queue_unavailable',
+      });
+      this.recentLaunchFailures.delete(campaignId);
+    }
+  }
+
+  /**
+   * Watchdog: detects campaigns that have been IN_PROGRESS with no
+   * apparent updates for over an hour and logs an ERROR so operators
+   * can intervene. Runs every 5 minutes.
+   *
+   * Uses the existing timestamp column on `campaigns` (the entity uses
+   * `updated_on`, falling back to `started_at` if not present). No
+   * schema changes.
+   *
+   * @requirements 5.5
+   */
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  async detectStuckCampaigns(): Promise<void> {
+    const cutoff = new Date(Date.now() - 60 * 60 * 1000);
+    try {
+      // Probe the metadata to find the column used for "last update".
+      const metadata = this.campaignRepo.metadata;
+      const hasUpdatedAt = metadata.columns.some(
+        (c) => c.propertyName === 'updated_at',
+      );
+      const hasUpdatedOn = metadata.columns.some(
+        (c) => c.propertyName === 'updated_on',
+      );
+      const hasStartedAt = metadata.columns.some(
+        (c) => c.propertyName === 'started_at',
+      );
+
+      const timestampColumn = hasUpdatedAt
+        ? 'updated_at'
+        : hasUpdatedOn
+          ? 'updated_on'
+          : hasStartedAt
+            ? 'started_at'
+            : null;
+
+      const qb = this.campaignRepo
+        .createQueryBuilder('c')
+        .where('c.status = :s', { s: CampaignStatusNumeric.IN_PROGRESS });
+
+      if (timestampColumn) {
+        qb.andWhere(`c.${timestampColumn} < :cutoff`, { cutoff });
+      }
+
+      const stuck = await qb.getMany();
+
+      if (stuck.length === 0) {
+        return;
+      }
+
+      for (const c of stuck) {
+        const ref = (c as unknown as Record<string, Date | null | undefined>)[
+          timestampColumn ?? ''
+        ];
+        const refStr =
+          ref &&
+          typeof ref === 'object' &&
+          typeof ref.toISOString === 'function'
+            ? ref.toISOString()
+            : 'unknown';
+        this.logger.error(
+          `STUCK CAMPAIGN ${c.id}: IN_PROGRESS with no updates since ${refStr} (sent=${c.sent_count ?? 0})`,
+        );
+      }
+    } catch (err) {
+      this.logger.error(
+        `detectStuckCampaigns failed: ${(err as Error).message}`,
+      );
+    }
   }
 
   /**

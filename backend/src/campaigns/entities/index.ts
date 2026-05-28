@@ -13,12 +13,6 @@ export {
   TargetAudience,
 } from './campaign.entity';
 
-// Campaign recipient entity and enums
-export {
-  CampaignRecipient,
-  RecipientStatus,
-} from './campaign-recipient.entity';
-
 // Campaign failed delivery entity and enums
 export {
   CampaignFailedDelivery,

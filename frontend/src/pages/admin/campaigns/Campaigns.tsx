@@ -52,6 +52,58 @@ export default function Campaigns() {
     loadCampaigns();
   }, [page, statusFilter, searchQuery]);
 
+  // Poll the campaigns list while any campaign is in_progress or scheduled,
+  // so the table reflects status / sent / delivered changes without a manual
+  // refresh. Polling stops automatically when no rows are active.
+  useEffect(() => {
+    const hasActive = campaigns.some(
+      (c) => c.status === 'in_progress' || c.status === 'scheduled',
+    );
+    if (!hasActive) {
+      return;
+    }
+    const intervalId = window.setInterval(() => {
+      // Silent refresh: no setIsLoading toggle so the UI doesn't flicker.
+      void refreshCampaignsSilent();
+    }, 10_000);
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [campaigns]);
+
+  const refreshCampaignsSilent = async () => {
+    try {
+      const response = await campaignApi.list({
+        page,
+        limit: PAGE_SIZE,
+        status: statusFilter || undefined,
+        search: searchQuery || undefined,
+      });
+      const campaignData = response.data || [];
+      setCampaigns(campaignData);
+      setTotalPages(response.totalPages || 1);
+      setTotalCount(response.total || 0);
+
+      const activeCampaigns = campaignData.filter(
+        (c) => c.status === 'in_progress' || c.status === 'scheduled',
+      ).length;
+      const totalSent = campaignData.reduce((sum, c) => sum + (c.sentCount || 0), 0);
+      const completedCampaigns = campaignData.filter((c) => (c.sentCount || 0) > 0);
+      const avgDeliveryRate =
+        completedCampaigns.length > 0
+          ? completedCampaigns.reduce((sum, c) => {
+              const rate =
+                c.sentCount > 0 ? ((c.deliveredCount || 0) / c.sentCount) * 100 : 0;
+              return sum + rate;
+            }, 0) / completedCampaigns.length
+          : 0;
+      setStats({ active: activeCampaigns, totalSent, avgDeliveryRate });
+    } catch {
+      // Swallow polling errors — the next tick will retry. We don't want to
+      // surface a transient error to the operator while they're watching.
+    }
+  };
+
   const loadCampaigns = async () => {
     setIsLoading(true);
     setError(null);

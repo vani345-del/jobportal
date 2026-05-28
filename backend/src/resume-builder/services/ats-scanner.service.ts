@@ -265,7 +265,9 @@ export class AtsScannerService {
 
       // Populate resume object with ATS data from atsRun
       atsRun.resume.ats_score = atsRun.score;
-      atsRun.resume.ats_report = JSON.stringify({ overall_score: atsRun.score });
+      atsRun.resume.ats_report = JSON.stringify({
+        overall_score: atsRun.score,
+      });
       atsRun.resume.ats_last_scanned_on = atsRun.created_on;
 
       results.push({

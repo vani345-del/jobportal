@@ -146,10 +146,30 @@ export class ResumeBuilderService {
     const monthYear = trimmed.match(/^([A-Za-z]+)\s+(\d{4})$/);
     if (monthYear) {
       const months: Record<string, number> = {
-        jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2,
-        apr: 3, april: 3, may: 4, jun: 5, june: 5, jul: 6, july: 6,
-        aug: 7, august: 7, sep: 8, september: 8, sept: 8,
-        oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11,
+        jan: 0,
+        january: 0,
+        feb: 1,
+        february: 1,
+        mar: 2,
+        march: 2,
+        apr: 3,
+        april: 3,
+        may: 4,
+        jun: 5,
+        june: 5,
+        jul: 6,
+        july: 6,
+        aug: 7,
+        august: 7,
+        sep: 8,
+        september: 8,
+        sept: 8,
+        oct: 9,
+        october: 9,
+        nov: 10,
+        november: 10,
+        dec: 11,
+        december: 11,
       };
       const month = months[monthYear[1].toLowerCase()];
       const year = parseInt(monthYear[2], 10);
@@ -548,17 +568,22 @@ export class ResumeBuilderService {
       const website = dto.personal_info.website;
       const address = dto.personal_info.address;
 
-      if (isNonEmptyString(firstName)) resume.first_name = firstName.trim().slice(0, 100);
-      if (isNonEmptyString(lastName)) resume.last_name = lastName.trim().slice(0, 100);
+      if (isNonEmptyString(firstName))
+        resume.first_name = firstName.trim().slice(0, 100);
+      if (isNonEmptyString(lastName))
+        resume.last_name = lastName.trim().slice(0, 100);
       // mobile_no column is varchar(15) — strip spaces/dashes to fit, keep only digits and leading +
       if (isNonEmptyString(phone)) {
         const cleaned = phone.trim().replace(/[\s\-().]/g, '');
         resume.mobile_no = cleaned.slice(0, 15);
       }
       if (isNonEmptyString(email)) resume.email = email.trim().slice(0, 255);
-      if (isNonEmptyString(linkedin)) resume.linkedin_url = linkedin.trim().slice(0, 500);
-      if (isNonEmptyString(github)) resume.github_url = github.trim().slice(0, 500);
-      if (isNonEmptyString(website)) resume.website_url = website.trim().slice(0, 500);
+      if (isNonEmptyString(linkedin))
+        resume.linkedin_url = linkedin.trim().slice(0, 500);
+      if (isNonEmptyString(github))
+        resume.github_url = github.trim().slice(0, 500);
+      if (isNonEmptyString(website))
+        resume.website_url = website.trim().slice(0, 500);
       // city column — only store clean location text, not multi-line garbage
       if (isNonEmptyString(address)) {
         const cleanAddress = address.trim().split('\n')[0].trim().slice(0, 255);
@@ -786,30 +811,31 @@ export class ResumeBuilderService {
       let fosId: number | null = null;
       if (edu.field_of_study) {
         // Handle both string and object (relation) formats
-        const fosValue = typeof edu.field_of_study === 'string'
-          ? edu.field_of_study
-          : (edu.field_of_study as any)?.name || '';
+        const fosValue =
+          typeof edu.field_of_study === 'string'
+            ? edu.field_of_study
+            : (edu.field_of_study as any)?.name || '';
         const trimmedFos = fosValue.trim();
 
         if (trimmedFos) {
-        const fosSlug = trimmedFos.toLowerCase().replace(/\s+/g, '-');
+          const fosSlug = trimmedFos.toLowerCase().replace(/\s+/g, '-');
 
-        // Upsert - avoids duplicate key race condition (same pattern as skills)
-        await this.fieldOfStudyRepo
-          .createQueryBuilder()
-          .insert()
-          .into('md.field_of_study')
-          .values({ name: trimmedFos, slug: fosSlug, degree_id: 1 })
-          .orIgnore() // ON CONFLICT DO NOTHING — row already exists, skip silently
-          .execute();
+          // Upsert - avoids duplicate key race condition (same pattern as skills)
+          await this.fieldOfStudyRepo
+            .createQueryBuilder()
+            .insert()
+            .into('md.field_of_study')
+            .values({ name: trimmedFos, slug: fosSlug, degree_id: 1 })
+            .orIgnore() // ON CONFLICT DO NOTHING — row already exists, skip silently
+            .execute();
 
-        // Fetch the row (guaranteed to exist after upsert)
-        const fos = await this.fieldOfStudyRepo.findOne({
-          where: { slug: fosSlug },
-        });
-        if (fos) {
-          fosId = fos.id;
-        }
+          // Fetch the row (guaranteed to exist after upsert)
+          const fos = await this.fieldOfStudyRepo.findOne({
+            where: { slug: fosSlug },
+          });
+          if (fos) {
+            fosId = fos.id;
+          }
         }
       }
 
@@ -925,7 +951,7 @@ export class ResumeBuilderService {
           `[updateSkills] Failed to save skill "${trimmedName}" for resume ${resumeId}: ${err?.message || err}`,
         );
         // Brief pause to allow connection to recover
-        await new Promise(resolve => setTimeout(resolve, 100));
+        await new Promise((resolve) => setTimeout(resolve, 100));
       }
     }
 
@@ -1624,16 +1650,34 @@ export class ResumeBuilderService {
 
     // For optimized resumes (origin = 'ai_generated'), never fall back to user database details
     const isOptimized = resume.resume_origin === 'ai_generated';
-    const firstName = isOptimized ? (resume.first_name ?? '') : (resume.first_name || user?.first_name || '');
-    const lastName = isOptimized ? (resume.last_name ?? '') : (resume.last_name || user?.last_name || '');
+    const firstName = isOptimized
+      ? (resume.first_name ?? '')
+      : resume.first_name || user?.first_name || '';
+    const lastName = isOptimized
+      ? (resume.last_name ?? '')
+      : resume.last_name || user?.last_name || '';
     const fullName = `${firstName} ${lastName}`.trim();
 
-    const phone = isOptimized ? (resume.mobile_no ?? '') : (resume.mobile_no || user?.contact_number || '');
-    const email = isOptimized ? (resume.email ?? '') : (resume.email || user?.email || '');
-    const linkedin = isOptimized ? (resume.linkedin_url ?? '') : (resume.linkedin_url || user?.linkedin_url || '');
-    const github = isOptimized ? (resume.github_url ?? '') : (resume.github_url || user?.github_url || '');
-    const website = isOptimized ? (resume.website_url ?? '') : (resume.website_url || user?.website_url || '');
-    const address = isOptimized ? (resume.city ?? '') : (resume.city || [user?.city, user?.state, user?.country].filter(Boolean).join(', ') || '');
+    const phone = isOptimized
+      ? (resume.mobile_no ?? '')
+      : resume.mobile_no || user?.contact_number || '';
+    const email = isOptimized
+      ? (resume.email ?? '')
+      : resume.email || user?.email || '';
+    const linkedin = isOptimized
+      ? (resume.linkedin_url ?? '')
+      : resume.linkedin_url || user?.linkedin_url || '';
+    const github = isOptimized
+      ? (resume.github_url ?? '')
+      : resume.github_url || user?.github_url || '';
+    const website = isOptimized
+      ? (resume.website_url ?? '')
+      : resume.website_url || user?.website_url || '';
+    const address = isOptimized
+      ? (resume.city ?? '')
+      : resume.city ||
+        [user?.city, user?.state, user?.country].filter(Boolean).join(', ') ||
+        '';
     const skillsCategoryOrder = this.parseStringArray(
       (resume as any).skills_category_order,
     );
@@ -1665,13 +1709,22 @@ export class ResumeBuilderService {
         const end = this.formatDate(edu.end_date);
         // Avoid showing duplicate dates like "May 2026 - May 2026"
         const dateRange =
-          start && end && start !== end ? `${start} - ${end}` : start || end || '';
+          start && end && start !== end
+            ? `${start} - ${end}`
+            : start || end || '';
         const fieldName = edu.field_of_study?.name || '';
         const schoolName = edu.school_name || '';
         const location = edu.location || '';
         // Avoid duplicating location if it's already part of the school name
-        const locationAlreadyInSchool = location && schoolName.toLowerCase().includes(location.split(',')[0].trim().toLowerCase());
-        const institutionDisplay = (location && !locationAlreadyInSchool) ? `${schoolName} · ${location}` : schoolName;
+        const locationAlreadyInSchool =
+          location &&
+          schoolName
+            .toLowerCase()
+            .includes(location.split(',')[0].trim().toLowerCase());
+        const institutionDisplay =
+          location && !locationAlreadyInSchool
+            ? `${schoolName} · ${location}`
+            : schoolName;
         return `
                 <div class="education-item">
                     <div class="education-header">
@@ -1885,15 +1938,36 @@ export class ResumeBuilderService {
     const d = new Date(date);
     if (isNaN(d.getTime())) return '';
     // Treat sentinel "no date" markers as empty (Jan 2020 for projects, Jan 1970 for certifications)
-    if (d.getUTCFullYear() === 2020 && d.getUTCMonth() === 0 && d.getUTCDate() === 1) return '';
-    if (d.getUTCFullYear() === 1970 && d.getUTCMonth() === 0 && d.getUTCDate() === 1) return '';
+    if (
+      d.getUTCFullYear() === 2020 &&
+      d.getUTCMonth() === 0 &&
+      d.getUTCDate() === 1
+    )
+      return '';
+    if (
+      d.getUTCFullYear() === 1970 &&
+      d.getUTCMonth() === 0 &&
+      d.getUTCDate() === 1
+    )
+      return '';
     // Use UTC-based extraction so the displayed month/year is never shifted
     // by the server's local timezone.
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-                        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthNames = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return `${monthNames[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
   }
-
 
   /**
    * Check if a date is a sentinel/placeholder value (not a real user date)
@@ -1903,12 +1977,21 @@ export class ResumeBuilderService {
     const d = new Date(date);
     if (isNaN(d.getTime())) return false;
     // Jan 1, 2020 = project placeholder
-    if (d.getUTCFullYear() === 2020 && d.getUTCMonth() === 0 && d.getUTCDate() === 1) return true;
+    if (
+      d.getUTCFullYear() === 2020 &&
+      d.getUTCMonth() === 0 &&
+      d.getUTCDate() === 1
+    )
+      return true;
     // Jan 1, 1970 = certification placeholder
-    if (d.getUTCFullYear() === 1970 && d.getUTCMonth() === 0 && d.getUTCDate() === 1) return true;
+    if (
+      d.getUTCFullYear() === 1970 &&
+      d.getUTCMonth() === 0 &&
+      d.getUTCDate() === 1
+    )
+      return true;
     return false;
   }
-
 
   /**
    * Convert plain-text description (with bullet lines) to HTML.
@@ -1930,7 +2013,7 @@ export class ResumeBuilderService {
         // Empty line: ignore if in a list to keep consecutive bullets together.
         // If outside a list, add a break to preserve paragraph spacing.
         if (!inList) {
-            html += '<br/>\n';
+          html += '<br/>\n';
         }
         return;
       }
@@ -1967,21 +2050,38 @@ export class ResumeBuilderService {
 
     // For optimized resumes (origin = 'ai_generated'), never fall back to user database details
     const isOptimized = resume.resume_origin === 'ai_generated';
-    const firstName = isOptimized ? (resume.first_name ?? '') : (resume.first_name || user?.first_name || '');
-    const lastName = isOptimized ? (resume.last_name ?? '') : (resume.last_name || user?.last_name || '');
-    const phone = isOptimized ? (resume.mobile_no ?? '') : (resume.mobile_no || user?.contact_number || '');
-    const email = isOptimized ? (resume.email ?? '') : (resume.email || user?.email || '');
-    const linkedin = isOptimized ? (resume.linkedin_url ?? '') : (resume.linkedin_url || user?.linkedin_url || '');
-    const github = isOptimized ? (resume.github_url ?? '') : (resume.github_url || user?.github_url || '');
-    const website = isOptimized ? (resume.website_url ?? '') : (resume.website_url || user?.website_url || '');
-    const address = isOptimized ? (resume.city ?? '') : (resume.city || [user?.city, user?.state, user?.country].filter(Boolean).join(', ') || '');
+    const firstName = isOptimized
+      ? (resume.first_name ?? '')
+      : resume.first_name || user?.first_name || '';
+    const lastName = isOptimized
+      ? (resume.last_name ?? '')
+      : resume.last_name || user?.last_name || '';
+    const phone = isOptimized
+      ? (resume.mobile_no ?? '')
+      : resume.mobile_no || user?.contact_number || '';
+    const email = isOptimized
+      ? (resume.email ?? '')
+      : resume.email || user?.email || '';
+    const linkedin = isOptimized
+      ? (resume.linkedin_url ?? '')
+      : resume.linkedin_url || user?.linkedin_url || '';
+    const github = isOptimized
+      ? (resume.github_url ?? '')
+      : resume.github_url || user?.github_url || '';
+    const website = isOptimized
+      ? (resume.website_url ?? '')
+      : resume.website_url || user?.website_url || '';
+    const address = isOptimized
+      ? (resume.city ?? '')
+      : resume.city ||
+        [user?.city, user?.state, user?.country].filter(Boolean).join(', ') ||
+        '';
     const skillsCategoryOrder = this.parseStringArray(
       (resume as any).skills_category_order,
     );
     const skillOrderMap = this.parseSkillOrderMap(
       (resume as any).skills_category_order,
     );
-
 
     const sortedExperiences = [...(resume.experiences || [])].sort((a, b) => {
       // For ALL templates: sort by updated_on ascending.
@@ -2002,17 +2102,19 @@ export class ResumeBuilderService {
       },
     );
 
-
     const sortedEducations = [...(resume.educations || [])].sort((a, b) => {
       // For ALL templates: sort by updated_on ascending.
       // Educations are saved with sequential updated_on = Date.now() + i * 10
       // so updated_on ascending matches the user's entered order in the editor.
       // This ensures the download order matches the preview order.
-      const aTime = a.updated_on ? new Date(a.updated_on).getTime() : Number(a.id || 0);
-      const bTime = b.updated_on ? new Date(b.updated_on).getTime() : Number(b.id || 0);
+      const aTime = a.updated_on
+        ? new Date(a.updated_on).getTime()
+        : Number(a.id || 0);
+      const bTime = b.updated_on
+        ? new Date(b.updated_on).getTime()
+        : Number(b.id || 0);
       return aTime - bTime;
     });
-
 
     const sortedProjects = [...(resume.projects || [])].sort((a, b) => {
       // For ALL templates: sort by updated_on ascending to match editor order.
@@ -2109,23 +2211,27 @@ export class ResumeBuilderService {
         name: proj.title || '',
         description: proj.description || '',
         url: proj.project_url || '',
-        start_date: proj.start_date && !this.isSentinelDate(proj.start_date)
-          ? new Date(proj.start_date).toISOString()
-          : '',
-        end_date: proj.end_date && !this.isSentinelDate(proj.end_date)
-          ? new Date(proj.end_date).toISOString()
-          : '',
+        start_date:
+          proj.start_date && !this.isSentinelDate(proj.start_date)
+            ? new Date(proj.start_date).toISOString()
+            : '',
+        end_date:
+          proj.end_date && !this.isSentinelDate(proj.end_date)
+            ? new Date(proj.end_date).toISOString()
+            : '',
       })),
       certifications: sortedCertifications.map((cert) => ({
         id: Number(cert.id),
         name: cert.name || '',
         issuer: cert.issuer || '',
-        issue_date: cert.issue_date && !this.isSentinelDate(cert.issue_date)
-          ? new Date(cert.issue_date).toISOString()
-          : '',
-        expiry_date: cert.expiry_date && !this.isSentinelDate(cert.expiry_date)
-          ? new Date(cert.expiry_date).toISOString()
-          : '',
+        issue_date:
+          cert.issue_date && !this.isSentinelDate(cert.issue_date)
+            ? new Date(cert.issue_date).toISOString()
+            : '',
+        expiry_date:
+          cert.expiry_date && !this.isSentinelDate(cert.expiry_date)
+            ? new Date(cert.expiry_date).toISOString()
+            : '',
         credential_id: cert.credential_id || '',
         credential_url: cert.credential_url || '',
         description: cert.description || '',

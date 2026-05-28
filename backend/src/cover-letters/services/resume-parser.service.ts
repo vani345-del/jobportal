@@ -217,29 +217,29 @@ export class ResumeParserService {
       for (let i = 1; i <= pdf.numPages; i++) {
         const page = await pdf.getPage(i);
         const textContent = await page.getTextContent();
-        
+
         // Items typically contain 'str' and 'transform' matrix
         // transform[4] is X coordinate, transform[5] is Y coordinate
         const items = (textContent.items as any[]).filter(
-          item => item.str !== undefined && item.transform !== undefined
+          (item) => item.str !== undefined && item.transform !== undefined,
         );
-        
+
         if (!items || items.length === 0) continue;
 
         // Group items by Y coordinate (lines)
         // Y coordinates might be slightly different for text on the same visual line
         const Y_THRESHOLD = 5;
-        
+
         // Sort first by Y descending (top to bottom) then by X ascending (left to right)
         // Note: PDF coordinate system usually starts with 0,0 at bottom-left
         items.sort((a, b) => {
           const yA = a.transform[5];
           const yB = b.transform[5];
-          
+
           if (Math.abs(yA - yB) > Y_THRESHOLD) {
             return yB - yA; // Sort Y descending
           }
-          
+
           // If on same line, sort X ascending
           return a.transform[4] - b.transform[4];
         });
@@ -252,7 +252,7 @@ export class ResumeParserService {
           const currentY = item.transform[5];
           const currentX = item.transform[4];
           const str = item.str;
-          
+
           if (lastY !== null) {
             const yDiff = Math.abs(lastY - currentY);
             if (yDiff > Y_THRESHOLD) {
@@ -271,12 +271,12 @@ export class ResumeParserService {
               }
             }
           }
-          
+
           pageText += str;
           lastY = currentY;
           lastX = currentX + (item.width || 0); // Approximate end X of the item
         }
-        
+
         fullText += pageText + '\n\n';
       }
 

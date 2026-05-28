@@ -228,14 +228,25 @@ export const formatDate = (dateStr: unknown): string => {
     if (isNaN(date.getTime())) return raw;
     // Use UTC-based extraction so the displayed month/year is never shifted
     // by the server's local timezone (e.g. IST +5:30 turning Jan 1 into Dec 31).
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-                        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthNames = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return `${monthNames[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
   } catch {
     return raw;
   }
 };
-
 
 // Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ SVG Contact Icon Builders (matching frontend exactly) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
@@ -321,17 +332,32 @@ export const renderExperiences = (
 ): string => {
   if (!experiences || experiences.length === 0) return '';
 
-  const isTemplate201 = matchesTemplateFamily(templateHtml, templateType, 't201', 't202');
-  const isTemplate204 = matchesTemplateFamily(templateHtml, templateType, 't169', 't204');
-  const isTemplate165 = matchesTemplateFamily(templateHtml, templateType, 't165');
+  const isTemplate201 = matchesTemplateFamily(
+    templateHtml,
+    templateType,
+    't201',
+    't202',
+  );
+  const isTemplate204 = matchesTemplateFamily(
+    templateHtml,
+    templateType,
+    't169',
+    't204',
+  );
+  const isTemplate165 = matchesTemplateFamily(
+    templateHtml,
+    templateType,
+    't165',
+  );
 
   return experiences
     .map((exp) => {
       const startFmt = formatDate(exp.start_date);
       const endFmt = exp.is_current ? 'Present' : formatDate(exp.end_date);
-      const dateRange = startFmt && endFmt
-        ? `${startFmt} - ${endFmt}`
-        : startFmt || endFmt || '';
+      const dateRange =
+        startFmt && endFmt
+          ? `${startFmt} - ${endFmt}`
+          : startFmt || endFmt || '';
       const location = sanitizeUserInput((exp as any).location ?? '');
       const rightText = [dateRange, location]
         .filter(Boolean)
@@ -388,32 +414,63 @@ export const renderEducations = (
 
   return educations
     .map((edu) => {
-      const isTemplate165 = matchesTemplateFamily(templateHtml, templateType, 't165');
-      const isTemplate167 = matchesTemplateFamily(templateHtml, templateType, 't167');
-      const isTemplate201 = matchesTemplateFamily(templateHtml, templateType, 't201', 't202');
-      const isTemplate204 = matchesTemplateFamily(templateHtml, templateType, 't169', 't204');
+      const isTemplate165 = matchesTemplateFamily(
+        templateHtml,
+        templateType,
+        't165',
+      );
+      const isTemplate167 = matchesTemplateFamily(
+        templateHtml,
+        templateType,
+        't167',
+      );
+      const isTemplate201 = matchesTemplateFamily(
+        templateHtml,
+        templateType,
+        't201',
+        't202',
+      );
+      const isTemplate204 = matchesTemplateFamily(
+        templateHtml,
+        templateType,
+        't169',
+        't204',
+      );
       const start = formatDate(edu.start_date);
       const end = formatDate(edu.end_date);
       // Avoid showing duplicate dates like "May 2026 - May 2026"
-      const dateRange = start && end && start !== end ? `${start} - ${end}` : start || end || '';
+      const dateRange =
+        start && end && start !== end
+          ? `${start} - ${end}`
+          : start || end || '';
       const rawGpa = ((edu as any).gpa ?? '').toString().trim();
       const gpa = rawGpa ? sanitizeUserInput(rawGpa) : '';
       const rawLocation = ((edu as any).location ?? '').toString().trim();
       const location = rawLocation ? sanitizeUserInput(rawLocation) : '';
       const institutionName = sanitizeUserInput(edu.institution);
       // Avoid duplicating location if it's already part of the institution name
-      const locationAlreadyInInstitution = location && institutionName.toLowerCase().includes(location.split(',')[0].trim().toLowerCase());
-      const institutionLine = (location && !locationAlreadyInInstitution)
-        ? `${institutionName}, ${location}`
-        : institutionName;
+      const locationAlreadyInInstitution =
+        location &&
+        institutionName
+          .toLowerCase()
+          .includes(location.split(',')[0].trim().toLowerCase());
+      const institutionLine =
+        location && !locationAlreadyInInstitution
+          ? `${institutionName}, ${location}`
+          : institutionName;
 
       if (isTemplate201 || isTemplate204) {
         // 2x2 layout:
         // Top-left: degree, field of study | Top-right: GPA
         // Bottom-left: institution, location | Bottom-right: dates
-        const degreeText = sanitizeUserInput(edu.degree).trim() + (edu.field_of_study ? `, ${sanitizeUserInput(edu.field_of_study).trim()}` : '');
-        
-        const institutionWithLocation = (location && !locationAlreadyInInstitution)
+        const degreeText =
+          sanitizeUserInput(edu.degree).trim() +
+          (edu.field_of_study
+            ? `, ${sanitizeUserInput(edu.field_of_study).trim()}`
+            : '');
+
+        const institutionWithLocation =
+          location && !locationAlreadyInInstitution
             ? `${institutionName}, ${location}`
             : institutionName;
 
@@ -425,14 +482,16 @@ export const renderEducations = (
 
         let bottomRow = '';
         if (institutionWithLocation || dateRange) {
-            bottomRow = `
+          bottomRow = `
   <div class="r-edu-row meta-row">
     <div class="r-edu-left"><span class="r-edu-school">${institutionWithLocation}</span></div>
     ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
   </div>`;
         }
 
-        const descHtml = edu.description ? `\n  <div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : '';
+        const descHtml = edu.description
+          ? `\n  <div class="education-description">${formatDescriptionToHtml(edu.description)}</div>`
+          : '';
 
         return `<div class="r-edu-item" data-resume-item="education">\n${topRow}${bottomRow}${descHtml}\n</div>`;
       }
@@ -441,8 +500,13 @@ export const renderEducations = (
         // Morgan (LaTeX style): 2x2 flex-row layout
         // Top-left: degree, field of study  |  Top-right: GPA
         // Bottom-left: institution, location  |  Bottom-right: dates
-        const degreeText = sanitizeUserInput(edu.degree).trim() + (edu.field_of_study ? `, ${sanitizeUserInput(edu.field_of_study).trim()}` : '');
-        const institutionWithLocation = (location && !locationAlreadyInInstitution)
+        const degreeText =
+          sanitizeUserInput(edu.degree).trim() +
+          (edu.field_of_study
+            ? `, ${sanitizeUserInput(edu.field_of_study).trim()}`
+            : '');
+        const institutionWithLocation =
+          location && !locationAlreadyInInstitution
             ? `${institutionName}, ${location}`
             : institutionName;
 
@@ -454,14 +518,16 @@ export const renderEducations = (
 
         let bottomRow = '';
         if (institutionWithLocation || dateRange) {
-            bottomRow = `
+          bottomRow = `
   <div class="r-edu-row meta-row">
     <div class="r-edu-left">${institutionWithLocation}</div>
     ${dateRange ? `<div class="r-edu-right">${sanitizeUserInput(dateRange)}</div>` : ''}
   </div>`;
         }
 
-        const descHtml = edu.description ? `\n  <div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : '';
+        const descHtml = edu.description
+          ? `\n  <div class="education-description">${formatDescriptionToHtml(edu.description)}</div>`
+          : '';
 
         return `<div class="r-edu-item" data-resume-item="education">\n${topRow}${bottomRow}${descHtml}\n</div>`;
       }
@@ -471,7 +537,9 @@ export const renderEducations = (
         // Top-left: degree, field of study  |  Top-right: location
         // Bottom-left: institution, GPA     |  Bottom-right: dates
         const institutionWithGpa = gpa
-          ? (institutionName ? `${institutionName} - GPA: ${gpa}` : `GPA: ${gpa}`)
+          ? institutionName
+            ? `${institutionName} - GPA: ${gpa}`
+            : `GPA: ${gpa}`
           : institutionName;
         return `
                 <div class="education-item" data-resume-item="education">
@@ -494,7 +562,7 @@ export const renderEducations = (
                     <span class="field">${sanitizeUserInput(edu.field_of_study)}</span>
                 </div>
                 ${gpa ? `<div class="education-gpa">GPA: ${gpa}</div>` : ''}
-                <div class="institution">${sanitizeUserInput(edu.institution)}${(location && !locationAlreadyInInstitution) ? `<span class="education-location">, ${location}</span>` : ''}</div>
+                <div class="institution">${sanitizeUserInput(edu.institution)}${location && !locationAlreadyInInstitution ? `<span class="education-location">, ${location}</span>` : ''}</div>
                 ${dateRange ? `<div class="education-dates">${sanitizeUserInput(dateRange)}</div>` : ''}
                 ${edu.description ? `<div class="education-description">${formatDescriptionToHtml(edu.description)}</div>` : ''}
             </div>
@@ -520,9 +588,24 @@ export const renderSkills = (
   };
 
   // Check template identity
-  const isTemplate201 = matchesTemplateFamily(templateHtml, templateType, 't169', 't201', 't202', 't204');
-  const isTemplate165 = matchesTemplateFamily(templateHtml, templateType, 't165');
-  const isTemplate167 = matchesTemplateFamily(templateHtml, templateType, 't167');
+  const isTemplate201 = matchesTemplateFamily(
+    templateHtml,
+    templateType,
+    't169',
+    't201',
+    't202',
+    't204',
+  );
+  const isTemplate165 = matchesTemplateFamily(
+    templateHtml,
+    templateType,
+    't165',
+  );
+  const isTemplate167 = matchesTemplateFamily(
+    templateHtml,
+    templateType,
+    't167',
+  );
 
   // Ã¢â€â‚¬Ã¢â€â‚¬ Template 201: flat bullet-grid items Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
   // The t201 template wraps {{skills}} in <div class="r-skills-grid">.
@@ -717,9 +800,10 @@ export const renderProjects = (projects: Project[]): string => {
       );
       const startFmt = formatDate(project.start_date);
       const endFmt = formatDate(project.end_date);
-      const dateRange = startFmt && endFmt
-        ? `${startFmt} - ${endFmt}`
-        : startFmt || endFmt || '';
+      const dateRange =
+        startFmt && endFmt
+          ? `${startFmt} - ${endFmt}`
+          : startFmt || endFmt || '';
 
       return `
             <div class="project-item cp-allow-split" data-resume-item="project">
@@ -742,7 +826,14 @@ export const renderCertifications = (
 ): string => {
   if (!certifications || certifications.length === 0) return '';
 
-  const isTemplate201 = matchesTemplateFamily(templateHtml, templateType, 't169', 't201', 't202', 't204');
+  const isTemplate201 = matchesTemplateFamily(
+    templateHtml,
+    templateType,
+    't169',
+    't201',
+    't202',
+    't204',
+  );
 
   if (isTemplate201) {
     return certifications
@@ -1209,7 +1300,12 @@ const getPreviewStyles = (
 ): string => {
   // Detect template 201/202 (Garamond Classic) by numeric template ID first
   // then fall back to scanning templateHtml for class="t20[12]"
-  const isGaramondTemplate = matchesTemplateFamily(templateHtml, templateType, 't201', 't202');
+  const isGaramondTemplate = matchesTemplateFamily(
+    templateHtml,
+    templateType,
+    't201',
+    't202',
+  );
 
   // Only apply font override if a font is explicitly selected (not empty string)
   const hasSelectedFont = selectedFont && selectedFont.trim().length > 0;
@@ -2346,7 +2442,11 @@ export function renderForDownload(
       buildHtml: () => {
         if (!resumeData.experiences || resumeData.experiences.length === 0)
           return '';
-        const inner = renderExperiences(resumeData.experiences, templateHtml, templateType);
+        const inner = renderExperiences(
+          resumeData.experiences,
+          templateHtml,
+          templateType,
+        );
         return inner
           ? `<section data-section="experiences"><h2>Work Experience</h2>${inner}</section>`
           : '';
@@ -2358,7 +2458,11 @@ export function renderForDownload(
       buildHtml: () => {
         if (!resumeData.educations || resumeData.educations.length === 0)
           return '';
-        const inner = renderEducations(resumeData.educations, templateHtml, templateType);
+        const inner = renderEducations(
+          resumeData.educations,
+          templateHtml,
+          templateType,
+        );
         return inner
           ? `<section data-section="educations"><h2>Education</h2>${inner}</section>`
           : '';
@@ -2576,7 +2680,8 @@ export function renderForDownload(
   // templates (Krishna sets `t165` directly in its template HTML). Adding a
   // class derived from `template.id` would be wrong because the CSS uses CSS
   // family numbers (t165, t167, t201) which DO NOT match DB row ids.
-  const bodyAlreadyHasFamilyClass = /<body[^>]*class\s*=\s*['"][^'"]*\bt\d+\b/i.test(rendered);
+  const bodyAlreadyHasFamilyClass =
+    /<body[^>]*class\s*=\s*['"][^'"]*\bt\d+\b/i.test(rendered);
   if (!bodyAlreadyHasFamilyClass && typeof templateType === 'number') {
     // Only inject when templateType is one of the known CSS family numbers.
     const KNOWN_FAMILY_NUMBERS = new Set([165, 166, 167, 169, 201, 202, 204]);
