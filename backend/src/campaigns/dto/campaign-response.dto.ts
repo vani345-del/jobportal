@@ -12,7 +12,25 @@ export class CampaignResponseDto {
   subject: string | null;
   bodyContent: string | null;
   targetAudience: TargetAudience | null;
+  /**
+   * Flat list of every selected location value (city + state + country
+   * + legacy values), preserved for backwards-compatible UIs that just
+   * want to render chips. New UIs should consume `locationFilters`
+   * instead, which keeps each value scoped to its field.
+   */
   locationFilter: string[] | null;
+  /**
+   * Structured location filter. Always populated (possibly with empty
+   * arrays) when at least one location filter is set, so frontends can
+   * render city/state/country chip groups without having to guess which
+   * field a value came from.
+   */
+  locationFilters?: {
+    cities: string[];
+    states: string[];
+    countries: string[];
+    locations: string[];
+  } | null;
   status: CampaignStatus;
   scheduledAt: Date | null;
   startedAt: Date | null;

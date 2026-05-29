@@ -667,6 +667,7 @@ export class DownloadService {
                 margin-bottom: 0 !important;
             }
             
+            .summary p, .resume-summary-text p, .r-summary-text p,
             .experience-description p, .education-description p,
             .project-description p,
             .certification-description p,
@@ -695,8 +696,8 @@ export class DownloadService {
             
             /* Page break rules — allow natural flow, match JS preview pagination */
             section, [data-section] {
-                break-inside: auto;
-                page-break-inside: auto;
+                break-inside: auto !important;
+                page-break-inside: auto !important;
             }
 
             /* Allow experience/project items to break across pages to prevent large gaps.
@@ -705,19 +706,19 @@ export class DownloadService {
                a visible gap at the bottom of the previous page.
                The heading stays with content via "h2 + * { break-before: avoid }" rule below.
                Education/certification items are short (2-3 lines) so they keep avoid. */
-            .experience-item, .project-item {
-                break-inside: auto;
-                page-break-inside: auto;
+            .experience-item, .project-item, .r-exp-item {
+                break-inside: auto !important;
+                page-break-inside: auto !important;
             }
-            .education-item, .certification-item, .publication-item {
-                break-inside: avoid;
-                page-break-inside: avoid;
+            .education-item, .r-edu-item, .certification-item, .publication-item {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
             }
 
             /* skill-category-group must flow freely — avoid causes large gaps */
             .skill-category-group {
-                break-inside: auto;
-                page-break-inside: auto;
+                break-inside: auto !important;
+                page-break-inside: auto !important;
             }
 
             /* Prevent flex-reflow from swapping role/company/dates inside experience entries.
@@ -784,14 +785,14 @@ export class DownloadService {
             }
             body.t165 section,
             body.t165 [data-section] {
-                margin-top: 12px !important;
+                margin-top: 8px !important;
                 margin-bottom: 0 !important;
                 padding-bottom: 0 !important;
                 padding-top: 0 !important;
             }
             body.t165 section:first-of-type,
             body.t165 [data-section]:first-of-type {
-                margin-top: 12px !important;
+                margin-top: 0 !important;
             }
             body.t165 h2,
             body.t165 section[data-section] > h2 {
@@ -843,23 +844,7 @@ export class DownloadService {
                 break-inside: auto !important;
                 page-break-inside: auto !important;
             }
-            /* Fix: Override template's h2 break-after:avoid which causes large gaps
-               when the next section has long content (ATS-optimized resumes).
-               Template uses "html body.t165 h2" (specificity 0,1,2) — we match it. */
-            html body.t165 h2 {
-                break-after: auto !important;
-                page-break-after: auto !important;
-            }
-            /* Fix: Override template's experience-header break-after:avoid.
-               When there's only a few lines left on a page after the section heading,
-               the experience-header + description can't fit, pushing the entire item
-               to the next page and leaving a gap. Allow the header to appear at page
-               bottom — the description will continue on the next page naturally. */
-            html body.t165 .experience-header,
-            html body.t165 .project-header {
-                break-after: auto !important;
-                page-break-after: auto !important;
-            }
+
             /* Fix: The DB-stored Krishna template may still have education-dates
                set to display:none from an older version. Force it visible here so
                the download always shows education start/end dates.
@@ -918,61 +903,9 @@ export class DownloadService {
                 page-break-before: avoid !important;
             }
 
-            /* t167 (Morgon/Michael): Override template's page-break-inside:avoid on experience/project items.
-               The template forces each item to stay on one page, but ATS-optimized resumes have
-               15+ bullet points per item which are too tall to fit. This causes large gaps.
-               Allow items to break across pages naturally — same fix as Charlotte (t169/t204). */
-            html body.t167 .experience-item,
-            html body.t167 .project-item {
-                page-break-inside: auto !important;
-                break-inside: auto !important;
-            }
-            /* Keep education/certification items together (they are short) */
-            html body.t167 .education-item,
-            html body.t167 .certification-item {
-                page-break-inside: avoid !important;
-                break-inside: avoid !important;
-            }
-            /* t167 (Morgon): Keep section headings (h2) with the first item of content.
-               Without this, the heading can appear orphaned at the bottom of a page
-               while all items start on the next page. */
-            }
-            /* t167 education: r-edu-row flex layout for 2x2 alignment */
-            body.t167 .r-edu-item {
-                margin-bottom: 6pt !important;
-                page-break-inside: avoid !important;
-                break-inside: avoid !important;
-            }
-            body.t167 .r-edu-row {
-                display: flex !important;
-                justify-content: space-between !important;
-                align-items: baseline !important;
-                flex-wrap: nowrap !important;
-                gap: 0 12px !important;
-            }
-            body.t167 .r-edu-row .r-edu-left {
-                font-size: 10.5pt !important;
-                flex: 1 !important;
-                min-width: 0 !important;
-                color: #000 !important;
-            }
-            body.t167 .r-edu-row .r-edu-left strong {
-                font-weight: bold !important;
-                font-size: 10.5pt !important;
-                color: #000 !important;
-            }
-            body.t167 .r-edu-row.meta-row .r-edu-left {
-                font-style: italic !important;
-                font-size: 10.5pt !important;
-            }
-            body.t167 .r-edu-row .r-edu-right {
-                font-size: 10.5pt !important;
-                font-style: italic !important;
-                color: #000 !important;
-                white-space: nowrap !important;
-                text-align: right !important;
-                flex-shrink: 0 !important;
-            }
+            /* t167 (Morgon/Michael): page-break and education-row layout rules
+               now live directly in morgon.html so preview and download apply the
+               same single source of truth. No t167-specific overrides needed here. */
             body.t165 .skill-list {
                 margin: 0 !important;
                 padding: 0 !important;
@@ -988,6 +921,12 @@ export class DownloadService {
                     padding: 0 36px !important;
                     margin: 0 auto !important;
                 }
+                body.t169, body.t204 {
+                    padding: 0 !important;
+                    margin: 0 auto !important;
+                    width: 100% !important;
+                    max-width: 100% !important;
+                }
                 /* Reinforce <p> margin removal inside @media print context */
                 body.t165 p {
                     margin: 0 !important;
@@ -997,17 +936,20 @@ export class DownloadService {
                 body.t165 section[data-section] {
                     margin-top: 8px !important;
                 }
+                body.t165 section[data-section]:first-of-type {
+                    margin-top: 0 !important;
+                }
             }
-            /* t201 (Olivia Bennett): restore template bullet and body sizing.
+            /* t201/t202 (Garamond Classic/Olivia Bennett): restore template bullet and body sizing.
                The global ul/li rules above inject padding-left:28px which shifts bullets right.
                The template uses 14px and list-style-position:outside — restore that here. */
-            html body.t201 ul.r-exp-bullets {
+            html body.t201 ul.r-exp-bullets, html body.t202 ul.r-exp-bullets {
                 margin: 3px 0 0 0 !important;
                 padding-left: 18px !important;
                 list-style: disc !important;
                 list-style-position: outside !important;
             }
-            html body.t201 ul.r-exp-bullets li {
+            html body.t201 ul.r-exp-bullets li, html body.t202 ul.r-exp-bullets li {
                 font-size: 10.8pt !important;
                 margin-bottom: 2px !important;
                 padding-left: 0 !important;
@@ -1015,7 +957,7 @@ export class DownloadService {
                 line-height: 1.45 !important;
             }
             /* Let @page margin handle all spacing; body needs 0 padding in PDF */
-            html body.t201 {
+            html body.t201, html body.t202 {
                 padding: 0 !important;
                 width: auto !important;
                 max-width: none !important;
@@ -1027,84 +969,49 @@ export class DownloadService {
                 max-width: none !important;
                 margin: 0 auto !important;
             }
-            /* Charlotte (t169/t204): undo all page-break-inside: avoid rules from Charlotte.html.
-               The template's own CSS (lines 129, 198, 270, 284, 322, 344) sets avoid on:
-               .r-exp-item, .r-edu-item, .skill-item, .project-item, .cert-item, .publication-item
-               These are specificity (0,2,0) which beats our generic (0,1,0) rules above.
-               Using html body.t169 (specificity 0,1,1 + 0,1,0 = 0,2,1) wins the cascade.
-               This lets Puppeteer split content naturally — matching the JS preview pagination. */
-            html body.t169 .r-exp-item,
-            html body.t204 .r-exp-item,
-            html body.t169 .project-item,
-            html body.t204 .project-item,
-            html body.t169 .skill-item,
-            html body.t204 .skill-item,
-            html body.t169 .cert-item,
-            html body.t204 .cert-item,
-            html body.t169 .publication-item,
-            html body.t204 .publication-item {
-                break-inside: auto !important;
-                page-break-inside: auto !important;
-            }
-            /* Keep education items together (they are short — 2 rows only) */
-            html body.t169 .r-edu-item,
-            html body.t204 .r-edu-item {
-                break-inside: avoid !important;
-                page-break-inside: avoid !important;
-            }
-            /* Charlotte (t169/t204): bullets span full width, date only on header row */
-            html body.t169 .r-exp-bullets,
-            html body.t204 .r-exp-bullets {
-                grid-column: 1 / -1 !important;
-            }
-            html body.t169 .r-exp-right,
-            html body.t204 .r-exp-right {
-                grid-row: 1 !important;
-            }
-
-            /* t201: Garamond Classic overrides to match PreviewPanel.tsx exactly */
-            body.t201 section[data-section] {
+            /* t201/t202: Garamond Classic / Olivia Bennett overrides to match PreviewPanel.tsx exactly */
+            body.t201 section[data-section], body.t202 section[data-section] {
                 margin-top: 0 !important;
                 padding-bottom: 0 !important;
                 padding-left: 0 !important;
                 padding-right: 0 !important;
             }
-            body.t201 .r-section { margin-top: 9px !important; }
-            body.t201 .r-section-title {
+            body.t201 .r-section, body.t202 .r-section { margin-top: 9px !important; }
+            body.t201 .r-section-title, body.t202 .r-section-title {
                 font-size: 10pt !important;
                 font-weight: 700 !important;
                 margin-bottom: 6px !important;
                 padding-bottom: 2px !important;
                 margin-top: 0 !important;
             }
-            body.t201 .r-summary { font-size: 9.8pt !important; line-height: 1.45 !important; }
-            body.t201 .r-exp-item { margin-bottom: 7px !important; }
-            body.t201 .r-edu-item { margin-bottom: 3px !important; }
-            body.t201 .publication-item { margin-bottom: 4px !important; }
-            body.t201 .r-exp-company,
-            body.t201 .r-exp-role { font-size: 9.8pt !important; }
-            body.t201 .r-edu-degree,
-            body.t201 .r-edu-school { font-size: 9.8pt !important; }
-            body.t201 .experience-description,
-            body.t201 .experience-description li { font-size: 9.6pt !important; line-height: 1.45 !important; }
-            body.t201 .r-exp-bullets {
+            body.t201 .r-summary, body.t202 .r-summary { font-size: 9.8pt !important; line-height: 1.45 !important; }
+            body.t201 .r-exp-item, body.t202 .r-exp-item { margin-bottom: 7px !important; }
+            body.t201 .r-edu-item, body.t202 .r-edu-item { margin-bottom: 3px !important; }
+            body.t201 .publication-item, body.t202 .publication-item { margin-bottom: 4px !important; }
+            body.t201 .r-exp-company, body.t202 .r-exp-company,
+            body.t201 .r-exp-role, body.t202 .r-exp-role { font-size: 9.8pt !important; }
+            body.t201 .r-edu-degree, body.t202 .r-edu-degree,
+            body.t201 .r-edu-school, body.t202 .r-edu-school { font-size: 9.8pt !important; }
+            body.t201 .experience-description, body.t202 .experience-description,
+            body.t201 .experience-description li, body.t202 .experience-description li { font-size: 9.6pt !important; line-height: 1.45 !important; }
+            body.t201 .r-exp-bullets, body.t202 .r-exp-bullets {
                 margin-top: 3px !important;
                 padding-left: 14px !important;
                 list-style: disc !important;
                 list-style-position: outside !important;
             }
-            body.t201 .r-exp-bullets li {
+            body.t201 .r-exp-bullets li, body.t202 .r-exp-bullets li {
                 font-size: 9.6pt !important;
                 margin-bottom: 2px !important;
                 padding-left: 0 !important;
                 margin-left: 0 !important;
                 line-height: 1.45 !important;
             }
-            body.t201 .r-skills-grid { display: flex !important; flex-wrap: wrap !important; gap: 2px 8px !important; }
-            body.t201 .r-skills-grid .skill-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
-            body.t201 .r-cert-grid { display: flex !important; flex-wrap: wrap !important; gap: 3px 8px !important; }
-            body.t201 .r-cert-grid .cert-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
-            body.t201 .cp-resume-page-content {
+            body.t201 .r-skills-grid, body.t202 .r-skills-grid { display: flex !important; flex-wrap: wrap !important; gap: 2px 8px !important; }
+            body.t201 .r-skills-grid .skill-item, body.t202 .r-skills-grid .skill-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
+            body.t201 .r-cert-grid, body.t202 .r-cert-grid { display: flex !important; flex-wrap: wrap !important; gap: 3px 8px !important; }
+            body.t201 .r-cert-grid .cert-item, body.t202 .r-cert-grid .cert-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
+            body.t201 .cp-resume-page-content, body.t202 .cp-resume-page-content {
                 top: 53px !important;
                 bottom: 53px !important;
                 left: 68px !important;
@@ -1128,7 +1035,8 @@ export class DownloadService {
     // Setting @page { margin } in CSS takes precedence over Puppeteer margin option in Chrome.
     // Use '20px 0 28px 0' (top right bottom left) so top/bottom spacing renders on every page.
     // Left/right is 0 here because body.t165 { padding: 0 36px } handles horizontal spacing.
-    // For t167, use standard 10mm page margins; Computer Modern is loaded via CDN.
+    // For t167, use standard 12mm page margins; @media print body padding is 0 so
+    // the @page margin alone defines content insets, matching the preview iframe insets.
     // For t201/t202, use 46px 56px to match the template's own @media print { @page } rule exactly.
     const isT201 =
       /class=["'][^"']*\b(t201|t202)\b[^"']*["']/i.test(html) ||
@@ -1203,17 +1111,7 @@ export class DownloadService {
                     page-break-after: avoid;
                 }
 
-                /* t165 (Krishna): override template's break-after:avoid on h2 and experience-header.
-                   These rules cause large gaps when content is too long to fit on the current page. */
-                html body.t165 h2 {
-                    break-after: auto !important;
-                    page-break-after: auto !important;
-                }
-                html body.t165 .experience-header,
-                html body.t165 .project-header {
-                    break-after: auto !important;
-                    page-break-after: auto !important;
-                }
+
 
                 /* t165 education: ensure grid layout and dates visibility in print */
                 html body.t165 .education-item {
@@ -1243,43 +1141,25 @@ export class DownloadService {
                     page-break-inside: auto !important;
                     break-inside: auto !important;
                 }
-                /* t167 (Morgon): Keep section headings with first content item in print */
-                html body.t167 section > h2 {
-                    break-after: avoid !important;
-                    page-break-after: avoid !important;
-                }
-                html body.t167 section > h2 + * {
-                    break-before: avoid !important;
-                    page-break-before: avoid !important;
-                }
 
-                /* Charlotte (t169/t204): undo template-level page-break-inside: avoid.
-                   Charlotte.html sets avoid on project-item, skill-item, r-exp-item, etc.
-                   with specificity (0,2,0). Override with (0,2,1) + !important here. */
-                html body.t169 .r-exp-item,
+
+                /* Charlotte (t169/t204): page-break and bullet-grid rules now live
+                   directly in Charlotte.html so preview and download apply the same
+                   single source of truth. The t204-class branch (used by some legacy
+                   wrappers) keeps a minimal mirror here so download stays in sync
+                   even if the t204 wrapper omits the t169 rules. */
                 html body.t204 .r-exp-item,
-                html body.t169 .project-item,
-                html body.t204 .project-item,
-                html body.t169 .skill-item,
-                html body.t204 .skill-item,
-                html body.t169 .cert-item,
-                html body.t204 .cert-item,
-                html body.t169 .publication-item,
-                html body.t204 .publication-item {
+                html body.t204 .project-item {
                     break-inside: auto !important;
                     page-break-inside: auto !important;
                 }
-                html body.t169 .r-edu-item,
                 html body.t204 .r-edu-item {
                     break-inside: avoid !important;
                     page-break-inside: avoid !important;
                 }
-                /* Charlotte (t169/t204): bullets span full width, date only on header row */
-                html body.t169 .r-exp-bullets,
                 html body.t204 .r-exp-bullets {
                     grid-column: 1 / -1 !important;
                 }
-                html body.t169 .r-exp-right,
                 html body.t204 .r-exp-right {
                     grid-row: 1 !important;
                 }

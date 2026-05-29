@@ -8,7 +8,8 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, Not, In, ILike } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Campaign, CampaignStatus, CampaignStatusNumeric } from '../entities';
+import { Campaign, CampaignStatus, CampaignStatusNumeric, normalizeLocationFilter } from '../entities';
+import type { LocationFilter } from '../entities';
 import { AuditLogEntryDto } from '../dto';
 import {
   CreateCampaignDto,
@@ -73,7 +74,7 @@ export class CampaignService {
       subject: dto.subject || null,
       body_content: dto.bodyContent || null,
       target_audience: dto.targetAudience || null,
-      location_filter: dto.locationFilter || null,
+      location_filter: this.buildLocationFilter(dto),
       status: CampaignStatusNumeric.DRAFT, // Use numeric value for bigint column
       created_by: adminUserId,
     });
@@ -145,9 +146,14 @@ export class CampaignService {
       changedFields.push('targetAudience');
       campaign.target_audience = dto.targetAudience;
     }
-    if (dto.locationFilter !== undefined) {
+    if (
+      dto.locationFilter !== undefined ||
+      dto.cities !== undefined ||
+      dto.states !== undefined ||
+      dto.countries !== undefined
+    ) {
       changedFields.push('locationFilter');
-      campaign.location_filter = dto.locationFilter;
+      campaign.location_filter = this.buildLocationFilter(dto, campaign.location_filter);
     }
 
     const updatedCampaign = await this.campaignRepo.save(campaign);
@@ -254,7 +260,7 @@ export class CampaignService {
     // Estimate recipient count (no longer populating a recipients table)
     const filter: AudienceFilterDto = {
       targetAudience: campaign.target_audience ?? undefined,
-      locations: campaign.location_filter || undefined,
+      ...this.locationFilterToAudienceFilter(campaign.location_filter),
     };
     const recipientCount = await this.audienceService.estimateReach(filter);
     if (recipientCount === 0) {
@@ -520,7 +526,7 @@ export class CampaignService {
     if (campaign.target_audience) {
       const filter: AudienceFilterDto = {
         targetAudience: campaign.target_audience,
-        locations: campaign.location_filter || undefined,
+        ...this.locationFilterToAudienceFilter(campaign.location_filter),
       };
       const estimate = await this.audienceService.estimateReach(filter);
       if (estimate === 0) {
@@ -844,5 +850,82 @@ export class CampaignService {
         }
         return CampaignStatus.DRAFT;
     }
+  }
+
+  /**
+   * Build the structured `LocationFilter` to persist on the campaign row.
+   *
+   * Inputs:
+   *   - dto.cities / dto.states / dto.countries — new structured fields
+   *   - dto.locationFilter — legacy free-form list (admin typed values
+   *     before the city/state/country split). Persisted under
+   *     `locations` so the audience service treats it the same way the
+   *     old code did.
+   *   - existing — when updating, fields that the DTO does NOT set are
+   *     preserved from the previously-stored value so partial updates
+   *     don't accidentally wipe state.
+   *
+   * Returns null when every field is empty so the row stores a tidy
+   * `null` instead of `{}`.
+   */
+  private buildLocationFilter(
+    dto: Pick<
+      CreateCampaignDto,
+      'cities' | 'states' | 'countries' | 'locationFilter'
+    >,
+    existing?: LocationFilter | string[] | null,
+  ): LocationFilter | null {
+    const prev = normalizeLocationFilter(existing);
+    const dedupe = (arr: string[] | undefined): string[] | undefined => {
+      if (!arr) return undefined;
+      const seen = new Set<string>();
+      const out: string[] = [];
+      for (const v of arr) {
+        const key = String(v || '').trim();
+        if (!key) continue;
+        const lower = key.toLowerCase();
+        if (seen.has(lower)) continue;
+        seen.add(lower);
+        out.push(key);
+      }
+      return out.length > 0 ? out : undefined;
+    };
+
+    const merged: LocationFilter = {
+      cities: dto.cities !== undefined ? dedupe(dto.cities) : prev.cities,
+      states: dto.states !== undefined ? dedupe(dto.states) : prev.states,
+      countries:
+        dto.countries !== undefined ? dedupe(dto.countries) : prev.countries,
+      locations:
+        dto.locationFilter !== undefined
+          ? dedupe(dto.locationFilter)
+          : prev.locations,
+    };
+
+    const empty =
+      !merged.cities?.length &&
+      !merged.states?.length &&
+      !merged.countries?.length &&
+      !merged.locations?.length;
+
+    return empty ? null : merged;
+  }
+
+  /**
+   * Translate a stored `location_filter` (either the structured shape or
+   * the legacy `string[]`) into the `AudienceFilterDto` shape so the
+   * audience service can run its query without caring which form the
+   * data came from.
+   */
+  private locationFilterToAudienceFilter(
+    value: LocationFilter | string[] | null | undefined,
+  ): Pick<AudienceFilterDto, 'cities' | 'states' | 'countries' | 'locations'> {
+    const f = normalizeLocationFilter(value);
+    return {
+      cities: f.cities,
+      states: f.states,
+      countries: f.countries,
+      locations: f.locations,
+    };
   }
 }

@@ -89,9 +89,9 @@ export function buildDefaultResumeFileName(resume: ResumeNameSource): string {
   const headlineRaw = (resume.headline || '').trim();
   // Extract just the role title — remove "with X years..." and similar suffixes
   let roleClean = headlineRaw
-    .replace(/\s+with\s+\d+.*$/i, '')  // Remove "with 8+ years of experience"
-    .replace(/\s*[-–—]\s*.*$/, '')      // Remove anything after dash
-    .replace(/\s*\|.*$/, '')            // Remove anything after pipe
+    .replace(/\s+with\s+\d+.*$/i, '') // Remove "with 8+ years of experience"
+    .replace(/\s*[-–—]\s*.*$/, '') // Remove anything after dash
+    .replace(/\s*\|.*$/, '') // Remove anything after pipe
     .trim();
 
   // Remove company name if it appears appended to the role title.
@@ -106,10 +106,16 @@ export function buildDefaultResumeFileName(resume: ResumeNameSource): string {
     const roleLower = roleClean.toLowerCase();
     // Check if company name appears at the end of the role string
     if (roleLower.endsWith(companyLower)) {
-      roleClean = roleClean.slice(0, roleClean.length - firstCompany.length).trim();
+      roleClean = roleClean
+        .slice(0, roleClean.length - firstCompany.length)
+        .trim();
     }
     // Also check with common separators that might not have been caught above
-    const separatorPatterns = [` ${companyLower}`, ` at ${companyLower}`, ` - ${companyLower}`];
+    const separatorPatterns = [
+      ` ${companyLower}`,
+      ` at ${companyLower}`,
+      ` - ${companyLower}`,
+    ];
     for (const sep of separatorPatterns) {
       const idx = roleLower.indexOf(sep);
       if (idx > 0) {

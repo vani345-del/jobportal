@@ -17,7 +17,11 @@ import { Resume } from '../../profile/entities/resume.entity';
 import { AtsRun } from '../../profile/entities/ats-run.entity';
 import { ResumeTemplate } from '../entities/resume-template.entity';
 import { ResumeParserService } from '../../cover-letters/services/resume-parser.service';
-import { buildDefaultResumeFileName, isPlaceholderResumeName, sanitizeFilenameBase } from '../utils/resume-naming';
+import {
+  buildDefaultResumeFileName,
+  isPlaceholderResumeName,
+  sanitizeFilenameBase,
+} from '../utils/resume-naming';
 
 /**
  * AtsOptimizerService
@@ -108,6 +112,7 @@ export class AtsOptimizerService {
     resume: Resume;
     templateSections: string[];
     beforeScore: number;
+    estimatedAfterScore: number;
   }> {
     this.logger.log(
       `[ATS-OPT] Starting ATS optimization for user=${userId} resume=${dto.resume_id} template=${dto.template_id}`,
@@ -138,7 +143,7 @@ export class AtsOptimizerService {
     // This ensures the template-defined order is immutable throughout the flow
     const templateHtml = await this.fetchTemplateHtml(dto.template_id);
     const lockedSectionOrder = this.extractTemplateSectionOrder(templateHtml);
-    
+
     this.logger.log(
       `[ATS-OPT] Locked section order from template: ${lockedSectionOrder.join(', ')}`,
     );
@@ -197,14 +202,24 @@ export class AtsOptimizerService {
           // For uploaded resumes with empty structured fields, pass the field as empty
           // so the AI knows to EXTRACT from parsed_text. The AI prompt instructs:
           // "Extract ONLY if found in resume content/parsed_text"
-          first_name: sanitize(sourceResume.first_name || extractedInfo.first_name || ''),
-          last_name: sanitize(sourceResume.last_name || extractedInfo.last_name || ''),
+          first_name: sanitize(
+            sourceResume.first_name || extractedInfo.first_name || '',
+          ),
+          last_name: sanitize(
+            sourceResume.last_name || extractedInfo.last_name || '',
+          ),
           email: sanitize(sourceResume.email || extractedInfo.email || ''),
           phone: sanitize(sourceResume.mobile_no || extractedInfo.phone || ''),
           location: sanitize(sourceResume.city || extractedInfo.location || ''),
-          linkedin_url: sanitize(sourceResume.linkedin_url || extractedInfo.linkedin_url || ''),
-          website_url: sanitize(sourceResume.website_url || extractedInfo.website_url || ''),
-          github_url: sanitize(sourceResume.github_url || extractedInfo.github_url || ''),
+          linkedin_url: sanitize(
+            sourceResume.linkedin_url || extractedInfo.linkedin_url || '',
+          ),
+          website_url: sanitize(
+            sourceResume.website_url || extractedInfo.website_url || '',
+          ),
+          github_url: sanitize(
+            sourceResume.github_url || extractedInfo.github_url || '',
+          ),
         },
         headline: sanitize(sourceResume.headline),
         about: sanitize(sourceResume.about),
@@ -245,15 +260,15 @@ export class AtsOptimizerService {
 
     // ── 5b. Attach detected issues from ATS report for auto-diff classification ──
     optimizedContent._detectedBuzzwords = atsReport?.buzzwords?.detected || [];
-    optimizedContent._detectedPronouns = atsReport?.personal_pronouns?.detected || [];
+    optimizedContent._detectedPronouns =
+      atsReport?.personal_pronouns?.detected || [];
 
     // ── 6. Content preservation — ensure ALL source content is preserved ──────
     // Merge back any content that AI may have dropped
     this.preserveSourceContent(optimizedContent, sourceResume);
 
-    // ── 7. Date preservation — overwrite ALL dates with source dates ──────────
-    // Never trust AI-provided dates; always use source dates
-    this.preserveSourceDates(optimizedContent, sourceResume);
+    // Date preservation is now handled directly in createOptimizedResume via sanitizeDate
+    // + source fallback logic — no separate pass needed here.
 
     // ── 7b. Fix dates for uploaded resumes from parsed_text ───────────────────
     // If source has no structured data for ANY section, extract dates from parsed_text
@@ -285,10 +300,48 @@ export class AtsOptimizerService {
       `[ATS-OPT] Created optimized resume ${newResume.id} for user ${userId}`,
     );
 
+    // ── 9. Estimate after-score from AI improvements ─────────────────────────
+    const estimatedAfterScore = this.estimateAfterScore(
+      atsReport,
+      optimizedContent.improvements || [],
+    );
+    this.logger.log(
+      `[ATS-OPT] Estimated after-score: ${beforeScore} → ${estimatedAfterScore}`,
+    );
+
+    // ── 10. Store a synthetic ATS run for the optimized resume ────────────────
+    // This lets the frontend show the estimated score on the new resume card
+    // WITHOUT consuming the user's ATS scan quota.
+    try {
+      const estimatedReport = this.buildEstimatedAtsReport(
+        atsReport,
+        optimizedContent.improvements || [],
+        estimatedAfterScore,
+      );
+      const syntheticRun = this.atsRunRepository.create({
+        user_id: userId,
+        resume_id: newResume.id,
+        snapshot_version: 1,
+        score: estimatedAfterScore,
+        score_band: this.calculateScoreBand(estimatedAfterScore),
+        result_json: estimatedReport,
+        source: 'builder',
+      });
+      await this.atsRunRepository.save(syntheticRun);
+      this.logger.log(
+        `[ATS-OPT] Stored synthetic ATS run ${syntheticRun.id} for resume ${newResume.id} with estimated score ${estimatedAfterScore}`,
+      );
+    } catch (err: any) {
+      this.logger.warn(
+        `[ATS-OPT] Failed to store synthetic ATS run: ${err?.message}`,
+      );
+    }
+
     return {
       resume: newResume,
       templateSections: lockedSectionOrder, // Return locked order
       beforeScore,
+      estimatedAfterScore,
     };
   }
 
@@ -315,26 +368,63 @@ export class AtsOptimizerService {
 
     // For uploaded resumes with no structured skills, extract from parsed_text
     let parsedTextSkills: string[] = [];
-    let parsedTextSkillsWithCategories: Array<{ name: string; category: string }> = [];
+    let parsedTextSkillsWithCategories: Array<{
+      name: string;
+      category: string;
+    }> = [];
     if (srcSkillNames.length === 0 && sourceResume.parsed_text) {
       // Extract skills section from parsed text
       const text = sourceResume.parsed_text;
-      const skillsMatch = text.match(/(?:SKILLS|TECHNICAL SKILLS|CORE COMPETENCIES)[:\s]*\n([\s\S]*?)(?:\n(?:PROFESSIONAL EXPERIENCE|EXPERIENCE|EDUCATION|CERTIFICATIONS|PROJECTS|$))/i);
+      // Stop at Accomplishments/Activities/Experience/Education sections (not just Experience)
+      const skillsMatch = text.match(
+        /(?:SKILLS|TECHNICAL SKILLS|CORE COMPETENCIES)[:\s]*\n([\s\S]*?)(?:\n(?:PROFESSIONAL EXPERIENCE|EXPERIENCE|EMPLOYMENT|EDUCATION|CERTIFICATIONS|PROJECTS|ACCOMPLISHMENTS?|ACTIVITIES|HONORS?|HOBBIES?|INTERESTS?|LANGUAGES?|$))/i,
+      );
       if (skillsMatch) {
         const skillsBlock = skillsMatch[1];
         // Try to extract categorized skills (e.g., "Hardware: Dell, HPE, Cisco")
-        const categoryLines = skillsBlock.split('\n').filter((l: string) => l.includes(':'));
+        const categoryLines = skillsBlock
+          .split('\n')
+          .filter((l: string) => l.includes(':'));
         if (categoryLines.length > 0) {
           for (const line of categoryLines) {
             const colonIdx = line.indexOf(':');
             if (colonIdx > 0) {
-              const category = line.slice(0, colonIdx).replace(/^[-•·*]\s*/, '').trim();
-              const skills = line.slice(colonIdx + 1)
+              const rawCategory = line
+                .slice(0, colonIdx)
+                .replace(/^[-•·*]\s*/, '')
+                .trim();
+              if (/^languages?$/i.test(rawCategory)) continue; // Do not treat languages as skills
+              const skills = line
+                .slice(colonIdx + 1)
                 .split(/[,;]+/)
                 .map((s: string) => s.trim())
                 .filter((s: string) => s.length > 1 && s.length < 60);
               for (const skill of skills) {
-                parsedTextSkillsWithCategories.push({ name: skill, category: category || 'Skills' });
+                // FIX: Skip entries where the skill name equals the category name
+                // (e.g., "Technology: Technology" → category="Technology", skill="Technology" — noise)
+                if (skill.toLowerCase() === rawCategory.toLowerCase()) continue;
+                // FIX: Skip generic category-label-only entries that aren't real skills
+                const genericLabels = [
+                  'technology',
+                  'writing',
+                  'business',
+                  'management',
+                  'communication',
+                  'research',
+                  'marketing',
+                  'social sciences',
+                  'languages',
+                  'skills',
+                ];
+                if (
+                  genericLabels.includes(skill.toLowerCase()) &&
+                  skills.length === 1
+                )
+                  continue;
+                parsedTextSkillsWithCategories.push({
+                  name: skill,
+                  category: rawCategory || 'Skills',
+                });
                 parsedTextSkills.push(skill);
               }
             }
@@ -345,37 +435,60 @@ export class AtsOptimizerService {
           const rawSkills = skillsBlock
             .split(/[,•·\n|]+/)
             .map((s: string) => s.replace(/^[-•·*]\s*/, '').trim())
-            .filter((s: string) => s.length > 1 && s.length < 60 && !s.includes(':'));
+            .filter(
+              (s: string) => s.length > 1 && s.length < 60 && !s.includes(':'),
+            );
           parsedTextSkills = rawSkills;
-          parsedTextSkillsWithCategories = rawSkills.map((name: string) => ({ name, category: 'Skills' }));
+          parsedTextSkillsWithCategories = rawSkills.map((name: string) => ({
+            name,
+            category: 'Skills',
+          }));
         }
       }
     }
 
-    const effectiveSrcSkills = srcSkillNames.length > 0 ? srcSkillNames : parsedTextSkills;
+    const effectiveSrcSkills =
+      srcSkillNames.length > 0 ? srcSkillNames : parsedTextSkills;
 
     const aiSkillNames = (optimizedContent.skills || []).map((s: any) =>
       (typeof s === 'string' ? s : s.name || '').trim(),
     );
 
-    if (effectiveSrcSkills.length > 0 && aiSkillNames.length < effectiveSrcSkills.length) {
+    if (
+      effectiveSrcSkills.length > 0 &&
+      aiSkillNames.length < effectiveSrcSkills.length
+    ) {
       this.logger.warn(
         `[ATS-OPT] AI dropped skills (${aiSkillNames.length} < ${effectiveSrcSkills.length}) — restoring from source`,
       );
       // For uploaded resumes with categories, use the categorized version
-      if (parsedTextSkillsWithCategories.length > 0 && srcSkillNames.length === 0) {
+      if (
+        parsedTextSkillsWithCategories.length > 0 &&
+        srcSkillNames.length === 0
+      ) {
         // Merge: keep AI output but add back ALL missing skills with proper categories
-        const aiSkillSet = new Set(aiSkillNames.map((n: string) => n.toLowerCase()));
-        const missingSkills = parsedTextSkillsWithCategories
-          .filter(s => !aiSkillSet.has(s.name.toLowerCase()));
-        optimizedContent.skills = [...(optimizedContent.skills || []), ...missingSkills];
+        const aiSkillSet = new Set(
+          aiSkillNames.map((n: string) => n.toLowerCase()),
+        );
+        const missingSkills = parsedTextSkillsWithCategories.filter(
+          (s) => !aiSkillSet.has(s.name.toLowerCase()),
+        );
+        optimizedContent.skills = [
+          ...(optimizedContent.skills || []),
+          ...missingSkills,
+        ];
       } else {
         // Merge: keep AI output but add back missing skills
-        const aiSkillSet = new Set(aiSkillNames.map((n: string) => n.toLowerCase()));
+        const aiSkillSet = new Set(
+          aiSkillNames.map((n: string) => n.toLowerCase()),
+        );
         const missingSkills = effectiveSrcSkills
           .filter((name: string) => !aiSkillSet.has(name.toLowerCase()))
           .map((name: string) => ({ name, category: 'Skills' }));
-        optimizedContent.skills = [...(optimizedContent.skills || []), ...missingSkills];
+        optimizedContent.skills = [
+          ...(optimizedContent.skills || []),
+          ...missingSkills,
+        ];
       }
     }
     if (!optimizedContent.skills || optimizedContent.skills.length === 0) {
@@ -473,83 +586,9 @@ export class AtsOptimizerService {
     }
   }
 
-  /**
-   * Preserve all dates from source resume - never trust AI-provided dates.
-   * Overwrites ALL date fields with source resume dates.
-   *
-   * Policy: a present source date REPLACES the AI date, and an absent source
-   * date NULLS the AI date. We never let AI-emitted dates survive when the
-   * source has structured rows but those rows have empty date fields.
-   */
-  private preserveSourceDates(
-    optimizedContent: any,
-    sourceResume: Resume,
-  ): void {
-    const srcExperiences = sourceResume.experiences || [];
-    const aiExperiences = optimizedContent.experiences || [];
-
-    // Only overwrite dates if source has structured experiences
-    // For uploaded resumes with no structured data, trust AI-extracted dates from parsed_text
-    if (srcExperiences.length > 0) {
-      // Match experiences by index and overwrite dates
-      for (let i = 0; i < aiExperiences.length && i < srcExperiences.length; i++) {
-        const srcExp = srcExperiences[i] as any;
-        // Always copy the source's value (including null) so AI dates can't leak through
-        aiExperiences[i].start_date = srcExp.start_date ?? null;
-        aiExperiences[i].end_date = srcExp.end_date ?? null;
-        aiExperiences[i].is_current = srcExp.is_current || false;
-      }
-    }
-
-    const srcEducations = sourceResume.educations || [];
-    const aiEducations = optimizedContent.educations || [];
-
-    if (srcEducations.length > 0) {
-      for (let i = 0; i < aiEducations.length && i < srcEducations.length; i++) {
-        const srcEdu = srcEducations[i] as any;
-        aiEducations[i].start_year = srcEdu.start_year ?? null;
-        aiEducations[i].end_year = srcEdu.end_year ?? null;
-        aiEducations[i].start_date = srcEdu.start_date ?? null;
-        aiEducations[i].end_date = srcEdu.end_date ?? null;
-      }
-    }
-
-    const srcProjects = sourceResume.projects || [];
-    const aiProjects = optimizedContent.projects || [];
-
-    if (srcProjects.length > 0) {
-      for (let i = 0; i < aiProjects.length && i < srcProjects.length; i++) {
-        const srcProj = srcProjects[i] as any;
-        aiProjects[i].start_date = srcProj.start_date ?? null;
-        aiProjects[i].end_date = srcProj.end_date ?? null;
-      }
-    }
-
-    const srcCertifications = sourceResume.certifications || [];
-    const aiCertifications = optimizedContent.certifications || [];
-
-    if (srcCertifications.length > 0) {
-      for (let i = 0; i < aiCertifications.length && i < srcCertifications.length; i++) {
-        const srcCert = srcCertifications[i] as any;
-        aiCertifications[i].issue_date = srcCert.issue_date ?? null;
-        aiCertifications[i].expiry_date = srcCert.expiry_date ?? null;
-      }
-    }
-
-    const srcPublications = sourceResume.publications || [];
-    const aiPublications = optimizedContent.publications || [];
-
-    if (srcPublications.length > 0) {
-      for (let i = 0; i < aiPublications.length && i < srcPublications.length; i++) {
-        const srcPub = srcPublications[i] as any;
-        aiPublications[i].publication_date = srcPub.publication_date ?? srcPub.issue_date ?? null;
-        aiPublications[i].issue_date = srcPub.issue_date ?? srcPub.publication_date ?? null;
-      }
-    }
-  }
-
-
-
+  // Preserve dates logic has been removed as it aggressively wiped out perfectly valid AI-extracted dates.
+  // The ATS mapping logic already safely falls back to `sourceEdu` dates if the AI fails to extract them,
+  // so this safety net was redundant and destructive.
 
   /**
    * FINAL safety net for fake AI dates.
@@ -588,8 +627,34 @@ export class AtsOptimizerService {
       if (!isNaN(d.getTime())) {
         const y = d.getUTCFullYear();
         const m = d.getUTCMonth(); // 0-11
-        const monthNames = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
-        const longMonths = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+        const monthNames = [
+          'jan',
+          'feb',
+          'mar',
+          'apr',
+          'may',
+          'jun',
+          'jul',
+          'aug',
+          'sep',
+          'oct',
+          'nov',
+          'dec',
+        ];
+        const longMonths = [
+          'january',
+          'february',
+          'march',
+          'april',
+          'may',
+          'june',
+          'july',
+          'august',
+          'september',
+          'october',
+          'november',
+          'december',
+        ];
         out.add(`${y}`);
         out.add(`${m + 1}/${y}`);
         out.add(`${String(m + 1).padStart(2, '0')}/${y}`);
@@ -609,9 +674,10 @@ export class AtsOptimizerService {
     };
 
     const dateAppearsInSource = (raw: any): boolean => {
-      if (isPresentValue(raw)) return parsedText.includes('present') || parsedText.includes('current');
+      if (isPresentValue(raw))
+        return parsedText.includes('present') || parsedText.includes('current');
       const candidates = dateCandidates(raw);
-      return candidates.some(c => c && parsedText.includes(c));
+      return candidates.some((c) => c && parsedText.includes(c));
     };
 
     const scrubItem = (
@@ -639,7 +705,12 @@ export class AtsOptimizerService {
     };
 
     const expFields = [{ ai: 'start_date' }, { ai: 'end_date' }];
-    const eduFields = [{ ai: 'start_date' }, { ai: 'end_date' }, { ai: 'start_year' }, { ai: 'end_year' }];
+    const eduFields = [
+      { ai: 'start_date' },
+      { ai: 'end_date' },
+      { ai: 'start_year' },
+      { ai: 'end_year' },
+    ];
     const projFields = [{ ai: 'start_date' }, { ai: 'end_date' }];
     const certFields = [{ ai: 'issue_date' }, { ai: 'expiry_date' }];
     const pubFields = [
@@ -648,15 +719,6 @@ export class AtsOptimizerService {
       { ai: 'issue_date' },
     ];
 
-    (optimizedContent.experiences || []).forEach((item: any, i: number) =>
-      scrubItem(item, (sourceResume.experiences || [])[i], expFields),
-    );
-    (optimizedContent.educations || []).forEach((item: any, i: number) =>
-      scrubItem(item, (sourceResume.educations || [])[i], eduFields),
-    );
-    (optimizedContent.projects || []).forEach((item: any, i: number) =>
-      scrubItem(item, (sourceResume.projects || [])[i], projFields),
-    );
     (optimizedContent.certifications || []).forEach((item: any, i: number) =>
       scrubItem(item, (sourceResume.certifications || [])[i], certFields),
     );
@@ -664,7 +726,6 @@ export class AtsOptimizerService {
       scrubItem(item, (sourceResume.publications || [])[i], pubFields),
     );
   }
-
 
   /**
    * Ensure experience/project descriptions use bullet points (newline-separated with • prefix).
@@ -677,7 +738,9 @@ export class AtsOptimizerService {
       return stripped ? `• ${stripped}` : '';
     };
 
-    const ensureBullets = (desc: string | string[] | undefined | null): string => {
+    const ensureBullets = (
+      desc: string | string[] | undefined | null,
+    ): string => {
       // Handle array format (some models return bullets as array)
       if (Array.isArray(desc)) {
         return desc
@@ -694,23 +757,23 @@ export class AtsOptimizerService {
         desc = String(desc);
       }
       if (!desc || !desc.trim()) return '';
-      
+
       const text = desc.trim();
-      
+
       // If it's a single long paragraph (no newlines), split it on sentence boundaries
       if (!text.includes('\n') && text.length > 150) {
         const sentences = text.split(/\.\s+(?=[A-Z])/);
         if (sentences.length >= 2) {
           return sentences
-            .map(s => s.trim())
-            .filter(s => s.length > 0)
-            .map(s => s.endsWith('.') ? s : s + '.')
+            .map((s) => s.trim())
+            .filter((s) => s.length > 0)
+            .map((s) => (s.endsWith('.') ? s : s + '.'))
             .map(toBulletLine)
             .filter((line) => line.length > 0)
             .join('\n');
         }
       }
-      
+
       // Split on newlines and wrap each line with •
       return text
         .split('\n')
@@ -722,9 +785,13 @@ export class AtsOptimizerService {
     };
 
     // Fix experience descriptions
-    for (const exp of (optimizedContent.experiences || [])) {
+    for (const exp of optimizedContent.experiences || []) {
       // Handle array bullets format
-      if (Array.isArray(exp.bullets) && exp.bullets.length > 0 && (!exp.description || !exp.description.trim())) {
+      if (
+        Array.isArray(exp.bullets) &&
+        exp.bullets.length > 0 &&
+        (!exp.description || !exp.description.trim())
+      ) {
         exp.description = ensureBullets(exp.bullets);
       } else if (exp.description) {
         exp.description = ensureBullets(exp.description);
@@ -732,8 +799,12 @@ export class AtsOptimizerService {
     }
 
     // Fix project descriptions
-    for (const proj of (optimizedContent.projects || [])) {
-      if (Array.isArray(proj.bullets) && proj.bullets.length > 0 && (!proj.description || !proj.description.trim())) {
+    for (const proj of optimizedContent.projects || []) {
+      if (
+        Array.isArray(proj.bullets) &&
+        proj.bullets.length > 0 &&
+        (!proj.description || !proj.description.trim())
+      ) {
         proj.description = ensureBullets(proj.bullets);
       } else if (proj.description) {
         proj.description = ensureBullets(proj.description);
@@ -744,6 +815,49 @@ export class AtsOptimizerService {
   // ──────────────────────────────────────────────────────────────────────────────
   // AI call
   // ──────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Count how many distinct experience entries exist in parsed_text.
+   * Used to inject an explicit count into the AI prompt for uploaded resumes
+   * where sourceResume.experiences[] is empty.
+   */
+  private countExperiencesInParsedText(parsedText: string): number {
+    if (!parsedText) return 0;
+    const lines = parsedText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    let count = 0;
+    // Detect job title lines followed by a date pattern within the next few lines
+    // A job entry typically has: ROLE NAME (all-caps or title case) + date range
+    const datePattern =
+      /(?:\d{1,2}\/\d{2,4}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{4}|\d{4}\s*[-–]\s*(?:\d{4}|present|current))/i;
+    const sectionHeadings =
+      /^(skills?|education|certifications?|projects?|publications?|accomplishments?|activities|honors?|languages?|summary|objective|profile)$/i;
+    let i = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      // Skip known section headings
+      if (sectionHeadings.test(line)) {
+        i++;
+        continue;
+      }
+      // Check if this line has a date or if the next 3 lines have a date
+      const windowEnd = Math.min(i + 4, lines.length);
+      const window = lines.slice(i, windowEnd).join(' ');
+      if (datePattern.test(window) && line.length > 3 && line.length < 80) {
+        // Make sure this looks like a job title/company line (not a bullet point)
+        if (!/^[•\-\*]/.test(line)) {
+          count++;
+          // Skip ahead past the date lines to avoid double-counting
+          i = windowEnd;
+          continue;
+        }
+      }
+      i++;
+    }
+    return count;
+  }
 
   private async callAtsAI(payload: {
     atsReport: any;
@@ -808,9 +922,11 @@ The system will merge your improvements with the original resume, preserving eve
 6. DO NOT introduce new buzzwords or vague claims (e.g., "hardworking", "motivated", "dynamic")
 7. You MUST preserve ALL original content - never remove jobs, education, projects, skills, certifications, or achievements
 8. PRESERVE DATES: Extract start_date and end_date EXACTLY as they appear in the parsed text (e.g., 'Oct 2023', '2020-05-01', 'Present'). NEVER invent or hallucinate dates. If a date is missing, return an empty string.
+9. CERTIFICATIONS ONLY: When extracting certifications from parsed_text, ONLY include items from the "Certifications" section. STOP at any of these section headings: Accomplishments, Activities, Honors, Awards, Hobbies, Interests. Do NOT include accomplishments, fellowship memberships, program memberships, or activity items as certifications.
+10. PRESERVE EXPERIENCE ORDER: The experiences MUST be extracted and listed in the exact same chronological order as they appear in the parsed_text. Do NOT sort or reorder them.
 
 === CONTENT PRESERVATION RULES ===
-- If the source has 5 jobs, your output MUST have 5 jobs
+- If the source structured data has experiences, your output MUST have the SAME number of experience entries
 - If the source has 3 projects, your output MUST have 3 projects  
 - If the source has 10 skills, your output MUST have at least 10 skills
 - NEVER drop or omit any items from any section
@@ -820,7 +936,6 @@ The system will merge your improvements with the original resume, preserving eve
 - Do NOT merge multiple bullet points into a single paragraph
 - Do NOT summarize or condense bullet points — keep each one as a separate line
 - PRESERVE ALL SKILLS: Include every skill category and every skill from the source. You may ADD skills found in the resume text but NEVER REMOVE existing skills. The output skills array must be a SUPERSET of the input skills.
-- DO NOT EMIT DATES: Omit every date field (start_date, end_date, issue_date, expiry_date, publication_date). The system attaches the correct dates from the source resume. Any date you emit will be discarded.
 - PRESERVE ALL PROJECT TITLES: Copy project titles EXACTLY as they appear in the source. Never rename, abbreviate, or omit project titles.
 - If the source has certifications, projects, or publications sections, your output MUST include them
 - NEVER invent "May 2026" or current date — only extract dates that actually exist in the text
@@ -840,12 +955,14 @@ The system will merge your improvements with the original resume, preserving eve
 - Improve bullet point formatting and structure
 - Improve ATS readability (clear section headings, clean structure)
 - Improve professional tone throughout
-- Replace the headline ONLY if it looks like a file name (contains underscores, version numbers, file extensions, or parenthetical numbers) — extract the actual headline/role from the top of the resume text (e.g., "Backend Developer"), or derive it from the most recent job title.
+- Replace the headline ONLY if it looks like a file name (contains underscores, version numbers, file extensions, or parenthetical numbers) — extract the actual headline/role from the top of the resume text (e.g., "Backend Developer"). If no explicit professional title exists at the top, leave it as an empty string. DO NOT derive or fallback to a job title from the experience section.
 - If the headline is empty or missing, do NOT generate one — leave the headline field as an empty string
 - Do NOT rewrite the headline if it already contains a valid professional role/title (e.g., "Software Engineer", "Senior Data Analyst")
 - Improve skills section formatting and completeness (based on what is actually in the resume)
 - Extract skills and keywords already present in the resume text/experience and include them in the skills section (do NOT invent new skills)
 - NEVER remove any existing skills — you may only ADD skills that are already mentioned elsewhere in the resume
+- NEVER use a category name as a skill name (e.g. do NOT add "Technology" or "Writing" or "Business" as a skill — these are categories, not skills)
+- NEVER include spoken languages (e.g. English, Hindi, Telugu, Spanish) in the skills section. Languages belong in a separate section.
 - If a section exists in the resume text but is missing in structured data, rebuild that section from the existing content only
 - For every ATS issue you fix, add a matching entry in the "improvements" array with the correct type
 
@@ -892,22 +1009,29 @@ ${(() => {
   if (detectedBuzzwords.length > 0) {
     targetedFixes.push(
       `BUZZWORDS TO REPLACE (these exact words MUST be removed or replaced with specific, factual alternatives):\n` +
-      detectedBuzzwords.map((bw: string) => `  - "${bw}" → replace with a specific, measurable descriptor`).join('\n')
+        detectedBuzzwords
+          .map(
+            (bw: string) =>
+              `  - "${bw}" → replace with a specific, measurable descriptor`,
+          )
+          .join('\n'),
     );
   }
   const detectedPronouns = atsReport?.personal_pronouns?.detected || [];
   if (detectedPronouns.length > 0) {
     targetedFixes.push(
       `PRONOUNS TO REMOVE (rewrite sentences to eliminate these):\n` +
-      detectedPronouns.map((p: string) => `  - "${p}"`).join('\n')
+        detectedPronouns.map((p: string) => `  - "${p}"`).join('\n'),
     );
   }
   if ((catScores.action_verbs || 0) < 2) {
     targetedFixes.push(
-      `ACTION VERBS NEEDED: Score is ${catScores.action_verbs}/3. Rewrite bullet points to start with strong action verbs (Led, Developed, Implemented, Optimized, etc.)`
+      `ACTION VERBS NEEDED: Score is ${catScores.action_verbs}/3. Rewrite bullet points to start with strong action verbs (Led, Developed, Implemented, Optimized, etc.)`,
     );
   }
-  return targetedFixes.length > 0 ? targetedFixes.join('\n\n') : 'No targeted fixes required — all categories passing.';
+  return targetedFixes.length > 0
+    ? targetedFixes.join('\n\n')
+    : 'No targeted fixes required — all categories passing.';
 })()}
 
 === IMPROVEMENTS ANTI-PATTERNS (NEVER report these as improvements) ===
@@ -931,13 +1055,13 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
 
 {
   "personal_info": {
-    "first_name": "REQUIRED: Extract the person's first name from parsed_text. Look at the top of the resume for the full name. NEVER return empty if a name exists in the text.",
-    "last_name": "REQUIRED: Extract the person's last name from parsed_text. Look at the top of the resume for the full name. NEVER return empty if a name exists in the text.",
-    "email": "REQUIRED: Extract the email address from parsed_text. NEVER return empty if an email exists in the text.",
-    "phone": "REQUIRED: Extract the phone number from parsed_text. NEVER return empty if a phone exists in the text.",
-    "location": "Extract city/state/address from parsed_text. Return empty string '' ONLY if no location exists anywhere in the text.",
+    "first_name": "REQUIRED: Extract first name from parsed_text. Return empty string '' if not found. Do NOT hallucinate.",
+    "last_name": "REQUIRED: Extract last name from parsed_text. Return empty string '' if not found. Do NOT hallucinate.",
+    "email": "REQUIRED: Extract email address from parsed_text. Return empty string '' if not found. Do NOT hallucinate.",
+    "phone": "REQUIRED: Extract phone number from parsed_text. Return empty string '' if not found. Do NOT hallucinate.",
+    "location": "Extract city/state/address from parsed_text. Return empty string '' if not found. Do NOT hallucinate.",
     "linkedin_url": "Extract LinkedIn URL from parsed_text. Return empty string '' if not found.",
-    "website_url": "Extract website URL from parsed_text. Return empty string '' if not found.",
+    "website_url": "Extract personal portfolio/website URL ONLY from the contact info header. Return empty string '' if not found. Do NOT extract company websites from the experience section.",
     "github_url": "Extract GitHub URL from parsed_text. Return empty string '' if not found."
   },
   "headline": "string — ATS-friendly professional headline. Extract it EXACTLY from the top of the resume (e.g., 'Backend Developer'). If there is no explicit professional title at the top, return an empty string. NEVER generate or make up a title, and NEVER return a file name.",
@@ -1027,18 +1151,30 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     if ((resumeContent.educations || []).length === 0) {
       // Only extract if the keyword appears as a standalone section heading, not mid-sentence
       if (
-        /^\s*(EDUCATION|ACADEMIC BACKGROUND|EDUCATIONAL QUALIFICATIONS)\s*$/im.test(lowerText) ||
+        /^\s*(EDUCATION|ACADEMIC BACKGROUND|EDUCATIONAL QUALIFICATIONS)\s*$/im.test(
+          lowerText,
+        ) ||
         /^\s*(university|college)\b/im.test(lowerText) ||
-        /^\s*(bachelor|master|degree|diploma|b\.?s\.?c|m\.?s\.?c|mca|bca)\b/im.test(lowerText)
+        /^\s*(bachelor|master|degree|diploma|b\.?s\.?c|m\.?s\.?c|mca|bca)\b/im.test(
+          lowerText,
+        )
       ) {
         missingSectionsToExtract.push('educations');
       }
     }
 
+    // Count experiences from parsed_text for uploaded resumes with no structured data
+    const parsedExpCount =
+      (resumeContent.experiences || []).length === 0
+        ? this.countExperiencesInParsedText(parsedText)
+        : 0;
+
     if ((resumeContent.experiences || []).length === 0) {
       // Only extract if there is an actual EXPERIENCE / WORK HISTORY heading line
       if (
-        /^\s*(PROFESSIONAL EXPERIENCE|WORK EXPERIENCE|EMPLOYMENT HISTORY|WORK HISTORY|EXPERIENCE)\s*$/im.test(parsedText) ||
+        /^\s*(PROFESSIONAL EXPERIENCE|WORK EXPERIENCE|EMPLOYMENT HISTORY|WORK HISTORY|EXPERIENCE)\s*$/im.test(
+          parsedText,
+        ) ||
         /^\s*(EMPLOYMENT|PROFESSIONAL HISTORY)\s*$/im.test(parsedText)
       ) {
         missingSectionsToExtract.push('experiences');
@@ -1046,25 +1182,33 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     }
 
     if ((resumeContent.projects || []).length === 0) {
-      if (/^\s*(PROJECTS?|PERSONAL PROJECTS?|ACADEMIC PROJECTS?)\s*$/im.test(parsedText)) {
+      if (
+        /^\s*(PROJECTS?|PERSONAL PROJECTS?|ACADEMIC PROJECTS?)\s*$/im.test(
+          parsedText,
+        )
+      ) {
         missingSectionsToExtract.push('projects');
       }
     }
 
     if ((resumeContent.certifications || []).length === 0) {
-      if (/^\s*(CERTIFICATIONS?|LICENSES?|CREDENTIALS?)\s*$/im.test(parsedText)) {
+      if (
+        /^\s*(CERTIFICATIONS?|LICENSES?|CREDENTIALS?)\s*$/im.test(parsedText)
+      ) {
         missingSectionsToExtract.push('certifications');
       }
     }
 
     if ((resumeContent.publications || []).length === 0) {
-      if (/^\s*(PUBLICATIONS?|PUBLISHED WORKS?|PATENTS?)\s*$/im.test(parsedText)) {
+      if (
+        /^\s*(PUBLICATIONS?|PUBLISHED WORKS?|PATENTS?)\s*$/im.test(parsedText)
+      ) {
         missingSectionsToExtract.push('publications');
       }
     }
 
     let userMessage = `Here is the current resume content to optimize:\n\n${JSON.stringify(resumeContent, null, 2)}`;
-    
+
     if (missingSectionsToExtract.length > 0) {
       userMessage += `\n\n=== CRITICAL EXTRACTION REQUEST ===\n`;
       userMessage += `The following sections exist in the raw 'parsed_text' but are currently empty in the structured input. You MUST extract these sections from the 'parsed_text' and return them in your JSON response:\n`;
@@ -1072,6 +1216,12 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         userMessage += `- ${section} (extract all items for this section from parsed_text and populate the '${section}' array in the output JSON. Do NOT omit or leave it empty!)\n`;
       }
       userMessage += `\nNOTE: Do NOT report the mere extraction or categorization of these sections as "improvements". Only report actual optimizations (like rewrites, buzzword removal, action verbs) that you apply TO the extracted text.\n`;
+    }
+
+    // For uploaded resumes, inject the estimated experience count from parsed_text
+    if (parsedExpCount > 0) {
+      userMessage += `\n\n=== EXPERIENCE COUNT ENFORCEMENT ===\n`;
+      userMessage += `This uploaded resume contains approximately ${parsedExpCount} distinct experience/job entries in the parsed_text. Your output MUST contain EXACTLY ${parsedExpCount} experience entries in the "experiences" array. Do NOT merge multiple jobs into one. Do NOT drop any job. Extract every separate role with its own company, dates, and bullet points.\n`;
     }
 
     try {
@@ -1125,9 +1275,13 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     parsedText: string = '',
   ): Promise<Resume> {
     const sourceHeadline = (sourceResume.headline || '').trim();
-    const isUploadedResume = sourceResume.resume_origin === 'user_upload' || sourceResume.is_manual;
+    const isUploadedResume =
+      sourceResume.resume_origin === 'user_upload' || sourceResume.is_manual;
     const headlineIsEmpty = !sourceHeadline;
-    const fileNameWithoutExt = (sourceResume.file_name || '').replace(/\.[^/.]+$/, '').trim().toLowerCase();
+    const fileNameWithoutExt = (sourceResume.file_name || '')
+      .replace(/\.[^/.]+$/, '')
+      .trim()
+      .toLowerCase();
     const sourceHeadlineLower = sourceHeadline.toLowerCase();
     const headlineLooksLikeFilename = sourceHeadline
       ? /[_\(\)\d]{3,}|\.pdf|\.docx/i.test(sourceHeadline) ||
@@ -1140,17 +1294,9 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
 
     let resolvedHeadline: string;
     if (headlineIsEmpty || headlineLooksLikeFilename) {
-      // If headline is empty or a filename on an uploaded resume, try to extract from parsed_text
-      if (isUploadedResume && parsedText) {
-        resolvedHeadline = this.extractJobTitleFromParsedText(parsedText, templateHtml);
-        
-        // If extraction still fails, try using the most recent experience role
-        if (!resolvedHeadline && sourceResume.experiences && sourceResume.experiences.length > 0) {
-          resolvedHeadline = (sourceResume.experiences[0] as any).job_title || (sourceResume.experiences[0] as any).role || (sourceResume.experiences[0] as any).title || '';
-        }
-      } else {
-        resolvedHeadline = '';
-      }
+      // Prefer AI-extracted headline. If AI couldn't find one, leave empty.
+      // Do NOT fall back to experience role — that causes hallucinated headlines.
+      resolvedHeadline = (optimizedContent.headline || '').trim();
     } else {
       // Keep the existing role name
       resolvedHeadline = sourceHeadline;
@@ -1166,13 +1312,18 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         optimizedContent.personal_info?.first_name ||
         sourceResume.first_name ||
         extractedInfoForName.first_name ||
-        (sourceResume as any).user?.first_name || '',
+        (sourceResume as any).user?.first_name ||
+        '',
       last_name:
         optimizedContent.personal_info?.last_name ||
         sourceResume.last_name ||
         extractedInfoForName.last_name ||
-        (sourceResume as any).user?.last_name || '',
-      headline: resolvedHeadline || (headlineLooksLikeFilename ? '' : sourceResume.headline) || '',
+        (sourceResume as any).user?.last_name ||
+        '',
+      headline:
+        resolvedHeadline ||
+        (headlineLooksLikeFilename ? '' : sourceResume.headline) ||
+        '',
       job_id: null,
       resume_origin: 'ai_generated',
       experiences: sourceResume.experiences || [],
@@ -1197,22 +1348,66 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         github: sourceResume.github_url || '',
       };
     } else {
-      // Uploaded/manual resume: TRUST AI-extracted personal info first.
-      // The AI sees the full parsed text and correctly identifies user details
-      // regardless of resume layout (name might not be on first line, etc.)
-      // Priority: sourceResume fields → AI-extracted → regex fallback
-      const parsedTextForInfo = sourceResume.parsed_text || '';
-      const extractedInfoFallback = this.extractContactInfo(parsedTextForInfo);
-
+      // Uploaded/manual resume: trust source DB fields first, then AI-extracted values,
+      // then regex-extracted values from parsed_text as final fallback.
+      // The regex extractContactInfo reliably extracts emails, phones, URLs from text.
       resolvedPersonalInfo = {
-        first_name: sourceResume.first_name || (optimizedContent.personal_info?.first_name || '').trim() || extractedInfoFallback.first_name || '',
-        last_name: sourceResume.last_name || (optimizedContent.personal_info?.last_name || '').trim() || extractedInfoFallback.last_name || '',
-        email: sourceResume.email || (optimizedContent.personal_info?.email || '').trim() || extractedInfoFallback.email || '',
-        phone: sourceResume.mobile_no || (optimizedContent.personal_info?.phone || '').trim() || extractedInfoFallback.phone || '',
-        address: sourceResume.city || (optimizedContent.personal_info?.location || optimizedContent.personal_info?.address || '').trim() || extractedInfoFallback.location || '',
-        linkedin: sourceResume.linkedin_url || (optimizedContent.personal_info?.linkedin_url || optimizedContent.personal_info?.linkedin || '').trim() || extractedInfoFallback.linkedin_url || '',
-        website: sourceResume.website_url || (optimizedContent.personal_info?.website_url || optimizedContent.personal_info?.website || '').trim() || extractedInfoFallback.website_url || '',
-        github: sourceResume.github_url || (optimizedContent.personal_info?.github_url || optimizedContent.personal_info?.github || '').trim() || extractedInfoFallback.github_url || '',
+        first_name:
+          sourceResume.first_name ||
+          (optimizedContent.personal_info?.first_name || '').trim() ||
+          extractedInfoForName.first_name ||
+          '',
+        last_name:
+          sourceResume.last_name ||
+          (optimizedContent.personal_info?.last_name || '').trim() ||
+          extractedInfoForName.last_name ||
+          '',
+        email:
+          sourceResume.email ||
+          (optimizedContent.personal_info?.email || '').trim() ||
+          extractedInfoForName.email ||
+          '',
+        phone:
+          sourceResume.mobile_no ||
+          (optimizedContent.personal_info?.phone || '').trim() ||
+          extractedInfoForName.phone ||
+          '',
+        address:
+          sourceResume.city ||
+          (
+            optimizedContent.personal_info?.location ||
+            optimizedContent.personal_info?.address ||
+            ''
+          ).trim() ||
+          extractedInfoForName.location ||
+          '',
+        linkedin:
+          sourceResume.linkedin_url ||
+          (
+            optimizedContent.personal_info?.linkedin_url ||
+            optimizedContent.personal_info?.linkedin ||
+            ''
+          ).trim() ||
+          extractedInfoForName.linkedin_url ||
+          '',
+        website:
+          sourceResume.website_url ||
+          (
+            optimizedContent.personal_info?.website_url ||
+            optimizedContent.personal_info?.website ||
+            ''
+          ).trim() ||
+          extractedInfoForName.website_url ||
+          '',
+        github:
+          sourceResume.github_url ||
+          (
+            optimizedContent.personal_info?.github_url ||
+            optimizedContent.personal_info?.github ||
+            ''
+          ).trim() ||
+          extractedInfoForName.github_url ||
+          '',
       };
     }
 
@@ -1224,186 +1419,385 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       personal_info: resolvedPersonalInfo,
       // Use LOCKED section order - do NOT allow AI to override
       section_order: lockedSectionOrder,
-      experiences: (optimizedContent.experiences || []).map((exp: any, idx: number) => {
-        const sourceExp = (sourceResume.experiences || [])[idx] as any;
-        return {
-          role: exp.role || sourceExp?.role || '',
-          company: exp.company || sourceExp?.company_name || sourceExp?.company || '',
-          // Use source dates if available, otherwise use AI/parsed-text dates from optimizedContent
-          start_date: sourceExp?.start_date || exp.start_date || null,
-          end_date: sourceExp?.end_date || exp.end_date || null,
-          is_current: sourceExp?.is_current ?? exp.is_current ?? false,
-          description: exp.description || sourceExp?.description || '',
-        };
-      }),
-      educations: (optimizedContent.educations || []).map((edu: any, idx: number) => {
-        const sourceEdu = (sourceResume.educations || [])[idx] as any;
-        
-        // Resolve institution name — strip location suffix if it was appended
-        let institution = edu.school_name || edu.institution || edu.school || sourceEdu?.school_name || '';
-        let location = edu.location || sourceEdu?.location || '';
 
-        // If location is missing but institution contains a comma, extract the location
-        // to ensure it renders correctly on the right side of the template.
-        if (!location && institution.includes(',')) {
-          const commaIdx = institution.lastIndexOf(',');
-          const afterComma = institution.slice(commaIdx + 1).trim();
-          const isNotInstitution = !/college|university|academy|institute|school/i.test(afterComma);
-          // Verify it looks like a location (e.g. "Secunderabad", "New York, NY")
-          if (afterComma.length > 2 && afterComma.length < 30 && !/inc|llc|ltd|pvt/i.test(afterComma) && isNotInstitution) {
-            location = afterComma;
-            institution = institution.slice(0, commaIdx).trim();
+      experiences: (optimizedContent.experiences || []).map(
+        (exp: any, idx: number) => {
+          const sourceExp = (sourceResume.experiences || [])[idx] as any;
+
+          const sanitizeDate = (v: any): string => {
+            if (!v || typeof v !== 'string') return '';
+            const t = v.trim();
+            if (!t) return '';
+            const INVALID = [
+              'present',
+              'current',
+              'now',
+              'today',
+              'ongoing',
+              'n/a',
+              'na',
+              '-',
+              '—',
+            ];
+            if (INVALID.includes(t.toLowerCase())) return '';
+            return t;
+          };
+
+          let startDate = sanitizeDate(exp.start_date);
+          let endDate = sanitizeDate(exp.end_date);
+          if (!startDate && sourceExp?.start_date) {
+            startDate =
+              typeof sourceExp.start_date === 'string'
+                ? sourceExp.start_date
+                : sourceExp.start_date instanceof Date
+                  ? sourceExp.start_date.toISOString().split('T')[0]
+                  : '';
           }
-        }
-        
-        // If institution contains the location as a suffix (e.g., "University of Dayton, Ohio"),
-        // strip it to avoid duplication since location is stored separately
-        if (institution && location) {
-          const locationLower = location.trim().toLowerCase();
-          // Check for "Institution, Location" pattern
-          const commaIdx = institution.lastIndexOf(',');
-          if (commaIdx > 0) {
-            const afterComma = institution.slice(commaIdx + 1).trim().toLowerCase();
-            if (afterComma === locationLower || locationLower.includes(afterComma) || afterComma.includes(locationLower)) {
+          if (!endDate && sourceExp?.end_date) {
+            endDate =
+              typeof sourceExp.end_date === 'string'
+                ? sourceExp.end_date
+                : sourceExp.end_date instanceof Date
+                  ? sourceExp.end_date.toISOString().split('T')[0]
+                  : '';
+          }
+
+          return {
+            role: exp.role || sourceExp?.role || '',
+            company:
+              exp.company ||
+              sourceExp?.company_name ||
+              sourceExp?.company ||
+              '',
+            start_date: startDate || null,
+            end_date: endDate || null,
+            is_current: exp.is_current ?? sourceExp?.is_current ?? false,
+            description: exp.description || sourceExp?.description || '',
+          };
+        },
+      ),
+      educations: (optimizedContent.educations || []).map(
+        (edu: any, idx: number) => {
+          const sourceEdu = (sourceResume.educations || [])[idx] as any;
+
+          // Resolve institution name — strip location suffix if it was appended
+          let institution =
+            edu.school_name ||
+            edu.institution ||
+            edu.school ||
+            sourceEdu?.school_name ||
+            '';
+          let location = edu.location || sourceEdu?.location || '';
+
+          // If location is missing but institution contains a comma, extract the location
+          // to ensure it renders correctly on the right side of the template.
+          if (!location && institution.includes(',')) {
+            const commaIdx = institution.lastIndexOf(',');
+            const afterComma = institution.slice(commaIdx + 1).trim();
+            const isNotInstitution =
+              !/college|university|academy|institute|school/i.test(afterComma);
+            // Verify it looks like a location (e.g. "Secunderabad", "New York, NY")
+            if (
+              afterComma.length > 2 &&
+              afterComma.length < 30 &&
+              !/inc|llc|ltd|pvt/i.test(afterComma) &&
+              isNotInstitution
+            ) {
+              location = afterComma;
               institution = institution.slice(0, commaIdx).trim();
             }
           }
-        }
-        
-        // Clean up GPA if AI emitted "GPA: 9.0"
-        const sourceGpaRaw = sourceEdu?.gpa != null ? String(sourceEdu.gpa).trim() : '';
-        let rawAiGpa = (edu.gpa || edu.cgpa || '').toString().trim();
-        rawAiGpa = rawAiGpa
-          .replace(/^GPA\s*[:\-–]?\s*/i, '')
-          .replace(/\s*GPA\s*$/i, '')
-          .trim();
-        const finalGpa = sourceGpaRaw || rawAiGpa || null;
 
-        return {
-          institution,
-          degree: edu.degree || sourceEdu?.degree || '',
-          field_of_study: edu.field_of_study || sourceEdu?.field_of_study || '',
-          start_date: (() => {
-            let d = edu.start_date || '';
-            if (d && typeof d === 'string') d = d.trim();
-            if (!d && edu.start_year) d = `${edu.start_year}-01-01`;
-            if (!d && sourceEdu?.start_date) {
-              d = typeof sourceEdu.start_date === 'string'
-                ? sourceEdu.start_date
-                : sourceEdu.start_date instanceof Date
-                  ? sourceEdu.start_date.toISOString().split('T')[0]
-                  : '';
+          // If institution contains the location as a suffix (e.g., "University of Dayton, Ohio"),
+          // strip it to avoid duplication since location is stored separately
+          if (institution && location) {
+            const locationLower = location.trim().toLowerCase();
+            // Check for "Institution, Location" pattern
+            const commaIdx = institution.lastIndexOf(',');
+            if (commaIdx > 0) {
+              const afterComma = institution
+                .slice(commaIdx + 1)
+                .trim()
+                .toLowerCase();
+              if (
+                afterComma === locationLower ||
+                locationLower.includes(afterComma) ||
+                afterComma.includes(locationLower)
+              ) {
+                institution = institution.slice(0, commaIdx).trim();
+              }
             }
-            return d || null;
-          })(),
-          end_date: (() => {
-            let d = edu.end_date || '';
-            if (d && typeof d === 'string') d = d.trim();
-            if (!d && edu.end_year) d = `${edu.end_year}-01-01`;
-            if (!d && sourceEdu?.end_date) {
-              d = typeof sourceEdu.end_date === 'string'
-                ? sourceEdu.end_date
-                : sourceEdu.end_date instanceof Date
-                  ? sourceEdu.end_date.toISOString().split('T')[0]
-                  : '';
-            }
-            return d || null;
-          })(),
-          start_year: (sourceEdu as any)?.start_year || edu.start_year || null,
-          end_year: (sourceEdu as any)?.end_year || edu.end_year || null,
-          // Preserve location and GPA from source
-          location,
-          gpa: finalGpa,
-          description: edu.description || sourceEdu?.description || '',
-        };
-      }),
+          }
+
+          // Clean up GPA if AI emitted "GPA: 9.0"
+          const sourceGpaRaw =
+            sourceEdu?.gpa != null ? String(sourceEdu.gpa).trim() : '';
+          let rawAiGpa = (edu.gpa || edu.cgpa || '').toString().trim();
+          rawAiGpa = rawAiGpa
+            .replace(/^GPA\s*[:\-–]?\s*/i, '')
+            .replace(/\s*GPA\s*$/i, '')
+            .trim();
+          const finalGpa = sourceGpaRaw || rawAiGpa || null;
+
+          return {
+            institution,
+            degree: edu.degree || sourceEdu?.degree || '',
+            field_of_study:
+              edu.field_of_study || sourceEdu?.field_of_study || '',
+            start_date: (() => {
+              let d = edu.start_date || '';
+              if (d && typeof d === 'string') d = d.trim();
+              if (!d && edu.start_year) d = `${edu.start_year}-01-01`;
+              if (!d && sourceEdu?.start_date) {
+                d =
+                  typeof sourceEdu.start_date === 'string'
+                    ? sourceEdu.start_date
+                    : sourceEdu.start_date instanceof Date
+                      ? sourceEdu.start_date.toISOString().split('T')[0]
+                      : '';
+              }
+              return d || null;
+            })(),
+            end_date: (() => {
+              let d = edu.end_date || '';
+              if (d && typeof d === 'string') d = d.trim();
+              if (!d && edu.end_year) d = `${edu.end_year}-01-01`;
+              if (!d && sourceEdu?.end_date) {
+                d =
+                  typeof sourceEdu.end_date === 'string'
+                    ? sourceEdu.end_date
+                    : sourceEdu.end_date instanceof Date
+                      ? sourceEdu.end_date.toISOString().split('T')[0]
+                      : '';
+              }
+              return d || null;
+            })(),
+            start_year: sourceEdu?.start_year || edu.start_year || null,
+            end_year: sourceEdu?.end_year || edu.end_year || null,
+            // Preserve location and GPA from source
+            location,
+            gpa: finalGpa,
+            description: edu.description || sourceEdu?.description || '',
+          };
+        },
+      ),
       skills: (optimizedContent.skills || []).map((s: any) =>
         typeof s === 'string' ? { name: s, category: 'Skills' } : s,
       ),
       projects: (optimizedContent.projects || []).map((p: any, idx: number) => {
         const sourceProject = (sourceResume.projects || [])[idx] as any;
+        const sanitizeDate = (v: any): string => {
+          if (!v || typeof v !== 'string') return '';
+          const t = v.trim();
+          if (!t) return '';
+          const INVALID = [
+            'present',
+            'current',
+            'now',
+            'today',
+            'ongoing',
+            'n/a',
+            'na',
+            '-',
+            '—',
+          ];
+          if (INVALID.includes(t.toLowerCase())) return '';
+          return t;
+        };
+
+        let startDate = sanitizeDate(p.start_date);
+        let endDate = sanitizeDate(p.end_date);
+        if (!startDate && sourceProject?.start_date) {
+          startDate =
+            typeof sourceProject.start_date === 'string'
+              ? sourceProject.start_date
+              : sourceProject.start_date instanceof Date
+                ? sourceProject.start_date.toISOString().split('T')[0]
+                : '';
+        }
+        if (!endDate && sourceProject?.end_date) {
+          endDate =
+            typeof sourceProject.end_date === 'string'
+              ? sourceProject.end_date
+              : sourceProject.end_date instanceof Date
+                ? sourceProject.end_date.toISOString().split('T')[0]
+                : '';
+        }
+
         return {
-          name: p.title || p.name || p.project_name || sourceProject?.title || '',
+          name:
+            p.title || p.name || p.project_name || sourceProject?.title || '',
           description: p.description || sourceProject?.description || '',
-          // Date policy: source row dates win when present (saved resumes).
-          // For uploaded resumes there is no source row, so we read p.start_date /
-          // p.end_date — but those have already been overwritten by
-          // fixDatesFromParsedText() with either a real parsed-text date or null.
-          // AI-fabricated dates never survive that helper.
-          start_date: sourceProject?.start_date ?? p.start_date ?? null,
-          end_date: sourceProject?.end_date ?? p.end_date ?? null,
+          start_date: startDate || null,
+          end_date: endDate || null,
           url: p.project_url || p.url || sourceProject?.project_url || '',
         };
       }),
-      certifications: (optimizedContent.certifications || []).map((c: any, idx: number) => {
-        const sourceCert = (sourceResume.certifications || [])[idx] as any;
-        return {
-          name: c.name || sourceCert?.name || '',
-          issuer: c.issuer || sourceCert?.issuer || '',
-          // Date policy: same as Projects above. fixDatesFromParsedText() either set
-          // c.issue_date to an extracted parsed-text date or nulled it; we never
-          // accept a raw AI date here.
-          issue_date: sourceCert?.issue_date ?? c.issue_date ?? null,
-          expiry_date: sourceCert?.expiry_date ?? null,
-          credential_id: sourceCert?.credential_id || '',
-          credential_url: sourceCert?.credential_url || '',
-          description: sourceCert?.description || '',
-        };
-      }),
-      publications: (optimizedContent.publications || []).map((p: any, idx: number) => {
-        const sourcePub = (sourceResume.publications || [])[idx] as any;
-        return {
-          title: p.title || sourcePub?.title || '',
-          publisher: p.publisher || sourcePub?.publisher || '',
-          // Date policy: same as Projects above. fixDatesFromParsedText() now also
-          // handles publications, replacing AI dates with parsed-text dates or null.
-          publication_date: sourcePub?.publication_date || sourcePub?.issue_date || p.publication_date || null,
-          type: sourcePub?.type || 'article',
-          authors: sourcePub?.authors || p.authors || '',
-          journal: sourcePub?.journal || p.journal || '',
-          volume: sourcePub?.volume || '',
-          issue: sourcePub?.issue || '',
-          issue_date: sourcePub?.issue_date || sourcePub?.publication_date || p.publication_date || null,
-          url: sourcePub?.url || p.url || '',
-          abstract: sourcePub?.abstract || '',
-        };
-      }),
+      certifications: (optimizedContent.certifications || []).map(
+        (c: any, idx: number) => {
+          const sourceCert = (sourceResume.certifications || [])[idx] as any;
+          const sanitizeDate = (v: any): string => {
+            if (!v || typeof v !== 'string') return '';
+            const t = v.trim();
+            if (!t) return '';
+            const INVALID = [
+              'present',
+              'current',
+              'now',
+              'today',
+              'ongoing',
+              'n/a',
+              'na',
+              '-',
+              '—',
+            ];
+            if (INVALID.includes(t.toLowerCase())) return '';
+            return t;
+          };
+
+          let issueDate = sanitizeDate(c.issue_date);
+          let expiryDate = sanitizeDate(c.expiry_date);
+          if (!issueDate && sourceCert?.issue_date) {
+            issueDate =
+              typeof sourceCert.issue_date === 'string'
+                ? sourceCert.issue_date
+                : sourceCert.issue_date instanceof Date
+                  ? sourceCert.issue_date.toISOString().split('T')[0]
+                  : '';
+          }
+          if (!expiryDate && sourceCert?.expiry_date) {
+            expiryDate =
+              typeof sourceCert.expiry_date === 'string'
+                ? sourceCert.expiry_date
+                : sourceCert.expiry_date instanceof Date
+                  ? sourceCert.expiry_date.toISOString().split('T')[0]
+                  : '';
+          }
+
+          return {
+            name: c.name || sourceCert?.name || '',
+            issuer: c.issuer || sourceCert?.issuer || '',
+            issue_date: issueDate || null,
+            expiry_date: expiryDate || null,
+            credential_id: sourceCert?.credential_id || '',
+            credential_url: sourceCert?.credential_url || '',
+            description: sourceCert?.description || '',
+          };
+        },
+      ),
+      publications: (optimizedContent.publications || []).map(
+        (p: any, idx: number) => {
+          const sourcePub = (sourceResume.publications || [])[idx] as any;
+          const sanitizeDate = (v: any): string => {
+            if (!v || typeof v !== 'string') return '';
+            const t = v.trim();
+            if (!t) return '';
+            const INVALID = [
+              'present',
+              'current',
+              'now',
+              'today',
+              'ongoing',
+              'n/a',
+              'na',
+              '-',
+              '—',
+            ];
+            if (INVALID.includes(t.toLowerCase())) return '';
+            return t;
+          };
+
+          let pubDate = sanitizeDate(p.publication_date || p.issue_date);
+          if (
+            !pubDate &&
+            (sourcePub?.publication_date || sourcePub?.issue_date)
+          ) {
+            const sPubDate = sourcePub.publication_date || sourcePub.issue_date;
+            pubDate =
+              typeof sPubDate === 'string'
+                ? sPubDate
+                : sPubDate instanceof Date
+                  ? sPubDate.toISOString().split('T')[0]
+                  : '';
+          }
+
+          return {
+            title: p.title || sourcePub?.title || '',
+            publisher: p.publisher || sourcePub?.publisher || '',
+            publication_date: pubDate || null,
+            type: sourcePub?.type || 'article',
+            authors: sourcePub?.authors || p.authors || '',
+            journal: sourcePub?.journal || p.journal || '',
+            volume: sourcePub?.volume || '',
+            issue: sourcePub?.issue || '',
+            issue_date:
+              sourcePub?.issue_date ||
+              sourcePub?.publication_date ||
+              p.publication_date ||
+              null,
+            url: sourcePub?.url || p.url || '',
+            abstract: sourcePub?.abstract || '',
+          };
+        },
+      ),
     };
 
     // ── CONTENT PRESERVATION: If AI returned fewer items than source, merge back missing ones ──
     const sourceExps = sourceResume.experiences || [];
     if (updateResumeDto.experiences.length < sourceExps.length) {
-      for (let i = updateResumeDto.experiences.length; i < sourceExps.length; i++) {
+      for (
+        let i = updateResumeDto.experiences.length;
+        i < sourceExps.length;
+        i++
+      ) {
         const s = sourceExps[i] as any;
         updateResumeDto.experiences.push({
-          role: s.role || '', company: s.company_name || s.company || '',
-          start_date: s.start_date || null, end_date: s.end_date || null,
-          is_current: s.is_current || false, description: s.description || '',
+          role: s.role || '',
+          company: s.company_name || s.company || '',
+          start_date: s.start_date || null,
+          end_date: s.end_date || null,
+          is_current: s.is_current || false,
+          description: s.description || '',
         });
       }
     }
 
     const sourceEdus = sourceResume.educations || [];
     if (updateResumeDto.educations.length < sourceEdus.length) {
-      for (let i = updateResumeDto.educations.length; i < sourceEdus.length; i++) {
+      for (
+        let i = updateResumeDto.educations.length;
+        i < sourceEdus.length;
+        i++
+      ) {
         const s = sourceEdus[i] as any;
         updateResumeDto.educations.push({
-          degree: s.degree || '', field_of_study: s.field_of_study || '',
-          institution: s.school_name || '', start_date: s.start_date || null,
-          end_date: s.end_date || null, start_year: s.start_year || null,
-          end_year: s.end_year || null, location: s.location || '',
-          gpa: s.gpa || null, description: s.description || '',
+          degree: s.degree || '',
+          field_of_study: s.field_of_study || '',
+          institution: s.school_name || '',
+          start_date: s.start_date || null,
+          end_date: s.end_date || null,
+          start_year: s.start_year || null,
+          end_year: s.end_year || null,
+          location: s.location || '',
+          gpa: s.gpa || null,
+          description: s.description || '',
         });
       }
     }
 
     const sourceProjects = sourceResume.projects || [];
     if (updateResumeDto.projects.length < sourceProjects.length) {
-      for (let i = updateResumeDto.projects.length; i < sourceProjects.length; i++) {
+      for (
+        let i = updateResumeDto.projects.length;
+        i < sourceProjects.length;
+        i++
+      ) {
         const s = sourceProjects[i] as any;
         updateResumeDto.projects.push({
-          name: s.title || '', description: s.description || '',
-          start_date: s.start_date || null, end_date: s.end_date || null,
+          name: s.title || '',
+          description: s.description || '',
+          start_date: s.start_date || null,
+          end_date: s.end_date || null,
           url: s.project_url || '',
         });
       }
@@ -1411,12 +1805,19 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
 
     const sourceCerts = sourceResume.certifications || [];
     if (updateResumeDto.certifications.length < sourceCerts.length) {
-      for (let i = updateResumeDto.certifications.length; i < sourceCerts.length; i++) {
+      for (
+        let i = updateResumeDto.certifications.length;
+        i < sourceCerts.length;
+        i++
+      ) {
         const s = sourceCerts[i] as any;
         updateResumeDto.certifications.push({
-          name: s.name || '', issuer: s.issuer || '',
-          issue_date: s.issue_date || null, expiry_date: s.expiry_date || null,
-          credential_id: s.credential_id || '', credential_url: s.credential_url || '',
+          name: s.name || '',
+          issuer: s.issuer || '',
+          issue_date: s.issue_date || null,
+          expiry_date: s.expiry_date || null,
+          credential_id: s.credential_id || '',
+          credential_url: s.credential_url || '',
           description: s.description || '',
         });
       }
@@ -1424,15 +1825,24 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
 
     const sourcePubs = sourceResume.publications || [];
     if (updateResumeDto.publications.length < sourcePubs.length) {
-      for (let i = updateResumeDto.publications.length; i < sourcePubs.length; i++) {
+      for (
+        let i = updateResumeDto.publications.length;
+        i < sourcePubs.length;
+        i++
+      ) {
         const s = sourcePubs[i] as any;
         updateResumeDto.publications.push({
-          title: s.title || '', publisher: s.publisher || '',
+          title: s.title || '',
+          publisher: s.publisher || '',
           publication_date: s.publication_date || s.issue_date || null,
-          type: s.type || 'article', authors: s.authors || '',
-          journal: s.journal || '', volume: s.volume || '',
-          issue: s.issue || '', issue_date: s.issue_date || null,
-          url: s.url || '', abstract: s.abstract || '',
+          type: s.type || 'article',
+          authors: s.authors || '',
+          journal: s.journal || '',
+          volume: s.volume || '',
+          issue: s.issue || '',
+          issue_date: s.issue_date || null,
+          url: s.url || '',
+          abstract: s.abstract || '',
         });
       }
     }
@@ -1461,11 +1871,17 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     const documentedOriginals = new Set(
       aiImprovements
         .filter((imp: any) => imp?.original)
-        .map((imp: any) => (imp.original || '').replace(/^[•\-\*]\s*/, '').trim().toLowerCase()),
+        .map((imp: any) =>
+          (imp.original || '')
+            .replace(/^[•\-\*]\s*/, '')
+            .trim()
+            .toLowerCase(),
+        ),
     );
 
     // Extract detected buzzwords and pronouns for accurate auto-diff classification
-    const detectedBuzzwords: string[] = optimizedContent._detectedBuzzwords || [];
+    const detectedBuzzwords: string[] =
+      optimizedContent._detectedBuzzwords || [];
     const detectedPronouns: string[] = optimizedContent._detectedPronouns || [];
 
     // Classify improvement type based on what actually changed
@@ -1480,15 +1896,27 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
 
       // Check if a buzzword was removed
       for (const bw of buzzwords) {
-        if (srcLower.includes(bw.toLowerCase()) && !optLower.includes(bw.toLowerCase())) {
-          return { type: 'buzzword', reason: `Replaced buzzword "${bw}" with specific, factual language.` };
+        if (
+          srcLower.includes(bw.toLowerCase()) &&
+          !optLower.includes(bw.toLowerCase())
+        ) {
+          return {
+            type: 'buzzword',
+            reason: `Replaced buzzword "${bw}" with specific, factual language.`,
+          };
         }
       }
 
       // Check if a pronoun was removed
       for (const pronoun of pronouns) {
-        if (srcLower.includes(pronoun.toLowerCase()) && !optLower.includes(pronoun.toLowerCase())) {
-          return { type: 'pronoun', reason: `Removed personal pronoun "${pronoun}" and restructured sentence.` };
+        if (
+          srcLower.includes(pronoun.toLowerCase()) &&
+          !optLower.includes(pronoun.toLowerCase())
+        ) {
+          return {
+            type: 'pronoun',
+            reason: `Removed personal pronoun "${pronoun}" and restructured sentence.`,
+          };
         }
       }
 
@@ -1496,34 +1924,50 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       const srcFirstWord = srcBullet.replace(/^[•\-\*]\s*/, '').split(/\s+/)[0];
       const optFirstWord = optBullet.replace(/^[•\-\*]\s*/, '').split(/\s+/)[0];
       if (srcFirstWord.toLowerCase() !== optFirstWord.toLowerCase()) {
-        return { type: 'action_verb', reason: `Strengthened opening with action verb "${optFirstWord}".` };
+        return {
+          type: 'action_verb',
+          reason: `Strengthened opening with action verb "${optFirstWord}".`,
+        };
       }
 
       // Default: grammar/content improvement
-      return { type: 'grammar', reason: 'Improved clarity and professional tone.' };
+      return {
+        type: 'grammar',
+        reason: 'Improved clarity and professional tone.',
+      };
     };
 
     // Auto-generate experience improvements
     const srcExperiences = sourceResume.experiences || [];
     const optExperiences = optimizedContent.experiences || [];
-    
+
     // Fallback for unstructured parsed text
     let parsedTextBullets: string[] = [];
     if (srcExperiences.length === 0 && sourceResume.parsed_text) {
       parsedTextBullets = sourceResume.parsed_text
         .split(/(?:•|\n|\.\s+(?=[A-Z]))/)
-        .map(b => b.replace(/^[•\-\*]\s*/, '').trim())
-        .filter(b => b.length > 15);
+        .map((b) => b.replace(/^[•\-\*]\s*/, '').trim())
+        .filter((b) => b.length > 15);
     }
 
     if (srcExperiences.length > 0) {
-      for (let i = 0; i < Math.min(srcExperiences.length, optExperiences.length); i++) {
+      for (
+        let i = 0;
+        i < Math.min(srcExperiences.length, optExperiences.length);
+        i++
+      ) {
         const srcDesc = (srcExperiences[i]?.description || '').trim();
         const optDesc = (optExperiences[i]?.description || '').trim();
         if (!srcDesc || !optDesc || srcDesc === optDesc) continue;
 
-        const srcBullets = srcDesc.split(/(?:•|\n)/).map((b: string) => b.replace(/^[•\-\*]\s*/, '').trim()).filter(Boolean);
-        const optBullets = optDesc.split(/(?:•|\n)/).map((b: string) => b.replace(/^[•\-\*]\s*/, '').trim()).filter(Boolean);
+        const srcBullets = srcDesc
+          .split(/(?:•|\n)/)
+          .map((b: string) => b.replace(/^[•\-\*]\s*/, '').trim())
+          .filter(Boolean);
+        const optBullets = optDesc
+          .split(/(?:•|\n)/)
+          .map((b: string) => b.replace(/^[•\-\*]\s*/, '').trim())
+          .filter(Boolean);
 
         // For each source bullet, find the best matching optimized bullet (by token overlap)
         for (const srcBullet of srcBullets) {
@@ -1533,15 +1977,27 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
           let bestOverlap = 0;
           for (const optBullet of optBullets) {
             const optTokens = optBullet.toLowerCase().split(/\s+/);
-            const overlap = srcTokens.filter(t => optTokens.includes(t)).length / Math.max(srcTokens.length, optTokens.length);
+            const overlap =
+              srcTokens.filter((t) => optTokens.includes(t)).length /
+              Math.max(srcTokens.length, optTokens.length);
             if (overlap > bestOverlap) {
               bestOverlap = overlap;
               bestMatch = optBullet;
             }
           }
           // If there's a partial match (30-90% overlap) it means the bullet was rewritten
-          if (bestMatch && bestOverlap >= 0.3 && bestOverlap < 0.95 && srcBullet.toLowerCase() !== bestMatch.toLowerCase()) {
-            const classification = classifyImprovement(srcBullet, bestMatch, detectedBuzzwords, detectedPronouns);
+          if (
+            bestMatch &&
+            bestOverlap >= 0.3 &&
+            bestOverlap < 0.95 &&
+            srcBullet.toLowerCase() !== bestMatch.toLowerCase()
+          ) {
+            const classification = classifyImprovement(
+              srcBullet,
+              bestMatch,
+              detectedBuzzwords,
+              detectedPronouns,
+            );
             aiImprovements.push({
               section: 'experiences',
               type: classification.type,
@@ -1558,8 +2014,11 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       for (const optExp of optExperiences) {
         const optDesc = (optExp.description || '').trim();
         if (!optDesc) continue;
-        const optBullets = optDesc.split(/(?:•|\n)/).map((b: string) => b.replace(/^[•\-\*]\s*/, '').trim()).filter(Boolean);
-        
+        const optBullets = optDesc
+          .split(/(?:•|\n)/)
+          .map((b: string) => b.replace(/^[•\-\*]\s*/, '').trim())
+          .filter(Boolean);
+
         for (const optBullet of optBullets) {
           const optTokens = optBullet.toLowerCase().split(/\s+/);
           if (optTokens.length < 3) continue;
@@ -1569,15 +2028,27 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
           for (const srcBullet of parsedTextBullets) {
             if (documentedOriginals.has(srcBullet.toLowerCase())) continue;
             const srcTokens = srcBullet.toLowerCase().split(/\s+/);
-            const overlap = srcTokens.filter(t => optTokens.includes(t)).length / Math.max(srcTokens.length, optTokens.length);
+            const overlap =
+              srcTokens.filter((t) => optTokens.includes(t)).length /
+              Math.max(srcTokens.length, optTokens.length);
             if (overlap > bestOverlap) {
               bestOverlap = overlap;
               bestMatch = srcBullet;
             }
           }
-          
-          if (bestMatch && bestOverlap >= 0.3 && bestOverlap < 0.95 && bestMatch.toLowerCase() !== optBullet.toLowerCase()) {
-            const classification = classifyImprovement(bestMatch, optBullet, detectedBuzzwords, detectedPronouns);
+
+          if (
+            bestMatch &&
+            bestOverlap >= 0.3 &&
+            bestOverlap < 0.95 &&
+            bestMatch.toLowerCase() !== optBullet.toLowerCase()
+          ) {
+            const classification = classifyImprovement(
+              bestMatch,
+              optBullet,
+              detectedBuzzwords,
+              detectedPronouns,
+            );
             aiImprovements.push({
               section: 'experiences',
               type: classification.type,
@@ -1598,21 +2069,29 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     const optSkillNames = (optimizedContent.skills || [])
       .map((s: any) => (typeof s === 'string' ? s : s.name || '').trim())
       .filter(Boolean);
-    const srcSkillSet = new Set(srcSkillNames.map(s => s.toLowerCase()));
-    const optSkillSet = new Set(optSkillNames.map(s => s.toLowerCase()));
-    const addedSkills = optSkillNames.filter(s => !srcSkillSet.has(s.toLowerCase()));
-    const removedSkills = srcSkillNames.filter(s => !optSkillSet.has(s.toLowerCase()));
+    const srcSkillSet = new Set(srcSkillNames.map((s) => s.toLowerCase()));
+    const optSkillSet = new Set(optSkillNames.map((s) => s.toLowerCase()));
+    const addedSkills = optSkillNames.filter(
+      (s) => !srcSkillSet.has(s.toLowerCase()),
+    );
+    const removedSkills = srcSkillNames.filter(
+      (s) => !optSkillSet.has(s.toLowerCase()),
+    );
 
     // Only add a skills improvement if there are genuinely new skills added (not just reformatted)
     if (addedSkills.length > 0 && !documentedOriginals.has('skills_section')) {
       const hasExistingSkillsImprovement = aiImprovements.some(
-        (imp: any) => ((imp.section || '') as string).toLowerCase() === 'skills',
+        (imp: any) =>
+          ((imp.section || '') as string).toLowerCase() === 'skills',
       );
       if (!hasExistingSkillsImprovement) {
         aiImprovements.push({
           section: 'skills',
           type: 'formatting',
-          original: srcSkillNames.length > 0 ? srcSkillNames.join(', ') : '(no structured skills)',
+          original:
+            srcSkillNames.length > 0
+              ? srcSkillNames.join(', ')
+              : '(no structured skills)',
           improved: optSkillNames.join(', '),
           reason: `Added ${addedSkills.length} skill(s) extracted from resume content for better ATS keyword matching.`,
         });
@@ -1622,26 +2101,46 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     optimizedContent.improvements = aiImprovements;
 
     // ── ENHANCED FILTERS: Reject formatting-only improvements ──────────────────
-    const isBulletFormattingOnly = (original: string, improved: string): boolean => {
+    const isBulletFormattingOnly = (
+      original: string,
+      improved: string,
+    ): boolean => {
       // Strip all bullet prefixes (•, -, *, ▪, ▸) and compare
       const stripBullets = (text: string) =>
-        text.replace(/^[•\-\*▪▸]\s*/gm, '').replace(/\n[•\-\*▪▸]\s*/g, '\n').trim();
+        text
+          .replace(/^[•\-\*▪▸]\s*/gm, '')
+          .replace(/\n[•\-\*▪▸]\s*/g, '\n')
+          .trim();
       // Strip common section headers that are purely structural additions
       const stripHeaders = (text: string) =>
-        text.replace(/^(Key Achievements|Responsibilities|Key Contributions|Notable Accomplishments|Summary|Highlights|Core Competencies|Key Skills|Experience|Qualifications):?\s*\n?/gim, '').trim();
+        text
+          .replace(
+            /^(Key Achievements|Responsibilities|Key Contributions|Notable Accomplishments|Summary|Highlights|Core Competencies|Key Skills|Experience|Qualifications):?\s*\n?/gim,
+            '',
+          )
+          .trim();
       const strippedOriginal = stripHeaders(stripBullets(original));
       const strippedImproved = stripHeaders(stripBullets(improved));
       // If content is same after stripping bullets and headers, it's formatting-only
-      if (strippedOriginal.toLowerCase() === strippedImproved.toLowerCase()) return true;
+      if (strippedOriginal.toLowerCase() === strippedImproved.toLowerCase())
+        return true;
 
       // Also handle paragraph-to-bullet-list: normalize separators and compare content words
       const normalizeToWords = (text: string) =>
-        text.replace(/[.\n;]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
-      return normalizeToWords(strippedOriginal) === normalizeToWords(strippedImproved);
+        text
+          .replace(/[.\n;]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .toLowerCase();
+      return (
+        normalizeToWords(strippedOriginal) ===
+        normalizeToWords(strippedImproved)
+      );
     };
 
     const isSkillsRestructuringOnly = (imp: any): boolean => {
-      if (((imp.section || '') as string).toLowerCase() !== 'skills') return false;
+      if (((imp.section || '') as string).toLowerCase() !== 'skills')
+        return false;
       const original = (imp.original || '').trim();
       const improved = (imp.improved || '').trim();
 
@@ -1651,25 +2150,29 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
           if (text.startsWith('[') || text.startsWith('{')) {
             const parsed = JSON.parse(jsonStr);
             if (Array.isArray(parsed)) {
-              return parsed.map((s: any) => (s.name || '').trim().toLowerCase()).filter(Boolean).sort();
+              return parsed
+                .map((s: any) => (s.name || '').trim().toLowerCase())
+                .filter(Boolean)
+                .sort();
             }
           }
         } catch {}
         return text
           .replace(/^[^:]+:\s*/gm, '') // Remove "Category: " prefixes
           .split(/[,;\n]+/)
-          .map(s => s.trim().toLowerCase())
-          .filter(s => s.length > 1)
+          .map((s) => s.trim().toLowerCase())
+          .filter((s) => s.length > 1)
           .sort();
       };
 
       const originalSkills = extractSkillNames(original);
       const improvedSkills = extractSkillNames(improved);
 
-      if (JSON.stringify(originalSkills) === JSON.stringify(improvedSkills)) return true;
+      if (JSON.stringify(originalSkills) === JSON.stringify(improvedSkills))
+        return true;
 
       const originalSet = new Set(originalSkills);
-      const newSkills = improvedSkills.filter(s => !originalSet.has(s));
+      const newSkills = improvedSkills.filter((s) => !originalSet.has(s));
       return newSkills.length === 0;
     };
 
@@ -1682,53 +2185,95 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         // Store improvements + source run ID in ats_report field (repurposed as metadata store)
         ats_report: JSON.stringify({
           _type: 'ats_optimizer_meta',
-          improvements: (optimizedContent.improvements || []).filter((imp: any) => {
-            // Filter out fake/trivial improvements
-            if (!imp || !imp.original || !imp.improved) return false;
-            const before = (imp.original || '').trim();
-            const after = (imp.improved || '').trim();
-            // NEW: Filter out bullet-formatting-only improvements
-            if (isBulletFormattingOnly(before, after)) return false;
-            // NEW: Filter out skills restructuring-only improvements
-            if (isSkillsRestructuringOnly(imp)) return false;
-            // Filter out headline "improvements" where the before is a filename (not a real headline)
-            const section = ((imp.section || '') as string).toLowerCase();
-            if (section === 'headline' && /[_\(\)\d]{3,}|\.pdf|\.docx/i.test(before)) return false;
-            // Filter out skills "improvements" where JSON after resolves to same content as before
-            if (section === 'skills' && (after.startsWith('[') || after.startsWith('{'))) {
-              try {
-                const jsonStr = after.startsWith('{') ? `[${after}]` : after;
-                const parsed = JSON.parse(jsonStr);
-                if (Array.isArray(parsed)) {
-                  const names = parsed.map((s: any) => (s.name || '').trim().toLowerCase()).sort();
-                  const beforeNames = before.replace(/^[^:]+:\s*/, '').split(',').map((s: string) => s.trim().toLowerCase()).sort();
-                  if (JSON.stringify(names) === JSON.stringify(beforeNames)) return false;
+          improvements: (optimizedContent.improvements || []).filter(
+            (imp: any) => {
+              // Filter out fake/trivial improvements
+              if (!imp || !imp.original || !imp.improved) return false;
+              const before = (imp.original || '').trim();
+              const after = (imp.improved || '').trim();
+              // NEW: Filter out bullet-formatting-only improvements
+              if (isBulletFormattingOnly(before, after)) return false;
+              // NEW: Filter out skills restructuring-only improvements
+              if (isSkillsRestructuringOnly(imp)) return false;
+              // Filter out headline "improvements" where the before is a filename (not a real headline)
+              const section = ((imp.section || '') as string).toLowerCase();
+              if (
+                section === 'headline' &&
+                /[_\(\)\d]{3,}|\.pdf|\.docx/i.test(before)
+              )
+                return false;
+              // Filter out skills "improvements" where JSON after resolves to same content as before
+              if (
+                section === 'skills' &&
+                (after.startsWith('[') || after.startsWith('{'))
+              ) {
+                try {
+                  const jsonStr = after.startsWith('{') ? `[${after}]` : after;
+                  const parsed = JSON.parse(jsonStr);
+                  if (Array.isArray(parsed)) {
+                    const names = parsed
+                      .map((s: any) => (s.name || '').trim().toLowerCase())
+                      .sort();
+                    const beforeNames = before
+                      .replace(/^[^:]+:\s*/, '')
+                      .split(',')
+                      .map((s: string) => s.trim().toLowerCase())
+                      .sort();
+                    if (JSON.stringify(names) === JSON.stringify(beforeNames))
+                      return false;
+                  }
+                } catch {
+                  /* not JSON, continue */
                 }
-              } catch { /* not JSON, continue */ }
-            }
-            // Exact same text
-            if (before.toLowerCase() === after.toLowerCase()) return false;
-            // Normalize whitespace and compare — filter out "removed spaces" type changes
-            const normalizedBefore = before.replace(/\s+/g, ' ').replace(/[^\w\s]/g, '').toLowerCase();
-            const normalizedAfter = after.replace(/\s+/g, ' ').replace(/[^\w\s]/g, '').toLowerCase();
-            if (normalizedBefore === normalizedAfter) return false;
-            // Additional check: normalize by also collapsing word boundaries around removed punctuation
-            // This catches "Frontend:React" vs "Frontend: React" (only spacing around punctuation changed)
-            const tokensBefore = before.replace(/[^\w]+/g, ' ').trim().toLowerCase().split(/\s+/).sort();
-            const tokensAfter = after.replace(/[^\w]+/g, ' ').trim().toLowerCase().split(/\s+/).sort();
-            if (JSON.stringify(tokensBefore) === JSON.stringify(tokensAfter)) return false;
-            // Filter out changes that only remove version numbers or parenthetical details
-            // (these are not meaningful ATS improvements)
-            const beforeWords = normalizedBefore.split(' ').filter(Boolean);
-            const afterWords = normalizedAfter.split(' ').filter(Boolean);
-            const wordDiff = Math.abs(beforeWords.length - afterWords.length);
-            // If the only change is removing 1-2 words from a long sentence, it's trivial
-            if (beforeWords.length > 10 && wordDiff <= 2) {
-              const commonWords = afterWords.filter(w => beforeWords.includes(w));
-              if (commonWords.length / Math.max(beforeWords.length, afterWords.length) > 0.9) return false;
-            }
-            return true;
-          }),
+              }
+              // Exact same text
+              if (before.toLowerCase() === after.toLowerCase()) return false;
+              // Normalize whitespace and compare — filter out "removed spaces" type changes
+              const normalizedBefore = before
+                .replace(/\s+/g, ' ')
+                .replace(/[^\w\s]/g, '')
+                .toLowerCase();
+              const normalizedAfter = after
+                .replace(/\s+/g, ' ')
+                .replace(/[^\w\s]/g, '')
+                .toLowerCase();
+              if (normalizedBefore === normalizedAfter) return false;
+              // Additional check: normalize by also collapsing word boundaries around removed punctuation
+              // This catches "Frontend:React" vs "Frontend: React" (only spacing around punctuation changed)
+              const tokensBefore = before
+                .replace(/[^\w]+/g, ' ')
+                .trim()
+                .toLowerCase()
+                .split(/\s+/)
+                .sort();
+              const tokensAfter = after
+                .replace(/[^\w]+/g, ' ')
+                .trim()
+                .toLowerCase()
+                .split(/\s+/)
+                .sort();
+              if (JSON.stringify(tokensBefore) === JSON.stringify(tokensAfter))
+                return false;
+              // Filter out changes that only remove version numbers or parenthetical details
+              // (these are not meaningful ATS improvements)
+              const beforeWords = normalizedBefore.split(' ').filter(Boolean);
+              const afterWords = normalizedAfter.split(' ').filter(Boolean);
+              const wordDiff = Math.abs(beforeWords.length - afterWords.length);
+              // If the only change is removing 1-2 words from a long sentence, it's trivial
+              if (beforeWords.length > 10 && wordDiff <= 2) {
+                const commonWords = afterWords.filter((w) =>
+                  beforeWords.includes(w),
+                );
+                if (
+                  commonWords.length /
+                    Math.max(beforeWords.length, afterWords.length) >
+                  0.9
+                )
+                  return false;
+              }
+              return true;
+            },
+          ),
           source_ats_run_id: atsRunId,
         }),
       },
@@ -1740,6 +2285,307 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       newResume.id,
     );
     return updated;
+  }
+
+  // ──────────────────────────────────────────────────────────────────────────────
+  // Score estimation helpers
+  // ──────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Calculate score band based on ATS score.
+   */
+  private calculateScoreBand(score: number): string {
+    if (score >= 0 && score <= 39) return 'poor';
+    if (score >= 40 && score <= 59) return 'average';
+    if (score >= 60 && score <= 79) return 'good';
+    if (score >= 80 && score <= 100) return 'excellent';
+    return 'unknown';
+  }
+
+  /**
+   * Estimate the ATS score improvement based on what the AI actually changed.
+   * This does NOT run another scan — it applies incremental point gains to each
+   * category based on the types of improvements documented in the improvements[].
+   *
+   * Scoring caps are respected (cannot exceed the max for any category).
+   */
+  private estimateAfterScore(atsReport: any, improvements: any[]): number {
+    const catScores = { ...(atsReport?.category_scores || {}) };
+    const maxScores: Record<string, number> = {
+      resume_structure: 20,
+      formatting_compatibility: 15,
+      content_quality: 15,
+      grammar_spelling: 10,
+      work_experience: 15,
+      achievements_metrics: 10,
+      skills_section: 5,
+      readability: 5,
+      action_verbs: 3,
+      buzzwords: 2,
+    };
+
+    // Count improvement types
+    const typeCounts: Record<string, number> = {};
+    for (const imp of improvements) {
+      const t = (imp.type || 'grammar').toLowerCase();
+      typeCounts[t] = (typeCounts[t] || 0) + 1;
+    }
+
+    const clamp = (val: number, max: number) =>
+      Math.min(max, Math.max(0, Math.round(val)));
+
+    // Buzzword removal: each buzzword removed = +0.5 on buzzwords score (max 2)
+    if (typeCounts['buzzword']) {
+      const gain = Math.min(typeCounts['buzzword'] * 0.5, 2);
+      catScores.buzzwords = clamp(
+        (catScores.buzzwords || 0) + gain,
+        maxScores.buzzwords,
+      );
+      // Also improves content_quality slightly
+      catScores.content_quality = clamp(
+        (catScores.content_quality || 0) +
+          Math.min(typeCounts['buzzword'] * 0.3, 2),
+        maxScores.content_quality,
+      );
+    }
+
+    // Pronoun removal: improves content_quality (+0.4 each, up to +3)
+    if (typeCounts['pronoun']) {
+      const gain = Math.min(typeCounts['pronoun'] * 0.4, 3);
+      catScores.content_quality = clamp(
+        (catScores.content_quality || 0) + gain,
+        maxScores.content_quality,
+      );
+    }
+
+    // Action verb improvements: each = +0.3 on action_verbs, +0.2 on work_experience
+    if (typeCounts['action_verb']) {
+      const verbGain = Math.min(typeCounts['action_verb'] * 0.3, 3);
+      catScores.action_verbs = clamp(
+        (catScores.action_verbs || 0) + verbGain,
+        maxScores.action_verbs,
+      );
+      const expGain = Math.min(typeCounts['action_verb'] * 0.2, 2);
+      catScores.work_experience = clamp(
+        (catScores.work_experience || 0) + expGain,
+        maxScores.work_experience,
+      );
+    }
+
+    // Grammar fixes: improves grammar_spelling (+0.5 each, up to the max)
+    if (typeCounts['grammar']) {
+      const gain = Math.min(typeCounts['grammar'] * 0.5, 4);
+      catScores.grammar_spelling = clamp(
+        (catScores.grammar_spelling || 0) + gain,
+        maxScores.grammar_spelling,
+      );
+      catScores.content_quality = clamp(
+        (catScores.content_quality || 0) +
+          Math.min(typeCounts['grammar'] * 0.2, 2),
+        maxScores.content_quality,
+      );
+    }
+
+    // Summary added/improved: +2 on content_quality, +2 on resume_structure
+    if (typeCounts['summary']) {
+      catScores.content_quality = clamp(
+        (catScores.content_quality || 0) + 2,
+        maxScores.content_quality,
+      );
+      catScores.resume_structure = clamp(
+        (catScores.resume_structure || 0) + 2,
+        maxScores.resume_structure,
+      );
+    }
+
+    // Skills added: +1 on skills_section
+    if (typeCounts['formatting'] || typeCounts['skills']) {
+      catScores.skills_section = clamp(
+        (catScores.skills_section || 0) + 1,
+        maxScores.skills_section,
+      );
+    }
+
+    // Structure improvement: +1 on formatting_compatibility
+    if (typeCounts['structure']) {
+      catScores.formatting_compatibility = clamp(
+        (catScores.formatting_compatibility || 0) + 1,
+        maxScores.formatting_compatibility,
+      );
+    }
+
+    // Recompute total
+    let total = 0;
+    for (const key of Object.keys(maxScores)) {
+      total += clamp(Number(catScores[key] ?? 0), maxScores[key]);
+    }
+
+    // Must-have section bonus: if summary was added, ensure it's credited
+    const mustHave = atsReport?.must_have_sections || {};
+    if (!mustHave.professional_summary && typeCounts['summary']) {
+      total = Math.min(total + 3, 100);
+    }
+
+    return Math.min(100, Math.max(0, Math.round(total)));
+  }
+
+  /**
+   * Build a synthetic ATS report for the optimized resume.
+   * Copies the original report structure but applies the estimated improvements
+   * to category scores and marks fixed issues as resolved.
+   */
+  private buildEstimatedAtsReport(
+    originalReport: any,
+    improvements: any[],
+    estimatedScore: number,
+  ): any {
+    const original = originalReport || {};
+    const catScores = { ...(original.category_scores || {}) };
+    const maxScores: Record<string, number> = {
+      resume_structure: 20,
+      formatting_compatibility: 15,
+      content_quality: 15,
+      grammar_spelling: 10,
+      work_experience: 15,
+      achievements_metrics: 10,
+      skills_section: 5,
+      readability: 5,
+      action_verbs: 3,
+      buzzwords: 2,
+    };
+
+    // Re-apply the same scoring logic to get updated category scores
+    const typeCounts: Record<string, number> = {};
+    for (const imp of improvements) {
+      const t = (imp.type || 'grammar').toLowerCase();
+      typeCounts[t] = (typeCounts[t] || 0) + 1;
+    }
+
+    const clamp = (val: number, max: number) =>
+      Math.min(max, Math.max(0, Math.round(val)));
+    if (typeCounts['buzzword']) {
+      catScores.buzzwords = clamp(
+        (catScores.buzzwords || 0) + Math.min(typeCounts['buzzword'] * 0.5, 2),
+        maxScores.buzzwords,
+      );
+      catScores.content_quality = clamp(
+        (catScores.content_quality || 0) +
+          Math.min(typeCounts['buzzword'] * 0.3, 2),
+        maxScores.content_quality,
+      );
+    }
+    if (typeCounts['pronoun'])
+      catScores.content_quality = clamp(
+        (catScores.content_quality || 0) +
+          Math.min(typeCounts['pronoun'] * 0.4, 3),
+        maxScores.content_quality,
+      );
+    if (typeCounts['action_verb']) {
+      catScores.action_verbs = clamp(
+        (catScores.action_verbs || 0) +
+          Math.min(typeCounts['action_verb'] * 0.3, 3),
+        maxScores.action_verbs,
+      );
+      catScores.work_experience = clamp(
+        (catScores.work_experience || 0) +
+          Math.min(typeCounts['action_verb'] * 0.2, 2),
+        maxScores.work_experience,
+      );
+    }
+    if (typeCounts['grammar']) {
+      catScores.grammar_spelling = clamp(
+        (catScores.grammar_spelling || 0) +
+          Math.min(typeCounts['grammar'] * 0.5, 4),
+        maxScores.grammar_spelling,
+      );
+      catScores.content_quality = clamp(
+        (catScores.content_quality || 0) +
+          Math.min(typeCounts['grammar'] * 0.2, 2),
+        maxScores.content_quality,
+      );
+    }
+    if (typeCounts['summary']) {
+      catScores.content_quality = clamp(
+        (catScores.content_quality || 0) + 2,
+        maxScores.content_quality,
+      );
+      catScores.resume_structure = clamp(
+        (catScores.resume_structure || 0) + 2,
+        maxScores.resume_structure,
+      );
+    }
+    if (typeCounts['formatting'] || typeCounts['skills'])
+      catScores.skills_section = clamp(
+        (catScores.skills_section || 0) + 1,
+        maxScores.skills_section,
+      );
+    if (typeCounts['structure'])
+      catScores.formatting_compatibility = clamp(
+        (catScores.formatting_compatibility || 0) + 1,
+        maxScores.formatting_compatibility,
+      );
+
+    // Build the estimated report - preserve original structure, update scores
+    const gr = original.grammar_readability || {};
+    // Remove fixed issues from the grammar report
+    const resolvedBuzzwords = new Set(
+      improvements
+        .filter((i) => i.type === 'buzzword')
+        .map((i) => (i.original || '').toLowerCase()),
+    );
+    const resolvedPronouns = new Set(
+      improvements
+        .filter((i) => i.type === 'pronoun')
+        .map((i) => (i.original || '').toLowerCase()),
+    );
+
+    return {
+      ...original,
+      overall_score: estimatedScore,
+      category_scores: catScores,
+      _estimated: true,
+      _improvements_applied: improvements.length,
+      grammar_readability: {
+        ...gr,
+        spelling_issues: (gr.spelling_issues || []).filter(
+          (i: any) => !resolvedBuzzwords.has((i.label || '').toLowerCase()),
+        ),
+        grammar_issues: (gr.grammar_issues || []).filter(
+          (i: any) => !resolvedPronouns.has((i.label || '').toLowerCase()),
+        ),
+        passive_voice: gr.passive_voice || [],
+        bullet_point_issues: gr.bullet_point_issues || [],
+        readability_issues: gr.readability_issues || [],
+      },
+      buzzwords: {
+        ...original.buzzwords,
+        detected: (original.buzzwords?.detected || []).filter(
+          (bw: string) =>
+            !improvements.some(
+              (i) =>
+                i.type === 'buzzword' &&
+                (i.original || '').toLowerCase().includes(bw.toLowerCase()),
+            ),
+        ),
+      },
+      personal_pronouns: {
+        ...original.personal_pronouns,
+        detected: (original.personal_pronouns?.detected || []).filter(
+          (p: string) =>
+            !improvements.some(
+              (i) =>
+                i.type === 'pronoun' &&
+                (i.original || '').toLowerCase().includes(p.toLowerCase()),
+            ),
+        ),
+      },
+      must_have_sections: {
+        ...original.must_have_sections,
+        professional_summary:
+          original.must_have_sections?.professional_summary ||
+          typeCounts['summary'] > 0,
+      },
+    };
   }
 
   // ──────────────────────────────────────────────────────────────────────────────
@@ -1795,7 +2641,7 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     const sectionRegex = /data-section="([^"]+)"/g;
     const sections: string[] = [];
     const seen = new Set<string>();
-    
+
     let match;
     while ((match = sectionRegex.exec(templateHtml)) !== null) {
       const rawSection = match[1].toLowerCase();
@@ -1804,21 +2650,22 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       if (rawSection === 'about') section = 'summary';
       if (rawSection === 'experience') section = 'experiences';
       if (rawSection === 'education') section = 'educations';
-      
+
       if (!seen.has(section)) {
         seen.add(section);
         sections.push(section);
       }
     }
-    
+
     // Fallback: also check for id attributes if no data-section found
     if (sections.length === 0) {
-      const idRegex = /id="(summary|experiences?|educations?|skills|projects|certifications|publications)"/gi;
+      const idRegex =
+        /id="(summary|experiences?|educations?|skills|projects|certifications|publications)"/gi;
       while ((match = idRegex.exec(templateHtml)) !== null) {
         let section = match[1].toLowerCase();
         if (section === 'experience') section = 'experiences';
         if (section === 'education') section = 'educations';
-        
+
         if (!seen.has(section)) {
           seen.add(section);
           sections.push(section);
@@ -1848,19 +2695,28 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
    * Returns the extracted title regardless of template support — it is stored
    * on the resume entity and used for the PDF filename.
    */
-  private extractJobTitleFromParsedText(parsedText: string, _templateHtml: string): string {
+  private extractJobTitleFromParsedText(
+    parsedText: string,
+    _templateHtml: string,
+  ): string {
     // Always attempt to extract the job title from parsed text.
     // The headline is stored on the resume entity regardless of whether
     // the template renders it — it's also used for the PDF filename.
 
-    const lines = parsedText.split('\n').map((l) => l.trim()).filter(Boolean);
+    const lines = parsedText
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
     // Check lines 1 to 8 (skip line 0 which is usually the name, give more leeway for contact info)
     for (let i = 1; i <= Math.min(8, lines.length - 1); i++) {
       const line = lines[i];
 
       // If line contains pipes or bullets, check each segment individually
       if (line.includes('|') || line.includes('•')) {
-        const segments = line.split(/[|•]+/).map(s => s.trim()).filter(Boolean);
+        const segments = line
+          .split(/[|•]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
         for (const segment of segments) {
           // Skip segments that look like contact info
           if (
@@ -1877,9 +2733,18 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
           if (wordCount >= 1 && wordCount <= 4) {
             const lowerSeg = segment.toLowerCase();
             const isLikelySectionHeading = [
-              'summary', 'experience', 'education', 'skills', 'projects',
-              'certifications', 'publications', 'profile', 'objective',
-              'work history', 'employment', 'technical skills',
+              'summary',
+              'experience',
+              'education',
+              'skills',
+              'projects',
+              'certifications',
+              'publications',
+              'profile',
+              'objective',
+              'work history',
+              'employment',
+              'technical skills',
             ].some((h) => lowerSeg === h || lowerSeg.startsWith(h + ':'));
             if (!isLikelySectionHeading) {
               return segment;
@@ -1908,13 +2773,35 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         // Check it looks like a role title (not a section heading or skill list)
         const lowerLine = line.toLowerCase();
         const isLikelySectionHeading = [
-          'summary', 'experience', 'education', 'skills', 'projects',
-          'certifications', 'publications', 'profile', 'objective',
-          'work history', 'employment', 'technical skills',
+          'summary',
+          'experience',
+          'education',
+          'skills',
+          'projects',
+          'certifications',
+          'publications',
+          'profile',
+          'objective',
+          'work history',
+          'employment',
+          'technical skills',
           // Skill category keywords that appear near the top of skills-heavy resumes
-          'languages', 'frameworks', 'framework', 'database', 'databases',
-          'tools', 'platforms', 'technologies', 'version control', 'apis',
-        ].some((h) => lowerLine === h || lowerLine.startsWith(h + ':') || lowerLine.startsWith(h + ' :'));
+          'languages',
+          'frameworks',
+          'framework',
+          'database',
+          'databases',
+          'tools',
+          'platforms',
+          'technologies',
+          'version control',
+          'apis',
+        ].some(
+          (h) =>
+            lowerLine === h ||
+            lowerLine.startsWith(h + ':') ||
+            lowerLine.startsWith(h + ' :'),
+        );
         if (!isLikelySectionHeading) {
           return line;
         }
@@ -1938,18 +2825,36 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     if (!parsedText) return info;
 
     // Split into lines
-    const lines = parsedText.split('\n').map((l) => l.trim()).filter(Boolean);
+    const lines = parsedText
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
 
     // Extract name from first line if reasonable
     if (lines.length > 0) {
       const firstLine = lines[0];
       // Name shouldn't be too long, shouldn't contain email, phone, or website patterns
       // Also reject common section headings that might appear first in parsed text
-      const sectionHeadings = ['summary', 'experience', 'education', 'skills', 'projects',
-        'certifications', 'publications', 'profile', 'objective', 'contact',
-        'work history', 'employment', 'technical skills', 'professional'];
+      const sectionHeadings = [
+        'summary',
+        'experience',
+        'education',
+        'skills',
+        'projects',
+        'certifications',
+        'publications',
+        'profile',
+        'objective',
+        'contact',
+        'work history',
+        'employment',
+        'technical skills',
+        'professional',
+      ];
       const firstLineLower = firstLine.toLowerCase();
-      const isSectionHeading = sectionHeadings.some(h => firstLineLower === h || firstLineLower.startsWith(h + ':'));
+      const isSectionHeading = sectionHeadings.some(
+        (h) => firstLineLower === h || firstLineLower.startsWith(h + ':'),
+      );
       if (
         firstLine.length > 2 &&
         firstLine.length < 40 &&
@@ -1959,7 +2864,11 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
         !/github\.com/i.test(firstLine) &&
         !isSectionHeading &&
         // Reject ALL-CAPS single words that are likely headings
-        !(firstLine === firstLine.toUpperCase() && firstLine.split(/\s+/).length === 1 && firstLine.length < 15)
+        !(
+          firstLine === firstLine.toUpperCase() &&
+          firstLine.split(/\s+/).length === 1 &&
+          firstLine.length < 15
+        )
       ) {
         const parts = firstLine.split(/\s+/);
         info.first_name = parts[0] || '';
@@ -1968,7 +2877,9 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     }
 
     // Email
-    const emailMatch = parsedText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+    const emailMatch = parsedText.match(
+      /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/,
+    );
     if (emailMatch) {
       info.email = emailMatch[0];
     }
@@ -1991,7 +2902,9 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     }
 
     // LinkedIn — match full URL first
-    const linkedinMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_-]+/i);
+    const linkedinMatch = parsedText.match(
+      /(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_-]+/i,
+    );
     if (linkedinMatch) {
       info.linkedin_url = linkedinMatch[0];
     }
@@ -2000,12 +2913,15 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     // (resumes that list the profile name without a full URL)
     if (!info.linkedin_url) {
       const linkedinNameMatch = parsedText.match(
-        /(?:linkedin\s*(?:profile|id|url)?\s*[:\-]\s*)([a-zA-Z0-9 .\-_]{3,60}?)(?:\s*[|\n|;,]|$)/i
+        /(?:linkedin\s*(?:profile|id|url)?\s*[:\-]\s*)([a-zA-Z0-9 .\-_]{3,60}?)(?:\s*[|\n|;,]|$)/i,
       );
       if (linkedinNameMatch) {
         const raw = linkedinNameMatch[1].trim();
         // Convert name like "karumoju swapna" → slug "karumoju-swapna" and build URL
-        const slug = raw.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9\-]/g, '');
+        const slug = raw
+          .toLowerCase()
+          .replace(/\s+/g, '-')
+          .replace(/[^a-z0-9\-]/g, '');
         if (slug.length >= 3) {
           info.linkedin_url = `https://www.linkedin.com/in/${slug}`;
         }
@@ -2013,7 +2929,9 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     }
 
     // GitHub — require word boundary after the username so adjacent city/words aren't absorbed
-    const githubMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/([a-zA-Z0-9_-]+)(?=[\s,;|\n\r"'<>]|$)/i);
+    const githubMatch = parsedText.match(
+      /(?:https?:\/\/)?(?:www\.)?github\.com\/([a-zA-Z0-9_-]+)(?=[\s,;|\n\r"'<>]|$)/i,
+    );
     if (githubMatch) {
       // Reconstruct URL from the captured group to be safe
       info.github_url = `https://github.com/${githubMatch[1]}`;
@@ -2021,15 +2939,33 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
 
     // Website — ONLY match strings that clearly look like URLs (have http/https or www prefix).
     // Bare words like "FoxHunt.ai" are company/product names and must NOT be treated as URLs.
-    const websiteMatches = parsedText.match(/(?:https?:\/\/(?:www\.)?|www\.)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,5}(?:\/[^\s"'<>]*)?/gi) || [];
-    const commonEmailDomains = ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'protonmail.com', 'icloud.com', 'aol.com', 'mail.com'];
+    // Restrict to the first 20 lines (the header) to avoid extracting company websites from experience bullets.
+    const headerTextForWebsite = lines.slice(0, 20).join('\n');
+    const websiteMatches =
+      headerTextForWebsite.match(
+        /(?:https?:\/\/(?:www\.)?|www\.)[a-zA-Z0-9.-]+\.[a-zA-Z]{2,5}(?:\/[^\s"'<>]*)?/gi,
+      ) || [];
+    const commonEmailDomains = [
+      'gmail.com',
+      'yahoo.com',
+      'outlook.com',
+      'hotmail.com',
+      'protonmail.com',
+      'icloud.com',
+      'aol.com',
+      'mail.com',
+    ];
     for (const match of websiteMatches) {
       const matchLower = match.toLowerCase();
       const isLinkedin = /linkedin\.com/i.test(match);
       const isGithub = /github\.com/i.test(match);
-      const isEmailLike = /@/.test(match) || (info.email && info.email.toLowerCase().includes(matchLower));
-      const isCommonEmailDomain = commonEmailDomains.some(domain => matchLower.includes(domain));
-      
+      const isEmailLike =
+        /@/.test(match) ||
+        (info.email && info.email.toLowerCase().includes(matchLower));
+      const isCommonEmailDomain = commonEmailDomains.some((domain) =>
+        matchLower.includes(domain),
+      );
+
       if (!isLinkedin && !isGithub && !isEmailLike && !isCommonEmailDomain) {
         info.website_url = match;
         break;
@@ -2042,33 +2978,154 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     // Expanded blocklist: reject any tech, role, or domain words that could
     // appear in a "Word, Word" pattern on the resume header but are NOT locations.
     const invalidWords = [
-      'and', 'with', 'or', 'for', 'based', 'using', 'via', 'the',
-      'system', 'systems', 'authentication', 'development', 'management',
-      'experience', 'education', 'summary', 'skills', 'projects', 'present', 'current',
+      'and',
+      'with',
+      'or',
+      'for',
+      'based',
+      'using',
+      'via',
+      'the',
+      'system',
+      'systems',
+      'authentication',
+      'development',
+      'management',
+      'experience',
+      'education',
+      'summary',
+      'skills',
+      'projects',
+      'present',
+      'current',
       // Tech / role / domain phrases
-      'integration', 'engineering', 'prompt', 'llm', 'ml', 'ai', 'api',
-      'backend', 'frontend', 'fullstack', 'full-stack', 'data', 'cloud',
-      'devops', 'machine', 'learning', 'intelligence', 'platform', 'solutions',
-      'technologies', 'software', 'product', 'design', 'language', 'model',
-      'analytics', 'automation', 'infrastructure', 'security', 'network',
-      'research', 'analysis', 'architecture', 'framework', 'database',
-      'natural', 'processing', 'computer', 'vision', 'robotics', 'blockchain',
+      'integration',
+      'engineering',
+      'prompt',
+      'llm',
+      'ml',
+      'ai',
+      'api',
+      'backend',
+      'frontend',
+      'fullstack',
+      'full-stack',
+      'data',
+      'cloud',
+      'devops',
+      'machine',
+      'learning',
+      'intelligence',
+      'platform',
+      'solutions',
+      'technologies',
+      'software',
+      'product',
+      'design',
+      'language',
+      'model',
+      'analytics',
+      'automation',
+      'infrastructure',
+      'security',
+      'network',
+      'research',
+      'analysis',
+      'architecture',
+      'framework',
+      'database',
+      'natural',
+      'processing',
+      'computer',
+      'vision',
+      'robotics',
+      'blockchain',
       // Common resume section words that can appear before a comma
-      'objective', 'profile', 'career', 'professional', 'technical',
+      'objective',
+      'profile',
+      'career',
+      'professional',
+      'technical',
       // DevOps / container / cloud tech tools that are NOT city names
-      'docker', 'kubernetes', 'kubectl', 'jenkins', 'terraform', 'ansible',
-      'nginx', 'apache', 'redis', 'kafka', 'rabbitmq', 'elasticsearch',
-      'postgresql', 'mongodb', 'mysql', 'sqlite', 'graphql', 'typescript',
-      'javascript', 'python', 'golang', 'nodejs', 'react', 'angular', 'vue',
-      'spring', 'django', 'fastapi', 'express', 'microservices', 'serverless',
-      'agile', 'scrum', 'kanban', 'jira', 'confluence', 'github', 'gitlab',
-      'bitbucket', 'cicd', 'helm', 'prometheus', 'grafana', 'datadog',
-      'aws', 'azure', 'gcp', 'linux', 'unix', 'windows', 'macos',
+      'docker',
+      'kubernetes',
+      'kubectl',
+      'jenkins',
+      'terraform',
+      'ansible',
+      'nginx',
+      'apache',
+      'redis',
+      'kafka',
+      'rabbitmq',
+      'elasticsearch',
+      'postgresql',
+      'mongodb',
+      'mysql',
+      'sqlite',
+      'graphql',
+      'typescript',
+      'javascript',
+      'python',
+      'golang',
+      'nodejs',
+      'react',
+      'angular',
+      'vue',
+      'spring',
+      'django',
+      'fastapi',
+      'express',
+      'microservices',
+      'serverless',
+      'agile',
+      'scrum',
+      'kanban',
+      'jira',
+      'confluence',
+      'github',
+      'gitlab',
+      'bitbucket',
+      'cicd',
+      'helm',
+      'prometheus',
+      'grafana',
+      'datadog',
+      'aws',
+      'azure',
+      'gcp',
+      'linux',
+      'unix',
+      'windows',
+      'macos',
       // Virtualization / storage / hardware tech that looks like "City, State" patterns
-      'vmware', 'vsphere', 'nutanix', 'ahv', 'hyper-v', 'hyperv', 'esxi',
-      'veeam', 'rubrik', 'cisco', 'dell', 'hpe', 'netapp', 'nimble',
-      'poweredge', 'proliant', 'vxrail', 'san', 'nas', 'iscsi', 'nvme',
-      'vmotion', 'vcenter', 'hadoop', 'spark', 'flink', 'tableau',
+      'vmware',
+      'vsphere',
+      'nutanix',
+      'ahv',
+      'hyper-v',
+      'hyperv',
+      'esxi',
+      'veeam',
+      'rubrik',
+      'cisco',
+      'dell',
+      'hpe',
+      'netapp',
+      'nimble',
+      'poweredge',
+      'proliant',
+      'vxrail',
+      'san',
+      'nas',
+      'iscsi',
+      'nvme',
+      'vmotion',
+      'vcenter',
+      'hadoop',
+      'spark',
+      'flink',
+      'tableau',
     ];
 
     const isInvalidLocationWord = (text: string): boolean => {
@@ -2077,21 +3134,28 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     };
 
     // Pattern 1: "City, State" or "City, Country" (comma-separated)
-    const locationRegex = /\b([A-Z][a-zA-Z\s.]{1,29}),\s*([A-Z][a-zA-Z\s.]{1,19})\b/g;
+    const locationRegex =
+      /\b([A-Z][a-zA-Z\s.]{1,29}),\s*([A-Z][a-zA-Z\s.]{1,19})\b/g;
     let locMatch;
     while ((locMatch = locationRegex.exec(locationLines)) !== null) {
       const city = locMatch[1].trim();
       const stateOrCountry = locMatch[2].trim();
-      const hasInvalidWord = isInvalidLocationWord(city) || isInvalidLocationWord(stateOrCountry);
+      const hasInvalidWord =
+        isInvalidLocationWord(city) || isInvalidLocationWord(stateOrCountry);
 
       // Reject if the city part is all-uppercase abbreviation(s) with no lowercase chars
       const cityWords = city.trim().split(/\s+/);
       const cityFirstWord = cityWords[0] || '';
-      const firstWordIsAbbreviation = cityFirstWord === cityFirstWord.toUpperCase() && cityFirstWord.length <= 4 && /^[A-Z]+$/.test(cityFirstWord);
+      const firstWordIsAbbreviation =
+        cityFirstWord === cityFirstWord.toUpperCase() &&
+        cityFirstWord.length <= 4 &&
+        /^[A-Z]+$/.test(cityFirstWord);
 
       if (
-        city.length > 2 && city.length < 30 &&
-        stateOrCountry.length >= 2 && stateOrCountry.length < 30 &&
+        city.length > 2 &&
+        city.length < 30 &&
+        stateOrCountry.length >= 2 &&
+        stateOrCountry.length < 30 &&
         !hasInvalidWord &&
         !firstWordIsAbbreviation
       ) {
@@ -2103,14 +3167,71 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     // Pattern 2: If no comma-separated location found, try pipe/bullet separated (e.g., "email | City, ST" or "City ST")
     if (!info.location) {
       // Try "City, ST ZIP" or "City ST ZIP" or "City ST" patterns (US-style with 2-letter state code)
-      const usLocationRegex = /\b([A-Z][a-zA-Z\s.]{1,25}),?\s+([A-Z]{2})(?:\s+\d{5}(?:-\d{4})?)?\b/g;
+      const usLocationRegex =
+        /\b([A-Z][a-zA-Z\s.]{1,25}),?\s+([A-Z]{2})(?:\s+\d{5}(?:-\d{4})?)?\b/g;
       let usMatch;
       while ((usMatch = usLocationRegex.exec(locationLines)) !== null) {
         const city = usMatch[1].trim();
         const state = usMatch[2].trim();
-        if (city.length > 2 && !isInvalidLocationWord(city) && /^[A-Z]{2}$/.test(state)) {
+        if (
+          city.length > 2 &&
+          !isInvalidLocationWord(city) &&
+          /^[A-Z]{2}$/.test(state)
+        ) {
           // Validate it's a real US state abbreviation
-          const usStates = ['AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY','DC'];
+          const usStates = [
+            'AL',
+            'AK',
+            'AZ',
+            'AR',
+            'CA',
+            'CO',
+            'CT',
+            'DE',
+            'FL',
+            'GA',
+            'HI',
+            'ID',
+            'IL',
+            'IN',
+            'IA',
+            'KS',
+            'KY',
+            'LA',
+            'ME',
+            'MD',
+            'MA',
+            'MI',
+            'MN',
+            'MS',
+            'MO',
+            'MT',
+            'NE',
+            'NV',
+            'NH',
+            'NJ',
+            'NM',
+            'NY',
+            'NC',
+            'ND',
+            'OH',
+            'OK',
+            'OR',
+            'PA',
+            'RI',
+            'SC',
+            'SD',
+            'TN',
+            'TX',
+            'UT',
+            'VT',
+            'VA',
+            'WA',
+            'WV',
+            'WI',
+            'WY',
+            'DC',
+          ];
           if (usStates.includes(state)) {
             info.location = `${city}, ${state}`;
             break;
@@ -2128,21 +3249,34 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
           line.includes('@') ||
           /\d{4,}/.test(line) ||
           /linkedin\.com|github\.com|http/i.test(line) ||
-          /^(EXPERIENCE|EDUCATION|SKILLS|SUMMARY|OBJECTIVE|PROJECTS|CERTIFICATIONS)/i.test(line)
+          /^(EXPERIENCE|EDUCATION|SKILLS|SUMMARY|OBJECTIVE|PROJECTS|CERTIFICATIONS)/i.test(
+            line,
+          )
         ) {
           continue;
         }
         // Look for pipe/bullet separated segments that might contain location
-        const segments = line.split(/[|•·▪■]+/).map(s => s.trim()).filter(Boolean);
+        const segments = line
+          .split(/[|•·▪■]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
         for (const segment of segments) {
           // Match "City, State/Country" within a segment
-          const segLocMatch = segment.match(/^([A-Z][a-zA-Z\s.]{1,25}),\s*([A-Z][a-zA-Z\s.]{1,19})$/);
-          if (segLocMatch && !isInvalidLocationWord(segLocMatch[1]) && !isInvalidLocationWord(segLocMatch[2])) {
+          const segLocMatch = segment.match(
+            /^([A-Z][a-zA-Z\s.]{1,25}),\s*([A-Z][a-zA-Z\s.]{1,19})$/,
+          );
+          if (
+            segLocMatch &&
+            !isInvalidLocationWord(segLocMatch[1]) &&
+            !isInvalidLocationWord(segLocMatch[2])
+          ) {
             info.location = segment.trim();
             break;
           }
           // Match "City, ST" (2-letter state) within a segment
-          const segUsMatch = segment.match(/^([A-Z][a-zA-Z\s.]{1,25}),?\s+([A-Z]{2})(?:\s+\d{5})?$/);
+          const segUsMatch = segment.match(
+            /^([A-Z][a-zA-Z\s.]{1,25}),?\s+([A-Z]{2})(?:\s+\d{5})?$/,
+          );
           if (segUsMatch && !isInvalidLocationWord(segUsMatch[1])) {
             info.location = segment.trim();
             break;
@@ -2155,17 +3289,65 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     // Pattern 4: Search for known city names directly in text (same as job match flow)
     if (!info.location) {
       const knownCities = [
-        'new york', 'los angeles', 'chicago', 'houston', 'phoenix',
-        'philadelphia', 'san antonio', 'san diego', 'dallas', 'san jose',
-        'austin', 'san francisco', 'seattle', 'denver', 'boston', 'nashville',
-        'portland', 'atlanta', 'miami', 'charlotte', 'raleigh', 'detroit',
-        'pittsburgh', 'cincinnati', 'columbus', 'indianapolis', 'minneapolis',
-        'jacksonville', 'baltimore', 'salt lake city', 'sacramento',
-        'london', 'toronto', 'vancouver', 'sydney', 'melbourne', 'mumbai',
-        'bangalore', 'bengaluru', 'hyderabad', 'chennai', 'pune', 'delhi',
-        'new delhi', 'kolkata', 'noida', 'gurgaon', 'gurugram',
-        'singapore', 'hong kong', 'tokyo', 'berlin', 'paris', 'dublin',
-        'amsterdam', 'zurich', 'stockholm', 'tel aviv', 'remote',
+        'new york',
+        'los angeles',
+        'chicago',
+        'houston',
+        'phoenix',
+        'philadelphia',
+        'san antonio',
+        'san diego',
+        'dallas',
+        'san jose',
+        'austin',
+        'san francisco',
+        'seattle',
+        'denver',
+        'boston',
+        'nashville',
+        'portland',
+        'atlanta',
+        'miami',
+        'charlotte',
+        'raleigh',
+        'detroit',
+        'pittsburgh',
+        'cincinnati',
+        'columbus',
+        'indianapolis',
+        'minneapolis',
+        'jacksonville',
+        'baltimore',
+        'salt lake city',
+        'sacramento',
+        'london',
+        'toronto',
+        'vancouver',
+        'sydney',
+        'melbourne',
+        'mumbai',
+        'bangalore',
+        'bengaluru',
+        'hyderabad',
+        'chennai',
+        'pune',
+        'delhi',
+        'new delhi',
+        'kolkata',
+        'noida',
+        'gurgaon',
+        'gurugram',
+        'singapore',
+        'hong kong',
+        'tokyo',
+        'berlin',
+        'paris',
+        'dublin',
+        'amsterdam',
+        'zurich',
+        'stockholm',
+        'tel aviv',
+        'remote',
       ];
       const textLower = parsedText.slice(0, 2000).toLowerCase();
       for (const city of knownCities) {
@@ -2174,9 +3356,12 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
           // Make sure it's not inside a URL or email
           const before = idx > 0 ? textLower[idx - 1] : ' ';
           if (before === '/' || before === '@' || before === '.') continue;
-          const formatted = city === 'new york' ? 'New York'
-            : city === 'bengaluru' ? 'Bengaluru'
-            : city.replace(/\b\w/g, c => c.toUpperCase());
+          const formatted =
+            city === 'new york'
+              ? 'New York'
+              : city === 'bengaluru'
+                ? 'Bengaluru'
+                : city.replace(/\b\w/g, (c) => c.toUpperCase());
           info.location = formatted;
           break;
         }
@@ -2186,41 +3371,62 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     return info;
   }
 
-  private validateField(aiValue: string, originalValue: string, label: string, parsedText: string): string {
+  private validateField(
+    aiValue: string,
+    originalValue: string,
+    label: string,
+    parsedText: string,
+  ): string {
     const val = (aiValue || '').trim();
     const orig = (originalValue || '').trim();
     if (orig) return orig; // Prefer original structured/extracted value
     if (!val) return '';
-    
+
     if (parsedText) {
-      const cleanVal = val.toLowerCase().replace(/https?:\/\/(www\.)?/, '').replace(/\s+/g, '');
+      const cleanVal = val
+        .toLowerCase()
+        .replace(/https?:\/\/(www\.)?/, '')
+        .replace(/\s+/g, '');
       const cleanText = parsedText.toLowerCase().replace(/\s+/g, '');
       if (cleanText.includes(cleanVal)) {
         return val;
       }
-      
-      if (label === 'email' && parsedText.toLowerCase().includes(val.toLowerCase())) {
+
+      if (
+        label === 'email' &&
+        parsedText.toLowerCase().includes(val.toLowerCase())
+      ) {
         return val;
       }
-      if (label === 'phone' && parsedText.replace(/[^\d]/g, '').includes(val.replace(/[^\d]/g, ''))) {
+      if (
+        label === 'phone' &&
+        parsedText.replace(/[^\d]/g, '').includes(val.replace(/[^\d]/g, ''))
+      ) {
         return val;
       }
       if (label === 'name') {
         const words = val.toLowerCase().split(/\s+/);
-        if (words.every(w => w.length <= 2 || cleanText.includes(w))) {
+        if (words.every((w) => w.length <= 2 || cleanText.includes(w))) {
           return val;
         }
       }
       // For address/location, check if individual words (city name, state) appear in parsed text
       // Locations often have commas, pipes, or formatting differences between AI output and source
       if (label === 'address') {
-        const locationWords = val.toLowerCase().replace(/[,|•·\-–—]/g, ' ').split(/\s+/).filter(w => w.length > 1);
-        if (locationWords.length > 0 && locationWords.every(w => cleanText.includes(w))) {
+        const locationWords = val
+          .toLowerCase()
+          .replace(/[,|•·\-–—]/g, ' ')
+          .split(/\s+/)
+          .filter((w) => w.length > 1);
+        if (
+          locationWords.length > 0 &&
+          locationWords.every((w) => cleanText.includes(w))
+        ) {
           return val;
         }
       }
     }
-    
+
     return ''; // Reject hallucinated/fake value
   }
 }

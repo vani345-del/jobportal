@@ -156,6 +156,8 @@ const PDF_PARITY_CSS = `
     body.t165 .experience-item,
     body.t165 .project-item {
         margin-bottom: 8px !important;
+        break-inside: auto !important;
+        page-break-inside: auto !important;
     }
     html body.t165 .education-item {
         display: grid !important;
@@ -242,42 +244,42 @@ const PDF_PARITY_CSS = `
         line-height: 1.38 !important;
     }
 
-    /* t201: Garamond Classic uses .r-section wrappers inside <section> elements.
+    /* t201/t202: Garamond Classic & Olivia Bennett use .r-section wrappers inside <section> elements.
        Override generic section/h2 rules so template-native spacing is preserved. */
-    body.t201 section[data-section] {
+    body.t201 section[data-section], body.t202 section[data-section] {
         margin-top: 0 !important;
         padding-bottom: 0 !important;
         padding-left: 0 !important;
         padding-right: 0 !important;
     }
     /* The actual visual section block is .r-section, not the <section> tag */
-    body.t201 .r-section { margin-top: 9px !important; }
-    body.t201 .r-section-title {
+    body.t201 .r-section, body.t202 .r-section { margin-top: 9px !important; }
+    body.t201 .r-section-title, body.t202 .r-section-title {
         font-size: 10pt !important;
         font-weight: 700 !important;
         margin-bottom: 6px !important;
         padding-bottom: 2px !important;
         margin-top: 0 !important;
     }
-    body.t201 .r-summary { font-size: 9.8pt !important; line-height: 1.45 !important; }
-    body.t201 .r-exp-item { margin-bottom: 7px !important; }
-    body.t201 .r-edu-item { margin-bottom: 3px !important; }
-    body.t201 .publication-item { margin-bottom: 4px !important; }
+    body.t201 .r-summary, body.t202 .r-summary { font-size: 9.8pt !important; line-height: 1.45 !important; }
+    body.t201 .r-exp-item, body.t202 .r-exp-item { margin-bottom: 7px !important; }
+    body.t201 .r-edu-item, body.t202 .r-edu-item { margin-bottom: 3px !important; }
+    body.t201 .publication-item, body.t202 .publication-item { margin-bottom: 4px !important; }
     /* Restore correct font sizes (undo generic 13px override) */
-    body.t201 .r-exp-company,
-    body.t201 .r-exp-role { font-size: 9.8pt !important; }
-    body.t201 .r-edu-degree,
-    body.t201 .r-edu-school { font-size: 9.8pt !important; }
-    body.t201 .experience-description,
-    body.t201 .experience-description li { font-size: 9.6pt !important; line-height: 1.45 !important; }
+    body.t201 .r-exp-company, body.t202 .r-exp-company,
+    body.t201 .r-exp-role, body.t202 .r-exp-role { font-size: 9.8pt !important; }
+    body.t201 .r-edu-degree, body.t202 .r-edu-degree,
+    body.t201 .r-edu-school, body.t202 .r-edu-school { font-size: 9.8pt !important; }
+    body.t201 .experience-description, body.t202 .experience-description,
+    body.t201 .experience-description li, body.t202 .experience-description li { font-size: 9.6pt !important; line-height: 1.45 !important; }
     /* Undo generic ul/li padding overrides so bullet lists align correctly in preview */
-    body.t201 .r-exp-bullets {
+    body.t201 .r-exp-bullets, body.t202 .r-exp-bullets {
         margin-top: 3px !important;
         padding-left: 14px !important;
         list-style: disc !important;
         list-style-position: outside !important;
     }
-    body.t201 .r-exp-bullets li {
+    body.t201 .r-exp-bullets li, body.t202 .r-exp-bullets li {
         font-size: 9.6pt !important;
         margin-bottom: 2px !important;
         padding-left: 0 !important;
@@ -285,10 +287,10 @@ const PDF_PARITY_CSS = `
         line-height: 1.45 !important;
     }
     /* Skills and cert grids: flex keeps DOM order, defeats any residual grid behaviour */
-    body.t201 .r-skills-grid { display: flex !important; flex-wrap: wrap !important; gap: 2px 8px !important; }
-    body.t201 .r-skills-grid .skill-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
-    body.t201 .r-cert-grid { display: flex !important; flex-wrap: wrap !important; gap: 3px 8px !important; }
-    body.t201 .r-cert-grid .cert-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
+    body.t201 .r-skills-grid, body.t202 .r-skills-grid { display: flex !important; flex-wrap: wrap !important; gap: 2px 8px !important; }
+    body.t201 .r-skills-grid .skill-item, body.t202 .r-skills-grid .skill-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
+    body.t201 .r-cert-grid, body.t202 .r-cert-grid { display: flex !important; flex-wrap: wrap !important; gap: 3px 8px !important; }
+    body.t201 .r-cert-grid .cert-item, body.t202 .r-cert-grid .cert-item { width: 23% !important; display: flex !important; align-items: flex-start !important; gap: 5px !important; font-size: 9.6pt !important; }
     /* Sync preview pagination offsets to the @page margins used in the PDF.
        Actual PDF @page is { margin: 46px 56px } (download.service.ts:1138-1139),
        which is what Chromium honors over page.pdf({ margin }). Match here so
@@ -321,10 +323,10 @@ const PDF_PARITY_CSS = `
        In PDF: @page { margin: 12mm; } (~45px) and @media print { body.t167 { padding: 14px 10px; margin: 0; max-width: 100%; } }
        This yields top/bottom offset of 45px, and left/right of 45px. */
     body.t167 .cp-resume-page-content {
-        top: 45px !important;
-        bottom: 45px !important;
-        left: 45px !important;
-        right: 45px !important;
+        top: 45.35px !important;
+        bottom: 45.35px !important;
+        left: 45.35px !important;
+        right: 45.35px !important;
         height: auto !important;
     }
     body.t167 {
@@ -332,16 +334,50 @@ const PDF_PARITY_CSS = `
         max-width: 100% !important;
         margin: 0 !important;
     }
+    /* Charlotte (t169/t204): PDF uses @page { margin: 13mm 16mm }.
+       13mm = ~49px top/bottom. 16mm = ~60px left/right.
+       The bottom inset is shaved by ~14px (one bullet line) to compensate for
+       puppeteer rendering ~1 bullet of additional vertical content per page
+       compared to the iframe preview's clientHeight measurement (subpixel
+       rounding + render quantization). Without this, preview tends to break
+       one bullet earlier than the downloaded PDF, causing visible mismatch. */
+    body.t169 .cp-resume-page-content,
+    body.t204 .cp-resume-page-content {
+        top: 49.13px !important;
+        bottom: 35.13px !important;
+        left: 60.47px !important;
+        right: 60.47px !important;
+        height: auto !important;
+    }
+    body.t169,
+    body.t204 {
+        padding: 0 !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+    }
+    body.t167 .experience-item,
+    body.t167 .project-item,
+    body.t167 .r-exp-item {
+        break-inside: auto !important;
+        page-break-inside: auto !important;
+    }
+    body.t167 .education-item,
+    body.t167 .r-edu-item,
+    body.t167 .certification-item,
+    body.t167 .publication-item {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+    }
     /* t169 / t204 (Charlotte): undo the generic ".project-header strong { font-size: 13px }"
        override above. Charlotte uses .r-exp-header for experience items (not .experience-header),
        so experience is unaffected by that global rule — but .project-header IS affected, making
        project titles visually smaller than experience titles in the preview only.
-       Restore to the 11.5pt the template CSS declares (matches PDF output exactly). */
+       Restore to the 10.9pt the template CSS declares (matches PDF output exactly). */
     body.t169 .project-header,
     body.t204 .project-header,
     body.t169 .project-header strong,
     body.t204 .project-header strong {
-        font-size: 11.5pt !important;
+        font-size: 10.9pt !important;
         font-weight: 700 !important;
     }
     /* t169 / t204 (Charlotte): bullets span full width, date only on header row.
@@ -365,8 +401,10 @@ const RESUME_ITEM_SELECTOR = [
     '.r-edu-item',
     '.project-item',
     '.certification-item',
+    '.cert-item',
     '.publication-item',
     '.skill-category-group',
+    '.skill-item',
 ].join(', ');
 
 interface FontOption {

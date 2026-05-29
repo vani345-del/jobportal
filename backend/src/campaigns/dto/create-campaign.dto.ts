@@ -52,4 +52,19 @@ export class CreateCampaignDto {
   @IsArray()
   @IsString({ each: true })
   locationFilter?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  cities?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  states?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  countries?: string[];
 }

@@ -76,6 +76,11 @@ export interface BatchResult {
   batchNumber: number;
   processed: number;
   failed: number;
+  /**
+   * Recipients that were skipped (e.g., duplicate idempotency key responses).
+   * These are neither counted as processed nor failed.
+   */
+  skipped?: number;
   hasMore: boolean;
 }
 
@@ -89,6 +94,12 @@ export interface BatchResult {
  */
 export interface RecipientResult {
   success: boolean;
+  /**
+   * True when the send was deliberately skipped (e.g., duplicate idempotency
+   * key response from the email queue). Skipped results MUST NOT increment
+   * `sent_count` and are tracked separately from successes and failures.
+   */
+  skipped?: boolean;
   recipientId: number;
   messageId?: string;
   error?: string;

@@ -17,6 +17,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { Campaign, CampaignStatus } from '../entities';
+import { normalizeLocationFilter } from '../entities';
 import { CircuitBreaker, RateLimiter } from '../utils';
 import { BatchResult, RecipientResult } from '../interfaces';
 import { EmailQueueService } from '../../email/email-queue.service';
@@ -61,6 +62,21 @@ export class CampaignProcessorService {
     number,
     { paused: boolean; cancelled: boolean }
   >();
+
+  /**
+   * Per-campaign resume attempt counter (in-memory only).
+   *
+   * Incremented before every `campaign.resume` invocation so the
+   * idempotency keys we generate for a resumed run differ from the keys
+   * used on the original launch. This prevents `EmailQueueService` from
+   * silently dropping resumed sends as "duplicates" (RC4 in the
+   * campaign-bulk-email-stuck-in-progress spec).
+   *
+   * Not persisted: a fresh process starts from 0, which is correct
+   * because the offset cursor (`campaigns.sent_count`) ensures we only
+   * re-send to recipients past the cursor.
+   */
+  private readonly resumeAttempt = new Map<number, number>();
 
   /**
    * Circuit breaker instance for tracking failure rates
@@ -244,6 +260,7 @@ export class CampaignProcessorService {
 
     let processed = 0;
     let failed = 0;
+    let skipped = 0;
 
     for (const recipient of recipients) {
       // Check for pause/cancel between recipients
@@ -257,7 +274,12 @@ export class CampaignProcessorService {
 
       const result = await this.processRecipient(campaignId, recipient);
 
-      if (result.success) {
+      if (result.skipped) {
+        // Skipped (e.g. duplicate idempotency key) — neither processed
+        // nor failed. Don't tick the circuit breaker either; this isn't a
+        // backend health signal.
+        skipped++;
+      } else if (result.success) {
         this.circuitBreaker.recordSuccess();
         processed++;
       } else {
@@ -277,10 +299,16 @@ export class CampaignProcessorService {
     // Determine if there are more batches
     const hasMore = recipients.length === batchSize;
 
+    const batchNumber = Math.floor(offset / batchSize);
+    this.logger.log(
+      `Campaign ${campaignId} batch ${batchNumber}: processed=${processed} failed=${failed} skipped=${skipped} hasMore=${hasMore}`,
+    );
+
     return {
-      batchNumber: Math.floor(offset / batchSize),
+      batchNumber,
       processed,
       failed,
+      skipped,
       hasMore,
     };
   }
@@ -325,7 +353,7 @@ export class CampaignProcessorService {
           [SENDGRID_CUSTOM_ARGS.campaignId]: campaignId,
           [SENDGRID_CUSTOM_ARGS.userId]: recipient.userId,
         },
-        idempotencyKey: `campaign-${campaignId}-recipient-${recipient.userId}`,
+        idempotencyKey: this.buildIdempotencyKey(campaignId, recipient.userId),
       });
 
       if (result.queued) {
@@ -340,11 +368,21 @@ export class CampaignProcessorService {
       } else {
         // Email was not queued (possibly duplicate)
         if (result.duplicate) {
-          // Already processed, consider it a success
+          // Duplicate idempotency key — the email queue refused to enqueue
+          // because it has already seen this key. We treat this as a
+          // *skip*, not a success: no email was sent on this attempt, so
+          // we MUST NOT bump `sent_count`. The previous behavior silently
+          // returned success here, which caused resumed campaigns to
+          // appear stuck (RC4 in the spec).
+          this.logger.warn(
+            `Duplicate idempotency key ${result.idempotencyKey} for campaign ${campaignId} recipient ${recipient.email}; not counted as sent`,
+          );
           return {
-            success: true,
+            success: false,
+            skipped: true,
             recipientId: recipient.userId,
             messageId: result.idempotencyKey,
+            error: 'duplicate_idempotency_key',
           };
         }
 
@@ -363,6 +401,22 @@ export class CampaignProcessorService {
   }
 
   /**
+   * Build the idempotency key sent to `EmailQueueService` for a recipient.
+   *
+   * The key includes the per-process `resumeAttempt` counter so a resumed
+   * campaign produces a fresh key for each recipient — preventing the
+   * email queue from incorrectly reporting them as duplicates when the
+   * original launch never actually delivered the message.
+   */
+  private buildIdempotencyKey(
+    campaignId: number,
+    userId: number | string | null | undefined,
+  ): string {
+    const attempt = this.resumeAttempt.get(campaignId) ?? 0;
+    return `campaign-${campaignId}-user-${userId ?? 'anon'}-attempt-${attempt}`;
+  }
+
+  /**
    * Load a batch of recipients using offset-based pagination via the audience service
    *
    * @param campaign - The campaign being processed
@@ -375,9 +429,13 @@ export class CampaignProcessorService {
     offset: number,
     batchSize: number,
   ): Promise<RecipientInfo[]> {
+    const f = normalizeLocationFilter(campaign.location_filter);
     return this.audienceService.getRecipientsWithPagination({
       targetAudience: campaign.target_audience ?? undefined,
-      locations: campaign.location_filter ?? [],
+      cities: f.cities,
+      states: f.states,
+      countries: f.countries,
+      locations: f.locations,
       offset,
       limit: batchSize,
     });
@@ -546,7 +604,16 @@ export class CampaignProcessorService {
   async handleResume(payload: { campaignId: number }): Promise<void> {
     const { campaignId } = payload;
 
-    this.logger.log(`Resume requested for campaign ${campaignId}`);
+    // Bump the resume-attempt counter BEFORE processing so every recipient
+    // we re-touch on this resume gets a fresh idempotency key. Without
+    // this, `EmailQueueService` will return `duplicate: true` for every
+    // recipient and no email will actually be sent (RC4 in the spec).
+    const nextAttempt = (this.resumeAttempt.get(campaignId) ?? 0) + 1;
+    this.resumeAttempt.set(campaignId, nextAttempt);
+
+    this.logger.log(
+      `Resume requested for campaign ${campaignId} (attempt ${nextAttempt})`,
+    );
 
     // Clear paused_at timestamp
     await this.campaignRepo.update(campaignId, {
@@ -639,7 +706,12 @@ export class CampaignProcessorService {
   }
 
   /**
-   * Increment a campaign count field
+   * Increment a campaign count field.
+   *
+   * Also bumps `updated_on` so the watchdog (`detectStuckCampaigns`) can
+   * reliably tell when the campaign last made progress. TypeORM's
+   * `@UpdateDateColumn` is only honored on `repo.save()`, not on raw
+   * `UPDATE` query builders, so we set it explicitly here.
    */
   private async incrementCampaignCount(
     campaignId: number,
@@ -648,7 +720,10 @@ export class CampaignProcessorService {
     await this.campaignRepo
       .createQueryBuilder()
       .update(Campaign)
-      .set({ [field]: () => `${field} + 1` })
+      .set({
+        [field]: () => `${field} + 1`,
+        updated_on: () => 'NOW()',
+      })
       .where('id = :id', { id: campaignId })
       .execute();
   }

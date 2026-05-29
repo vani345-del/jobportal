@@ -93,8 +93,8 @@
         }
 
         /* ─── Section ──────────────────────────────────────────────────── */
-        .t169 section,
-        .t169 .r-section {
+        body.t169 section,
+        body.t169 .r-section {
             margin-top: 8px !important;
             margin-bottom: 0 !important;
         }
@@ -112,6 +112,10 @@
             letter-spacing: normal !important;
             display: block !important;
             line-height: 1.45 !important;
+            /* Keep section heading glued to its first child so a heading is never
+               orphaned at the bottom of a page (e.g. "Certifications" alone above a break). */
+            break-after: avoid !important;
+            page-break-after: avoid !important;
         }
 
         /* ─── Summary ──────────────────────────────────────────────────── */
@@ -120,13 +124,28 @@
         }
 
         /* ─── Experience ───────────────────────────────────────────────── */
+        /* Allow experience items to break across pages. ATS-optimized resumes often
+           have 10–15 bullets per item; forcing the whole item onto one page leaves
+           large white gaps in the preview that the download (puppeteer) does not
+           produce. Keeping the same rule in both paths keeps preview and PDF in sync. */
         .t169 .r-exp-item {
             display: grid !important;
             grid-template-columns: 1fr auto !important;
             grid-template-rows: auto auto !important;
             gap: 0 12px !important;
             margin-bottom: 6px !important;
-            page-break-inside: avoid;
+            break-inside: auto !important;
+            page-break-inside: auto !important;
+        }
+        /* Keep the role/company header attached to its first bullet so the header
+           is never orphaned at the bottom of a page when the item is allowed to split. */
+        .t169 .r-exp-header {
+            break-after: avoid !important;
+            page-break-after: avoid !important;
+        }
+        .t169 .r-exp-bullets {
+            break-before: avoid !important;
+            page-break-before: avoid !important;
         }
 
         .t169 .r-exp-header {
@@ -234,6 +253,8 @@
             display: grid;
             grid-template-columns: repeat(4, 1fr);
             gap: 2px 8px;
+            break-inside: auto !important;
+            page-break-inside: auto !important;
         }
 
         .t169 .skill-item {
@@ -250,12 +271,23 @@
         }
 
         /* ─── Projects ─────────────────────────────────────────────────── */
+        /* Same reasoning as experience: long project descriptions must be allowed
+           to split across pages so preview matches the downloaded PDF exactly. */
         .t169 .project-item {
             display: grid !important;
             grid-template-columns: 1fr auto !important;
             gap: 0 12px !important;
             margin-bottom: 5px !important;
-            page-break-inside: avoid;
+            break-inside: auto !important;
+            page-break-inside: auto !important;
+        }
+        .t169 .project-header {
+            break-after: avoid !important;
+            page-break-after: avoid !important;
+        }
+        .t169 .project-description {
+            break-before: avoid !important;
+            page-break-before: avoid !important;
         }
 
         .t169 .project-header {
@@ -306,6 +338,8 @@
             display: grid;
             grid-template-columns: repeat(4, 1fr);
             gap: 3px 8px;
+            break-inside: auto !important;
+            page-break-inside: auto !important;
         }
 
         /* ─── Publications ─────────────────────────────────────────────── */

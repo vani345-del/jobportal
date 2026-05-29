@@ -34,6 +34,12 @@ export type SendGridEventType =
 
 /**
  * SendGrid webhook event payload
+ *
+ * Note on `custom_args`: in SendGrid's Event Webhook, the values you set
+ * via `customArgs` on the outgoing send are flattened directly onto each
+ * event object — they are NOT nested under a `custom_args` key. We keep
+ * the optional `custom_args` field for backwards-compatibility with old
+ * tests/replays, and accept the flattened shape via the index signature.
  */
 export interface SendGridWebhookEvent {
   event: SendGridEventType;
@@ -43,11 +49,18 @@ export interface SendGridWebhookEvent {
   reason?: string;
   type?: string; // bounce type: invalid, full, blocked
   category?: string[];
+  /** Flattened custom args (this is what SendGrid actually sends). */
+  campaign_id?: string;
+  user_id?: string;
+  recipient_id?: string;
+  /** Legacy nested form, kept for tests and manual replays. */
   custom_args?: {
     campaign_id?: string;
     user_id?: string;
     recipient_id?: string;
   };
+  // Allow any additional flattened keys (idempotency_key, custom_tag, etc.)
+  [key: string]: unknown;
 }
 
 /**
@@ -164,7 +177,7 @@ export class CampaignMetricsService {
    */
   private async handleDeliveredEvent(campaignId: number): Promise<void> {
     await this.incrementCampaignCount(campaignId, 'delivered_count');
-    this.logger.debug(`Delivered event processed for campaign ${campaignId}`);
+    this.logger.log(`[METRICS] delivered_count++ for campaign ${campaignId}`);
   }
 
   /**
@@ -448,20 +461,32 @@ export class CampaignMetricsService {
   }
 
   /**
-   * Extract campaign ID from webhook event custom args
+   * Extract campaign ID from a SendGrid webhook event.
+   *
+   * SendGrid flattens any `customArgs` you set on the outgoing send
+   * directly onto the event object. We check the flattened position
+   * first (`event.campaign_id`), then fall back to the legacy nested
+   * `event.custom_args.campaign_id` shape so manual replays and old
+   * fixtures keep working.
    */
   private extractCampaignId(event: SendGridWebhookEvent): number | null {
-    const campaignIdStr = event.custom_args?.campaign_id;
-    if (!campaignIdStr) {
+    const raw =
+      (event as any).campaign_id ??
+      event.custom_args?.campaign_id ??
+      null;
+    if (raw === null || raw === undefined || raw === '') {
       return null;
     }
-
-    const campaignId = parseInt(campaignIdStr, 10);
+    const campaignId = parseInt(String(raw), 10);
     return isNaN(campaignId) ? null : campaignId;
   }
 
   /**
-   * Increment a campaign count field atomically
+   * Increment a campaign count field atomically.
+   *
+   * Also bumps `updated_on` so the scheduler watchdog can detect stalled
+   * campaigns. TypeORM's `@UpdateDateColumn` is only honored on
+   * `repo.save()`, not on raw `UPDATE` query builders.
    */
   private async incrementCampaignCount(
     campaignId: number,
@@ -475,7 +500,10 @@ export class CampaignMetricsService {
     await this.campaignRepo
       .createQueryBuilder()
       .update(Campaign)
-      .set({ [field]: () => `${field} + 1` })
+      .set({
+        [field]: () => `${field} + 1`,
+        updated_on: () => 'NOW()',
+      })
       .where('id = :id', { id: campaignId })
       .execute();
   }

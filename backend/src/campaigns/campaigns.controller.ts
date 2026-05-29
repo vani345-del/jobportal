@@ -38,6 +38,7 @@ import { Repository } from 'typeorm';
 import { ClerkAuthGuard } from '../auth/guards/clerk-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { CampaignFeatureGuard } from './guards/campaign-feature.guard';
 import { User } from '../users/entities/user.entity';
 import {
   CampaignService,
@@ -64,7 +65,12 @@ import {
   PreviewCampaignDto,
   PreviewCampaignResponseDto,
 } from './dto';
-import { Campaign, FailureCategory } from './entities';
+import {
+  Campaign,
+  FailureCategory,
+  flattenLocationFilter,
+  normalizeLocationFilter,
+} from './entities';
 import { PaginatedResponse } from './interfaces';
 
 /**
@@ -111,6 +117,12 @@ export class CampaignController {
    *
    * GET /admin/campaigns/audience-estimate
    *
+   * Accepts the unified `AudienceFilterDto` shape (cities[], states[],
+   * countries[], plus the legacy `locations[]`). Each field OR-combines
+   * its own values; the fields AND together. Returns the live count
+   * along with a per-value breakdown so the admin UI can show how each
+   * selected filter contributes to the audience.
+   *
    * @param query - Audience filter criteria
    * @returns Estimated reach and breakdown
    *
@@ -120,47 +132,103 @@ export class CampaignController {
   async getAudienceEstimate(
     @Query() query: AudienceFilterDto,
   ): Promise<AudienceEstimateDto> {
+    this.logger.debug(
+      `[audience-estimate] cities=${JSON.stringify(query.cities ?? [])} states=${JSON.stringify(query.states ?? [])} countries=${JSON.stringify(query.countries ?? [])} target=${query.targetAudience ?? ''}`,
+    );
     const estimatedReach = await this.audienceService.estimateReach(query);
+
+    // Flatten all selected location values across the four fields so the
+    // detail card on the form can show one consolidated chip list while
+    // still telling the admin where each value came from.
+    const flattenedLocations: string[] = [
+      ...(query.cities ?? []),
+      ...(query.states ?? []),
+      ...(query.countries ?? []),
+      ...(query.locations ?? []),
+    ];
 
     const result: AudienceEstimateDto = {
       estimatedReach,
       targetAudience: query.targetAudience,
-      locations: query.locations,
+      locations: flattenedLocations.length > 0 ? flattenedLocations : undefined,
     };
 
-    // If locations are specified, get breakdown by location
-    if (query.locations && query.locations.length > 0) {
-      const allLocations = await this.audienceService.getLocations();
-      const locationBreakdown = allLocations
-        .filter((loc) =>
-          query.locations!.some(
-            (l) => l.toLowerCase() === loc.location.toLowerCase(),
-          ),
-        )
-        .map((loc) => ({
-          location: loc.location,
-          count: loc.userCount,
-        }));
+    // Per-field breakdown so the UI can render "Hyderabad: 12 users"
+    // chips. We compute counts for each selected value individually.
+    const breakdown: { location: string; count: number }[] = [];
 
-      result.locationBreakdown = locationBreakdown;
+    const collect = async (
+      field: 'city' | 'state' | 'country',
+      values: string[] | undefined,
+    ) => {
+      if (!values || values.length === 0) return;
+      const lookup = await this.audienceService.getLocationField(field);
+      const map = new Map(
+        lookup.map((l) => [l.location.toLowerCase(), l.userCount]),
+      );
+      for (const v of values) {
+        breakdown.push({
+          location: v,
+          count: map.get(v.toLowerCase()) ?? 0,
+        });
+      }
+    };
+
+    await Promise.all([
+      collect('city', query.cities),
+      collect('state', query.states),
+      collect('country', query.countries),
+    ]);
+
+    if (query.locations && query.locations.length > 0) {
+      const lookup = await this.audienceService.getLocations();
+      const map = new Map(
+        lookup.map((l) => [l.location.toLowerCase(), l.userCount]),
+      );
+      for (const v of query.locations) {
+        breakdown.push({
+          location: v,
+          count: map.get(v.toLowerCase()) ?? 0,
+        });
+      }
+    }
+
+    if (breakdown.length > 0) {
+      result.locationBreakdown = breakdown;
     }
 
     return result;
   }
 
   /**
-   * Get available locations for audience targeting
+   * Get available locations for audience targeting.
    *
    * GET /admin/campaigns/locations
    *
-   * @param search - Optional search string to filter locations
-   * @returns List of locations with user counts
+   * The optional `field` query parameter narrows the lookup to a single
+   * column on the users table:
+   *   - `?field=city`     -> distinct cities
+   *   - `?field=state`    -> distinct states
+   *   - `?field=country`  -> distinct countries
    *
+   * Without `field`, falls back to the legacy union of `city` + the old
+   * `location` column so existing clients continue to work.
+   *
+   * `search` is a case-insensitive substring filter; results are capped
+   * at 200 entries and ordered by user count desc.
+   *
+   * @returns List of values with user counts
    * @requirements 16.1, 16.6
    */
   @Get('locations')
-  async getLocations(@Query('search') search?: string): Promise<LocationDto[]> {
-    const locations = await this.audienceService.getLocations(search);
+  async getLocations(
+    @Query('search') search?: string,
+    @Query('field') field?: 'city' | 'state' | 'country' | 'location',
+  ): Promise<LocationDto[]> {
+    const locations =
+      field && field !== 'location'
+        ? await this.audienceService.getLocationField(field, search)
+        : await this.audienceService.getLocations(search);
 
     return locations.map((loc) => ({
       location: loc.location,
@@ -255,7 +323,12 @@ export class CampaignController {
   @Get()
   async listCampaigns(
     @Query() query: ListCampaignsQueryDto,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<PaginatedResponse<CampaignListItemDto>> {
+    // Task 8: prevent stale browser/proxy caching of campaign state.
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Pragma', 'no-cache');
+
     const result = await this.campaignService.findAll(query);
 
     // Transform campaigns to list item DTOs with computed metrics
@@ -286,6 +359,7 @@ export class CampaignController {
    * @requirements 14.2
    */
   @Post()
+  @UseGuards(CampaignFeatureGuard)
   async createCampaign(
     @Body() dto: CreateCampaignDto,
     @Req() request: AuthenticatedRequest,
@@ -311,7 +385,12 @@ export class CampaignController {
   @Get(':id')
   async getCampaign(
     @Param('id', ParseIntPipe) id: number,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<CampaignDetailDto> {
+    // Task 8: prevent stale browser/proxy caching of campaign state.
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Pragma', 'no-cache');
+
     const campaign = await this.campaignService.findById(id);
     if (!campaign) {
       throw new BadRequestException(`Campaign with ID ${id} not found`);
@@ -333,6 +412,7 @@ export class CampaignController {
    * @requirements 14.4
    */
   @Patch(':id')
+  @UseGuards(CampaignFeatureGuard)
   async updateCampaign(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateCampaignDto,
@@ -362,6 +442,7 @@ export class CampaignController {
    * @requirements 14.5
    */
   @Post(':id/launch')
+  @UseGuards(CampaignFeatureGuard)
   async launchCampaign(
     @Param('id', ParseIntPipe) id: number,
     @Req() request: AuthenticatedRequest,
@@ -387,6 +468,7 @@ export class CampaignController {
    * @requirements 14.6
    */
   @Post(':id/schedule')
+  @UseGuards(CampaignFeatureGuard)
   async scheduleCampaign(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: ScheduleCampaignDto,
@@ -420,6 +502,7 @@ export class CampaignController {
    * @requirements 14.7
    */
   @Post(':id/pause')
+  @UseGuards(CampaignFeatureGuard)
   async pauseCampaign(
     @Param('id', ParseIntPipe) id: number,
     @Req() request: AuthenticatedRequest,
@@ -444,6 +527,7 @@ export class CampaignController {
    * @requirements 14.8
    */
   @Post(':id/resume')
+  @UseGuards(CampaignFeatureGuard)
   async resumeCampaign(
     @Param('id', ParseIntPipe) id: number,
     @Req() request: AuthenticatedRequest,
@@ -468,6 +552,7 @@ export class CampaignController {
    * @requirements 14.9
    */
   @Post(':id/cancel')
+  @UseGuards(CampaignFeatureGuard)
   async cancelCampaign(
     @Param('id', ParseIntPipe) id: number,
     @Req() request: AuthenticatedRequest,
@@ -676,6 +761,8 @@ export class CampaignController {
    * Transform Campaign entity to CampaignResponseDto
    */
   private toCampaignResponseDto(campaign: Campaign): CampaignResponseDto {
+    const flat = flattenLocationFilter(campaign.location_filter);
+    const structured = normalizeLocationFilter(campaign.location_filter);
     return {
       id: Number(campaign.id),
       name: campaign.name,
@@ -683,7 +770,16 @@ export class CampaignController {
       subject: campaign.subject,
       bodyContent: campaign.body_content,
       targetAudience: campaign.target_audience,
-      locationFilter: campaign.location_filter,
+      locationFilter: flat.length > 0 ? flat : null,
+      locationFilters:
+        flat.length > 0
+          ? {
+              cities: structured.cities ?? [],
+              states: structured.states ?? [],
+              countries: structured.countries ?? [],
+              locations: structured.locations ?? [],
+            }
+          : null,
       status: this.normalizeStatus(campaign.status) as any,
       scheduledAt: campaign.scheduled_at,
       startedAt: campaign.started_at,
@@ -797,6 +893,9 @@ export class CampaignController {
         ? Math.round((clickedCount / openedCount) * 10000) / 100
         : 0;
 
+    const flat = flattenLocationFilter(campaign.location_filter);
+    const structured = normalizeLocationFilter(campaign.location_filter);
+
     const dto: CampaignDetailDto = {
       id: Number(campaign.id),
       name: campaign.name,
@@ -804,7 +903,16 @@ export class CampaignController {
       subject: campaign.subject,
       bodyContent: campaign.body_content,
       targetAudience: campaign.target_audience,
-      locationFilter: campaign.location_filter,
+      locationFilter: flat.length > 0 ? flat : null,
+      locationFilters:
+        flat.length > 0
+          ? {
+              cities: structured.cities ?? [],
+              states: structured.states ?? [],
+              countries: structured.countries ?? [],
+              locations: structured.locations ?? [],
+            }
+          : null,
       status: this.normalizeStatus(campaign.status) as any,
       scheduledAt: campaign.scheduled_at,
       startedAt: campaign.started_at,

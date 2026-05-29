@@ -870,9 +870,7 @@ export class AdminController {
 
   @Get('consultant-profiles-all')
   @Roles('admin', 'super admin')
-  async getAllConsultantProfiles(
-    @Query('search') search = '',
-  ) {
+  async getAllConsultantProfiles(@Query('search') search = '') {
     const searchText = (search || '').trim();
     const searchLike = `%${searchText}%`;
 

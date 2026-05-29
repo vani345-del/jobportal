@@ -1,5 +1,5 @@
 import { NestFactory } from '@nestjs/core';
-import { RequestMethod, ValidationPipe } from '@nestjs/common';
+import { Logger, RequestMethod, ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
 import * as express from 'express';
 import cookieParser from 'cookie-parser';
@@ -60,14 +60,46 @@ async function bootstrap() {
   // This prevents timezone-related bugs in timestamp handling
   process.env.TZ = 'UTC';
 
-  // Prevent Redis/ioredis connection errors from crashing the app
+  // Prevent Redis/ioredis connection errors from crashing the app, and
+  // throttle the bull bclient/subscriber error loop that floods Railway's
+  // log rate limit when Bull is misconfigured. Each unique message is
+  // logged at most once per minute.
+  const seenRejections = new Map<string, number>();
   process.on('unhandledRejection', (reason: any) => {
     if (reason?.code === 'ECONNREFUSED' && reason?.message?.includes('6379')) {
-      console.warn('[Redis] Connection refused — Redis/Memurai may not be running. Queues will retry when available.');
+      console.warn(
+        '[Redis] Connection refused — Redis/Memurai may not be running. Queues will retry when available.',
+      );
       return;
     }
-    // Re-throw non-Redis unhandled rejections so they still crash (fail-fast for real bugs)
-    console.error('Unhandled Rejection:', reason);
+
+    const message = String(reason?.message ?? reason ?? 'unknown');
+
+    // Bull v4 throws this on every (re)connect when the Redis client has
+    // enableReadyCheck/maxRetriesPerRequest set. Suppress the spam — the
+    // first occurrence is enough to diagnose, and we don't want to blow
+    // through Railway's 500 logs/sec limit while the operator deploys
+    // the fix.
+    if (message.includes('bclient/subscriber is not permitted')) {
+      const now = Date.now();
+      const last = seenRejections.get('bull-bclient') ?? 0;
+      if (now - last > 60_000) {
+        seenRejections.set('bull-bclient', now);
+        console.error(
+          '[Bull] enableReadyCheck/maxRetriesPerRequest set on bclient/subscriber. ' +
+            'See backend/src/config/bull.config.ts. (Subsequent errors suppressed for 60s.)',
+        );
+      }
+      return;
+    }
+
+    // Re-log non-Redis unhandled rejections (rate-limited per unique message)
+    const now = Date.now();
+    const last = seenRejections.get(message) ?? 0;
+    if (now - last > 60_000) {
+      seenRejections.set(message, now);
+      console.error('Unhandled Rejection:', reason);
+    }
   });
 
   // Disable built-in body parser so we can set our own 10mb limit
@@ -152,5 +184,49 @@ async function bootstrap() {
   await app.listen(port);
   console.log(`Backend running on port ${port}`);
   console.log('Backend running with Company Jobs support!');
+
+  // ============================================================================
+  // Startup feature-flag banner
+  //
+  // Single-line JSON dump of the env vars that govern campaign processing
+  // so operators can verify configuration from the very first log line
+  // (see campaign-bulk-email-stuck-in-progress spec, Req 5.1-5.3).
+  // The banner intentionally redacts secret material — only presence is
+  // logged for keys.
+  // ============================================================================
+  const bootstrapLogger = new Logger('Bootstrap');
+  const banner = {
+    EMAIL_QUEUE_ENABLED: process.env.EMAIL_QUEUE_ENABLED ?? '<unset>',
+    CAMPAIGN_RECOVERY_MODE: process.env.CAMPAIGN_RECOVERY_MODE ?? 'requeue',
+    SENDGRID_WEBHOOK_SIGNING_KEY: process.env.SENDGRID_WEBHOOK_SIGNING_KEY
+      ? 'set'
+      : 'MISSING',
+    REDIS: process.env.REDIS_URL
+      ? 'url'
+      : process.env.REDIS_HOST
+        ? `${process.env.REDIS_HOST}:${process.env.REDIS_PORT ?? 6379}`
+        : 'MISSING',
+    NODE_ENV: process.env.NODE_ENV ?? '<unset>',
+  };
+  bootstrapLogger.log(`Feature flags: ${JSON.stringify(banner)}`);
+
+  const isProduction = process.env.NODE_ENV === 'production';
+  if (isProduction) {
+    if (process.env.EMAIL_QUEUE_ENABLED !== 'true') {
+      bootstrapLogger.warn(
+        'CAMPAIGN: EMAIL_QUEUE_ENABLED != "true" in production — campaign API endpoints will return 503',
+      );
+    }
+    if (!process.env.SENDGRID_WEBHOOK_SIGNING_KEY) {
+      bootstrapLogger.warn(
+        'CAMPAIGN: SENDGRID_WEBHOOK_SIGNING_KEY is missing — webhook events cannot be verified',
+      );
+    }
+    if (!process.env.REDIS_URL && !process.env.REDIS_HOST) {
+      bootstrapLogger.error(
+        'CAMPAIGN: no Redis configured (set REDIS_URL or REDIS_HOST) — queue will not function',
+      );
+    }
+  }
 }
 bootstrap();

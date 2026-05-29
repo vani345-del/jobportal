@@ -43,7 +43,11 @@ export default function Campaigns() {
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [stats, setStats] = useState({
-    active: 0,
+    /**
+     * Count of campaigns matching the current filters across all pages
+     * (sourced from `response.total`, not the visible page).
+     */
+    total: 0,
     totalSent: 0,
     avgDeliveryRate: 0,
   });
@@ -51,6 +55,60 @@ export default function Campaigns() {
   useEffect(() => {
     loadCampaigns();
   }, [page, statusFilter, searchQuery]);
+
+  // Poll the campaigns list while any campaign is in_progress or scheduled,
+  // so the table reflects status / sent / delivered changes without a manual
+  // refresh. Polling stops automatically when no rows are active.
+  useEffect(() => {
+    const hasActive = campaigns.some(
+      (c) => c.status === 'in_progress' || c.status === 'scheduled',
+    );
+    if (!hasActive) {
+      return;
+    }
+    const intervalId = window.setInterval(() => {
+      // Silent refresh: no setIsLoading toggle so the UI doesn't flicker.
+      void refreshCampaignsSilent();
+    }, 10_000);
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [campaigns]);
+
+  const refreshCampaignsSilent = async () => {
+    try {
+      const response = await campaignApi.list({
+        page,
+        limit: PAGE_SIZE,
+        status: statusFilter || undefined,
+        search: searchQuery || undefined,
+      });
+      const campaignData = response.data || [];
+      setCampaigns(campaignData);
+      setTotalPages(response.totalPages || 1);
+      setTotalCount(response.total || 0);
+
+      // `Total` is the count of all campaigns matching the current filters,
+      // taken from the paginated response metadata so it isn't capped to
+      // the visible page. `totalSent` / `avgDeliveryRate` are still
+      // computed from the visible page; a true global aggregate would
+      // need a dedicated backend endpoint.
+      const totalSent = campaignData.reduce((sum, c) => sum + (c.sentCount || 0), 0);
+      const completedCampaigns = campaignData.filter((c) => (c.sentCount || 0) > 0);
+      const avgDeliveryRate =
+        completedCampaigns.length > 0
+          ? completedCampaigns.reduce((sum, c) => {
+              const rate =
+                c.sentCount > 0 ? ((c.deliveredCount || 0) / c.sentCount) * 100 : 0;
+              return sum + rate;
+            }, 0) / completedCampaigns.length
+          : 0;
+      setStats({ total: response.total || 0, totalSent, avgDeliveryRate });
+    } catch {
+      // Swallow polling errors — the next tick will retry. We don't want to
+      // surface a transient error to the operator while they're watching.
+    }
+  };
 
   const loadCampaigns = async () => {
     setIsLoading(true);
@@ -68,9 +126,7 @@ export default function Campaigns() {
 
       // Calculate stats from response data
       const campaignData = response.data || [];
-      const activeCampaigns = campaignData.filter(
-        c => c.status === 'in_progress' || c.status === 'scheduled'
-      ).length;      const totalSent = campaignData.reduce((sum, c) => sum + (c.sentCount || 0), 0);
+      const totalSent = campaignData.reduce((sum, c) => sum + (c.sentCount || 0), 0);
       const completedCampaigns = campaignData.filter(c => (c.sentCount || 0) > 0);
       const avgDeliveryRate = completedCampaigns.length > 0
         ? completedCampaigns.reduce((sum, c) => {
@@ -80,7 +136,7 @@ export default function Campaigns() {
         : 0;
 
       setStats({
-        active: activeCampaigns,
+        total: response.total || 0,
         totalSent,
         avgDeliveryRate,
       });
@@ -170,9 +226,9 @@ export default function Campaigns() {
                 <div className="ml-5 w-0 flex-1">
                   <dl>
                     <dt className="text-sm font-medium text-gray-500 truncate">
-                      Active Campaigns
+                      Total Campaigns
                     </dt>
-                    <dd className="text-lg font-semibold text-gray-900">{stats.active}</dd>
+                    <dd className="text-lg font-semibold text-gray-900">{stats.total}</dd>
                   </dl>
                 </div>
               </div>

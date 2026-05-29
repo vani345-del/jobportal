@@ -332,16 +332,33 @@ export class AIOptimizerService {
           }
           // Uploaded/manual resume: extract from parsed_text (same as ATS optimizer)
           // Never fall back to cp.users table
-          const extractedInfo = this.extractContactInfoFromParsedText(parsedText);
+          const extractedInfo =
+            this.extractContactInfoFromParsedText(parsedText);
           return {
-            first_name: sanitizeText(sourceResume.first_name || extractedInfo.first_name || ''),
-            last_name: sanitizeText(sourceResume.last_name || extractedInfo.last_name || ''),
-            email: sanitizeText(sourceResume.email || extractedInfo.email || ''),
-            phone: sanitizeText(sourceResume.mobile_no || extractedInfo.phone || ''),
-            location: sanitizeText(sourceResume.city || extractedInfo.location || ''),
-            linkedin_url: sanitizeText(sourceResume.linkedin_url || extractedInfo.linkedin_url || ''),
-            github_url: sanitizeText(sourceResume.github_url || extractedInfo.github_url || ''),
-            website_url: sanitizeText(sourceResume.website_url || extractedInfo.website_url || ''),
+            first_name: sanitizeText(
+              sourceResume.first_name || extractedInfo.first_name || '',
+            ),
+            last_name: sanitizeText(
+              sourceResume.last_name || extractedInfo.last_name || '',
+            ),
+            email: sanitizeText(
+              sourceResume.email || extractedInfo.email || '',
+            ),
+            phone: sanitizeText(
+              sourceResume.mobile_no || extractedInfo.phone || '',
+            ),
+            location: sanitizeText(
+              sourceResume.city || extractedInfo.location || '',
+            ),
+            linkedin_url: sanitizeText(
+              sourceResume.linkedin_url || extractedInfo.linkedin_url || '',
+            ),
+            github_url: sanitizeText(
+              sourceResume.github_url || extractedInfo.github_url || '',
+            ),
+            website_url: sanitizeText(
+              sourceResume.website_url || extractedInfo.website_url || '',
+            ),
           };
         })(),
         headline: sanitizeText(sourceResume.headline),
@@ -423,16 +440,33 @@ export class AIOptimizerService {
                   website_url: sanitizeText(sourceResume.website_url || ''),
                 };
               }
-              const extractedInfo = this.extractContactInfoFromParsedText(parsedText);
+              const extractedInfo =
+                this.extractContactInfoFromParsedText(parsedText);
               return {
-                first_name: sanitizeText(sourceResume.first_name || extractedInfo.first_name || ''),
-                last_name: sanitizeText(sourceResume.last_name || extractedInfo.last_name || ''),
-                email: sanitizeText(sourceResume.email || extractedInfo.email || ''),
-                phone: sanitizeText(sourceResume.mobile_no || extractedInfo.phone || ''),
-                location: sanitizeText(sourceResume.city || extractedInfo.location || ''),
-                linkedin_url: sanitizeText(sourceResume.linkedin_url || extractedInfo.linkedin_url || ''),
-                github_url: sanitizeText(sourceResume.github_url || extractedInfo.github_url || ''),
-                website_url: sanitizeText(sourceResume.website_url || extractedInfo.website_url || ''),
+                first_name: sanitizeText(
+                  sourceResume.first_name || extractedInfo.first_name || '',
+                ),
+                last_name: sanitizeText(
+                  sourceResume.last_name || extractedInfo.last_name || '',
+                ),
+                email: sanitizeText(
+                  sourceResume.email || extractedInfo.email || '',
+                ),
+                phone: sanitizeText(
+                  sourceResume.mobile_no || extractedInfo.phone || '',
+                ),
+                location: sanitizeText(
+                  sourceResume.city || extractedInfo.location || '',
+                ),
+                linkedin_url: sanitizeText(
+                  sourceResume.linkedin_url || extractedInfo.linkedin_url || '',
+                ),
+                github_url: sanitizeText(
+                  sourceResume.github_url || extractedInfo.github_url || '',
+                ),
+                website_url: sanitizeText(
+                  sourceResume.website_url || extractedInfo.website_url || '',
+                ),
               };
             })(),
             headline: sanitizeText(sourceResume.headline),
@@ -495,16 +529,22 @@ export class AIOptimizerService {
     // The AI often reduces bullet count despite prompt instructions.
     // Enforce: output must have >= same bullet count as source for each experience/project.
     // If AI returned fewer bullets, pad with enhanced versions of the dropped source bullets.
-    const countBullets = (desc: string | string[] | undefined | null): number => {
+    const countBullets = (
+      desc: string | string[] | undefined | null,
+    ): number => {
       if (!desc) return 0;
       if (Array.isArray(desc)) return desc.length;
-      return (desc as string).split('\n').filter((l: string) => l.trim().length > 0).length;
+      return desc.split('\n').filter((l: string) => l.trim().length > 0).length;
     };
 
     // Enforce experience bullet counts
     const srcExperiences = sourceResume.experiences || [];
     const aiExperiences = optimizedContent.experiences || [];
-    for (let i = 0; i < aiExperiences.length && i < srcExperiences.length; i++) {
+    for (
+      let i = 0;
+      i < aiExperiences.length && i < srcExperiences.length;
+      i++
+    ) {
       const srcDesc = (srcExperiences[i] as any)?.description || '';
       const aiDesc = aiExperiences[i]?.description || '';
       const srcCount = countBullets(srcDesc);
@@ -514,16 +554,25 @@ export class AIOptimizerService {
           `[JobOpt] Experience ${i} bullet count reduced: ${srcCount} → ${aiCount}. Padding with source bullets.`,
         );
         // Get source bullets that were dropped
-        const srcBullets = srcDesc.split('\n').filter((l: string) => l.trim().length > 0);
-        const aiBullets = (typeof aiDesc === 'string' ? aiDesc : '').split('\n').filter((l: string) => l.trim().length > 0);
+        const srcBullets = srcDesc
+          .split('\n')
+          .filter((l: string) => l.trim().length > 0);
+        const aiBullets = (typeof aiDesc === 'string' ? aiDesc : '')
+          .split('\n')
+          .filter((l: string) => l.trim().length > 0);
         // Append missing source bullets (from the end) to reach the original count
         const needed = srcCount - aiCount;
-        const extraBullets = srcBullets.slice(srcBullets.length - needed).map((b: string) => {
-          // Ensure bullet format
-          const stripped = b.replace(/^[•\-\*]\s*/, '').trim();
-          return stripped ? `• ${stripped}` : '';
-        }).filter(Boolean);
-        aiExperiences[i].description = [...aiBullets, ...extraBullets].join('\n');
+        const extraBullets = srcBullets
+          .slice(srcBullets.length - needed)
+          .map((b: string) => {
+            // Ensure bullet format
+            const stripped = b.replace(/^[•\-\*]\s*/, '').trim();
+            return stripped ? `• ${stripped}` : '';
+          })
+          .filter(Boolean);
+        aiExperiences[i].description = [...aiBullets, ...extraBullets].join(
+          '\n',
+        );
       }
     }
 
@@ -539,13 +588,20 @@ export class AIOptimizerService {
         this.logger.warn(
           `[JobOpt] Project ${i} bullet count reduced: ${srcCount} → ${aiCount}. Padding with source bullets.`,
         );
-        const srcBullets = srcDesc.split('\n').filter((l: string) => l.trim().length > 0);
-        const aiBullets = (typeof aiDesc === 'string' ? aiDesc : '').split('\n').filter((l: string) => l.trim().length > 0);
+        const srcBullets = srcDesc
+          .split('\n')
+          .filter((l: string) => l.trim().length > 0);
+        const aiBullets = (typeof aiDesc === 'string' ? aiDesc : '')
+          .split('\n')
+          .filter((l: string) => l.trim().length > 0);
         const needed = srcCount - aiCount;
-        const extraBullets = srcBullets.slice(srcBullets.length - needed).map((b: string) => {
-          const stripped = b.replace(/^[•\-\*]\s*/, '').trim();
-          return stripped ? `• ${stripped}` : '';
-        }).filter(Boolean);
+        const extraBullets = srcBullets
+          .slice(srcBullets.length - needed)
+          .map((b: string) => {
+            const stripped = b.replace(/^[•\-\*]\s*/, '').trim();
+            return stripped ? `• ${stripped}` : '';
+          })
+          .filter(Boolean);
         aiProjects[i].description = [...aiBullets, ...extraBullets].join('\n');
       }
     }
@@ -685,7 +741,11 @@ export class AIOptimizerService {
       // These carry the original categories (e.g. "Server Management", "Virtualization")
       for (const ps of sourceResume.profile_skills || []) {
         const name = ((ps as any).skill?.name || (ps as any).name || '').trim();
-        const category = ((ps as any).resume_category || (ps as any).category || 'Skills').trim();
+        const category = (
+          (ps as any).resume_category ||
+          (ps as any).category ||
+          'Skills'
+        ).trim();
         if (name) {
           skillsMap.set(name.toLowerCase(), { name, category });
         }
@@ -696,7 +756,11 @@ export class AIOptimizerService {
       // those only when they don't replace an existing user skill entry)
       for (const s of optimizedContent.skills || []) {
         const name = (typeof s === 'string' ? s : s.name || '').trim();
-        if (name && !userOwnedSkillNames.has(name.toLowerCase()) && !skillsMap.has(name.toLowerCase())) {
+        if (
+          name &&
+          !userOwnedSkillNames.has(name.toLowerCase()) &&
+          !skillsMap.has(name.toLowerCase())
+        ) {
           skillsMap.set(name.toLowerCase(), {
             name,
             category:
@@ -719,7 +783,7 @@ export class AIOptimizerService {
           }
         }
         this.logger.log(
-          `[SkillsMerge] Layer-3: added ${(jobMatchAnalysis.missingSkills || []).filter(n => n && !userOwnedSkillNames.has(n.toLowerCase())).length} missing JD skills`,
+          `[SkillsMerge] Layer-3: added ${(jobMatchAnalysis.missingSkills || []).filter((n) => n && !userOwnedSkillNames.has(n.toLowerCase())).length} missing JD skills`,
         );
       }
 
@@ -742,8 +806,9 @@ export class AIOptimizerService {
         }
       }
 
-      // Layer 5 (last resort): extract tech/tool keywords from the job description text
-      if (skillsMap.size === 0 && dto.job_description) {
+      // Layer 5: Also aggressively extract basic tech/tool keywords from the job description text
+      // to ensure we don't miss anything if the AI dropped them.
+      if (dto.job_description) {
         const jdSkillMatches = (
           dto.job_description.match(
             /\b(?:[A-Z][a-zA-Z0-9+#]*(?:\.js|\.py|\.ts|\.go)?|[A-Z]{2,10}|[a-z]+(?:js|\.js|ts|\.ts|\.py))\b/g,
@@ -1145,7 +1210,9 @@ export class AIOptimizerService {
       (sourceResume.experiences?.length || 0) > 0 ||
       // Only detect experience section if there is an actual experience HEADING line
       // (not just the word 'experience' appearing mid-sentence in a summary/description)
-      /^\s*(PROFESSIONAL EXPERIENCE|WORK EXPERIENCE|EMPLOYMENT HISTORY|WORK HISTORY|EXPERIENCE|EMPLOYMENT)\s*$/im.test(parsedText);
+      /^\s*(PROFESSIONAL EXPERIENCE|WORK EXPERIENCE|EMPLOYMENT HISTORY|WORK HISTORY|EXPERIENCE|EMPLOYMENT)\s*$/im.test(
+        parsedText,
+      );
     const hasEducations =
       (sourceResume.educations?.length || 0) > 0 ||
       has(
@@ -1239,7 +1306,7 @@ SUMMARY (about field) — PRESERVE AND ENHANCE, NEVER REPLACE:
 
 EXPERIENCE (CRITICAL — rewrite every bullet to target the role):
 - If any experience entry has an empty description (description="") OR experiences[] is empty, EXTRACT the relevant work history from parsed_text and REWRITE into bullets for that entry. NEVER return an empty description.
-- COUNT the bullet points in each source experience entry. Your output MUST have AT LEAST the same count. Example: source has 8 bullets → output MUST have 8 or more bullets. NEVER output fewer bullets than the source.
+- STRICT BULLET COUNT RULE: COUNT the exact number of bullet points in the source experience. Your output MUST have EXACTLY the same number of bullets (or more). DO NOT REMOVE ANY BULLETS. If an experience has 10 bullets, you MUST output 10 bullets. NEVER summarize multiple bullets into one.
 - REWRITE each existing bullet to maximize relevance to the target job:
   • Lead with a strong past-tense action verb (Built, Led, Designed, Implemented, Optimized, Reduced, Increased, Delivered, Architected, Scaled...)
   • Naturally weave in relevant keywords and skills from the JD into the bullet text
@@ -1281,6 +1348,7 @@ EDUCATION: Copy EXACTLY — do NOT add, remove, or modify any field.
 
 SKILLS (most important ATS lever):
 - Final skills array = EVERY skill/tool/framework/language/methodology/platform from ALL JD sections (Required, Preferred, Bonus, Nice-to-Have) UNION all candidate's existing skills
+- You MUST deeply analyze the Job Description and extract EVERY SINGLE missing skill. Add them to the output alongside the user's existing skills. Do not ignore the Job Description skills!
 - NEVER use "Skills" as a category name. Always use specific categories such as: Programming Languages, Frameworks & Libraries, Databases, Cloud & Infrastructure, DevOps & Tools, Testing, Version Control, IDEs & Tools, Methodologies, Soft Skills, etc.
 - Return every skill as a JSON object: {"name": "SkillName", "category": "CategoryName"}
 - Group related skills under the same specific category (e.g. Python and JavaScript both under "Programming Languages", not separate categories)
@@ -1293,13 +1361,14 @@ passionate, impactful, results-driven, committed, hardworking, team player, self
 FACTUAL RULES:
 - Do NOT invent or hallucinate any experience, project, certification, or education not in the source
 - Do NOT modify company names, institution names, job titles, degree names, or numeric metrics
+- PRESERVE EXPERIENCE ORDER: The experiences MUST be extracted and listed in the exact same chronological order as they appear in the parsed_text. Do NOT sort or reorder them.
 - Skills do not require proof — add all JD skills to the skills section unconditionally
 
 OUTPUT FORMAT: Return a single JSON object with EXACTLY these 9 keys. Always include all 9, even if empty:
 {
   "headline": "string",
   "about": "string",
-  "personal_info": { "first_name": "", "last_name": "", "email": "", "phone": "", "location": "Extract FULL address/city/state from parsed_text. Do not shorten.", "linkedin_url": "", "website_url": "" },
+  "personal_info": { "first_name": "", "last_name": "", "email": "", "phone": "", "location": "Extract FULL address/city/state from parsed_text. Do not shorten.", "linkedin_url": "", "website_url": "Extract personal portfolio/website URL ONLY from contact info header. Do NOT extract company websites from the experience section." },
   "experiences": [
     {
       "company": "string",
@@ -1394,26 +1463,34 @@ Never omit personal_info. If you do not know the values, return empty strings.
         (() => {
           const countBullets = (desc: string): number => {
             if (!desc) return 0;
-            return desc.split('\n').filter((l) => /^[\u2022\-\*]\s/.test(l.trim())).length;
+            return desc
+              .split('\n')
+              .filter((l) => /^[\u2022\-\*]\s/.test(l.trim())).length;
           };
           const expCounts = (payload.resumeContent.experiences || [])
             .map((e: any, i: number) => {
               const count = countBullets(e.description || '');
               const label = e.role || e.job_title || `Experience ${i + 1}`;
               const company = e.company || e.company_name || '';
-              return count > 0 ? `  [${i + 1}] ${label} @ ${company}: MINIMUM ${count} bullets required` : null;
+              return count > 0
+                ? `  [${i + 1}] ${label} @ ${company}: MINIMUM ${count} bullets required`
+                : null;
             })
             .filter(Boolean);
           const projCounts = (payload.resumeContent.projects || [])
             .map((p: any, i: number) => {
               const count = countBullets(p.description || '');
               const label = p.name || p.title || `Project ${i + 1}`;
-              return count > 0 ? `  [${i + 1}] ${label}: MINIMUM ${count} bullets required` : null;
+              return count > 0
+                ? `  [${i + 1}] ${label}: MINIMUM ${count} bullets required`
+                : null;
             })
             .filter(Boolean);
           const lines: string[] = [];
           if (expCounts.length > 0) {
-            lines.push(`## BULLET COUNT ENFORCEMENT (HARD LIMIT — never go below these):`);
+            lines.push(
+              `## BULLET COUNT ENFORCEMENT (HARD LIMIT — never go below these):`,
+            );
             lines.push(`### Experience Entries:`);
             lines.push(...(expCounts as string[]));
           }
@@ -1603,14 +1680,22 @@ Never omit personal_info. If you do not know the values, return empty strings.
         if (/_/.test(h) && !/\s/.test(h)) return false; // "resume_Sai_Kiran" has underscores but no spaces
         // Reject generic placeholders
         const lower = h.toLowerCase();
-        if (['my resume', 'new resume', 'untitled resume', 'resume'].includes(lower)) return false;
+        if (
+          ['my resume', 'new resume', 'untitled resume', 'resume'].includes(
+            lower,
+          )
+        )
+          return false;
         return true;
       };
 
       if (isValidRole(sourceHeadline)) {
         // Source resume has a real role — preserve it
         optimizedContent.headline = sourceHeadline.substring(0, 60);
-      } else if (!optimizedContent.headline || optimizedContent.headline.length < 3) {
+      } else if (
+        !optimizedContent.headline ||
+        optimizedContent.headline.length < 3
+      ) {
         // No valid source headline and no valid AI headline — use job title
         optimizedContent.headline = payload.jobTitle.substring(0, 60);
         this.logger.warn(
@@ -2033,18 +2118,42 @@ Never omit personal_info. If you do not know the values, return empty strings.
    * Used for uploaded/manual resumes where structured fields are empty.
    */
   private extractContactInfoFromParsedText(parsedText: string): {
-    first_name: string; last_name: string; email: string; phone: string;
-    location: string; linkedin_url: string; github_url: string; website_url: string;
+    first_name: string;
+    last_name: string;
+    email: string;
+    phone: string;
+    location: string;
+    linkedin_url: string;
+    github_url: string;
+    website_url: string;
   } {
-    const info = { first_name: '', last_name: '', email: '', phone: '', location: '', linkedin_url: '', github_url: '', website_url: '' };
+    const info = {
+      first_name: '',
+      last_name: '',
+      email: '',
+      phone: '',
+      location: '',
+      linkedin_url: '',
+      github_url: '',
+      website_url: '',
+    };
     if (!parsedText) return info;
 
-    const lines = parsedText.split('\n').map((l) => l.trim()).filter(Boolean);
+    const lines = parsedText
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
 
     // Name from first line
     if (lines.length > 0) {
       const firstLine = lines[0];
-      if (firstLine.length > 2 && firstLine.length < 40 && !firstLine.includes('@') && !/\d{4,}/.test(firstLine) && !/linkedin\.com/i.test(firstLine)) {
+      if (
+        firstLine.length > 2 &&
+        firstLine.length < 40 &&
+        !firstLine.includes('@') &&
+        !/\d{4,}/.test(firstLine) &&
+        !/linkedin\.com/i.test(firstLine)
+      ) {
         const parts = firstLine.split(/\s+/);
         info.first_name = parts[0] || '';
         info.last_name = parts.slice(1).join(' ') || '';
@@ -2052,7 +2161,9 @@ Never omit personal_info. If you do not know the values, return empty strings.
     }
 
     // Email — works even in concatenated text
-    const emailMatch = parsedText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+    const emailMatch = parsedText.match(
+      /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/,
+    );
     if (emailMatch) info.email = emailMatch[0];
 
     // Phone — support international formats:
@@ -2081,7 +2192,9 @@ Never omit personal_info. If you do not know the values, return empty strings.
     }
 
     // LinkedIn — match full URL first
-    const linkedinMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/([a-zA-Z0-9-]+)/i);
+    const linkedinMatch = parsedText.match(
+      /(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/([a-zA-Z0-9-]+)/i,
+    );
     if (linkedinMatch) {
       // Remove trailing hyphens and take only valid username chars
       const username = linkedinMatch[1].replace(/-+$/, '');
@@ -2092,12 +2205,15 @@ Never omit personal_info. If you do not know the values, return empty strings.
     // (resumes that list the profile name without a full URL)
     if (!info.linkedin_url) {
       const linkedinNameMatch = parsedText.match(
-        /(?:linkedin\s*(?:profile|id|url)?\s*[:\-]\s*)([a-zA-Z0-9 .\-_]{3,60}?)(?:\s*[|\n|;,]|$)/i
+        /(?:linkedin\s*(?:profile|id|url)?\s*[:\-]\s*)([a-zA-Z0-9 .\-_]{3,60}?)(?:\s*[|\n|;,]|$)/i,
       );
       if (linkedinNameMatch) {
         const raw = linkedinNameMatch[1].trim();
         // Convert name like "karumoju swapna" → slug "karumoju-swapna" and build URL
-        const slug = raw.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9\-]/g, '');
+        const slug = raw
+          .toLowerCase()
+          .replace(/\s+/g, '-')
+          .replace(/[^a-z0-9\-]/g, '');
         if (slug.length >= 3) {
           info.linkedin_url = `https://www.linkedin.com/in/${slug}`;
         }
@@ -2106,7 +2222,9 @@ Never omit personal_info. If you do not know the values, return empty strings.
 
     // GitHub — username contains only letters, digits, hyphens (NOT underscores on GitHub)
     // Stop matching when we hit characters that signal the next URL (like 'www' or 'http')
-    const githubMatch = parsedText.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/([a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)/i);
+    const githubMatch = parsedText.match(
+      /(?:https?:\/\/)?(?:www\.)?github\.com\/([a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?)/i,
+    );
     if (githubMatch) {
       let username = githubMatch[1];
       // If username ends with 'www' or similar (concatenated next URL), trim it
@@ -2118,6 +2236,8 @@ Never omit personal_info. If you do not know the values, return empty strings.
 
     // Website — look for www. or http(s):// that is NOT linkedin/github
     // Handle concatenated text: www might be glued to previous text (e.g., "Ijjadawww.vanixgen.com")
+    // Restrict to the first 20 lines (the header) to avoid extracting company websites from experience bullets.
+    const headerTextForWebsite = lines.slice(0, 20).join('\n');
     const websitePatterns = [
       // Standard URL with protocol
       /https?:\/\/(?:www\.)?([a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?\.(?:com|org|net|io|dev|co|ai|app|me|xyz|tech)(?:\/[^\s"'<>]*)?)/gi,
@@ -2126,10 +2246,16 @@ Never omit personal_info. If you do not know the values, return empty strings.
     ];
     for (const pattern of websitePatterns) {
       let wsMatch;
-      while ((wsMatch = pattern.exec(parsedText)) !== null) {
+      while ((wsMatch = pattern.exec(headerTextForWebsite)) !== null) {
         const fullUrl = wsMatch[0];
-        if (!/linkedin\.com/i.test(fullUrl) && !/github\.com/i.test(fullUrl) && !/@/.test(fullUrl)) {
-          info.website_url = fullUrl.startsWith('http') ? fullUrl : `https://${fullUrl}`;
+        if (
+          !/linkedin\.com/i.test(fullUrl) &&
+          !/github\.com/i.test(fullUrl) &&
+          !/@/.test(fullUrl)
+        ) {
+          info.website_url = fullUrl.startsWith('http')
+            ? fullUrl
+            : `https://${fullUrl}`;
           break;
         }
       }
@@ -2148,47 +2274,206 @@ Never omit personal_info. If you do not know the values, return empty strings.
     // Location: Only return REAL locations — never return skills, tech, or job titles
     // Use a whitelist approach: only accept if it matches known geographic patterns
     const knownUSStates = new Set([
-      'alabama', 'alaska', 'arizona', 'arkansas', 'california', 'colorado',
-      'connecticut', 'delaware', 'florida', 'georgia', 'hawaii', 'idaho',
-      'illinois', 'indiana', 'iowa', 'kansas', 'kentucky', 'louisiana',
-      'maine', 'maryland', 'massachusetts', 'michigan', 'minnesota',
-      'mississippi', 'missouri', 'montana', 'nebraska', 'nevada',
-      'new hampshire', 'new jersey', 'new mexico', 'new york', 'north carolina',
-      'north dakota', 'ohio', 'oklahoma', 'oregon', 'pennsylvania',
-      'rhode island', 'south carolina', 'south dakota', 'tennessee', 'texas',
-      'utah', 'vermont', 'virginia', 'washington', 'west virginia',
-      'wisconsin', 'wyoming', 'district of columbia',
+      'alabama',
+      'alaska',
+      'arizona',
+      'arkansas',
+      'california',
+      'colorado',
+      'connecticut',
+      'delaware',
+      'florida',
+      'georgia',
+      'hawaii',
+      'idaho',
+      'illinois',
+      'indiana',
+      'iowa',
+      'kansas',
+      'kentucky',
+      'louisiana',
+      'maine',
+      'maryland',
+      'massachusetts',
+      'michigan',
+      'minnesota',
+      'mississippi',
+      'missouri',
+      'montana',
+      'nebraska',
+      'nevada',
+      'new hampshire',
+      'new jersey',
+      'new mexico',
+      'new york',
+      'north carolina',
+      'north dakota',
+      'ohio',
+      'oklahoma',
+      'oregon',
+      'pennsylvania',
+      'rhode island',
+      'south carolina',
+      'south dakota',
+      'tennessee',
+      'texas',
+      'utah',
+      'vermont',
+      'virginia',
+      'washington',
+      'west virginia',
+      'wisconsin',
+      'wyoming',
+      'district of columbia',
     ]);
     const knownUSStateCodes = new Set([
-      'al','ak','az','ar','ca','co','ct','de','fl','ga','hi','id','il','in',
-      'ia','ks','ky','la','me','md','ma','mi','mn','ms','mo','mt','ne','nv',
-      'nh','nj','nm','ny','nc','nd','oh','ok','or','pa','ri','sc','sd','tn',
-      'tx','ut','vt','va','wa','wv','wi','wy','dc',
+      'al',
+      'ak',
+      'az',
+      'ar',
+      'ca',
+      'co',
+      'ct',
+      'de',
+      'fl',
+      'ga',
+      'hi',
+      'id',
+      'il',
+      'in',
+      'ia',
+      'ks',
+      'ky',
+      'la',
+      'me',
+      'md',
+      'ma',
+      'mi',
+      'mn',
+      'ms',
+      'mo',
+      'mt',
+      'ne',
+      'nv',
+      'nh',
+      'nj',
+      'nm',
+      'ny',
+      'nc',
+      'nd',
+      'oh',
+      'ok',
+      'or',
+      'pa',
+      'ri',
+      'sc',
+      'sd',
+      'tn',
+      'tx',
+      'ut',
+      'vt',
+      'va',
+      'wa',
+      'wv',
+      'wi',
+      'wy',
+      'dc',
     ]);
     const knownCountries = new Set([
-      'usa', 'us', 'united states', 'uk', 'united kingdom', 'canada', 'india',
-      'australia', 'germany', 'france', 'japan', 'singapore', 'ireland',
-      'netherlands', 'switzerland', 'sweden', 'norway', 'denmark', 'finland',
-      'israel', 'brazil', 'mexico', 'china', 'south korea', 'uae',
+      'usa',
+      'us',
+      'united states',
+      'uk',
+      'united kingdom',
+      'canada',
+      'india',
+      'australia',
+      'germany',
+      'france',
+      'japan',
+      'singapore',
+      'ireland',
+      'netherlands',
+      'switzerland',
+      'sweden',
+      'norway',
+      'denmark',
+      'finland',
+      'israel',
+      'brazil',
+      'mexico',
+      'china',
+      'south korea',
+      'uae',
     ]);
     const knownCities = new Set([
-      'new york', 'newyork', 'los angeles', 'chicago', 'houston', 'phoenix',
-      'philadelphia', 'san antonio', 'san diego', 'dallas', 'san jose',
-      'austin', 'san francisco', 'seattle', 'denver', 'boston', 'nashville',
-      'portland', 'atlanta', 'miami', 'charlotte', 'raleigh', 'detroit',
-      'pittsburgh', 'cincinnati', 'columbus', 'indianapolis', 'minneapolis',
-      'jacksonville', 'baltimore', 'salt lake city', 'sacramento',
-      'london', 'toronto', 'vancouver', 'sydney', 'melbourne', 'mumbai',
-      'bangalore', 'bengaluru', 'hyderabad', 'chennai', 'pune', 'delhi',
-      'new delhi', 'kolkata', 'noida', 'gurgaon', 'gurugram',
-      'singapore', 'hong kong', 'tokyo', 'berlin', 'paris', 'dublin',
-      'amsterdam', 'zurich', 'stockholm', 'tel aviv', 'remote',
+      'new york',
+      'newyork',
+      'los angeles',
+      'chicago',
+      'houston',
+      'phoenix',
+      'philadelphia',
+      'san antonio',
+      'san diego',
+      'dallas',
+      'san jose',
+      'austin',
+      'san francisco',
+      'seattle',
+      'denver',
+      'boston',
+      'nashville',
+      'portland',
+      'atlanta',
+      'miami',
+      'charlotte',
+      'raleigh',
+      'detroit',
+      'pittsburgh',
+      'cincinnati',
+      'columbus',
+      'indianapolis',
+      'minneapolis',
+      'jacksonville',
+      'baltimore',
+      'salt lake city',
+      'sacramento',
+      'london',
+      'toronto',
+      'vancouver',
+      'sydney',
+      'melbourne',
+      'mumbai',
+      'bangalore',
+      'bengaluru',
+      'hyderabad',
+      'chennai',
+      'pune',
+      'delhi',
+      'new delhi',
+      'kolkata',
+      'noida',
+      'gurgaon',
+      'gurugram',
+      'singapore',
+      'hong kong',
+      'tokyo',
+      'berlin',
+      'paris',
+      'dublin',
+      'amsterdam',
+      'zurich',
+      'stockholm',
+      'tel aviv',
+      'remote',
     ]);
 
     const searchText = lines.slice(0, 15).join('\n').slice(0, 2000);
 
     // Pattern 1: "City, State" with comma — validate both parts are geographic
-    const locationRegex = /([A-Z][a-zA-Z\s.]{1,25}),\s*([A-Z][a-zA-Z\s.]{1,25})(?:,\s*([A-Z][a-zA-Z\s.]{1,15}))?/g;
+    const locationRegex =
+      /([A-Z][a-zA-Z\s.]{1,25}),\s*([A-Z][a-zA-Z\s.]{1,25})(?:,\s*([A-Z][a-zA-Z\s.]{1,15}))?/g;
     let locMatch;
     while ((locMatch = locationRegex.exec(searchText)) !== null) {
       const city = locMatch[1].trim();
@@ -2199,12 +2484,19 @@ Never omit personal_info. If you do not know the values, return empty strings.
       const countryLower = country.toLowerCase();
 
       // Validate: at least one part must be a known geographic name
-      const cityIsKnown = knownCities.has(cityLower) || knownUSStates.has(cityLower);
-      const stateIsKnown = knownUSStates.has(stateLower) || knownUSStateCodes.has(stateLower) || knownCountries.has(stateLower) || knownCities.has(stateLower);
+      const cityIsKnown =
+        knownCities.has(cityLower) || knownUSStates.has(cityLower);
+      const stateIsKnown =
+        knownUSStates.has(stateLower) ||
+        knownUSStateCodes.has(stateLower) ||
+        knownCountries.has(stateLower) ||
+        knownCities.has(stateLower);
       const countryIsKnown = !country || knownCountries.has(countryLower);
 
       if ((cityIsKnown || stateIsKnown) && countryIsKnown) {
-        info.location = country ? `${city}, ${state}, ${country}` : `${city}, ${state}`;
+        info.location = country
+          ? `${city}, ${state}, ${country}`
+          : `${city}, ${state}`;
         break;
       }
     }
@@ -2218,9 +2510,12 @@ Never omit personal_info. If you do not know the values, return empty strings.
           // Make sure it's not inside a URL or email
           const before = idx > 0 ? textLower[idx - 1] : ' ';
           if (before === '/' || before === '@' || before === '.') continue;
-          const formatted = city === 'newyork' ? 'New York'
-            : city === 'bengaluru' ? 'Bengaluru'
-            : city.replace(/\b\w/g, c => c.toUpperCase());
+          const formatted =
+            city === 'newyork'
+              ? 'New York'
+              : city === 'bengaluru'
+                ? 'Bengaluru'
+                : city.replace(/\b\w/g, (c) => c.toUpperCase());
           info.location = formatted;
           break;
         }
@@ -2374,18 +2669,20 @@ Never omit personal_info. If you do not know the values, return empty strings.
         let startDate = sanitizeDate(exp.start_date);
         let endDate = sanitizeDate(exp.end_date);
         if (!startDate && sourceExp?.start_date) {
-          startDate = typeof sourceExp.start_date === 'string'
-            ? sourceExp.start_date
-            : sourceExp.start_date instanceof Date
-              ? sourceExp.start_date.toISOString().split('T')[0]
-              : '';
+          startDate =
+            typeof sourceExp.start_date === 'string'
+              ? sourceExp.start_date
+              : sourceExp.start_date instanceof Date
+                ? sourceExp.start_date.toISOString().split('T')[0]
+                : '';
         }
         if (!endDate && sourceExp?.end_date) {
-          endDate = typeof sourceExp.end_date === 'string'
-            ? sourceExp.end_date
-            : sourceExp.end_date instanceof Date
-              ? sourceExp.end_date.toISOString().split('T')[0]
-              : '';
+          endDate =
+            typeof sourceExp.end_date === 'string'
+              ? sourceExp.end_date
+              : sourceExp.end_date instanceof Date
+                ? sourceExp.end_date.toISOString().split('T')[0]
+                : '';
         }
         return {
           company: exp.company || exp.company_name || '',
@@ -2411,18 +2708,20 @@ Never omit personal_info. If you do not know the values, return empty strings.
         let endYear = edu.end_year || null;
         // Fallback to source resume dates when AI returns empty/invalid dates
         if (!startDate && sourceEdu?.start_date) {
-          startDate = typeof sourceEdu.start_date === 'string'
-            ? sourceEdu.start_date
-            : sourceEdu.start_date instanceof Date
-              ? sourceEdu.start_date.toISOString().split('T')[0]
-              : '';
+          startDate =
+            typeof sourceEdu.start_date === 'string'
+              ? sourceEdu.start_date
+              : sourceEdu.start_date instanceof Date
+                ? sourceEdu.start_date.toISOString().split('T')[0]
+                : '';
         }
         if (!endDate && sourceEdu?.end_date) {
-          endDate = typeof sourceEdu.end_date === 'string'
-            ? sourceEdu.end_date
-            : sourceEdu.end_date instanceof Date
-              ? sourceEdu.end_date.toISOString().split('T')[0]
-              : '';
+          endDate =
+            typeof sourceEdu.end_date === 'string'
+              ? sourceEdu.end_date
+              : sourceEdu.end_date instanceof Date
+                ? sourceEdu.end_date.toISOString().split('T')[0]
+                : '';
         }
         if (!startYear && (sourceEdu as any)?.start_year) {
           startYear = (sourceEdu as any).start_year;
@@ -2430,7 +2729,14 @@ Never omit personal_info. If you do not know the values, return empty strings.
         if (!endYear && (sourceEdu as any)?.end_year) {
           endYear = (sourceEdu as any).end_year;
         }
-        let institution = (edu.institution || edu.school_name || edu.school || sourceEdu?.school_name || (sourceEdu as any)?.institution || '').trim();
+        let institution = (
+          edu.institution ||
+          edu.school_name ||
+          edu.school ||
+          sourceEdu?.school_name ||
+          (sourceEdu as any)?.institution ||
+          ''
+        ).trim();
         let location = (edu.location || sourceEdu?.location || '').trim();
 
         // If location is missing but institution contains a comma, extract the location
@@ -2438,9 +2744,15 @@ Never omit personal_info. If you do not know the values, return empty strings.
         if (!location && institution.includes(',')) {
           const commaIdx = institution.lastIndexOf(',');
           const afterComma = institution.slice(commaIdx + 1).trim();
-          const isNotInstitution = !/college|university|academy|institute|school/i.test(afterComma);
+          const isNotInstitution =
+            !/college|university|academy|institute|school/i.test(afterComma);
           // Verify it looks like a location (e.g. "Secunderabad", "New York, NY")
-          if (afterComma.length > 2 && afterComma.length < 30 && !/inc|llc|ltd|pvt/i.test(afterComma) && isNotInstitution) {
+          if (
+            afterComma.length > 2 &&
+            afterComma.length < 30 &&
+            !/inc|llc|ltd|pvt/i.test(afterComma) &&
+            isNotInstitution
+          ) {
             location = afterComma;
             institution = institution.slice(0, commaIdx).trim();
           }
@@ -2451,25 +2763,33 @@ Never omit personal_info. If you do not know the values, return empty strings.
         if (institution && location) {
           const instLower = institution.toLowerCase();
           // Check if institution ends with ", <location>" or ", <first segment of location>"
-          const locationSegments = location.split(',').map((s: string) => s.trim()).filter(Boolean);
+          const locationSegments = location
+            .split(',')
+            .map((s: string) => s.trim())
+            .filter(Boolean);
           for (const seg of locationSegments) {
             const suffix = `, ${seg.toLowerCase()}`;
             if (instLower.endsWith(suffix)) {
-              institution = institution.substring(0, institution.length - suffix.length).trim();
+              institution = institution
+                .substring(0, institution.length - suffix.length)
+                .trim();
               break;
             }
           }
           // Also check full location match at end
           const fullSuffix = `, ${location.toLowerCase()}`;
           if (institution.toLowerCase().endsWith(fullSuffix)) {
-            institution = institution.substring(0, institution.length - fullSuffix.length).trim();
+            institution = institution
+              .substring(0, institution.length - fullSuffix.length)
+              .trim();
           }
         }
 
         // ── GPA: ALWAYS prefer the source education's GPA value. ──────────────
         // The AI sometimes returns "GPA: 4.0", "GPA - 4.0", or "4.0 GPA" instead of
         // just "4.0". Strip any "GPA" prefix/suffix and fall back to source GPA.
-        const sourceGpaRaw = sourceEdu?.gpa != null ? String(sourceEdu.gpa).trim() : '';
+        const sourceGpaRaw =
+          sourceEdu?.gpa != null ? String(sourceEdu.gpa).trim() : '';
         let rawAiGpa = (edu.gpa || edu.cgpa || '').toString().trim();
         // Strip common "GPA:" / "GPA -" / "GPA " prefixes
         rawAiGpa = rawAiGpa
@@ -2508,23 +2828,30 @@ Never omit personal_info. If you do not know the values, return empty strings.
         }
         const sourceProj = (sourceResume?.projects || [])[idx];
         // Preserve project title from source if AI dropped it
-        const name = proj.name || proj.project_name || proj.title || sourceProj?.title || '';
+        const name =
+          proj.name ||
+          proj.project_name ||
+          proj.title ||
+          sourceProj?.title ||
+          '';
         let startDate = sanitizeDate(proj.start_date);
         let endDate = sanitizeDate(proj.end_date);
         // Fallback to source resume dates when AI returns empty/invalid dates
         if (!startDate && sourceProj?.start_date) {
-          startDate = typeof sourceProj.start_date === 'string'
-            ? sourceProj.start_date
-            : sourceProj.start_date instanceof Date
-              ? sourceProj.start_date.toISOString().split('T')[0]
-              : '';
+          startDate =
+            typeof sourceProj.start_date === 'string'
+              ? sourceProj.start_date
+              : sourceProj.start_date instanceof Date
+                ? sourceProj.start_date.toISOString().split('T')[0]
+                : '';
         }
         if (!endDate && sourceProj?.end_date) {
-          endDate = typeof sourceProj.end_date === 'string'
-            ? sourceProj.end_date
-            : sourceProj.end_date instanceof Date
-              ? sourceProj.end_date.toISOString().split('T')[0]
-              : '';
+          endDate =
+            typeof sourceProj.end_date === 'string'
+              ? sourceProj.end_date
+              : sourceProj.end_date instanceof Date
+                ? sourceProj.end_date.toISOString().split('T')[0]
+                : '';
         }
         return {
           name,
@@ -2539,11 +2866,12 @@ Never omit personal_info. If you do not know the values, return empty strings.
     const normalizedCertifications = (optimizedContent.certifications || [])
       .map((cert: any, idx: number) => {
         const sourceCert = (sourceResume?.certifications || [])[idx];
-        
+
         // Scrub hallucinated AI dates if not in parsed_text
-        let issueDate = cert.issue_date || (cert.year ? `${cert.year}-01-01` : '');
+        let issueDate =
+          cert.issue_date || (cert.year ? `${cert.year}-01-01` : '');
         let expiryDate = cert.expiry_date || '';
-        
+
         const parsedLower = (sourceResume?.parsed_text || '').toLowerCase();
         const dateCandidates = (raw: any): string[] => {
           if (!raw) return [];
@@ -2551,25 +2879,49 @@ Never omit personal_info. If you do not know the values, return empty strings.
           if (!s) return [];
           return [s.toLowerCase()];
         };
-        
+
         if (issueDate && !sourceCert?.issue_date) {
-          if (!dateCandidates(issueDate).some(c => c && parsedLower.includes(c))) {
-             this.logger.warn(`[Job-OPT][SCRUB] Nulling fabricated issue_date=${String(issueDate).slice(0, 30)} (not found in parsed_text)`);
-             issueDate = '';
+          if (
+            !dateCandidates(issueDate).some((c) => c && parsedLower.includes(c))
+          ) {
+            this.logger.warn(
+              `[Job-OPT][SCRUB] Nulling fabricated issue_date=${String(issueDate).slice(0, 30)} (not found in parsed_text)`,
+            );
+            issueDate = '';
           }
         }
         if (expiryDate && !sourceCert?.expiry_date) {
-          if (!dateCandidates(expiryDate).some(c => c && parsedLower.includes(c))) {
-             this.logger.warn(`[Job-OPT][SCRUB] Nulling fabricated expiry_date=${String(expiryDate).slice(0, 30)} (not found in parsed_text)`);
-             expiryDate = '';
+          if (
+            !dateCandidates(expiryDate).some(
+              (c) => c && parsedLower.includes(c),
+            )
+          ) {
+            this.logger.warn(
+              `[Job-OPT][SCRUB] Nulling fabricated expiry_date=${String(expiryDate).slice(0, 30)} (not found in parsed_text)`,
+            );
+            expiryDate = '';
           }
         }
 
         return {
           name: cert.name || '',
           issuer: cert.issuer || cert.issuing_organization || '',
-          issue_date: (sourceCert?.issue_date ? (typeof sourceCert.issue_date === 'string' ? sourceCert.issue_date : sourceCert.issue_date instanceof Date ? sourceCert.issue_date.toISOString().split('T')[0] : '') : '') || issueDate,
-          expiry_date: (sourceCert?.expiry_date ? (typeof sourceCert.expiry_date === 'string' ? sourceCert.expiry_date : sourceCert.expiry_date instanceof Date ? sourceCert.expiry_date.toISOString().split('T')[0] : '') : '') || expiryDate,
+          issue_date:
+            (sourceCert?.issue_date
+              ? typeof sourceCert.issue_date === 'string'
+                ? sourceCert.issue_date
+                : sourceCert.issue_date instanceof Date
+                  ? sourceCert.issue_date.toISOString().split('T')[0]
+                  : ''
+              : '') || issueDate,
+          expiry_date:
+            (sourceCert?.expiry_date
+              ? typeof sourceCert.expiry_date === 'string'
+                ? sourceCert.expiry_date
+                : sourceCert.expiry_date instanceof Date
+                  ? sourceCert.expiry_date.toISOString().split('T')[0]
+                  : ''
+              : '') || expiryDate,
           credential_id: cert.credential_id || '',
           credential_url: cert.credential_url || '',
         };
@@ -2578,23 +2930,26 @@ Never omit personal_info. If you do not know the values, return empty strings.
 
     // Publications: ALWAYS use source data as-is — never trust AI modifications
     // Publications are factual records that should never be rewritten or invented
-    const normalizedPublications = (sourceResume?.publications || []).length > 0
-      ? (sourceResume!.publications || []).map((pub: any) => ({
-          title: pub.title || '',
-          publisher: pub.publisher || pub.journal || '',
-          publication_date: pub.publication_date || pub.issue_date || '',
-          url: pub.url || '',
-          description: pub.description || pub.abstract || '',
-        })).filter((pub: any) => pub.title)
-      : (optimizedContent.publications || [])
-          .map((pub: any) => ({
-            title: pub.title || '',
-            publisher: pub.publisher || pub.journal || '',
-            publication_date: pub.publication_date || '',
-            url: pub.url || '',
-            description: pub.description || pub.abstract || '',
-          }))
-          .filter((pub: any) => pub.title);
+    const normalizedPublications =
+      (sourceResume?.publications || []).length > 0
+        ? (sourceResume!.publications || [])
+            .map((pub: any) => ({
+              title: pub.title || '',
+              publisher: pub.publisher || pub.journal || '',
+              publication_date: pub.publication_date || pub.issue_date || '',
+              url: pub.url || '',
+              description: pub.description || pub.abstract || '',
+            }))
+            .filter((pub: any) => pub.title)
+        : (optimizedContent.publications || [])
+            .map((pub: any) => ({
+              title: pub.title || '',
+              publisher: pub.publisher || pub.journal || '',
+              publication_date: pub.publication_date || '',
+              url: pub.url || '',
+              description: pub.description || pub.abstract || '',
+            }))
+            .filter((pub: any) => pub.title);
 
     const normalizedSkills = (optimizedContent.skills || [])
       .map((skill: any) =>
@@ -2613,14 +2968,23 @@ Never omit personal_info. If you do not know the values, return empty strings.
     // Helper: validate an AI-returned personal info value against the source resume
     // and the parsed text. Prefers structured source fields; only accepts the AI
     // value when it can be found verbatim in the parsed_text to block hallucinations.
-    const parsedTextForValidation = (sourceResume?.parsed_text || '').toLowerCase();
-    const validatePersonalInfoField = (aiValue: string | undefined, sourceValue: string | undefined): string => {
+    const parsedTextForValidation = (
+      sourceResume?.parsed_text || ''
+    ).toLowerCase();
+    const validatePersonalInfoField = (
+      aiValue: string | undefined,
+      sourceValue: string | undefined,
+    ): string => {
       const src = (sourceValue || '').trim();
       if (src) return src; // Always prefer the structured source field
       const ai = (aiValue || '').trim();
       if (!ai) return '';
       // Only accept AI value if it appears somewhere in the parsed text
-      if (parsedTextForValidation && parsedTextForValidation.includes(ai.toLowerCase())) return ai;
+      if (
+        parsedTextForValidation &&
+        parsedTextForValidation.includes(ai.toLowerCase())
+      )
+        return ai;
       return ''; // Reject hallucinated value
     };
 
@@ -2628,7 +2992,10 @@ Never omit personal_info. If you do not know the values, return empty strings.
     // formatted differently (e.g. "New York, NY" vs "New York, New York, USA").
     // For uploaded resumes, the structured city field is often empty, so we need
     // to be more lenient with the AI-extracted location.
-    const validateLocationField = (aiValue: string | undefined, sourceValue: string | undefined): string => {
+    const validateLocationField = (
+      aiValue: string | undefined,
+      sourceValue: string | undefined,
+    ): string => {
       const src = (sourceValue || '').trim();
       if (src) return src; // Always prefer the structured source field
       const ai = (aiValue || '').trim();
@@ -2637,8 +3004,12 @@ Never omit personal_info. If you do not know the values, return empty strings.
       if (parsedTextForValidation && parsedTextForValidation.length > 50) {
         if (parsedTextForValidation.includes(ai.toLowerCase())) return ai;
         // Check individual segments (e.g. "New York" from "New York, New York, USA")
-        const segments = ai.split(',').map(s => s.trim().toLowerCase()).filter(s => s.length > 2);
-        if (segments.some(seg => parsedTextForValidation.includes(seg))) return ai;
+        const segments = ai
+          .split(',')
+          .map((s) => s.trim().toLowerCase())
+          .filter((s) => s.length > 2);
+        if (segments.some((seg) => parsedTextForValidation.includes(seg)))
+          return ai;
       }
       // If no parsed text available (or too short), accept the AI value as-is
       // since uploaded resumes often have location in the PDF but not in structured fields
@@ -2647,8 +3018,11 @@ Never omit personal_info. If you do not know the values, return empty strings.
       }
       // Parsed text exists but location not found — still accept if it looks like
       // a real location (contains comma or common location patterns)
-      if (ai.includes(',') || /\b(USA|US|UK|India|Canada|Australia)\b/i.test(ai) ||
-          /\b[A-Z]{2}\b/.test(ai)) {
+      if (
+        ai.includes(',') ||
+        /\b(USA|US|UK|India|Canada|Australia)\b/i.test(ai) ||
+        /\b[A-Z]{2}\b/.test(ai)
+      ) {
         return ai;
       }
       return ''; // Reject only if it doesn't look like a location at all
@@ -2678,11 +3052,31 @@ Never omit personal_info. If you do not know the values, return empty strings.
         }
 
         // Uploaded/manual resume: extract from parsed_text, prefer extracted over AI
-        const extractedInfo = this.extractContactInfoFromParsedText(sourceResume?.parsed_text || '');
+        const extractedInfo = this.extractContactInfoFromParsedText(
+          sourceResume?.parsed_text || '',
+        );
         return {
-          first_name: sourceResume?.first_name || extractedInfo.first_name || validatePersonalInfoField(optimizedContent.personal_info.first_name, undefined),
-          last_name: sourceResume?.last_name || extractedInfo.last_name || validatePersonalInfoField(optimizedContent.personal_info.last_name, undefined),
-          email: sourceResume?.email || extractedInfo.email || validatePersonalInfoField(optimizedContent.personal_info.email, undefined),
+          first_name:
+            sourceResume?.first_name ||
+            extractedInfo.first_name ||
+            validatePersonalInfoField(
+              optimizedContent.personal_info.first_name,
+              undefined,
+            ),
+          last_name:
+            sourceResume?.last_name ||
+            extractedInfo.last_name ||
+            validatePersonalInfoField(
+              optimizedContent.personal_info.last_name,
+              undefined,
+            ),
+          email:
+            sourceResume?.email ||
+            extractedInfo.email ||
+            validatePersonalInfoField(
+              optimizedContent.personal_info.email,
+              undefined,
+            ),
           phone: (() => {
             // Priority: stored phone → regex-extracted (now handles intl) → AI-returned (validated)
             if (sourceResume?.mobile_no) return sourceResume.mobile_no;
@@ -2690,43 +3084,84 @@ Never omit personal_info. If you do not know the values, return empty strings.
             // Fall back to AI-returned phone — the AI sees the raw text and correctly handles
             // international formats that the regex might still miss.
             // Only reject obvious hallucinations (phone not found anywhere in parsed text)
-            const aiPhone = (optimizedContent.personal_info?.phone || '').trim();
+            const aiPhone = (
+              optimizedContent.personal_info?.phone || ''
+            ).trim();
             if (aiPhone) {
               const digits = aiPhone.replace(/\D/g, '');
               // Accept if the digit sequence appears in the parsed text
-              if (digits.length >= 7 && (sourceResume?.parsed_text || '').replace(/\D/g, '').includes(digits)) {
+              if (
+                digits.length >= 7 &&
+                (sourceResume?.parsed_text || '')
+                  .replace(/\D/g, '')
+                  .includes(digits)
+              ) {
                 return aiPhone;
               }
             }
             return '';
           })(),
-          linkedin: sourceResume?.linkedin_url || extractedInfo.linkedin_url || validatePersonalInfoField(optimizedContent.personal_info.linkedin_url, undefined),
-          github: sourceResume?.github_url || extractedInfo.github_url || validatePersonalInfoField((optimizedContent.personal_info as any).github_url, undefined),
-          website: sourceResume?.website_url || extractedInfo.website_url || validatePersonalInfoField(optimizedContent.personal_info.website_url, undefined),
+          linkedin:
+            sourceResume?.linkedin_url ||
+            extractedInfo.linkedin_url ||
+            validatePersonalInfoField(
+              optimizedContent.personal_info.linkedin_url,
+              undefined,
+            ),
+          github:
+            sourceResume?.github_url ||
+            extractedInfo.github_url ||
+            validatePersonalInfoField(
+              (optimizedContent.personal_info as any).github_url,
+              undefined,
+            ),
+          website:
+            sourceResume?.website_url ||
+            extractedInfo.website_url ||
+            validatePersonalInfoField(
+              optimizedContent.personal_info.website_url,
+              undefined,
+            ),
           // ── Address / Location ─────────────────────────────────────────────
           address: (() => {
             const storedCity = (sourceResume?.city || '').trim();
-            const aiLocation = (optimizedContent.personal_info?.location || (optimizedContent.personal_info as any)?.address || '').trim();
+            const aiLocation = (
+              optimizedContent.personal_info?.location ||
+              (optimizedContent.personal_info as any)?.address ||
+              ''
+            ).trim();
             const pt = sourceResume?.parsed_text || '';
-            
+
             // Priority 1: Use stored city directly if it exists, as it represents the user's saved data
             // or the full parsed address. This matches the ATS optimizer behavior.
             if (storedCity) {
-                // If storedCity is just a short city name (e.g. "Hyderabad"), try to find the full address line in parsed_text
-                if (pt && storedCity.length < 20) {
-                  const headerLines = pt.split('\n').slice(0, 15).map((l: string) => l.trim()).filter(Boolean);
-                  for (const line of headerLines) {
-                    if (line.includes('@') || /\d{8,}/.test(line) || /https?:\/\//i.test(line) ||
-                        /linkedin|github/i.test(line) || /^[A-Z\s]{4,}$/.test(line)) continue;
-                    const lineLower = line.toLowerCase();
-                    if (lineLower.includes(storedCity.toLowerCase()) &&
-                        (line.includes(',') || /\d/.test(line)) &&
-                        line.length > storedCity.length + 3) {
-                      return line;
-                    }
+              // If storedCity is just a short city name (e.g. "Hyderabad"), try to find the full address line in parsed_text
+              if (pt && storedCity.length < 20) {
+                const headerLines = pt
+                  .split('\n')
+                  .slice(0, 15)
+                  .map((l: string) => l.trim())
+                  .filter(Boolean);
+                for (const line of headerLines) {
+                  if (
+                    line.includes('@') ||
+                    /\d{8,}/.test(line) ||
+                    /https?:\/\//i.test(line) ||
+                    /linkedin|github/i.test(line) ||
+                    /^[A-Z\s]{4,}$/.test(line)
+                  )
+                    continue;
+                  const lineLower = line.toLowerCase();
+                  if (
+                    lineLower.includes(storedCity.toLowerCase()) &&
+                    (line.includes(',') || /\d/.test(line)) &&
+                    line.length > storedCity.length + 3
+                  ) {
+                    return line;
                   }
                 }
-                return storedCity;
+              }
+              return storedCity;
             }
 
             // Priority 2: Use AI location if it passes validation
@@ -2734,10 +3169,10 @@ Never omit personal_info. If you do not know the values, return empty strings.
               const validated = validateLocationField(aiLocation, undefined);
               if (validated) return validated;
             }
-            
+
             // Priority 3: Fallback to extracted info
             if (extractedInfo.location) {
-                return extractedInfo.location;
+              return extractedInfo.location;
             }
 
             return '';

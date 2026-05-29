@@ -21,10 +21,16 @@
     }
 
     /* ── GLOBAL ── */
+    /* Single padding rule used by BOTH preview and download.
+       Previously @media print { body.t167 { padding: 14px 10px } } shrank the
+       horizontal padding in puppeteer (download) but not in the preview iframe,
+       which made the download text wider, wrap to fewer lines, and land page
+       breaks at different positions than the preview. Using one rule for both
+       paths gives identical content widths so wrap and page breaks match. */
     body.t167 {
       font-family: "Computer Modern Serif", "CMU Serif", "Latin Modern Roman", Georgia, serif !important;
       font-size: 10.5pt !important;
-      line-height: 1.38 !important;
+      line-height: 19px !important;
       color: #000 !important;
       background: #fff !important;
       margin: 0 auto !important;
@@ -43,7 +49,7 @@
       font-size: 26pt !important;
       font-weight: 700 !important;
       margin: 0 !important;
-      line-height: 1 !important;
+      line-height: 35px !important;
       color: #000 !important;
       letter-spacing: 0.06em !important;
     }
@@ -53,14 +59,14 @@
       font-weight: 400 !important;
       display: block !important;
       margin: 0 !important;
-      line-height: 1.1 !important;
+      line-height: 15px !important;
       color: #000 !important;
     }
 
     .header-contact {
       font-size: 9.5pt !important;
       text-align: center !important;
-      line-height: 1.1 !important;
+      line-height: 14px !important;
       margin-top: 0 !important;
       display: flex !important;
       justify-content: center !important;
@@ -81,14 +87,15 @@
     .header-address {
       font-size: 9.5pt;
       text-align: center;
-      line-height: 1.4;
+      line-height: 18px;
       margin-top: 0;
       color: #000;
     }
 
     /* ── SECTIONS ── */
-    .t167 section {
-      margin-top: 9pt !important;
+    body.t167 section,
+    body.t167 .r-section {
+      margin-top: 10px !important;
       margin-bottom: 0 !important;
       padding: 0 !important;
     }
@@ -102,32 +109,36 @@
       padding: 0 0 2px 0 !important;
       margin: 0 0 9pt 0 !important;
       border-bottom: 0.5pt solid #000 !important; /* Thinner black border */
-      line-height: 1.25 !important;
+      line-height: 21px !important;
       letter-spacing: 0.01em !important;
+      /* Keep section heading attached to its first item so a heading is never
+         orphaned at the bottom of a page. */
+      break-after: avoid !important;
+      page-break-after: avoid !important;
     }
 
     /* ── SUMMARY ── */
     .t167 .summary {
       font-size: 10pt !important;
-      line-height: 1.15 !important;
+      line-height: 16px !important;
       text-align: justify !important;
     }
 
     /* ── SKILLS ── */
     .skills-container {
       font-size: 10pt;
-      line-height: 1.15 !important;
+      line-height: 16px !important;
     }
     .skill-category-group {
       display: block;
       margin-bottom: 2pt;
-      line-height: 1.15 !important;
+      line-height: 16px !important;
     }
     .skill-category-inline {
       display: inline;
       font-size: 10pt;
       font-weight: 700;
-      line-height: 1.15 !important;
+      line-height: 16px !important;
       color: #000;
       margin-right: 4px;
     }
@@ -152,11 +163,25 @@
     .t167 .project-item,
     .t167 .publication-item {
       margin-bottom: 6pt !important;
-      page-break-inside: avoid !important;
+      break-inside: auto !important;
+      page-break-inside: auto !important;
       position: relative !important;
+    }
+    /* Glue the role/company header to its first bullet so the header is never
+       orphaned at the bottom of a page when the item is allowed to split. */
+    .t167 .experience-header,
+    .t167 .project-header {
+      break-after: avoid !important;
+      page-break-after: avoid !important;
+    }
+    .t167 .experience-description,
+    .t167 .project-description {
+      break-before: avoid !important;
+      page-break-before: avoid !important;
     }
     .t167 .r-edu-item {
       margin-bottom: 6pt !important;
+      break-inside: avoid !important;
       page-break-inside: avoid !important;
     }
     .t167 .r-edu-row {
@@ -197,7 +222,7 @@
     .t167 .project-description,
     .t167 .certification-description,
     .t167 .publication-description {
-      line-height: 1.15 !important;
+      line-height: 16px !important;
     }
     .t167 .experience-header,
     .t167 .project-header {
@@ -238,6 +263,7 @@
       column-gap: 10px !important;
       row-gap: 0 !important;
       margin-bottom: 3pt !important;
+      break-inside: avoid !important;
       page-break-inside: avoid !important;
     }
     .certification-header { 
@@ -291,18 +317,36 @@
 
     .t167 li {
       margin-bottom: 1px !important;
-      line-height: 1.15 !important;
+      line-height: 16px !important;
       padding-left: 0 !important;
       text-align: justify !important;
       font-size: 10pt !important;
     }
 
     /* ── PRINT ── */
+    /* Print rule sets page margins on continuation pages and shrinks body padding
+       so total content area = preview content area exactly.
+       Math:
+         Preview iframe (794px wide):
+           cp-resume-page-content insets: 45.35px top/bottom, 45.35px left/right
+           → content width = 794 - 90.7 = 703.3px
+           → content height = 1123 - 90.7 = 1032.3px
+         Download (puppeteer A4 = 794×1123):
+           page.pdf margin = 12mm = 45.35px top/bottom/left/right (continuation gutter)
+           body padding = 0 (so first-page top is also exactly 45.35px from edge)
+           → content width = 794 - 90.7 = 703.3px
+           → content height (per page) = 1123 - 90.7 = 1032.3px
+       This way preview and download have identical content boxes. */
     @media print {
+      @page {
+        size: A4;
+        margin: 12mm;
+      }
       body.t167 {
-        padding: 14px 10px !important;
+        padding: 0 !important;
         max-width: 100% !important;
         margin: 0 !important;
+        width: 100% !important;
       }
     }
   </style>
