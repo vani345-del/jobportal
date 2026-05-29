@@ -103,7 +103,7 @@ export class CampaignWebhookProcessor {
         // Check if event has campaign_id in custom_args
         if (!this.hasCampaignId(event)) {
           this.logger.warn(
-            `Skipping event without campaign_id: event=${event.event} email=${event.email} custom_args=${JSON.stringify(event.custom_args || {})}`,
+            `Skipping event without campaign_id: event=${event.event} email=${event.email} flat_campaign_id=${(event as any).campaign_id ?? ''} custom_args=${JSON.stringify(event.custom_args || {})}`,
           );
           result.skipped++;
           continue;
@@ -228,17 +228,20 @@ export class CampaignWebhookProcessor {
   }
 
   /**
-   * Check if event has campaign_id in custom_args
+   * Check if event carries a `campaign_id` value.
    *
-   * Campaign emails include campaign_id in custom_args to associate
-   * webhook events with the correct campaign.
-   *
-   * @param event - Event to check
-   * @returns True if event has campaign_id
+   * SendGrid flattens our outgoing `customArgs` directly onto each
+   * event, so the value normally appears at `event.campaign_id`. We
+   * also accept the legacy nested `event.custom_args.campaign_id`
+   * shape so existing fixtures and manual replays keep working.
    *
    * @requirements 12.6
    */
   private hasCampaignId(event: SendGridWebhookEvent): boolean {
+    const flat = (event as any).campaign_id;
+    if (flat !== undefined && flat !== null && String(flat) !== '') {
+      return true;
+    }
     return !!(
       event.custom_args &&
       typeof event.custom_args === 'object' &&
@@ -247,22 +250,18 @@ export class CampaignWebhookProcessor {
   }
 
   /**
-   * Extract campaign_id from event custom_args
+   * Extract `campaign_id` from a webhook event.
    *
-   * @param event - Event to extract from
-   * @returns Campaign ID or null if not present
+   * Checks the flattened SendGrid shape first, then falls back to the
+   * legacy nested `custom_args` form.
+   *
+   * @returns parsed integer or null when absent / not numeric
    */
   extractCampaignId(event: SendGridWebhookEvent): number | null {
-    if (!this.hasCampaignId(event)) {
-      return null;
-    }
-
-    const campaignIdStr = event.custom_args?.campaign_id;
-    if (!campaignIdStr) {
-      return null;
-    }
-
-    const campaignId = parseInt(campaignIdStr, 10);
-    return isNaN(campaignId) ? null : campaignId;
+    const raw =
+      (event as any).campaign_id ?? event.custom_args?.campaign_id ?? null;
+    if (raw === null || raw === undefined || raw === '') return null;
+    const id = parseInt(String(raw), 10);
+    return isNaN(id) ? null : id;
   }
 }
