@@ -17,6 +17,37 @@ import {
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import { campaignApi, type Campaign, type FailedDelivery, type AuditLogEntry } from '../../../services/campaignApi';
 
+/**
+ * Convert a raw audit-log key (e.g. `recipientCount`, `deliveredCount`)
+ * into a human-readable label.
+ */
+function humanizeAuditKey(key: string): string {
+  return key
+    // camelCase / snake_case → space-separated
+    .replace(/_/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/^./, (c) => c.toUpperCase());
+}
+
+/**
+ * Render an audit-log detail value as a readable string. Numbers and
+ * booleans pass through as-is, dates are localized, and objects/arrays
+ * fall back to a compact JSON form.
+ */
+function formatAuditValue(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'string') {
+    // ISO date heuristic — matches `2026-05-29T15:13:39…` style values.
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) {
+      const d = new Date(value);
+      if (!isNaN(d.getTime())) return d.toLocaleString();
+    }
+    return value;
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  return JSON.stringify(value);
+}
+
 export default function CampaignDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -456,11 +487,23 @@ export default function CampaignDetail() {
                         <div className="flex-1">
                           <div className="font-medium capitalize">{entry.action.replace('_', ' ')}</div>
                           <div className="text-sm text-gray-500">
-                            by {entry.adminEmail} • {formatDate(entry.createdAt)}
+                            by {entry.adminEmail || '—'} • {formatDate(entry.createdAt)}
                           </div>
                           {entry.details && Object.keys(entry.details).length > 0 && (
-                            <div className="text-sm text-gray-400 mt-1">
-                              {JSON.stringify(entry.details)}
+                            <div className="text-sm text-gray-600 mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                              {Object.entries(entry.details).map(([k, v]) => (
+                                <span
+                                  key={k}
+                                  className="inline-flex items-center"
+                                >
+                                  <span className="text-gray-400 mr-1">
+                                    {humanizeAuditKey(k)}:
+                                  </span>
+                                  <span className="text-gray-700">
+                                    {formatAuditValue(v)}
+                                  </span>
+                                </span>
+                              ))}
                             </div>
                           )}
                         </div>
