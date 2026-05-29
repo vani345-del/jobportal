@@ -164,7 +164,7 @@ export class CampaignMetricsService {
    */
   private async handleDeliveredEvent(campaignId: number): Promise<void> {
     await this.incrementCampaignCount(campaignId, 'delivered_count');
-    this.logger.debug(`Delivered event processed for campaign ${campaignId}`);
+    this.logger.log(`[METRICS] delivered_count++ for campaign ${campaignId}`);
   }
 
   /**

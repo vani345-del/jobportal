@@ -102,8 +102,8 @@ export class CampaignWebhookProcessor {
 
         // Check if event has campaign_id in custom_args
         if (!this.hasCampaignId(event)) {
-          this.logger.debug(
-            `Skipping event without campaign_id: ${event.event} for ${event.email}`,
+          this.logger.warn(
+            `Skipping event without campaign_id: event=${event.event} email=${event.email} custom_args=${JSON.stringify(event.custom_args || {})}`,
           );
           result.skipped++;
           continue;

@@ -63,6 +63,17 @@ export class CampaignWebhookController {
 
     this.logger.log(`Received ${events.length} webhook events from SendGrid`);
 
+    // DEBUG: log the first event so we can see exactly what SendGrid is sending
+    if (events.length > 0) {
+      try {
+        this.logger.log(
+          `[DEBUG] First webhook event payload: ${JSON.stringify(events[0])}`,
+        );
+      } catch {
+        /* noop */
+      }
+    }
+
     // TODO: Validate SendGrid webhook signature for security
     // This can be implemented later using the x-twilio-email-event-webhook-signature header
     // and the SendGrid webhook verification key

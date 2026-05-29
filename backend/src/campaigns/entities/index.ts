@@ -11,7 +11,10 @@ export {
   CampaignStatusNumeric,
   CampaignType,
   TargetAudience,
+  flattenLocationFilter,
+  normalizeLocationFilter,
 } from './campaign.entity';
+export type { LocationFilter } from './campaign.entity';
 
 // Campaign failed delivery entity and enums
 export {

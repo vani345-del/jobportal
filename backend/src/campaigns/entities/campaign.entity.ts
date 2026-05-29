@@ -60,6 +60,53 @@ export enum TargetAudience {
 }
 
 /**
+ * Structured shape persisted in `campaigns.location_filter` (jsonb).
+ *
+ * Legacy campaigns may still hold a flat `string[]` in this column
+ * because that's how the field was originally typed. New campaigns
+ * persist the structured shape so admins can review which field each
+ * value belongs to. Downstream code accepts both shapes via
+ * `normalizeLocationFilter()`.
+ */
+export interface LocationFilter {
+  cities?: string[];
+  states?: string[];
+  countries?: string[];
+  /** legacy free-form values from the original single-input UI */
+  locations?: string[];
+}
+
+/**
+ * Coerce whatever was persisted in `location_filter` into the structured
+ * shape so callers can rely on a single representation.
+ */
+export function normalizeLocationFilter(
+  value: LocationFilter | string[] | null | undefined,
+): LocationFilter {
+  if (!value) return {};
+  if (Array.isArray(value)) return { locations: value };
+  return value;
+}
+
+/**
+ * Flatten a stored `LocationFilter` into a single `string[]` for clients
+ * that still consume the legacy shape (e.g. the campaign detail page
+ * which just shows chips). Order is stable: cities, states, countries,
+ * legacy locations — values are preserved as-typed.
+ */
+export function flattenLocationFilter(
+  value: LocationFilter | string[] | null | undefined,
+): string[] {
+  const f = normalizeLocationFilter(value);
+  return [
+    ...(f.cities ?? []),
+    ...(f.states ?? []),
+    ...(f.countries ?? []),
+    ...(f.locations ?? []),
+  ];
+}
+
+/**
  * Campaign entity
  *
  * Represents an email campaign that can be created, scheduled,
@@ -86,7 +133,7 @@ export class Campaign {
   target_audience: TargetAudience | null;
 
   @Column({ type: 'jsonb', nullable: true })
-  location_filter: string[] | null;
+  location_filter: LocationFilter | string[] | null;
 
   @Column({ type: 'bigint', nullable: true })
   status: CampaignStatus | number | null;

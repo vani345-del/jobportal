@@ -31,7 +31,9 @@ export default function CreateCampaign() {
     name: '',
     campaignType: 'newsletter',
     targetAudience: 'all_users',
-    locationFilter: [],
+    cities: [],
+    states: [],
+    countries: [],
     subject: '',
     bodyContent: '',
   });
@@ -40,41 +42,87 @@ export default function CreateCampaign() {
   const [audienceCount, setAudienceCount] = useState<number>(0);
   const [isLoadingAudience, setIsLoadingAudience] = useState(false);
 
-  // Locations
-  const [locations, setLocations] = useState<Location[]>([]);
-  const [locationSearch, setLocationSearch] = useState('');
-  const [isLoadingLocations, setIsLoadingLocations] = useState(false);
+  // Per-field location lookups for the autocomplete dropdowns. Each field
+  // maintains its own `search`, `suggestions`, and `loading` flag so
+  // typing into one input doesn't fight the others.
+  type FieldKey = 'cities' | 'states' | 'countries';
+  type ApiField = 'city' | 'state' | 'country';
+  const FIELD_TO_API: Record<FieldKey, ApiField> = {
+    cities: 'city',
+    states: 'state',
+    countries: 'country',
+  };
+  const FIELD_LABEL: Record<FieldKey, string> = {
+    cities: 'City',
+    states: 'State',
+    countries: 'Country',
+  };
 
-  // Load locations on mount
-  useEffect(() => {
-    loadLocations();
-  }, []);
+  const [search, setSearch] = useState<Record<FieldKey, string>>({
+    cities: '',
+    states: '',
+    countries: '',
+  });
+  const [suggestions, setSuggestions] = useState<Record<FieldKey, Location[]>>({
+    cities: [],
+    states: [],
+    countries: [],
+  });
+  const [openDropdown, setOpenDropdown] = useState<FieldKey | null>(null);
 
-  // Update audience estimate when filters change
+  // Update audience estimate when filters change. We re-run on every
+  // change to cities/states/countries chip lists so the admin sees a
+  // live count.
   useEffect(() => {
     updateAudienceEstimate();
-  }, [formData.targetAudience, formData.locationFilter]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    formData.targetAudience,
+    formData.cities?.join('|'),
+    formData.states?.join('|'),
+    formData.countries?.join('|'),
+  ]);
 
-  const loadLocations = async (search?: string) => {
-    setIsLoadingLocations(true);
-    try {
-      const data = await campaignApi.getLocations(search);
-      setLocations(data);
-    } catch (err) {
-      console.error('Failed to load locations:', err);
-    } finally {
-      setIsLoadingLocations(false);
-    }
-  };
+  // Debounced suggestion fetch per field. Each keystroke schedules a
+  // network call after 250ms; if the admin types again before that, the
+  // pending call is cancelled. This keeps the dropdown responsive
+  // without hammering /admin/campaigns/locations.
+  useEffect(() => {
+    const handles: Record<FieldKey, ReturnType<typeof setTimeout> | null> = {
+      cities: null,
+      states: null,
+      countries: null,
+    };
+    (Object.keys(FIELD_TO_API) as FieldKey[]).forEach((field) => {
+      const term = search[field];
+      handles[field] = setTimeout(async () => {
+        try {
+          const data = await campaignApi.getLocationField(
+            FIELD_TO_API[field],
+            term || undefined,
+          );
+          setSuggestions((prev) => ({ ...prev, [field]: data }));
+        } catch (err) {
+          console.error(`Failed to load ${field}:`, err);
+        }
+      }, 250);
+    });
+    return () => {
+      Object.values(handles).forEach((h) => h && clearTimeout(h));
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.cities, search.states, search.countries]);
 
   const updateAudienceEstimate = async () => {
     setIsLoadingAudience(true);
     try {
       const estimate = await campaignApi.getAudienceEstimate({
         targetAudience: formData.targetAudience,
-        locations: formData.locationFilter,
+        cities: formData.cities,
+        states: formData.states,
+        countries: formData.countries,
       });
-      setAudienceCount(estimate.totalCount);
+      setAudienceCount(estimate.totalCount ?? estimate.estimatedReach ?? 0);
     } catch (err) {
       console.error('Failed to get audience estimate:', err);
     } finally {
@@ -82,25 +130,26 @@ export default function CreateCampaign() {
     }
   };
 
-  const handleLocationSearch = (value: string) => {
-    setLocationSearch(value);
-    loadLocations(value);
-  };
-
-  const addLocation = (location: string) => {
-    if (!formData.locationFilter?.includes(location)) {
-      setFormData({
-        ...formData,
-        locationFilter: [...(formData.locationFilter || []), location],
-      });
+  const addValue = (field: FieldKey, value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    const current = (formData[field] as string[] | undefined) ?? [];
+    if (current.some((v) => v.toLowerCase() === trimmed.toLowerCase())) {
+      // Already added — just close dropdown without duplicate.
+      setSearch((prev) => ({ ...prev, [field]: '' }));
+      setOpenDropdown(null);
+      return;
     }
-    setLocationSearch('');
+    setFormData({ ...formData, [field]: [...current, trimmed] });
+    setSearch((prev) => ({ ...prev, [field]: '' }));
+    setOpenDropdown(null);
   };
 
-  const removeLocation = (location: string) => {
+  const removeValue = (field: FieldKey, value: string) => {
+    const current = (formData[field] as string[] | undefined) ?? [];
     setFormData({
       ...formData,
-      locationFilter: formData.locationFilter?.filter(l => l !== location) || [],
+      [field]: current.filter((v) => v !== value),
     });
   };
 
@@ -256,45 +305,88 @@ export default function CreateCampaign() {
           <MapPin className="inline h-4 w-4 mr-1" />
           Location Filter (Optional)
         </label>
-        <div className="relative">
-          <input
-            type="text"
-            value={locationSearch}
-            onChange={(e) => handleLocationSearch(e.target.value)}
-            placeholder="Search locations..."
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-          />
-          {locationSearch && locations.length > 0 && (
-            <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-              {locations.map((loc) => (
-                <div
-                  key={loc.name}
-                  onClick={() => addLocation(loc.name)}
-                  className="px-4 py-2 hover:bg-gray-100 cursor-pointer flex justify-between"
-                >
-                  <span>{loc.name}</span>
-                  <span className="text-gray-400">{loc.count} users</span>
+        <p className="text-xs text-gray-500 mb-3">
+          Pick one or more cities, states, or countries. Filters within the
+          same field combine with OR; across fields they combine with AND.
+        </p>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {(['cities', 'states', 'countries'] as FieldKey[]).map((field) => {
+            const selected = (formData[field] as string[] | undefined) ?? [];
+            const isOpen = openDropdown === field;
+            const list = suggestions[field] ?? [];
+            return (
+              <div key={field} className="relative">
+                <div className="text-xs font-medium text-gray-600 mb-1">
+                  {FIELD_LABEL[field]}
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-        {formData.locationFilter && formData.locationFilter.length > 0 && (
-          <div className="flex flex-wrap gap-2 mt-2">
-            {formData.locationFilter.map((loc) => (
-              <span
-                key={loc}
-                className="inline-flex items-center px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm"
-              >
-                {loc}
-                <X
-                  className="h-4 w-4 ml-1 cursor-pointer hover:text-purple-900"
-                  onClick={() => removeLocation(loc)}
+                <input
+                  type="text"
+                  value={search[field]}
+                  onChange={(e) =>
+                    setSearch((prev) => ({
+                      ...prev,
+                      [field]: e.target.value,
+                    }))
+                  }
+                  onFocus={() => setOpenDropdown(field)}
+                  onBlur={() =>
+                    // Delay so a click on the dropdown can register
+                    // before we close it.
+                    setTimeout(
+                      () => setOpenDropdown((cur) => (cur === field ? null : cur)),
+                      150,
+                    )
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && search[field].trim()) {
+                      e.preventDefault();
+                      addValue(field, search[field]);
+                    }
+                  }}
+                  placeholder={`Search ${FIELD_LABEL[field].toLowerCase()}…`}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
                 />
-              </span>
-            ))}
-          </div>
-        )}
+                {isOpen && list.length > 0 && (
+                  <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-56 overflow-y-auto">
+                    {list.slice(0, 50).map((loc) => (
+                      <div
+                        key={loc.location}
+                        onMouseDown={(e) => {
+                          // onMouseDown so it fires before blur closes us.
+                          e.preventDefault();
+                          addValue(field, loc.location);
+                        }}
+                        className="px-3 py-2 hover:bg-purple-50 cursor-pointer flex justify-between text-sm"
+                      >
+                        <span className="text-gray-800">{loc.location}</span>
+                        <span className="text-gray-400 text-xs">
+                          {loc.userCount} users
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {selected.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {selected.map((v) => (
+                      <span
+                        key={v}
+                        className="inline-flex items-center px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-xs"
+                      >
+                        {v}
+                        <X
+                          className="h-3 w-3 ml-1 cursor-pointer hover:text-purple-900"
+                          onClick={() => removeValue(field, v)}
+                        />
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Audience Estimate */}
@@ -377,12 +469,38 @@ export default function CreateCampaign() {
           <div className="text-sm text-gray-500">Target Audience</div>
           <div className="font-medium capitalize">{formData.targetAudience?.replace('_', ' ')}</div>
         </div>
-        {formData.locationFilter && formData.locationFilter.length > 0 && (
-          <div className="p-4">
-            <div className="text-sm text-gray-500">Location Filter</div>
-            <div className="font-medium">{formData.locationFilter.join(', ')}</div>
-          </div>
-        )}
+        {(() => {
+          const cities = formData.cities ?? [];
+          const states = formData.states ?? [];
+          const countries = formData.countries ?? [];
+          const hasAny = cities.length + states.length + countries.length > 0;
+          if (!hasAny) return null;
+          return (
+            <div className="p-4">
+              <div className="text-sm text-gray-500">Location Filter</div>
+              <div className="font-medium space-y-1">
+                {cities.length > 0 && (
+                  <div>
+                    <span className="text-xs text-gray-500 mr-1">Cities:</span>
+                    {cities.join(', ')}
+                  </div>
+                )}
+                {states.length > 0 && (
+                  <div>
+                    <span className="text-xs text-gray-500 mr-1">States:</span>
+                    {states.join(', ')}
+                  </div>
+                )}
+                {countries.length > 0 && (
+                  <div>
+                    <span className="text-xs text-gray-500 mr-1">Countries:</span>
+                    {countries.join(', ')}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
         <div className="p-4">
           <div className="text-sm text-gray-500">Subject Line</div>
           <div className="font-medium">{formData.subject}</div>

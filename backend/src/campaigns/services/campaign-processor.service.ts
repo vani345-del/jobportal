@@ -17,6 +17,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { Campaign, CampaignStatus } from '../entities';
+import { normalizeLocationFilter } from '../entities';
 import { CircuitBreaker, RateLimiter } from '../utils';
 import { BatchResult, RecipientResult } from '../interfaces';
 import { EmailQueueService } from '../../email/email-queue.service';
@@ -428,9 +429,13 @@ export class CampaignProcessorService {
     offset: number,
     batchSize: number,
   ): Promise<RecipientInfo[]> {
+    const f = normalizeLocationFilter(campaign.location_filter);
     return this.audienceService.getRecipientsWithPagination({
       targetAudience: campaign.target_audience ?? undefined,
-      locations: campaign.location_filter ?? [],
+      cities: f.cities,
+      states: f.states,
+      countries: f.countries,
+      locations: f.locations,
       offset,
       limit: batchSize,
     });

@@ -9,7 +9,22 @@ export interface Campaign {
   subject: string | null;
   bodyContent: string | null;
   targetAudience: 'all_users' | 'active_subscribers' | 'inactive_users' | null;
+  /**
+   * Flat list of every selected location value across city/state/country.
+   * Kept for backwards compatibility with chip-style summaries.
+   */
   locationFilter: string[] | null;
+  /**
+   * Structured location filter as persisted on the campaign. Populated
+   * when at least one filter is set; null otherwise. Frontends that show
+   * city/state/country fields separately should consume this.
+   */
+  locationFilters?: {
+    cities: string[];
+    states: string[];
+    countries: string[];
+    locations: string[];
+  } | null;
   scheduledAt: string | null;
   startedAt: string | null;
   completedAt: string | null;
@@ -40,7 +55,11 @@ export interface CreateCampaignDto {
   subject?: string;
   bodyContent?: string;
   targetAudience?: 'all_users' | 'active_subscribers' | 'inactive_users';
+  /** Legacy free-form location values (rarely needed). */
   locationFilter?: string[];
+  cities?: string[];
+  states?: string[];
+  countries?: string[];
 }
 
 export interface UpdateCampaignDto {
@@ -50,17 +69,26 @@ export interface UpdateCampaignDto {
   bodyContent?: string;
   targetAudience?: 'all_users' | 'active_subscribers' | 'inactive_users';
   locationFilter?: string[];
+  cities?: string[];
+  states?: string[];
+  countries?: string[];
 }
 
 export interface AudienceEstimate {
-  totalCount: number;
-  targetAudience: string;
-  locations: string[];
+  /** Backend returns `estimatedReach`; older callers used `totalCount`. */
+  estimatedReach?: number;
+  totalCount?: number;
+  targetAudience?: string;
+  locations?: string[];
+  locationBreakdown?: { location: string; count: number }[];
 }
 
+export type LocationField = 'city' | 'state' | 'country';
+
 export interface Location {
-  name: string;
-  count: number;
+  /** Distinct value for this field (city / state / country / legacy location). */
+  location: string;
+  userCount: number;
 }
 
 export interface CampaignMetrics {
@@ -170,15 +198,52 @@ export const campaignApi = {
   getAudienceEstimate: async (params: {
     targetAudience?: string;
     locations?: string[];
+    cities?: string[];
+    states?: string[];
+    countries?: string[];
   }): Promise<AudienceEstimate> => {
-    const response = await api.get('/admin/campaigns/audience-estimate', { params });
+    const response = await api.get('/admin/campaigns/audience-estimate', {
+      params,
+      // Default axios serialization is `cities[]=a&cities[]=b`, but
+      // class-validator on the backend expects `cities=a&cities=b`.
+      // Use `repeat` so single-value fields land as `cities=a`, which
+      // class-validator's `@IsArray` accepts when paired with
+      // `enableImplicitConversion`.
+      paramsSerializer: { indexes: null },
+    });
+    const data = response.data ?? {};
+    // Normalize legacy `totalCount` callers — backend now returns
+    // `estimatedReach`. Expose both so existing components keep working.
+    const total = data.estimatedReach ?? data.totalCount ?? 0;
+    return {
+      ...data,
+      totalCount: total,
+      estimatedReach: total,
+    };
+  },
+
+  // Get available locations (legacy: union of city + location columns)
+  getLocations: async (search?: string): Promise<Location[]> => {
+    const response = await api.get('/admin/campaigns/locations', {
+      params: search ? { search } : undefined,
+    });
     return response.data;
   },
 
-  // Get available locations
-  getLocations: async (search?: string): Promise<Location[]> => {
-    const response = await api.get('/admin/campaigns/locations', { 
-      params: search ? { search } : undefined 
+  /**
+   * Get distinct values for a single user-table column with user counts.
+   * Used by the campaign create form to populate city / state / country
+   * autocomplete dropdowns.
+   *
+   * @param field   one of: 'city' | 'state' | 'country'
+   * @param search  optional case-insensitive substring filter
+   */
+  getLocationField: async (
+    field: LocationField,
+    search?: string,
+  ): Promise<Location[]> => {
+    const response = await api.get('/admin/campaigns/locations', {
+      params: { field, ...(search ? { search } : {}) },
     });
     return response.data;
   },
