@@ -3,10 +3,11 @@ const meetingsPanda = "https://res.cloudinary.com/dinjlr7se/image/upload/v177011
 
 export default function CommunityHub() {
     return (
-        <section className="w-full bg-[#f8f7f2] py-10 md:py-12 lg:py-16 xl:py-20 px-4 md:px-6 lg:px-8 xl:px-10 relative overflow-hidden">
+        <section className="w-full bg-[#f8f7f2] py-10 md:py-12 lg:py-16 xl:py-20 px-4 md:px-6 lg:px-8 xl:px-10 relative overflow-visible">
 
-            {/* Top Right Decoration - Left Falling Panda (Hanging) */}
-            <div className="absolute top-0 right-0 w-[98px] md:w-[170px] lg:w-[238px] xl:w-[310px] z-10 pointer-events-none animate-swing origin-top-right">
+            {/* Top Right Decoration - Hanging Panda. Lifted above the section so it
+                swings on top of the green band from the previous section. */}
+            <div className="absolute -top-8 md:-top-14 lg:-top-20 xl:-top-28 right-0 w-[140px] md:w-[230px] lg:w-[320px] xl:w-[420px] z-30 pointer-events-none animate-swing origin-top-right">
                 <img src={leftFallingPanda} alt="Panda hanging" className="w-full h-auto" />
             </div>
 

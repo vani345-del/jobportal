@@ -197,6 +197,7 @@ import {
   CareersLandingPage,
 } from './pages/landing-pages'
 import { JobApplicationPage } from './pages/careers/JobApplicationPage'
+import CareersJobDetailsPage from './pages/careers/JobDetailsPage'
 
 const SHOW_SUCCESS_STORIES = false
 
@@ -498,6 +499,7 @@ export default function App() {
               <Route path="/faq" element={<Navigate to="/faq-questions" replace />} />
               <Route path="/careers" element={<CareersLandingPage />} />
               <Route path="/careers/:jobId/apply" element={<JobApplicationPage />} />
+              <Route path="/careers/:jobId" element={<CareersJobDetailsPage />} />
               <Route path="/career" element={<Navigate to="/careers" replace />} />
               <Route path="/contact" element={<ContactLandingPage />} />
               <Route path="/events" element={<EventsLandingPage mode="discover" />} />

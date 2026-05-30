@@ -80,7 +80,7 @@ export default function ResumeUploadProcess({
     return (
         <section className={`w-full ${bgColor} pt-8 pb-10 md:pt-12 md:pb-12 lg:pt-14 lg:pb-14 xl:pt-16 xl:pb-16 px-4 md:px-6 lg:px-8 xl:px-10 relative overflow-visible`}>
             {showTopLeftPanda && (
-                <div className="absolute -top-6 md:-top-10 lg:-top-14 xl:-top-20 left-0 w-[98px] md:w-[170px] lg:w-[238px] xl:w-[310px] z-10 pointer-events-none animate-swing origin-top-left">
+                <div className="absolute -top-8 md:-top-14 lg:-top-20 xl:-top-28 left-0 w-[140px] md:w-[230px] lg:w-[320px] xl:w-[420px] z-30 pointer-events-none animate-swing origin-top-left">
                     <img src={rightFallingPanda} alt="Playful Panda" className="w-full h-auto" />
                 </div>
             )}

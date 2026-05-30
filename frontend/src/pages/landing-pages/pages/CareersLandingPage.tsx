@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import Footer from '../../../components/layout/Footer';
 import Navbar from '../../../components/layout/Navbar';
 import axios from 'axios';
-import DOMPurify from 'dompurify';
 
 type JobOpening = {
   id: number;
@@ -100,8 +99,32 @@ export default function CareersLandingPage() {
     }
   };
 
-  const handleApplyClick = (jobId: number) => {
+  const handleApplyClick = (event: React.MouseEvent, jobId: number) => {
+    event.stopPropagation();
     navigate(`/careers/${jobId}/apply`);
+  };
+
+  const handleCardClick = (jobId: number) => {
+    navigate(`/careers/${jobId}`);
+  };
+
+  // Strip HTML tags for plain-text preview on the card.
+  const getPlainTextPreview = (html: string | undefined, maxLength = 180): string => {
+    if (!html) return '';
+    const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    return text.length > maxLength ? `${text.slice(0, maxLength).trimEnd()}…` : text;
+  };
+
+  // Build a clean, capped list of pills for the card. Admin-provided tags win;
+  // otherwise fall back to employment_type / location / salary_range.
+  const getCardTags = (job: JobOpening): string[] => {
+    const source =
+      job.tags && job.tags.length > 0
+        ? job.tags
+        : [job.employment_type, job.location, job.salary_range].filter(
+            (value): value is string => Boolean(value && value.trim()),
+          );
+    return source.slice(0, 3);
   };
 
   return (
@@ -168,78 +191,55 @@ export default function CareersLandingPage() {
               </div>
             ) : (
               <>
-                <div className="mt-7 grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {visibleJobs.map((job) => (
-                    <article
-                      key={job.id}
-                      className="rounded-xl border border-[#A8A8A8] bg-[#F9F9FA] p-5 md:p-6 shadow-[0_1px_0_rgba(16,24,40,0.06)]"
-                    >
-                      <h3 className="text-[clamp(1.65rem,2.9vw,3rem)] leading-[1.06] tracking-[-0.02em] font-semibold text-[#069A6E]">
-                        {job.title}
-                      </h3>
-
-                      <div 
-                        className="mt-3 text-[0.95rem] md:text-[1rem] leading-relaxed text-[#374151] [&_ul]:list-disc [&_ul]:ml-5 [&_ul]:mb-3 [&_ol]:list-decimal [&_ol]:ml-5 [&_ol]:mb-3 [&_li]:mb-1 [&_p]:mb-3 [&_a]:text-blue-600 [&_a]:underline"
-                        dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(job.description || '') }}
-                      />
-
-                      {job.responsibilities && (
-                        <div className="mt-4">
-                          <h4 className="text-[1.05rem] font-semibold text-[#111827] mb-2">Responsibilities</h4>
-                          <div 
-                            className="text-[0.95rem] md:text-[1rem] leading-relaxed text-[#374151] [&_ul]:list-disc [&_ul]:ml-5 [&_ul]:mb-3 [&_ol]:list-decimal [&_ol]:ml-5 [&_ol]:mb-3 [&_li]:mb-1 [&_p]:mb-3 [&_a]:text-blue-600 [&_a]:underline"
-                            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(job.responsibilities) }}
-                          />
-                        </div>
-                      )}
-
-                      {job.requirements && (
-                        <div className="mt-4">
-                          <h4 className="text-[1.05rem] font-semibold text-[#111827] mb-2">Requirements</h4>
-                          <div 
-                            className="text-[0.95rem] md:text-[1rem] leading-relaxed text-[#374151] [&_ul]:list-disc [&_ul]:ml-5 [&_ul]:mb-3 [&_ol]:list-decimal [&_ol]:ml-5 [&_ol]:mb-3 [&_li]:mb-1 [&_p]:mb-3 [&_a]:text-blue-600 [&_a]:underline"
-                            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(job.requirements) }}
-                          />
-                        </div>
-                      )}
-
-                      <div className="mt-4 flex flex-wrap gap-2.5">
-                        {job.tags && job.tags.length > 0 ? (
-                          job.tags.map((tag) => (
-                            <span
-                              key={tag}
-                              className="inline-flex items-center rounded-full border border-[#10A36A] px-3 py-1 text-[0.84rem] font-medium text-[#0E9F6E]"
-                            >
-                              {tag}
-                            </span>
-                          ))
-                        ) : (
-                          <>
-                            <span className="inline-flex items-center rounded-full border border-[#10A36A] px-3 py-1 text-[0.84rem] font-medium text-[#0E9F6E]">
-                              {job.employment_type}
-                            </span>
-                            <span className="inline-flex items-center rounded-full border border-[#10A36A] px-3 py-1 text-[0.84rem] font-medium text-[#0E9F6E]">
-                              {job.location}
-                            </span>
-                            {job.salary_range && (
-                              <span className="inline-flex items-center rounded-full border border-[#10A36A] px-3 py-1 text-[0.84rem] font-medium text-[#0E9F6E]">
-                                {job.salary_range}
-                              </span>
-                            )}
-                          </>
-                        )}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => handleApplyClick(job.id)}
-                        className="mt-4 inline-flex items-center gap-2 text-[1.02rem] font-medium text-[#111827] hover:text-[#0E9F6E] transition-colors"
+                <div className="mt-7 grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+                  {visibleJobs.map((job) => {
+                    const cardTags = getCardTags(job);
+                    return (
+                      <article
+                        key={job.id}
+                        onClick={() => handleCardClick(job.id)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            handleCardClick(job.id);
+                          }
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        className="group flex h-full flex-col rounded-xl border border-[#A8A8A8] bg-[#F9F9FA] p-5 md:p-6 shadow-[0_1px_0_rgba(16,24,40,0.06)] cursor-pointer transition-all hover:shadow-[0_4px_14px_rgba(16,24,40,0.08)] hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10A36A] focus-visible:ring-offset-2"
                       >
-                        <span>Apply Now</span>
-                        <span aria-hidden>&gt;</span>
-                      </button>
-                    </article>
-                  ))}
+                        <h3 className="text-[clamp(1.5rem,2.6vw,2.4rem)] leading-[1.1] tracking-[-0.02em] font-semibold text-[#069A6E] line-clamp-1 break-words">
+                          {job.title}
+                        </h3>
+
+                        <p className="mt-3 text-[0.95rem] md:text-[1rem] leading-relaxed text-[#374151] line-clamp-3">
+                          {getPlainTextPreview(job.description)}
+                        </p>
+
+                        {cardTags.length > 0 && (
+                          <div className="mt-4 flex flex-wrap gap-2.5">
+                            {cardTags.map((tag) => (
+                              <span
+                                key={tag}
+                                className="inline-flex items-center rounded-full border border-[#10A36A] px-3 py-1 text-[0.84rem] font-medium text-[#0E9F6E]"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={(event) => handleApplyClick(event, job.id)}
+                          className="mt-auto pt-4 inline-flex items-center gap-2 self-start text-[1.02rem] font-medium text-[#111827] underline underline-offset-4 hover:text-[#0E9F6E] transition-colors"
+                        >
+                          <span>Apply Now</span>
+                          <span aria-hidden>&gt;</span>
+                        </button>
+                      </article>
+                    );
+                  })}
                 </div>
 
                 {filteredJobs.length === 0 ? (
