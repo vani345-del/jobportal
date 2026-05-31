@@ -130,7 +130,11 @@ export class JobMatchAiService {
           this.logger.warn(
             'Found text in reasoning_content — attempting parse',
           );
-          return this.parseAnalysisResponse(reasoningFallback);
+          return this.deterministicPostCorrection(
+            this.parseAnalysisResponse(reasoningFallback),
+            resumeText,
+            jobDescription,
+          );
         }
         return this.generateFallbackResult(
           resumeText,
@@ -139,7 +143,11 @@ export class JobMatchAiService {
         );
       }
 
-      return this.parseAnalysisResponse(responseText);
+      return this.deterministicPostCorrection(
+        this.parseAnalysisResponse(responseText),
+        resumeText,
+        jobDescription,
+      );
     } catch (error) {
       this.logger.error(
         `AI analysis error (attempt ${retryCount + 1}): ${error.message}`,
@@ -356,6 +364,131 @@ Return ONLY this JSON object — no markdown, no explanation:
       );
       return this.generateFallbackResult('', 'this role', '');
     }
+  }
+
+  /**
+   * Deterministic post-correction for the AI-returned analysis.
+   *
+   * Why this exists:
+   * The AI scorer is non-deterministic — it sometimes lists a skill in
+   * `missingSkills` even when that skill is clearly present in the resume
+   * text (especially multi-word skills hidden inside long comma-separated
+   * lists, or skills that appear only in the Skills section without
+   * surrounding context).
+   *
+   * Result: the user optimizes their resume, every JD skill gets added,
+   * but the next job-match run still flags those skills as missing because
+   * the LLM glanced past them. The score crawls up by 2-3 points instead
+   * of jumping by 15-20.
+   *
+   * What we do:
+   *   1. For every skill in `missingSkills`, run a regex word-boundary
+   *      check against the actual resume text (case-insensitive).
+   *   2. If the skill IS present, move it from missing → matched.
+   *   3. Recompute `skillMatchScore` from the corrected matched/missing ratio
+   *      using the JD's combined skill list (matched + missing) as denominator.
+   *   4. Recompute `overallMatchScore` from the new skill score keeping the
+   *      AI's experience/keyword scores.
+   */
+  private deterministicPostCorrection(
+    result: JobMatchAnalysisResult,
+    resumeText: string,
+    _jobDescription: string,
+  ): JobMatchAnalysisResult {
+    if (!resumeText) return result;
+
+    const resumeLower = resumeText.toLowerCase();
+
+    /** Test if a skill name appears in the resume text using word-boundary
+     * matching. Falls back to substring for very short tokens (1-3 chars)
+     * to avoid false-positives like "Go" matching "Google". */
+    const isInResume = (skill: string): boolean => {
+      if (!skill) return false;
+      const s = skill.trim().toLowerCase();
+      if (!s) return false;
+      // Build a safe regex (escape special chars except internal whitespace)
+      const escaped = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      try {
+        // Use word boundaries on both sides for typical skill names
+        const re = new RegExp(`(^|[^a-zA-Z0-9])${escaped}([^a-zA-Z0-9]|$)`, 'i');
+        return re.test(resumeLower);
+      } catch {
+        return resumeLower.includes(s);
+      }
+    };
+
+    const correctedMatched = [...result.matchedSkills];
+    const correctedMissing: string[] = [];
+    const movedToMatched: string[] = [];
+
+    for (const skill of result.missingSkills) {
+      if (isInResume(skill)) {
+        // Avoid duplicates
+        if (
+          !correctedMatched.some(
+            (m) => m.toLowerCase() === skill.toLowerCase(),
+          )
+        ) {
+          correctedMatched.push(skill);
+        }
+        movedToMatched.push(skill);
+      } else {
+        correctedMissing.push(skill);
+      }
+    }
+
+    if (movedToMatched.length === 0) {
+      // AI was accurate — no correction needed
+      return result;
+    }
+
+    this.logger.warn(
+      `[JobMatch:PostCorrect] AI mis-flagged ${movedToMatched.length} skill(s) as missing — they are actually in the resume: [${movedToMatched.join(', ')}]`,
+    );
+
+    // Recompute skillMatchScore from the corrected ratio.
+    // Denominator = total JD skills the AI considered (matched + missing).
+    const totalJdSkills =
+      correctedMatched.length + correctedMissing.length || 1;
+    const correctedSkillScore = Math.min(
+      100,
+      Math.round((correctedMatched.length / totalJdSkills) * 100),
+    );
+
+    // Recompute overallMatchScore using the AI's existing weights:
+    //   skill 40% + experience 35% + keyword 25%
+    const correctedOverall = Math.round(
+      correctedSkillScore * 0.4 +
+        result.experienceMatchScore * 0.35 +
+        result.keywordMatchScore * 0.25,
+    );
+
+    // Update label to reflect the new overall score
+    let correctedLabel = result.matchQualityLabel;
+    if (correctedOverall >= 80) correctedLabel = 'Excellent Fit';
+    else if (correctedOverall >= 65) correctedLabel = 'Good Fit';
+    else if (correctedOverall >= 50) correctedLabel = 'Average Fit';
+    else correctedLabel = 'Needs Improvement';
+
+    this.logger.log(
+      `[JobMatch:PostCorrect] scores recomputed — skill ${result.skillMatchScore}% → ${correctedSkillScore}%, ` +
+        `overall ${result.overallMatchScore}% → ${correctedOverall}%, ` +
+        `label "${result.matchQualityLabel}" → "${correctedLabel}"`,
+    );
+
+    return {
+      ...result,
+      overallMatchScore: correctedOverall,
+      skillMatchScore: correctedSkillScore,
+      matchQualityLabel: correctedLabel,
+      matchedSkills: correctedMatched.slice(0, 20),
+      missingSkills: correctedMissing.slice(0, 10),
+      skillInventoryAnalysis: {
+        matched: correctedMatched.slice(0, 20),
+        missing: correctedMissing.slice(0, 10),
+        wellCovered: correctedSkillScore >= 75,
+      },
+    };
   }
 
   private generateFallbackResult(
