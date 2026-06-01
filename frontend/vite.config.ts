@@ -29,6 +29,16 @@ export default defineConfig(({ mode }) => {
         }
       }
     },
+    server: {
+      proxy: {
+        '/bg-api': {
+          target: 'https://bg-job-production.up.railway.app',
+          changeOrigin: true,
+          rewrite: (path: string) => path.replace(/^\/bg-api/, ''),
+          secure: false,
+        },
+      },
+    },
     test: {
       globals: true,
       environment: 'jsdom',

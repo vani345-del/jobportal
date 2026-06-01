@@ -25,7 +25,7 @@
   --shadow-pop: 0 10px 34px rgba(16,36,26,.18);
 }
 
-.jobs-dashboard-root { background: var(--canvas); color: var(--ink); -webkit-font-smoothing: antialiased; font-size: 14px; font-weight: 600; min-height: 100vh; }
+.jobs-dashboard-root { background: var(--canvas); color: var(--ink); -webkit-font-smoothing: antialiased; font-size: 14px; font-weight: 600; min-height: 100vh; font-family: var(--font-jakarta); }
 .jobs-dashboard-root h1, .jobs-dashboard-root h2, .jobs-dashboard-root h3, .jobs-dashboard-root h4 { font-weight: 800; letter-spacing: -.2px; }
 
 /* ── Shell: sidebar + content ────────────────────────────────────────────── */
@@ -117,10 +117,10 @@
 .flag-group-heading { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--ink-3); margin: 14px 0 8px; }
 .tag-grid  { display: flex; flex-wrap: wrap; gap: 7px; }
 .tag-item  { display: inline-block; background: var(--green-50); border: 1px solid var(--green-100); border-radius: 999px; padding: 4px 12px; font-size: 12.5px; font-weight: 700; color: var(--green-700); white-space: nowrap; }
-.chipgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: 9px; margin-bottom: 4px; }
-.chip-stat { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--green-50); border: 1px solid var(--green-100); border-radius: var(--r-sm); padding: 10px 13px; }
-.chip-stat .n { font-size: 12px; font-weight: 700; color: var(--ink-2); }
-.chip-stat .v { font-size: 16px; font-weight: 900; color: var(--green-700); font-variant-numeric: tabular-nums; }
+.chipgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 9px; margin-bottom: 4px; }
+.chip-stat { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--green-50); border: 1px solid var(--green-100); border-radius: var(--r-sm); padding: 10px 14px; min-height: 44px; overflow: hidden; }
+.chip-stat .n { font-size: 12px; font-weight: 700; color: var(--ink-2); line-height: 1.3; word-break: break-word; white-space: normal; min-width: 0; flex-shrink: 1; }
+.chip-stat .v { font-size: 16px; font-weight: 900; color: var(--green-700); font-variant-numeric: tabular-nums; white-space: nowrap; flex-shrink: 0; }
 
 .bars { display: flex; flex-direction: column; gap: 8px; }
 .bar-row { display: grid; grid-template-columns: 120px 1fr 66px; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 700; }

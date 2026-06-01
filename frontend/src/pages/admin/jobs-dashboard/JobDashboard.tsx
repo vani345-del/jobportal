@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import './jobs-dashboard.css';
+import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 interface Classifications {
@@ -107,8 +109,7 @@ const WORKMODE_LABELS: [keyof WorkModeCounts, string][] = [
   ['fullTime', 'Full Time'], ['partTime', 'Part Time'], ['contract', 'Contract'], ['internship', 'Internship'],
 ];
 
-const LOGO_URL = 'https://careerpanda.ai/assets/CareerPanda-final-logo-D0LqMvLu.png';
-const DEFAULTS = { apiBase: 'https://bg-job-production.up.railway.app', email: 'dharamtejakandakatla@gmail.com', password: 'Dharma@0544' };
+const DEFAULTS = { apiBase: import.meta.env.DEV ? '/bg-api' : 'https://bg-job-production.up.railway.app', email: 'dharamtejakandakatla@gmail.com', password: 'Dharma@0544' };
 const LS_KEY = 'cp-jobs-dashboard-cfg';
 const PALETTE = ['#15a05a', '#2c6ecb', '#c98415', '#7c5cdb', '#df3f36', '#0f7342', '#34b3c9', '#e06aa0'];
 
@@ -172,6 +173,7 @@ function Donut({ data, size = 150, thickness = 24 }: { data: { label: string; va
 
 export default function JobDashboard() {
   const saved = (() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(LS_KEY) || '{}') }; } catch { return { ...DEFAULTS }; } })();
+  if (import.meta.env.DEV) saved.apiBase = '/bg-api';
   const [apiBase, setApiBase] = useState<string>(saved.apiBase);
   const [email, setEmail] = useState<string>(saved.email);
   const [password, setPassword] = useState<string>(saved.password);
@@ -236,7 +238,10 @@ export default function JobDashboard() {
   const saveRunAllCfg = useCallback((order: string[], enabled: Set<string>) => {
     localStorage.setItem(LS_RUNALL_KEY, JSON.stringify({ order, enabled: [...enabled] }));
   }, []);
-  const buildUrl = (path: string) => (baseRef.current ? baseRef.current.replace(/\/$/, '') : '') + path;
+  const buildUrl = (path: string) => {
+    const base = import.meta.env.DEV ? '/bg-api' : (baseRef.current ? baseRef.current.replace(/\/$/, '') : '');
+    return base + path;
+  };
 
   const getToken = useCallback(async (force = false): Promise<string> => {
     if (!force && tokenRef.current) return tokenRef.current;
@@ -422,11 +427,12 @@ export default function JobDashboard() {
   );
 
   return (
+    <>
+    <DashboardNavbar />
     <div className="jobs-dashboard-root">
     <div className="shell">
       {/* ── Sidebar ─────────────────────────────────────────────── */}
       <aside className="sidebar no-print">
-        <div className="s-logo"><img src={LOGO_URL} alt="CareerPanda" /></div>
         <div className="s-navlabel">Workspace</div>
         <nav className="s-nav">
           <NavItem id="overview" ico="📊" label="Overview" />
@@ -442,7 +448,7 @@ export default function JobDashboard() {
         </nav>
         <div className="s-foot">
           <div className={`s-conn ${dotClass}`}><span className="dot" />{connLabel}</div>
-          <div className="s-tok">{connError ? connError : token ? `${token.slice(0, 22)}…` : 'no token'}</div>
+          <div className="s-tok">{connError ? connError : connState === 'connected' ? 'Authenticated' : 'no token'}</div>
         </div>
       </aside>
 
@@ -794,5 +800,6 @@ export default function JobDashboard() {
       <div className="toasts no-print">{toasts.map(t => <div key={t.id} className={`toast ${t.kind}`}>{t.msg}</div>)}</div>
     </div>
     </div>
+    </>
   );
 }
