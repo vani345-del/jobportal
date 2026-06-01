@@ -424,7 +424,7 @@ export default function JobDashboard() {
         </nav>
         <div className="s-foot">
           <div className={`s-conn ${dotClass}`}><span className="dot" />{connLabel}</div>
-          <div className="s-tok">{connError ? connError : token ? `${token.slice(0, 22)}…` : 'no token'}</div>
+          <div className="s-tok">{connError ? connError : 'Authenticated via Clerk'}</div>
         </div>
       </aside>
 
