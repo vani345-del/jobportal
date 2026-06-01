@@ -1,4 +1,5 @@
 import { MapPin, Wallet } from 'lucide-react';
+import CompanyLogo from '../../common/CompanyLogo';
 
 interface FreshCareerPicksWidgetProps {
     jobs: any[];
@@ -38,19 +39,11 @@ export default function FreshCareerPicksWidget({
                     >
                         {/* Company Logo */}
                         <div className="flex items-start gap-3 mb-3">
-                            <div className="w-10 h-10 bg-white flex items-center justify-center p-0.5 shrink-0 rounded">
-                                {job.company?.logo_url ? (
-                                    <img
-                                        src={job.company.logo_url}
-                                        alt={job.company.company_name}
-                                        className="w-full h-full object-contain"
-                                    />
-                                ) : (
-                                    <div className="w-full h-full bg-[#3B82F6] rounded flex items-center justify-center text-white font-bold text-sm">
-                                        {(job.company?.company_name || 'C')[0].toUpperCase()}
-                                    </div>
-                                )}
-                            </div>
+                            <CompanyLogo
+                                logoUrl={job.company?.logo_url}
+                                companyName={job.company?.company_name || 'Company'}
+                                size="xs"
+                            />
                             <div className="flex-1 min-w-0">
                                 <h3 className="font-bold text-gray-900 text-sm leading-tight truncate group-hover:text-[#059669] transition-colors">
                                     {job.job_title}

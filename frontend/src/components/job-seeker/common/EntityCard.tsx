@@ -19,6 +19,7 @@ import type { DashboardCompany } from "../../../pages/job-seeker/dashboard/types
 import { normalizeLogoUrl } from '../../../lib/logoUrl';
 import { useToast } from '../../../context/ToastContext';
 import { encodeId } from '../../../utils/idEncoder';
+import CompanyLogo from '../../common/CompanyLogo';
 
 // We can import the Job interface from the old component for now, or redefine it here 
 // to avoid circular dependency if we delete the old one.
@@ -114,13 +115,7 @@ function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | n
             onClick={handleCardClick}
             className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm hover:shadow-lg transition-all h-full flex flex-col group cursor-pointer"
         >            <div className="flex justify-between items-start mb-4">
-                <div className="w-12 h-12 bg-white border border-gray-100 rounded-xl flex items-center justify-center p-2 shadow-sm">
-                    {safeLogo && !logoFailed ? (
-                        <img src={safeLogo} alt={name} className="w-full h-full object-contain" onError={() => setLogoFailed(true)} />
-                    ) : (
-                        <Briefcase className="w-6 h-6 text-gray-400" />
-                    )}
-                </div>
+                <CompanyLogo logoUrl={safeLogo} companyName={name || jobData.company || 'Company'} size="md" className="border border-gray-100 shadow-sm" />
                 {jobData.posted && (
                     <span className="text-[10px] font-bold text-[#059669] bg-[#ECFDF5] px-2 py-1 rounded-full">{jobData.posted}</span>
                 )}
@@ -209,13 +204,7 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
                 >
                     {/* Header: Logo & Status */}
                     <div className="flex justify-between items-start mb-3">
-                        <div className="h-12 w-12 border border-gray-100 rounded-xl flex items-center justify-center p-2">
-                            {logo && !logoFailed ? (
-                                <img src={logo} alt={name} className="h-full w-full object-contain" onError={() => setLogoFailed(true)} />
-                            ) : (
-                                <Briefcase className="w-6 h-6 text-gray-400" />
-                            )}
-                        </div>
+                        <CompanyLogo logoUrl={logo} companyName={name || 'Company'} size="md" className="border border-gray-100" />
                         <span className="flex items-center gap-1.5 text-[10px] font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded-full uppercase tracking-wider border border-green-100">
                             <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span>
                             Actively Hiring
@@ -304,13 +293,7 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
                 className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all h-full flex flex-col items-start text-left cursor-pointer group"
             >
                 {/* Logo */}
-                <div className="h-14 w-14 border border-gray-100 rounded-xl flex items-center justify-center p-2 mb-4 bg-white shadow-sm">
-                    {logo && !logoFailed ? (
-                        <img src={logo} alt={name} className="h-full w-full object-contain" onError={() => setLogoFailed(true)} />
-                    ) : (
-                        <Briefcase className="w-8 h-8 text-gray-400" />
-                    )}
-                </div>
+                <CompanyLogo logoUrl={logo} companyName={name || 'Company'} size="lg" className="border border-gray-100 shadow-sm mb-4" />
 
                 {/* Company Name */}
                 <h3 className="text-xl font-bold text-gray-900 mb-1">{name}</h3>
@@ -402,13 +385,7 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
             {/* Top Row: Logo + Header */}
             <div className="flex justify-between items-start mb-6">
                 <div className="flex gap-4 sm:gap-6">
-                    <div className="w-14 h-14 bg-white border border-gray-100 rounded-xl flex items-center justify-center p-2.5 shadow-sm">
-                        {logo && !logoFailed ? (
-                            <img src={logo} alt={name} className="w-full h-full object-contain" onError={() => setLogoFailed(true)} />
-                        ) : (
-                            <Briefcase className="w-8 h-8 text-gray-400" />
-                        )}
-                    </div>
+                    <CompanyLogo logoUrl={logo} companyName={name || 'Company'} size="lg" className="border border-gray-100 shadow-sm" />
                     <div>
                         <h3 className="font-bold text-gray-900 text-xl sm:text-2xl mb-1">{name}</h3>
 

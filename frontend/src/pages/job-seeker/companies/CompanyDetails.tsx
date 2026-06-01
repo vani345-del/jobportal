@@ -30,6 +30,7 @@ import CompanyReviewsTab from '../../../components/job-seeker/companies/CompanyR
 import CompanySalariesTab from '../../../components/job-seeker/companies/CompanySalariesTab';
 import CompanyBenefitsTab from '../../../components/job-seeker/companies/CompanyBenefitsTab';
 import { decodeId } from '../../../utils/idEncoder';
+import CompanyLogo from '../../../components/common/CompanyLogo';
 
 const CompanyDetails = () => {
     const { id } = useParams<{ id: string }>();
@@ -126,13 +127,12 @@ const CompanyDetails = () => {
                     <div className="lg:col-span-3 space-y-6 lg:sticky lg:top-24 h-fit">
                         <div className="bg-white rounded-3xl p-5 shadow-xl shadow-gray-100/50 border border-gray-100">
                             <div className="flex flex-col items-center text-center">
-                                <div className="w-16 h-16 bg-white rounded-2xl border border-gray-100 p-2 shadow-sm mb-2">
-                                    <img
-                                        src={company.logo_url}
-                                        alt={company.company_name}
-                                        className="w-full h-full object-contain"
-                                    />
-                                </div>
+                                <CompanyLogo
+                                    logoUrl={company.logo_url}
+                                    companyName={company.company_name}
+                                    size="xl"
+                                    className="border border-gray-100 shadow-sm mb-2"
+                                />
                                 <h1 className="text-lg font-bold text-gray-900 mb-1">{company.company_name}</h1>
 
                                 <div className="flex items-center gap-2 mb-3">

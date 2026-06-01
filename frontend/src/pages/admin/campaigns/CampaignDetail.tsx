@@ -169,7 +169,7 @@ export default function CampaignDetail() {
       <div className="min-h-screen" style={{ background: '#F3F1E4' }}>
         <DashboardNavbar />
         <div className="flex items-center justify-center py-24">
-          <Loader2 className="h-8 w-8 animate-spin text-purple-600" />
+          <Loader2 className="h-8 w-8 animate-spin text-[#059669]" />
         </div>
       </div>
     );
@@ -305,7 +305,7 @@ export default function CampaignDetail() {
           
           <div className="bg-white rounded-lg shadow p-4">
             <div className="flex items-center">
-              <Eye className="h-8 w-8 text-purple-500" />
+              <Eye className="h-8 w-8 text-[#059669]" />
               <div className="ml-4">
                 <div className="text-2xl font-bold">{campaign.openedCount.toLocaleString()}</div>
                 <div className="text-sm text-gray-500">Opened ({openRate}%)</div>
@@ -332,7 +332,7 @@ export default function CampaignDetail() {
                 onClick={() => setActiveTab('overview')}
                 className={`px-6 py-4 text-sm font-medium border-b-2 ${
                   activeTab === 'overview'
-                    ? 'border-purple-500 text-purple-600'
+                    ? 'border-[#059669] text-[#059669]'
                     : 'border-transparent text-gray-500 hover:text-gray-700'
                 }`}
               >
@@ -342,7 +342,7 @@ export default function CampaignDetail() {
                 onClick={() => setActiveTab('failures')}
                 className={`px-6 py-4 text-sm font-medium border-b-2 ${
                   activeTab === 'failures'
-                    ? 'border-purple-500 text-purple-600'
+                    ? 'border-[#059669] text-[#059669]'
                     : 'border-transparent text-gray-500 hover:text-gray-700'
                 }`}
               >
@@ -352,7 +352,7 @@ export default function CampaignDetail() {
                 onClick={() => setActiveTab('audit')}
                 className={`px-6 py-4 text-sm font-medium border-b-2 ${
                   activeTab === 'audit'
-                    ? 'border-purple-500 text-purple-600'
+                    ? 'border-[#059669] text-[#059669]'
                     : 'border-transparent text-gray-500 hover:text-gray-700'
                 }`}
               >
@@ -431,7 +431,7 @@ export default function CampaignDetail() {
                 
                 {isLoadingFailures ? (
                   <div className="flex justify-center py-8">
-                    <Loader2 className="h-6 w-6 animate-spin text-purple-600" />
+                    <Loader2 className="h-6 w-6 animate-spin text-[#059669]" />
                   </div>
                 ) : failedDeliveries.length === 0 ? (
                   <div className="text-center py-8 text-gray-500">
@@ -473,7 +473,7 @@ export default function CampaignDetail() {
                 
                 {isLoadingAudit ? (
                   <div className="flex justify-center py-8">
-                    <Loader2 className="h-6 w-6 animate-spin text-purple-600" />
+                    <Loader2 className="h-6 w-6 animate-spin text-[#059669]" />
                   </div>
                 ) : auditLog.length === 0 ? (
                   <div className="text-center py-8 text-gray-500">
@@ -483,7 +483,7 @@ export default function CampaignDetail() {
                 ) : (
                   <div className="space-y-4">
                     {auditLog.map((entry) => (
-                      <div key={entry.id} className="flex items-start border-l-2 border-purple-200 pl-4 py-2">
+                      <div key={entry.id} className="flex items-start border-l-2 border-green-200 pl-4 py-2">
                         <div className="flex-1">
                           <div className="font-medium capitalize">{entry.action.replace('_', ' ')}</div>
                           <div className="text-sm text-gray-500">

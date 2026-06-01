@@ -208,7 +208,7 @@ export default function Campaigns() {
           </div>
           <button 
             onClick={() => navigate('/admin/campaigns/create')}
-            className="flex items-center px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors"
+            className="flex items-center px-4 py-2 bg-[#059669] text-white rounded-lg hover:bg-[#047857] transition-colors"
           >
             <Plus className="h-5 w-5 mr-2" />
             New Campaign
@@ -259,7 +259,7 @@ export default function Campaigns() {
             <div className="p-5">
               <div className="flex items-center">
                 <div className="flex-shrink-0">
-                  <TrendingUp className="h-6 w-6 text-purple-400" />
+                  <TrendingUp className="h-6 w-6 text-[#059669]" />
                 </div>
                 <div className="ml-5 w-0 flex-1">
                   <dl>
@@ -286,7 +286,7 @@ export default function Campaigns() {
                 placeholder="Search campaigns..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#059669] focus:border-transparent"
               />
             </div>
             <div className="flex items-center gap-2">
@@ -294,7 +294,7 @@ export default function Campaigns() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#059669] focus:border-transparent"
               >
                 <option value="">All Status</option>
                 <option value="draft">Draft</option>
@@ -320,7 +320,7 @@ export default function Campaigns() {
         <div className="bg-white shadow rounded-lg overflow-hidden">
           {isLoading ? (
             <div className="flex items-center justify-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin text-purple-600" />
+              <Loader2 className="h-8 w-8 animate-spin text-[#059669]" />
             </div>
           ) : campaigns.length === 0 ? (
             <div className="text-center py-12">
@@ -332,7 +332,7 @@ export default function Campaigns() {
               <div className="mt-6">
                 <button
                   onClick={() => navigate('/admin/campaigns/create')}
-                  className="inline-flex items-center px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700"
+                  className="inline-flex items-center px-4 py-2 bg-[#059669] text-white rounded-lg hover:bg-[#047857]"
                 >
                   <Plus className="h-5 w-5 mr-2" />
                   New Campaign
@@ -414,7 +414,7 @@ export default function Campaigns() {
                         <div className="flex items-center justify-end gap-2">
                           <button
                             onClick={() => navigate(`/admin/campaigns/${campaign.id}`)}
-                            className="text-purple-600 hover:text-purple-900"
+                            className="text-[#059669] hover:text-[#047857]"
                             title="View Details"
                           >
                             <Eye className="h-4 w-4" />

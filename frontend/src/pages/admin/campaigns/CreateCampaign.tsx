@@ -212,7 +212,7 @@ export default function CreateCampaign() {
           <div
             className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold ${
               step === currentStep
-                ? 'bg-purple-600 text-white'
+                ? 'bg-[#059669] text-white'
                 : step < currentStep
                 ? 'bg-green-500 text-white'
                 : 'bg-gray-200 text-gray-500'
@@ -235,7 +235,7 @@ export default function CreateCampaign() {
   const renderStep1 = () => (
     <div className="space-y-6">
       <div className="flex items-center gap-2 mb-4">
-        <Users className="h-5 w-5 text-purple-600" />
+        <Users className="h-5 w-5 text-[#059669]" />
         <h2 className="text-xl font-semibold">Step 1: Define Audience</h2>
       </div>
 
@@ -249,7 +249,7 @@ export default function CreateCampaign() {
           value={formData.name}
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
           placeholder="Enter campaign name"
-          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#059669] focus:border-transparent"
         />
       </div>
 
@@ -265,8 +265,8 @@ export default function CreateCampaign() {
               onClick={() => setFormData({ ...formData, campaignType: type.value as any })}
               className={`p-4 border rounded-lg cursor-pointer transition-all ${
                 formData.campaignType === type.value
-                  ? 'border-purple-600 bg-purple-50'
-                  : 'border-gray-200 hover:border-purple-300'
+                  ? 'border-[#059669] bg-green-50'
+                  : 'border-gray-200 hover:border-[#059669]'
               }`}
             >
               <div className="font-medium">{type.label}</div>
@@ -288,8 +288,8 @@ export default function CreateCampaign() {
               onClick={() => setFormData({ ...formData, targetAudience: audience.value as any })}
               className={`p-4 border rounded-lg cursor-pointer transition-all ${
                 formData.targetAudience === audience.value
-                  ? 'border-purple-600 bg-purple-50'
-                  : 'border-gray-200 hover:border-purple-300'
+                  ? 'border-[#059669] bg-green-50'
+                  : 'border-gray-200 hover:border-[#059669]'
               }`}
             >
               <div className="font-medium">{audience.label}</div>
@@ -345,7 +345,7 @@ export default function CreateCampaign() {
                     }
                   }}
                   placeholder={`Search ${FIELD_LABEL[field].toLowerCase()}…`}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#059669] focus:border-transparent text-sm"
                 />
                 {isOpen && list.length > 0 && (
                   <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-56 overflow-y-auto">
@@ -357,7 +357,7 @@ export default function CreateCampaign() {
                           e.preventDefault();
                           addValue(field, loc.location);
                         }}
-                        className="px-3 py-2 hover:bg-purple-50 cursor-pointer flex justify-between text-sm"
+                        className="px-3 py-2 hover:bg-green-50 cursor-pointer flex justify-between text-sm"
                       >
                         <span className="text-gray-800">{loc.location}</span>
                         <span className="text-gray-400 text-xs">
@@ -372,11 +372,11 @@ export default function CreateCampaign() {
                     {selected.map((v) => (
                       <span
                         key={v}
-                        className="inline-flex items-center px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-xs"
+                        className="inline-flex items-center px-2 py-0.5 bg-green-100 text-[#059669] rounded-full text-xs"
                       >
                         {v}
                         <X
-                          className="h-3 w-3 ml-1 cursor-pointer hover:text-purple-900"
+                          className="h-3 w-3 ml-1 cursor-pointer hover:text-[#047857]"
                           onClick={() => removeValue(field, v)}
                         />
                       </span>
@@ -390,16 +390,16 @@ export default function CreateCampaign() {
       </div>
 
       {/* Audience Estimate */}
-      <div className="bg-purple-50 p-4 rounded-lg">
-        <div className="text-sm text-purple-600 font-medium">Estimated Reach</div>
-        <div className="text-3xl font-bold text-purple-700">
+      <div className="bg-green-50 p-4 rounded-lg">
+        <div className="text-sm text-[#059669] font-medium">Estimated Reach</div>
+        <div className="text-3xl font-bold text-[#047857]">
           {isLoadingAudience ? (
             <Loader2 className="h-6 w-6 animate-spin" />
           ) : (
             (audienceCount || 0).toLocaleString()
           )}
         </div>
-        <div className="text-sm text-purple-500">users will receive this campaign</div>
+        <div className="text-sm text-[#059669]">users will receive this campaign</div>
       </div>
     </div>
   );
@@ -407,7 +407,7 @@ export default function CreateCampaign() {
   const renderStep2 = () => (
     <div className="space-y-6">
       <div className="flex items-center gap-2 mb-4">
-        <Mail className="h-5 w-5 text-purple-600" />
+        <Mail className="h-5 w-5 text-[#059669]" />
         <h2 className="text-xl font-semibold">Step 2: Create Content</h2>
       </div>
 
@@ -421,7 +421,7 @@ export default function CreateCampaign() {
           value={formData.subject || ''}
           onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
           placeholder="Enter email subject line"
-          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#059669] focus:border-transparent"
           maxLength={150}
         />
         <div className="text-sm text-gray-400 mt-1">
@@ -439,7 +439,7 @@ export default function CreateCampaign() {
           onChange={(e) => setFormData({ ...formData, bodyContent: e.target.value })}
           placeholder="Enter your email content here. You can use HTML for formatting."
           rows={12}
-          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent font-mono text-sm"
+          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#059669] focus:border-transparent font-mono text-sm"
         />
         <div className="text-sm text-gray-400 mt-1">
           Supports HTML formatting. Use {'{{firstName}}'} for personalization.
@@ -451,7 +451,7 @@ export default function CreateCampaign() {
   const renderStep3 = () => (
     <div className="space-y-6">
       <div className="flex items-center gap-2 mb-4">
-        <Eye className="h-5 w-5 text-purple-600" />
+        <Eye className="h-5 w-5 text-[#059669]" />
         <h2 className="text-xl font-semibold">Step 3: Review & Launch</h2>
       </div>
 
@@ -507,7 +507,7 @@ export default function CreateCampaign() {
         </div>
         <div className="p-4">
           <div className="text-sm text-gray-500">Estimated Reach</div>
-          <div className="font-medium text-purple-600">{(audienceCount || 0).toLocaleString()} users</div>
+          <div className="font-medium text-[#059669]">{(audienceCount || 0).toLocaleString()} users</div>
         </div>
       </div>
 
@@ -594,7 +594,7 @@ export default function CreateCampaign() {
                 <button
                   onClick={handleNext}
                   disabled={!validateStep(currentStep)}
-                  className="flex items-center px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex items-center px-4 py-2 bg-[#059669] text-white rounded-lg hover:bg-[#047857] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Next
                   <ArrowRight className="h-4 w-4 ml-2" />
@@ -603,7 +603,7 @@ export default function CreateCampaign() {
                 <button
                   onClick={handleLaunch}
                   disabled={isLoading}
-                  className="flex items-center px-6 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50"
+                  className="flex items-center px-6 py-2 bg-[#059669] text-white rounded-lg hover:bg-[#047857] disabled:opacity-50"
                 >
                   {isLoading ? (
                     <Loader2 className="h-4 w-4 animate-spin mr-2" />

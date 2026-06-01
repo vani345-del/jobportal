@@ -31,12 +31,22 @@ export class SearchJobsDto {
   @IsOptional()
   @Transform(({ value }) => {
     if (typeof value === 'string')
-      return value.split(',').filter((v) => v.trim() !== '');
+      return value.split('|').filter((v) => v.trim() !== '');
     return Array.isArray(value) ? value : [value];
   })
   @IsArray()
   @IsString({ each: true })
   locations?: string[];
+
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string')
+      return value.split(',').filter((v) => v.trim() !== '');
+    return Array.isArray(value) ? value : [value];
+  })
+  @IsArray()
+  @IsString({ each: true })
+  classifications?: string[];
 
   @IsOptional()
   @IsNumber()
@@ -63,17 +73,14 @@ export class SearchJobsDto {
   @IsOptional()
   @Transform(({ value }) => {
     if (typeof value === 'string')
-      return value
-        .split(',')
-        .map((v) => parseInt(v.trim(), 10))
-        .filter((v) => !isNaN(v));
+      return value.split('|').filter((v) => v.trim() !== '');
     return Array.isArray(value)
-      ? value.map((v) => parseInt(v, 10))
-      : [parseInt(value, 10)];
+      ? value.map((v) => String(v))
+      : [String(value)];
   })
   @IsArray()
-  @IsNumber({}, { each: true })
-  skills?: number[];
+  @IsString({ each: true })
+  skills?: string[];
 
   @IsOptional()
   @Transform(({ value }) => {
@@ -171,16 +178,39 @@ export class SearchJobsDto {
   investmentStage?: string[];
 
   @IsOptional()
-  @IsNumber()
-  @IsIn([0, 1])
-  @Type(() => Number)
-  remoteCulture?: number;
+  @Transform(({ value }) => {
+    if (typeof value === 'string')
+      return value.split(',').filter((v) => v.trim() !== '');
+    return Array.isArray(value) ? value : [value];
+  })
+  @IsArray()
+  @IsString({ each: true })
+  employmentType?: string[];
 
   @IsOptional()
-  @IsNumber()
-  @IsIn([0, 1])
-  @Type(() => Number)
-  responsive?: number;
+  @Transform(({ value }) => {
+    if (value === 'true' || value === true || value === 1 || value === '1')
+      return true;
+    if (value === 'false' || value === false || value === 0 || value === '0')
+      return false;
+    return undefined;
+  })
+  responsive?: boolean;
+
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (typeof value === 'string')
+      return value
+        .split(',')
+        .map((v) => parseInt(v.trim(), 10))
+        .filter((v) => !isNaN(v));
+    return Array.isArray(value)
+      ? value.map((v) => parseInt(v, 10))
+      : [parseInt(value, 10)];
+  })
+  @IsArray()
+  @IsNumber({}, { each: true })
+  jobCategory?: number[];
 
   @IsOptional()
   @IsString()

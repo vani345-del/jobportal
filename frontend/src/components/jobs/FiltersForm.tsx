@@ -70,6 +70,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
     const [companySearch, setCompanySearch] = useState('');
 
     const [jobLevels, setJobLevels] = useState<string[]>([]);
+    const [classifications, setClassifications] = useState<string[]>([]);
     const [experienceMin, setExperienceMin] = useState<number>(0);
     const [experienceMax, setExperienceMax] = useState<number>(50);
     const [companySizeMin, setCompanySizeMin] = useState<number>(1);
@@ -140,6 +141,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
             setSelectedCompanies(currentFilters.companies || []);
             setSelectedJobRoles(currentFilters.jobRoles || []);
             setJobLevels(currentFilters.jobLevels || []);
+            setClassifications(currentFilters.classifications || []);
             setExperienceMin(currentFilters.experienceMin ?? 0);
             setExperienceMax(currentFilters.experienceMax ?? 50);
             setCompanySizeMin(currentFilters.companySizeMin ?? 1);
@@ -444,7 +446,13 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
         if (salaryMax) filters.salaryMax = parseFloat(salaryMax);
         if (salaryCurrency && salaryCurrency !== 'All currencies') filters.salaryCurrency = salaryCurrency;
         if (h1bSponsorship) filters.workAuth = ['H1B'];
-        if (selectedSkills.length) filters.skills = selectedSkills;
+        if (selectedSkills.length) {
+            filters.skills = selectedSkills;
+            // Send skill names (text[]) for the SP p_skills parameter
+            filters.skillNames = selectedSkills
+                .map((id) => skillsData.find((s) => s.id === id)?.skill_name)
+                .filter((name): name is string => !!name);
+        }
         if (selectedIndustries.length) filters.industries = selectedIndustries;
         if (selectedCompanies.length) filters.companies = selectedCompanies;
         if (selectedJobRoles.length) filters.jobRoles = selectedJobRoles;
@@ -454,6 +462,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                 .filter((name): name is string => !!name);
         }
         if (jobLevels.length) filters.jobLevels = jobLevels;
+        if (classifications.length) filters.classifications = classifications;
         if (experienceMin > 0) filters.experienceMin = experienceMin;
         if (experienceMax < 50) filters.experienceMax = experienceMax;
         if (companySizeMin > 1) filters.companySizeMin = companySizeMin;
@@ -924,23 +933,26 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
 
                     <div className="grid grid-cols-2 gap-4">
                         <div className="border rounded-lg p-4 bg-white">
-                            <div className="flex items-center justify-end">
+                            <div className="flex items-center justify-between">
                                 <label className="text-xs font-semibold text-gray-600">Job Types</label>
-                                <button onClick={() => setJobLevels([])} className="text-xs text-[#059669] flex items-center gap-1">Clear <div className="w-4 h-4 rounded-full bg-green-50 flex items-center justify-center">🖌️</div></button>
+                                <button onClick={() => setClassifications([])} className="text-xs text-[#059669] flex items-center gap-1">Clear <div className="w-4 h-4 rounded-full bg-green-50 flex items-center justify-center">🖌️</div></button>
                             </div>
                             <div className="mt-3 grid grid-cols-2 gap-3">
                                 {[
-                                    { id: 'Entry Level', label: 'Intern/Entry-Level' },
-                                    { id: 'Mid Level', label: 'Mid-Level' },
-                                    { id: 'Senior Level', label: 'Senior Level' },
-                                    { id: 'Lead', label: 'Lead/Staff' }
+                                    { id: 'Director', label: 'Director' },
+                                    { id: 'Entry', label: 'Entry' },
+                                    { id: 'Executive', label: 'Executive' },
+                                    { id: 'Lead', label: 'Lead' },
+                                    { id: 'Manager', label: 'Manager' },
+                                    { id: 'Mid', label: 'Mid' },
+                                    { id: 'Senior', label: 'Senior' }
                                 ].map((type) => (
                                     <label key={type.id} className="flex items-center gap-2">
                                         <input
                                             type="checkbox"
-                                            checked={jobLevels.includes(type.id)}
-                                            onChange={() => setJobLevels(toggleArray(jobLevels, type.id))}
-                                            className="w-4 h-4 border-gray-300 rounded"
+                                            checked={classifications.includes(type.id)}
+                                            onChange={() => setClassifications(toggleArray(classifications, type.id))}
+                                            className="w-4 h-4 border-gray-300 rounded text-[#059669] focus:ring-[#059669]"
                                         />
                                         <span className="text-sm text-gray-600">{type.label}</span>
                                     </label>

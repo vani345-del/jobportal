@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { MapPin, Briefcase, Star, Users } from 'lucide-react';
 import type { DashboardJob } from '../types';
 import { encodeId } from '../../../../utils/idEncoder';
+import CompanyLogo from '../../../../components/common/CompanyLogo';
 
 function formatSalary(min?: number, max?: number): string | null {
     if (min == null && max == null) return null;
@@ -46,20 +47,7 @@ export default function JobCard(props: DashboardJob) {
         >
             {/* Header: Logo + Title + Company + Rating */}
             <div className="flex items-start gap-3 mb-3">
-                <div className="w-10 h-10 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center shrink-0 overflow-hidden p-1">
-                    {companyLogo ? (
-                        <img
-                            src={companyLogo}
-                            alt={company}
-                            className="w-full h-full object-contain"
-                            onError={(e) => {
-                                (e.target as HTMLImageElement).style.display = 'none';
-                                (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
-                            }}
-                        />
-                    ) : null}
-                    <span className={`text-sm font-bold text-gray-500 ${companyLogo ? 'hidden' : ''}`}>{initial}</span>
-                </div>
+                <CompanyLogo logoUrl={companyLogo} companyName={company || 'Company'} size="xs" className="border border-gray-100" />
                 <div className="flex-1 min-w-0">
                     <h4 className="font-bold text-gray-900 text-sm leading-tight truncate group-hover:text-[#059669] transition-colors">
                         {title}

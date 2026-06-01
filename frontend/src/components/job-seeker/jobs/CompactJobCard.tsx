@@ -9,6 +9,7 @@ import { fetchMyJobs, selectMyJobs, updateJobStatus } from "../../../store/slice
 import { normalizeLogoUrl } from "../../../lib/logoUrl";
 import { encodeId } from '../../../utils/idEncoder';
 import { useToast } from "../../../context/ToastContext";
+import CompanyLogo from '../../common/CompanyLogo';
 
 interface CompactJobCardProps {
     job: any;
@@ -58,7 +59,7 @@ export default function CompactJobCard({ job }: CompactJobCardProps) {
         job.company_logo_url ||
         ''
     ) || '';
-    const companyInitial = companyName[0]?.toUpperCase() || 'C';
+
 
     const handleSaveToggle = async (e: React.MouseEvent) => {
         e.preventDefault();
@@ -116,22 +117,7 @@ export default function CompactJobCard({ job }: CompactJobCardProps) {
             onClick={handleViewDetails}
         >
             {/* Logo Container - Left Side (48x48px) */}
-            <div className="w-12 h-12 bg-white flex items-center justify-center p-0.5 shrink-0">
-                {companyLogo ? (
-                    <img
-                        src={companyLogo}
-                        alt={companyName}
-                        className="w-full h-full object-contain"
-                        onError={(e) => {
-                            (e.target as HTMLImageElement).style.display = 'none';
-                            (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
-                        }}
-                    />
-                ) : null}
-                <div className={`w-full h-full bg-[#EA4335] rounded-lg flex items-center justify-center text-white font-black text-lg italic shadow-inner ${companyLogo ? 'hidden' : ''}`}>
-                    {companyInitial}
-                </div>
-            </div>
+            <CompanyLogo logoUrl={companyLogo} companyName={companyName} size="md" />
 
             {/* Info Container - Right Side */}
             <div className="flex-1 flex flex-col gap-2 min-w-0">

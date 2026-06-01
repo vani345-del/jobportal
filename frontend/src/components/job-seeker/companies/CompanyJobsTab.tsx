@@ -16,6 +16,7 @@ import { ConfirmationPopup } from '../../../pages/job-seeker/my-jobs/components/
 import { normalizeLogoUrl } from '../../../lib/logoUrl';
 import { useToast } from '../../../context/ToastContext';
 import { encodeId } from '../../../utils/idEncoder';
+import CompanyLogo from '../../common/CompanyLogo';
 import { setAutoPopulatedJobDetails, setContextTrackedJobId, setEntryPointSource } from '../../../store/slices/cover-letters/wizardSlice';
 import { useSubscriptionUsage } from '../../../hooks/useSubscriptionUsage';
 import UpgradeModal from '../../modals/UpgradeModal';
@@ -227,13 +228,7 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
         >
             {/* Logo */}
             <div className="shrink-0">
-                <div className="w-16 h-16 bg-white border border-gray-100 rounded-xl flex items-center justify-center p-3 shadow-sm">
-                    {safeCompanyLogo && !logoFailed ? (
-                        <img src={safeCompanyLogo} alt={companyName} className="w-full h-full object-contain" onError={() => setLogoFailed(true)} />
-                    ) : (
-                        <Building2 className="w-8 h-8 text-gray-300" />
-                    )}
-                </div>
+                <CompanyLogo logoUrl={safeCompanyLogo} companyName={companyName || 'Company'} size="xl" className="border border-gray-100 shadow-sm" />
             </div>
 
             {/* Content */}

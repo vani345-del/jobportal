@@ -205,6 +205,24 @@ export default function JobPage() {
         dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token: authToken }));
     }, [dispatch, currentFilters, searchInput, sortColumn, sortOrder, pagination.limit, authToken]);
 
+    const handleCategoryClick = useCallback((label: string) => {
+        const isAlreadySelected = currentFilters.classifications?.includes(label);
+        
+        // Single select: If already selected, deselect it. If a new one is clicked, it becomes the only selection.
+        const nextClassifications = isAlreadySelected ? undefined : [label];
+
+        const filters: JobFilters = {
+            ...currentFilters,
+            classifications: nextClassifications,
+            searchString: searchInput || undefined,
+            sortColumn,
+            sortOrder,
+        };
+
+        dispatch(setFilters(filters));
+        dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token: authToken }));
+    }, [dispatch, currentFilters, searchInput, sortColumn, sortOrder, pagination.limit, authToken]);
+
     const handleClearAllFilters = useCallback(() => {
         setSearchInput('');
         setSortColumn('post_date');
@@ -342,28 +360,39 @@ export default function JobPage() {
                         </button>
 
                         <div className="grid grid-cols-2 gap-2">
-                            {MOBILE_VISIBLE_CATEGORIES.map((cat, idx) => (
-                                <button
-                                    key={idx}
-                                    type="button"
-                                    className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-[#D9DDE3] bg-[#F3F3F3]"
-                                >
-                                    <span className={`p-1.5 rounded-md ${cat.color}`}>{cat.icon}</span>
-                                    <span className="font-semibold text-[#2D2F33] whitespace-nowrap text-[15px] leading-none">{cat.label}</span>
-                                </button>
-                            ))}
+                            {MOBILE_VISIBLE_CATEGORIES.map((cat, idx) => {
+                                const isSelected = currentFilters.classifications?.includes(cat.label);
+                                return (
+                                    <button
+                                        key={idx}
+                                        type="button"
+                                        onClick={() => handleCategoryClick(cat.label)}
+                                        className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border ${isSelected ? 'border-[#059669] bg-[#ECFDF5]' : 'border-[#D9DDE3] bg-[#F3F3F3]'}`}
+                                    >
+                                        <span className={`p-1.5 rounded-md ${cat.color}`}>{cat.icon}</span>
+                                        <span className={`font-semibold whitespace-nowrap text-[15px] leading-none ${isSelected ? 'text-[#059669]' : 'text-[#2D2F33]'}`}>{cat.label}</span>
+                                    </button>
+                                );
+                            })}
                         </div>
                     </div>
                 </div>
 
                 <div className="hidden md:flex items-center justify-center gap-4 mb-5 overflow-hidden">
                     <div className="flex gap-4 overflow-x-auto no-scrollbar justify-center pb-1">
-                        {CATEGORIES.map((cat, idx) => (
-                            <button key={idx} className={`flex items-center gap-3 px-6 py-3 rounded-none border border-transparent transition-all shadow-sm group ${idx === 0 ? 'bg-white ring-2 ring-blue-400/20 shadow-blue-100/30' : 'bg-white hover:bg-gray-50'}`}>
-                                <span className={`p-2 rounded-none ${cat.color} group-hover:scale-110 transition-transform`}>{cat.icon}</span>
-                                <span className="font-black text-[#111827] whitespace-nowrap text-base md:text-lg tracking-tight">{cat.label}</span>
-                            </button>
-                        ))}
+                        {CATEGORIES.map((cat, idx) => {
+                            const isSelected = currentFilters.classifications?.includes(cat.label);
+                            return (
+                                <button 
+                                    key={idx} 
+                                    onClick={() => handleCategoryClick(cat.label)}
+                                    className={`flex items-center gap-3 px-6 py-3 rounded-none border border-transparent transition-all shadow-sm group ${isSelected ? 'bg-blue-50 ring-2 ring-blue-400/50 shadow-blue-100/50' : 'bg-white hover:bg-gray-50'}`}
+                                >
+                                    <span className={`p-2 rounded-none ${cat.color} group-hover:scale-110 transition-transform`}>{cat.icon}</span>
+                                    <span className={`font-black whitespace-nowrap text-base md:text-lg tracking-tight ${isSelected ? 'text-blue-700' : 'text-[#111827]'}`}>{cat.label}</span>
+                                </button>
+                            );
+                        })}
                     </div>
                 </div>
 

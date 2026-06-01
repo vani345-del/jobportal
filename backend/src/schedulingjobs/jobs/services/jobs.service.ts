@@ -755,10 +755,11 @@ export class JobsService {
       pageSize?: number;
       jobMode?: string[];
       locations?: string[];
+      classifications?: string[];
       salaryMin?: number;
       salaryMax?: number;
       workAuth?: string[];
-      skills?: number[];
+      skills?: string[];
       industries?: number[];
       companies?: number[];
       experienceMin?: number;
@@ -769,8 +770,9 @@ export class JobsService {
       jobLevels?: string[];
       postedWithinDays?: number;
       investmentStage?: string[];
-      remoteCulture?: number;
-      responsive?: number;
+      employmentType?: string[];
+      responsive?: boolean;
+      jobCategory?: number[];
     },
     userId: number,
   ): Promise<{
@@ -793,24 +795,25 @@ export class JobsService {
         p_page_size          => $10,
         p_work_modes         => $11,
         p_locations          => $12,
-        p_salary_min         => $13,
-        p_salary_max         => $14,
-        p_work_auth          => $15,
-        p_skills             => $16,
-        p_industries         => $17,
-        p_experience_min     => $18,
-        p_experience_max     => $19,
-        p_company_size_min   => $20,
-        p_company_size_max   => $21,
-        p_job_roles          => $22,
-        p_job_levels         => $23,
-        p_companies          => $24,
-        p_posted_within_days => $25,
-        p_investment_stage   => $26,
-        p_job_mode           => $27,
-        p_responsive         => $28,
-        p_job_category       => $29,
-        p_result_io          => $30
+        p_classifications    => $13,
+        p_salary_min         => $14,
+        p_salary_max         => $15,
+        p_work_auth          => $16,
+        p_skills             => $17,
+        p_industries         => $18,
+        p_experience_min     => $19,
+        p_experience_max     => $20,
+        p_company_size_min   => $21,
+        p_company_size_max   => $22,
+        p_job_roles          => $23,
+        p_job_levels         => $24,
+        p_companies          => $25,
+        p_posted_within_days => $26,
+        p_investment_stage   => $27,
+        p_job_mode           => $28,
+        p_responsive         => $29,
+        p_job_category       => $30,
+        p_result_io          => $31
       );
     `;
 
@@ -829,24 +832,25 @@ export class JobsService {
       params.pageSize ?? 20, // $10 - p_page_size
       params.jobMode ?? null, // $11 - p_work_modes
       params.locations ?? null, // $12 - p_locations
-      params.salaryMin ?? null, // $13 - p_salary_min
-      params.salaryMax ?? null, // $14 - p_salary_max
-      params.workAuth ?? null, // $15 - p_work_auth
-      params.skills ?? null, // $16 - p_skills
-      params.industries ?? null, // $17 - p_industries
-      params.experienceMin ?? null, // $18 - p_experience_min
-      params.experienceMax ?? null, // $19 - p_experience_max
-      params.companySizeMin ?? null, // $20 - p_company_size_min
-      params.companySizeMax ?? null, // $21 - p_company_size_max
-      params.jobRoles ?? null, // $22 - p_job_roles
-      params.jobLevels ?? null, // $23 - p_job_levels
-      params.companies ?? null, // $24 - p_companies
-      params.postedWithinDays ?? null, // $25 - p_posted_within_days
-      params.investmentStage ?? null, // $26 - p_investment_stage
-      params.remoteCulture ?? null, // $27 - p_job_mode
-      params.responsive ?? null, // $28 - p_responsive
-      null, // $29 - p_job_category
-      'p_result_io', // $30 - p_result_io
+      params.classifications ?? null, // $13 - p_classifications
+      params.salaryMin ?? null, // $14 - p_salary_min
+      params.salaryMax ?? null, // $15 - p_salary_max
+      params.workAuth ?? null, // $16 - p_work_auth
+      params.skills ?? null, // $17 - p_skills (text[])
+      params.industries ?? null, // $18 - p_industries
+      params.experienceMin ?? null, // $19 - p_experience_min
+      params.experienceMax ?? null, // $20 - p_experience_max
+      params.companySizeMin ?? null, // $21 - p_company_size_min
+      params.companySizeMax ?? null, // $22 - p_company_size_max
+      params.jobRoles ?? null, // $23 - p_job_roles
+      params.jobLevels ?? null, // $24 - p_job_levels
+      params.companies ?? null, // $25 - p_companies
+      params.postedWithinDays ?? null, // $26 - p_posted_within_days
+      params.investmentStage ?? null, // $27 - p_investment_stage
+      params.employmentType ?? null, // $28 - p_job_mode (text[])
+      params.responsive ?? null, // $29 - p_responsive (boolean)
+      params.jobCategory ?? null, // $30 - p_job_category
+      'p_result_io', // $31 - p_result_io (refcursor)
     ];
 
     try {
@@ -1065,11 +1069,13 @@ export class JobsService {
       pageSize?: number;
       jobMode?: string[];
       locations?: string[];
+      classifications?: string[];
       salaryMin?: number;
       salaryMax?: number;
       workAuth?: string[];
-      skills?: number[];
+      skills?: string[];
       industries?: number[];
+      companies?: number[];
       experienceMin?: number;
       experienceMax?: number;
       companySizeMin?: number;
@@ -1078,8 +1084,9 @@ export class JobsService {
       jobLevels?: string[];
       postedWithinDays?: number;
       investmentStage?: string[];
-      remoteCulture?: number;
-      responsive?: number;
+      employmentType?: string[];
+      responsive?: boolean;
+      jobCategory?: number[];
     },
     userId: number,
   ): Promise<{

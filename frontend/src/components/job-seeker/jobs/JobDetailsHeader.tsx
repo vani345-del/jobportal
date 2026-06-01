@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import { MapPin, ExternalLink, FileText, Bookmark, Star } from 'lucide-react';
-import { normalizeLogoUrl } from '../../../lib/logoUrl';
+import CompanyLogo from '../../common/CompanyLogo';
 import { formatRelativeTime } from '../../../lib/dateTime';
 
 interface JobDetailsHeaderProps {
@@ -28,7 +27,6 @@ export default function JobDetailsHeader({
     optimizedResumeId,
     coverLetterId
 }: JobDetailsHeaderProps) {
-    const [logoFailed, setLogoFailed] = useState(false);
     const timeAgo = (dateStr?: string | Date | number) =>
         formatRelativeTime(dateStr, { style: 'short', fallback: '1d ago' });
 
@@ -36,10 +34,6 @@ export default function JobDetailsHeader({
     const location = [job.city, job.state, job.country]
         .filter(Boolean)
         .join(', ') || 'Location not specified';
-
-    // Company logo fallback
-    const companyInitial = (job.company?.company_name || 'C')[0].toUpperCase();
-    const companyLogo = normalizeLogoUrl(job.company?.logo_url || job.company?.logoUrl || job.companyLogoUrl || job.company_logo_url);
 
     // Get status badge configuration
     const getStatusBadge = () => {
@@ -69,20 +63,12 @@ export default function JobDetailsHeader({
                 {/* Top row: Logo + Job Title + Company */}
                 <div className="flex gap-3 sm:gap-4 items-start">
                     {/* Company Logo */}
-                    <div className="w-14 h-14 sm:w-20 sm:h-20 bg-white flex items-center justify-center p-1 shrink-0 rounded-lg shadow-sm border border-gray-100">
-                        {companyLogo && !logoFailed ? (
-                            <img
-                                src={companyLogo}
-                                alt={job.company.company_name}
-                                className="w-full h-full object-contain"
-                                onError={() => setLogoFailed(true)}
-                            />
-                        ) : (
-                            <div className="w-full h-full bg-[#3B82F6] rounded-lg flex items-center justify-center text-white font-black text-xl sm:text-2xl shadow-inner">
-                                {companyInitial}
-                            </div>
-                        )}
-                    </div>
+                    <CompanyLogo
+                        logoUrl={job.company?.logo_url || job.company?.logoUrl || job.companyLogoUrl || job.company_logo_url}
+                        companyName={job.company?.company_name || 'Company'}
+                        size="xl"
+                        className="border border-gray-100 shadow-sm sm:w-20 sm:h-20"
+                    />
 
                     {/* Job Title and Company */}
                     <div className="flex-1 min-w-0">

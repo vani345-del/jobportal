@@ -24,6 +24,7 @@ import { useToast } from "../../../context/ToastContext";
 import { encodeId } from '../../../utils/idEncoder';
 import { setAutoPopulatedJobDetails, setContextTrackedJobId, setEntryPointSource } from '../../../store/slices/cover-letters/wizardSlice';
 import { formatRelativeTime } from '../../../lib/dateTime';
+import CompanyLogo from '../../common/CompanyLogo';
 
 interface JobCardProps {
     job: any;
@@ -269,7 +270,7 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
         job.company_logo_url ||
         ''
     ) || '';
-    const companyInitial = companyName[0]?.toUpperCase() || 'C';
+
 
     // Real data from SP
     const industry = job.industry || '';
@@ -491,22 +492,7 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
             <div className="md:hidden bg-white rounded-[18px] border border-[#D6DBE3] p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-2.5 min-w-0">
-                        <div className="w-9 h-9 bg-white flex items-center justify-center shrink-0">
-                            {companyLogo ? (
-                                <img
-                                    src={companyLogo}
-                                    alt={companyName}
-                                    className="w-full h-full object-contain"
-                                    onError={(e) => {
-                                        (e.target as HTMLImageElement).style.display = 'none';
-                                        (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
-                                    }}
-                                />
-                            ) : null}
-                            <div className={`w-full h-full bg-[#EA4335] rounded-lg flex items-center justify-center text-white font-black text-base italic ${companyLogo ? 'hidden' : ''}`}>
-                                {companyInitial}
-                            </div>
-                        </div>
+                        <CompanyLogo logoUrl={companyLogo} companyName={companyName} size="sm" />
 
                         <div className="min-w-0">
                             {job.posted && (
@@ -583,23 +569,7 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
                 <div className="flex-1 flex flex-col">
                     {/* 1. Header Row (Logo + Title + Time) */}
                     <div className="flex gap-4 items-start mb-2">
-                        <div className="w-16 h-16 bg-white flex items-center justify-center p-0.5 shrink-0">
-                            {companyLogo ? (
-                                <img
-                                    src={companyLogo}
-                                    alt={companyName}
-                                    className="w-full h-full object-contain"
-                                    onError={(e) => {
-                                        // Fallback to initial if image fails to load
-                                        (e.target as HTMLImageElement).style.display = 'none';
-                                        (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
-                                    }}
-                                />
-                            ) : null}
-                            <div className={`w-full h-full bg-[#EA4335] rounded-xl flex items-center justify-center text-white font-black text-2xl italic shadow-inner ${companyLogo ? 'hidden' : ''}`}>
-                                {companyInitial}
-                            </div>
-                        </div>
+                        <CompanyLogo logoUrl={companyLogo} companyName={companyName} size="xl" />
                         <div className="flex-1 pt-1">
                             <div className="flex items-center gap-3">
                                 <h3 className="font-bold text-[#111827] text-lg sm:text-xl leading-tight">

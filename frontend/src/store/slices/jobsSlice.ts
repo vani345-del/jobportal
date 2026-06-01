@@ -15,6 +15,7 @@ export interface JobFilters {
     salaryCurrency?: string;
     workAuth?: string[];
     skills?: number[];
+    skillNames?: string[];
     industries?: number[];
     companies?: number[];
     jobRoles?: number[];
@@ -30,6 +31,7 @@ export interface JobFilters {
     responsive?: number;
     sortColumn?: string;
     sortOrder?: string;
+    classifications?: string[];
 }
 
 export interface SkillOption {
@@ -156,11 +158,13 @@ export const searchJobsWithFilters = createAsyncThunk(
             if (filters.sortColumn) params.sortColumn = filters.sortColumn;
             if (filters.sortOrder) params.sortOrder = filters.sortOrder;
             if (filters.jobMode?.length) params.jobMode = filters.jobMode.join(',');
-            if (filters.locations?.length) params.locations = filters.locations.join(',');
+            if (filters.locations?.length) params.locations = filters.locations.join('|');
             if (filters.salaryMin !== undefined) params.salaryMin = filters.salaryMin;
             if (filters.salaryMax !== undefined) params.salaryMax = filters.salaryMax;
             if (filters.workAuth?.length) params.workAuth = filters.workAuth.join(',');
-            if (filters.skills?.length) params.skills = filters.skills.join(',');
+            // Send skill NAMES (not IDs) — SP p_skills expects text[]
+            if (filters.skillNames?.length) params.skills = filters.skillNames.join('|');
+            else if (filters.skills?.length) params.skills = filters.skills.join('|');
             if (filters.industries?.length) params.industries = filters.industries.join(',');
             if (filters.companies?.length) params.companies = filters.companies.join(',');
             if (filters.jobRoles?.length) params.jobRoles = filters.jobRoles.join(',');
@@ -173,6 +177,7 @@ export const searchJobsWithFilters = createAsyncThunk(
             if (filters.investmentStage?.length) params.investmentStage = filters.investmentStage.join(',');
             if (filters.remoteCulture !== undefined) params.remoteCulture = filters.remoteCulture;
             if (filters.responsive !== undefined) params.responsive = filters.responsive;
+            if (filters.classifications?.length) params.classifications = filters.classifications.join(',');
 
             const headers: Record<string, string> = {};
             if (token) headers.Authorization = `Bearer ${token}`;
