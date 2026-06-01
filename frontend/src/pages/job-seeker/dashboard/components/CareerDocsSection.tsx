@@ -1,7 +1,8 @@
 import { useCareerDocs } from '../hooks/useCareerDocs';
+import { Link } from 'react-router-dom';
 import SectionHeader from './SectionHeader';
 import SectionError from './SectionError';
-import CareerDocCard, { CareerDocPlaceholderCard } from './CareerDocCard';
+import CareerDocCard from './CareerDocCard';
 import { isEligibleCareerResume } from '../utils/resumeVisibility';
 
 export default function CareerDocsSection() {
@@ -66,26 +67,38 @@ export default function CareerDocsSection() {
                 <div className="space-y-6">
                     <div>
                         <h4 className="text-sm font-bold text-gray-800 mb-3">Resumes</h4>
-                        <div
-                            className="grid gap-4"
-                            style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 280px))' }}
-                        >
-                            {hasResume
-                                ? resumes.map((doc) => <CareerDocCard key={`resume-${doc.id}`} {...doc} />)
-                                : <CareerDocPlaceholderCard type="resume" />}
-                        </div>
+                        {hasResume ? (
+                            <div
+                                className="grid gap-4"
+                                style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 280px))' }}
+                            >
+                                {resumes.map((doc) => <CareerDocCard key={`resume-${doc.id}`} {...doc} />)}
+                            </div>
+                        ) : (
+                            <div>
+                                <Link to="/resume-builder" className="inline-flex items-center justify-center bg-panda-green text-white text-sm font-bold px-4 py-2 rounded-lg hover:bg-[#047857] transition-colors">
+                                    Generate Resume
+                                </Link>
+                            </div>
+                        )}
                     </div>
 
                     <div>
                         <h4 className="text-sm font-bold text-gray-800 mb-3">Cover Letters</h4>
-                        <div
-                            className="grid gap-4"
-                            style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 280px))' }}
-                        >
-                            {hasCoverLetter
-                                ? coverLetters.map((doc) => <CareerDocCard key={`cl-${doc.id}`} {...doc} />)
-                                : <CareerDocPlaceholderCard type="cover-letter" />}
-                        </div>
+                        {hasCoverLetter ? (
+                            <div
+                                className="grid gap-4"
+                                style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 280px))' }}
+                            >
+                                {coverLetters.map((doc) => <CareerDocCard key={`cl-${doc.id}`} {...doc} />)}
+                            </div>
+                        ) : (
+                            <div>
+                                <Link to="/cover-letters" className="inline-flex items-center justify-center bg-panda-green text-white text-sm font-bold px-4 py-2 rounded-lg hover:bg-[#047857] transition-colors">
+                                    Generate Cover Letter
+                                </Link>
+                            </div>
+                        )}
                     </div>
                 </div>
             )}
