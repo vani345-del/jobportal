@@ -1,7 +1,7 @@
 /* CareerPanda Jobs Ops — professional control center.
    Nunito typeface, emerald accent, sidebar shell, report/print support. */
 
-.jobs-dashboard-root {
+:root {
   --green:     #15a05a;
   --green-600: #128a4d;
   --green-700: #0f7342;
@@ -23,18 +23,10 @@
   --r: 16px; --r-sm: 11px; --r-xs: 9px;
   --shadow:     0 1px 2px rgba(16,36,26,.04), 0 6px 20px rgba(16,36,26,.05);
   --shadow-pop: 0 10px 34px rgba(16,36,26,.18);
-  background: var(--canvas);
-  color: var(--ink);
-  -webkit-font-smoothing: antialiased;
-  font-size: 14px;
-  font-weight: 600;
-  min-height: 100vh;
 }
 
-.jobs-dashboard-root h1, .jobs-dashboard-root h2, .jobs-dashboard-root h3, .jobs-dashboard-root h4 { 
-  font-weight: 800; 
-  letter-spacing: -.2px; 
-}
+.jobs-dashboard-root { background: var(--canvas); color: var(--ink); -webkit-font-smoothing: antialiased; font-size: 14px; font-weight: 600; min-height: 100vh; }
+.jobs-dashboard-root h1, .jobs-dashboard-root h2, .jobs-dashboard-root h3, .jobs-dashboard-root h4 { font-weight: 800; letter-spacing: -.2px; }
 
 /* ── Shell: sidebar + content ────────────────────────────────────────────── */
 .shell { display: grid; grid-template-columns: 244px 1fr; min-height: 100vh; }
@@ -122,7 +114,10 @@
 .section-title { font-size: 13px; font-weight: 900; color: var(--ink); margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
 .section-title .ico { color: var(--green); }
 
-.chipgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: 9px; }
+.flag-group-heading { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--ink-3); margin: 14px 0 8px; }
+.tag-grid  { display: flex; flex-wrap: wrap; gap: 7px; }
+.tag-item  { display: inline-block; background: var(--green-50); border: 1px solid var(--green-100); border-radius: 999px; padding: 4px 12px; font-size: 12.5px; font-weight: 700; color: var(--green-700); white-space: nowrap; }
+.chipgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: 9px; margin-bottom: 4px; }
 .chip-stat { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--green-50); border: 1px solid var(--green-100); border-radius: var(--r-sm); padding: 10px 13px; }
 .chip-stat .n { font-size: 12px; font-weight: 700; color: var(--ink-2); }
 .chip-stat .v { font-size: 16px; font-weight: 900; color: var(--green-700); font-variant-numeric: tabular-nums; }
