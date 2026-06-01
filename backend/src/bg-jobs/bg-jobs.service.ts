@@ -17,7 +17,7 @@ export class BgJobsService implements OnModuleInit {
   constructor(private readonly config: ConfigService) {
     this.apiUrl = String(config.get('BG_JOBS_API_URL') || '').trim();
     this.email = String(config.get('BG_JOBS_EMAIL') || '').trim();
-    this.password = String(config.get('BG_JOBS_PASSWORD') || '');
+    this.password = String(config.get('BG_JOBS_PASSWORD') || '').trim();
     this.missingVars = (
       [
         ['BG_JOBS_API_URL', this.apiUrl],
