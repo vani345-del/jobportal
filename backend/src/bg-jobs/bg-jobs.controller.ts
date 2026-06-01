@@ -24,8 +24,8 @@ export class BgJobsController {
     try {
       const railwayToken = await this.bgJobsService.getToken();
       
-      const targetPath = req.params[0] || '';
-      const targetUrl = `${this.apiUrl}/${targetPath}${req.url.includes('?') ? req.url.substring(req.url.indexOf('?')) : ''}`;
+      const targetPathAndQuery = req.url.replace('/api/bg-jobs', '');
+      const targetUrl = `${this.apiUrl}${targetPathAndQuery}`;
       
       const headers: Record<string, string> = {
         'Authorization': `Bearer ${railwayToken}`,
