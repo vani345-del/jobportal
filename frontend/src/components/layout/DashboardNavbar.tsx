@@ -40,6 +40,7 @@ import {
     GraduationCap,
     Globe,
     Package,
+    Activity,
 } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
@@ -217,6 +218,7 @@ export default function DashboardNavbar() {
 
     const adminNavItems = [
         { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutGrid },
+        { label: 'Job Dashboard', path: '/admin/jobs-dashboard', icon: Activity },
         { label: 'User Manage', path: '/admin/users', icon: Users2 },
         { label: 'Meetings', path: '/admin/meetings', icon: Calendar },
         { label: 'Careers', path: '/admin/careers', icon: Briefcase },

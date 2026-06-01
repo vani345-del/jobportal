@@ -117,6 +117,7 @@ import SkillsPage from './pages/admin/master-data/skills'
 import CountriesPage from './pages/admin/master-data/countries'
 import SubscriptionManagement from './pages/admin/subscriptions/SubscriptionManagement'
 import EditSubscriptionPlan from './pages/admin/subscriptions/EditSubscriptionPlan'
+import JobDashboard from './pages/admin/jobs-dashboard/JobDashboard'
 
 // Consultant pages
 import ConsultantDashboard from './pages/consultant/dashboard/ConsultantDashboard'
@@ -384,6 +385,7 @@ export default function App() {
               <Route path="/admin/master-data/countries" element={<ProtectedRoute><AdminGuard><CountriesPage /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/subscriptions" element={<ProtectedRoute><AdminGuard><SubscriptionManagement /></AdminGuard></ProtectedRoute>} />
               <Route path="/admin/subscriptions/edit/:id" element={<ProtectedRoute><AdminGuard><EditSubscriptionPlan /></AdminGuard></ProtectedRoute>} />
+              <Route path="/admin/jobs-dashboard" element={<ProtectedRoute><AdminGuard><JobDashboard /></AdminGuard></ProtectedRoute>} />
 
               {/* Consultant Routes — Protected with ConsultantGuard (APPROVED role only) */}
               <Route path="/consultant/consultations" element={<ProtectedRoute><ConsultantGuard><Navigate to="/consultant/profile/calendar" replace /></ConsultantGuard></ProtectedRoute>} />
