@@ -327,7 +327,7 @@ export const JobMatchAnalyzer: React.FC = () => {
             (activeTab === 'saved' && selectedJob));
 
     return (
-        <div className="min-h-screen bg-[#F6F5EE] font-['Plus_Jakarta_Sans',sans-serif]">
+        <div className="min-h-screen bg-[#F6F5EE] font-jakarta">
             <DashboardNavbar />
             {/* Upload Toast */}
             {uploadToast && (

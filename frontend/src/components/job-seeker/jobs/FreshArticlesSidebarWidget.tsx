@@ -41,7 +41,7 @@ export function FreshArticlesSidebarWidget() {
             style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #D2E5FF 100%)' }}
         >
             {/* Header Area */}
-            <h3 className="font-['Plus_Jakarta_Sans'] font-semibold text-gray-900 text-[18px] md:text-[24px] leading-[31px] tracking-tight mb-8">
+            <h3 className="font-jakarta font-semibold text-gray-900 text-[18px] md:text-[24px] leading-[31px] tracking-tight mb-8">
                 Fresh Articles for Your Career
             </h3>
 

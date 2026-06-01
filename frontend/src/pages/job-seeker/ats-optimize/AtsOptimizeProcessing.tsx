@@ -141,7 +141,7 @@ export const AtsOptimizeProcessing: React.FC = () => {
     const handleRetry = () => navigate(`/ats-check/report/${resumeId}`);
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-[#F3F1E4] px-4 py-4 sm:py-8 font-['Plus_Jakarta_Sans',sans-serif]">
+        <div className="flex min-h-screen items-center justify-center bg-[#F3F1E4] px-4 py-4 sm:py-8 font-jakarta">
             <div className="w-full max-w-xl">
                 {status !== 'error' ? (
                     <>

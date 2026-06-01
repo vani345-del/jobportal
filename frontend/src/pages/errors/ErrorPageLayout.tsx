@@ -52,11 +52,11 @@ export default function ErrorPageLayout({
       >
         {/* Text content - top area */}
         <div className="text-center pt-4 sm:pt-6 md:pt-8 px-4 z-10">
-          <h1 className="font-['Plus_Jakarta_Sans'] text-lg sm:text-xl md:text-2xl lg:text-3xl font-extrabold text-[#0F1729] leading-tight uppercase">
+          <h1 className="font-jakarta text-lg sm:text-xl md:text-2xl lg:text-3xl font-extrabold text-[#0F1729] leading-tight uppercase">
             {heading}
           </h1>
 
-          <p className="font-['Plus_Jakarta_Sans'] text-xs sm:text-sm md:text-base font-medium text-[#65758B] mt-2 sm:mt-3 px-2">
+          <p className="font-jakarta text-xs sm:text-sm md:text-base font-medium text-[#65758B] mt-2 sm:mt-3 px-2">
             {subheading}
           </p>
 
@@ -88,7 +88,7 @@ export default function ErrorPageLayout({
           </div>
 
           {/* Footer text */}
-          <p className="font-['Plus_Jakarta_Sans'] text-[10px] sm:text-xs md:text-sm font-medium text-[#65758B] mt-2 sm:mt-3 italic">
+          <p className="font-jakarta text-[10px] sm:text-xs md:text-sm font-medium text-[#65758B] mt-2 sm:mt-3 italic">
             {footerText}
           </p>
         </div>

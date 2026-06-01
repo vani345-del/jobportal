@@ -164,7 +164,7 @@ export default function Navbar(): React.JSX.Element {
             {/* Navigation Links */}
             <Link
               to="/"
-              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#0F1729] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              className="font-jakarta text-[16px] font-medium leading-[20px] tracking-normal text-[#0F1729] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               Home
@@ -172,7 +172,7 @@ export default function Navbar(): React.JSX.Element {
 
             <Link
               to="/ai-resume-builder"
-              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              className="font-jakarta text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               AI Resume Builder
@@ -180,7 +180,7 @@ export default function Navbar(): React.JSX.Element {
 
             <Link
               to="/consultation-landing"
-              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              className="font-jakarta text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               Consultation
@@ -188,7 +188,7 @@ export default function Navbar(): React.JSX.Element {
 
             <Link
               to="/resources-landing"
-              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              className="font-jakarta text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               Resources
@@ -196,7 +196,7 @@ export default function Navbar(): React.JSX.Element {
 
             <Link
               to="/events"
-              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              className="font-jakarta text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               Events
@@ -204,7 +204,7 @@ export default function Navbar(): React.JSX.Element {
 
             <Link
               to="/ats-score-checker"
-              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              className="font-jakarta text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               ATS Score Checker
@@ -212,7 +212,7 @@ export default function Navbar(): React.JSX.Element {
 
             <Link
               to="/blog"
-              className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+              className="font-jakarta text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
               onClick={() => setIsMenuOpen(false)}
             >
               Blog
@@ -273,7 +273,7 @@ function NavLink({ to, children }: NavLinkProps): React.JSX.Element {
     <Link
       to={to}
       className="
-        font-['Plus_Jakarta_Sans'] text-[13px] xl:text-[14px] 2xl:text-[16px] font-medium leading-[20px] tracking-normal
+        font-jakarta text-[13px] xl:text-[14px] 2xl:text-[16px] font-medium leading-[20px] tracking-normal
         text-[#65758B]
         hover:text-[#0F1729]
         whitespace-nowrap
@@ -301,7 +301,7 @@ function ProtectedNavLink({ to, children }: ProtectedNavLinkProps): React.JSX.El
       to={to}
       onClick={handleClick}
       className="
-        font-['Plus_Jakarta_Sans'] text-[13px] xl:text-[14px] 2xl:text-[16px] font-medium leading-[20px] tracking-normal
+        font-jakarta text-[13px] xl:text-[14px] 2xl:text-[16px] font-medium leading-[20px] tracking-normal
         text-[#65758B]
         hover:text-[#0F1729]
         whitespace-nowrap
@@ -335,7 +335,7 @@ function ProtectedMobileNavLink({ to, children, onClick }: ProtectedMobileNavLin
     <Link
       to={to}
       onClick={handleClick}
-      className="font-['Plus_Jakarta_Sans'] text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
+      className="font-jakarta text-[16px] font-medium leading-[20px] tracking-normal text-[#65758B] py-2.5 px-3 rounded-lg hover:bg-gray-50 transition-colors"
     >
       {children}
     </Link>

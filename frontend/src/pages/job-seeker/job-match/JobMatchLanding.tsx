@@ -98,7 +98,7 @@ export const JobMatchLanding: React.FC = () => {
     );
 
     return (
-        <div className="min-h-screen bg-[#F3F1E4] font-[Inter,sans-serif]">
+        <div className="min-h-screen bg-[#F3F1E4] font-jakarta">
             <DashboardNavbar />
             <main className="max-w-[1440px] xl:max-w-[1600px] 2xl:max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8 space-y-6 md:space-y-8">
 

@@ -13,7 +13,7 @@ export function CoverLetterSidebarWidget() {
                     />
                 </div>
                 <div className="pt-1">
-                    <h3 className="font-['Plus_Jakarta_Sans'] font-semibold text-gray-900 text-[18px] md:text-[24px] leading-[31px] tracking-tight mb-2">
+                    <h3 className="font-jakarta font-semibold text-gray-900 text-[18px] md:text-[24px] leading-[31px] tracking-tight mb-2">
                         Tailored in Seconds, Hired in Style
                     </h3>
                     <p className="text-[13px] text-gray-600 font-medium leading-relaxed">

@@ -83,7 +83,7 @@ export default function BillingPage() {
 
     if (loading && !currentPlan) {
         return (
-            <div className="min-h-screen bg-[#F3F1E4] font-[Inter,sans-serif]">
+            <div className="min-h-screen bg-[#F3F1E4] font-jakarta">
                 <DashboardNavbar />
                 <div className="flex flex-col items-center justify-center py-20 gap-3">
                     <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#009A6C] border-t-transparent"></div>
@@ -94,7 +94,7 @@ export default function BillingPage() {
     }
 
     return (
-        <div className="min-h-screen bg-[#F3F1E4] font-[Inter,sans-serif]">
+        <div className="min-h-screen bg-[#F3F1E4] font-jakarta">
             <DashboardNavbar />
 
             <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8">

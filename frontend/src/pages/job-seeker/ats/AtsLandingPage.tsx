@@ -499,7 +499,7 @@ export const AtsLandingPage: React.FC = () => {
     }, [searchQuery, sortBy]);
 
     return (
-        <div className="min-h-screen bg-[#F6F5EE] font-['Plus_Jakarta_Sans',sans-serif]">
+        <div className="min-h-screen bg-[#F6F5EE] font-jakarta">
             <DashboardNavbar />
             <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-10">
                 {/* ── HERO SECTION ─────────────────────────────────────────────────────── */}

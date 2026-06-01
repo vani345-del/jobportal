@@ -10,7 +10,7 @@ export function ConsultationSidebarWidget() {
         >
             {/* SECTION 1: TEXT CONTENT */}
             <div className="relative z-10 mb-6">
-                <h3 className="font-['Plus_Jakarta_Sans'] font-semibold text-gray-900 text-[18px] md:text-[24px] leading-[31px] tracking-tight mb-4">
+                <h3 className="font-jakarta font-semibold text-gray-900 text-[18px] md:text-[24px] leading-[31px] tracking-tight mb-4">
                     Feeling Lost in Your Career? <span className="text-[#1877F2]">Don't Worry</span> Career Panda's With <span className="text-[#059669]">You</span> 🐼
                 </h3>
                 <p className="text-[13px] text-gray-600 font-medium leading-relaxed">

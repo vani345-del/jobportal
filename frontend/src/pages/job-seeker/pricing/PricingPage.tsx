@@ -5,7 +5,7 @@ import CareerCta from '../../../components/homepage/CareerCta';
 
 export default function PricingPage() {
     return (
-        <div className="min-h-screen bg-[#F5FBFF] font-[Inter,sans-serif] relative">
+        <div className="min-h-screen bg-[#F5FBFF] font-jakarta relative">
             {/* Navigation */}
             <SignedIn>
                 <DashboardNavbar />

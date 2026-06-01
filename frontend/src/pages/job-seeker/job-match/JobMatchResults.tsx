@@ -162,7 +162,7 @@ export const JobMatchResults: React.FC = () => {
 
     if (!currentResult) {
         return (
-            <div className="min-h-screen bg-[#F6F5EE] font-['Plus_Jakarta_Sans',sans-serif]">
+            <div className="min-h-screen bg-[#F6F5EE] font-jakarta">
                 <DashboardNavbar />
                 <div className="flex items-center justify-center py-32 text-gray-400">
                     <div className="w-6 h-6 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin mr-3" />
@@ -182,7 +182,7 @@ export const JobMatchResults: React.FC = () => {
     const advice = analysis?.optimizationAdvice || [];
 
     return (
-        <div className="min-h-screen bg-[#F6F5EE] font-['Plus_Jakarta_Sans',sans-serif]">
+        <div className="min-h-screen bg-[#F6F5EE] font-jakarta">
             <DashboardNavbar />
             <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 

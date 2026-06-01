@@ -252,7 +252,7 @@ export default function AtsScanner({
                                                 {idx < 2 && (
                                                     <button
                                                         onClick={(e) => handleFix(e, idx)}
-                                                        className={`flex items-center gap-1.5 lg:gap-2 xl:gap-2.5 text-[10px] lg:text-xs xl:text-[13px] font-['Plus_Jakarta_Sans'] font-medium px-3 lg:px-4 xl:px-4.5 py-2 lg:py-2.5 xl:py-2.75 rounded-lg lg:rounded-xl xl:rounded-[14px] mb-4 lg:mb-5 xl:mb-6 shadow-sm transition-all duration-300
+                                                        className={`flex items-center gap-1.5 lg:gap-2 xl:gap-2.5 text-[10px] lg:text-xs xl:text-[13px] font-jakarta font-medium px-3 lg:px-4 xl:px-4.5 py-2 lg:py-2.5 xl:py-2.75 rounded-lg lg:rounded-xl xl:rounded-[14px] mb-4 lg:mb-5 xl:mb-6 shadow-sm transition-all duration-300
                                                     ${isFixed
                                                                 ? 'bg-[linear-gradient(360deg,#22C55E_0%,#059669_51.8%)] text-white cursor-default'
                                                                 : 'bg-[#0F1729] text-white hover:bg-black font-bold'

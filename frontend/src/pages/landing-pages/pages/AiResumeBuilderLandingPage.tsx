@@ -108,12 +108,12 @@ export default function AiResumeBuilderLanding() {
           </div>
 
           {/* Headline */}
-          <h1 className="font-['Plus_Jakarta_Sans'] font-bold text-[28px] sm:text-[36px] lg:text-[46px] xl:text-[54px] leading-[1.1] tracking-normal mb-2 max-w-[800px] text-[#0F1729]">
+          <h1 className="font-jakarta font-bold text-[28px] sm:text-[36px] lg:text-[46px] xl:text-[54px] leading-[1.1] tracking-normal mb-2 max-w-[800px] text-[#0F1729]">
             Let's Build Your Dream <br className="hidden lg:block"/> Resume Toge<span className="text-[#388e3c]">ther</span>
           </h1>
 
           {/* Subheading */}
-          <p className="font-['Plus_Jakarta_Sans'] font-medium text-[12px] sm:text-[13px] lg:text-[14px] leading-[1.5] text-[#4B5563] max-w-[800px] mb-3 sm:mb-5 px-2 sm:px-0">
+          <p className="font-jakarta font-medium text-[12px] sm:text-[13px] lg:text-[14px] leading-[1.5] text-[#4B5563] max-w-[800px] mb-3 sm:mb-5 px-2 sm:px-0">
             Build a job-winning resume in minutes. Simple, smart, and made just for you.
           </p>
 
