@@ -471,9 +471,7 @@ export class CampaignMetricsService {
    */
   private extractCampaignId(event: SendGridWebhookEvent): number | null {
     const raw =
-      (event as any).campaign_id ??
-      event.custom_args?.campaign_id ??
-      null;
+      (event as any).campaign_id ?? event.custom_args?.campaign_id ?? null;
     if (raw === null || raw === undefined || raw === '') {
       return null;
     }

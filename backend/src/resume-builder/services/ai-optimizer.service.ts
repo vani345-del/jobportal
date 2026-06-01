@@ -889,9 +889,7 @@ export class AIOptimizerService {
           : { name: s.name || '', category: s.category || 'Skills' },
       );
       const finalSkillKeys = new Set(
-        finalSkillsArr
-          .map((s) => (s.name || '').toLowerCase())
-          .filter(Boolean),
+        finalSkillsArr.map((s) => (s.name || '').toLowerCase()).filter(Boolean),
       );
 
       // Source 1: explicit missing skills from the pre-computed job match
@@ -996,7 +994,8 @@ export class AIOptimizerService {
         .slice(0, 6);
       if (topMissing.length > 0 && currentSummary.length > 0) {
         const trailingSentence = ` Hands-on with ${topMissing.join(', ')}.`;
-        optimizedContent.about = currentSummary.replace(/\.?\s*$/, '') + trailingSentence;
+        optimizedContent.about =
+          currentSummary.replace(/\.?\s*$/, '') + trailingSentence;
         this.logger.log(
           `[KeywordInject] Appended ${topMissing.length} missing JD skills to summary: [${topMissing.join(', ')}]`,
         );

@@ -410,7 +410,10 @@ Return ONLY this JSON object — no markdown, no explanation:
       const escaped = s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       try {
         // Use word boundaries on both sides for typical skill names
-        const re = new RegExp(`(^|[^a-zA-Z0-9])${escaped}([^a-zA-Z0-9]|$)`, 'i');
+        const re = new RegExp(
+          `(^|[^a-zA-Z0-9])${escaped}([^a-zA-Z0-9]|$)`,
+          'i',
+        );
         return re.test(resumeLower);
       } catch {
         return resumeLower.includes(s);
@@ -425,9 +428,7 @@ Return ONLY this JSON object — no markdown, no explanation:
       if (isInResume(skill)) {
         // Avoid duplicates
         if (
-          !correctedMatched.some(
-            (m) => m.toLowerCase() === skill.toLowerCase(),
-          )
+          !correctedMatched.some((m) => m.toLowerCase() === skill.toLowerCase())
         ) {
           correctedMatched.push(skill);
         }

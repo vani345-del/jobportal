@@ -8,7 +8,12 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, Not, In, ILike } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Campaign, CampaignStatus, CampaignStatusNumeric, normalizeLocationFilter } from '../entities';
+import {
+  Campaign,
+  CampaignStatus,
+  CampaignStatusNumeric,
+  normalizeLocationFilter,
+} from '../entities';
 import type { LocationFilter } from '../entities';
 import { AuditLogEntryDto } from '../dto';
 import {
@@ -153,7 +158,10 @@ export class CampaignService {
       dto.countries !== undefined
     ) {
       changedFields.push('locationFilter');
-      campaign.location_filter = this.buildLocationFilter(dto, campaign.location_filter);
+      campaign.location_filter = this.buildLocationFilter(
+        dto,
+        campaign.location_filter,
+      );
     }
 
     const updatedCampaign = await this.campaignRepo.save(campaign);

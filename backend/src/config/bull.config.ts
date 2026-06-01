@@ -129,11 +129,11 @@ function buildRedisOptions(
   };
 
   if (type === 'client') {
-    // The main client may use ready-check; we keep it permissive so we
-    // don't throw on transient hiccups.
+    // The main client uses ready-check so connection failures surface at
+    // boot instead of silently failing later (Task 2.3).
     return {
       ...base,
-      enableReadyCheck: false,
+      enableReadyCheck: true,
       maxRetriesPerRequest: null,
     };
   }
@@ -168,8 +168,7 @@ export const getBullConfig = (
       maskedHost: 'localhost:6379',
     };
     return {
-      createClient: (type) =>
-        new IORedis(buildRedisOptions(fallback, type)) as Redis,
+      createClient: (type) => new IORedis(buildRedisOptions(fallback, type)),
       defaultJobOptions: defaultJobOpts(),
     };
   }
@@ -181,7 +180,7 @@ export const getBullConfig = (
     // (client / subscriber / bclient) gets a fresh, correctly-configured
     // ioredis instance. This prevents the
     // "enableReadyCheck or maxRetriesPerRequest is not permitted" error.
-    createClient: (type) => new IORedis(buildRedisOptions(r, type)) as Redis,
+    createClient: (type) => new IORedis(buildRedisOptions(r, type)),
     defaultJobOptions: defaultJobOpts(),
   };
 };

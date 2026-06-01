@@ -56,7 +56,7 @@ const WORKMODE_LABELS: [keyof WorkModeCounts, string][] = [
 ];
 
 const LOGO_URL = 'https://careerpanda.ai/assets/CareerPanda-final-logo-D0LqMvLu.png';
-const API_BASE = '/api/bg-jobs';
+const API_BASE = `${(import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '')}/api/bg-jobs`;
 const PALETTE = ['#15a05a', '#2c6ecb', '#c98415', '#7c5cdb', '#df3f36', '#0f7342', '#34b3c9', '#e06aa0'];
 
 const fmt = (n?: number) => (n ?? 0).toLocaleString('en-US');

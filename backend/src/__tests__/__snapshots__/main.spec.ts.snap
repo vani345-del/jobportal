@@ -1,0 +1,31 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`Startup banner (main.ts) Banner content and masking logs feature flags with all required fields: production-with-redis-url 1`] = `
+{
+  "CAMPAIGN_RECOVERY_MODE": "requeue",
+  "EMAIL_QUEUE_ENABLED": "true",
+  "NODE_ENV": "production",
+  "REDIS": "url",
+  "SENDGRID_WEBHOOK_SIGNING_KEY": "set",
+}
+`;
+
+exports[`Startup banner (main.ts) Banner content and masking logs feature flags with discrete Redis vars: production-with-discrete-redis 1`] = `
+{
+  "CAMPAIGN_RECOVERY_MODE": "pause",
+  "EMAIL_QUEUE_ENABLED": "true",
+  "NODE_ENV": "production",
+  "REDIS": "redis.internal.example.com:6380",
+  "SENDGRID_WEBHOOK_SIGNING_KEY": "set",
+}
+`;
+
+exports[`Startup banner (main.ts) Banner content and masking logs feature flags with missing Redis config: development-missing-config 1`] = `
+{
+  "CAMPAIGN_RECOVERY_MODE": "requeue",
+  "EMAIL_QUEUE_ENABLED": "false",
+  "NODE_ENV": "development",
+  "REDIS": "MISSING",
+  "SENDGRID_WEBHOOK_SIGNING_KEY": "MISSING",
+}
+`;
