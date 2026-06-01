@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAuth } from '@clerk/clerk-react';
 
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 interface Classifications {
@@ -172,8 +171,11 @@ function Donut({ data, size = 150, thickness = 24 }: { data: { label: string; va
 }
 
 export default function JobDashboard() {
-  const { getToken: getClerkToken } = useAuth();
-  const apiBase = (import.meta.env.VITE_BG_JOBS_API_URL || 'https://backend-production-cee76.up.railway.app').replace(/\/$/, '');
+  const saved = (() => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(LS_KEY) || '{}') }; } catch { return { ...DEFAULTS }; } })();
+  const [apiBase, setApiBase] = useState<string>(saved.apiBase);
+  const [email, setEmail] = useState<string>(saved.email);
+  const [password, setPassword] = useState<string>(saved.password);
+  const [token, setToken] = useState<string>('');
   const [connState, setConnState] = useState<'idle' | 'connecting' | 'connected' | 'error'>('idle');
   const [connError, setConnError] = useState<string>('');
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -220,7 +222,9 @@ export default function JobDashboard() {
   const [runAllConfigOpen, setRunAllConfigOpen] = useState(false);
   const [dragOverIdx, setDragOverIdx] = useState(-1);
 
+  const tokenRef = useRef(token); tokenRef.current = token;
   const baseRef = useRef(apiBase); baseRef.current = apiBase;
+  const credRef = useRef({ email, password }); credRef.current = { email, password };
   const filterRef = useRef(runFilter); filterRef.current = runFilter;
   const pageRef = useRef(runPage); pageRef.current = runPage;
   const dragSrcIdx = useRef(-1);
@@ -234,12 +238,19 @@ export default function JobDashboard() {
   }, []);
   const buildUrl = (path: string) => (baseRef.current ? baseRef.current.replace(/\/$/, '') : '') + path;
 
+  const getToken = useCallback(async (force = false): Promise<string> => {
+    if (!force && tokenRef.current) return tokenRef.current;
+    const res = await fetch(buildUrl('/api/auth/token'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ Email: credRef.current.email, Password: credRef.current.password }) });
+    if (!res.ok) throw new Error(`Auth failed (HTTP ${res.status})`);
+    const data = deepCamel(await res.json()) as { accessToken?: string };
+    const t = data.accessToken || ''; if (!t) throw new Error('No accessToken in response');
+    tokenRef.current = t; setToken(t); return t;
+  }, []);
   const authedFetch = useCallback(async (path: string, init?: RequestInit): Promise<Response> => {
-    let t = await getClerkToken();
-    if (!t) throw new Error('Not authenticated');
+    let t = tokenRef.current || (await getToken());
     const go = (tk: string) => fetch(buildUrl(path), { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}), Authorization: `Bearer ${tk}` } });
-    let res = await go(t); if (res.status === 401) { t = (await getClerkToken({ skipCache: true })) || ''; if (t) res = await go(t); } return res;
-  }, [getClerkToken]);
+    let res = await go(t); if (res.status === 401) { t = await getToken(true); res = await go(t); } return res;
+  }, [getToken]);
   const getEntity = useCallback(async <T,>(path: string): Promise<T> => {
     const res = await authedFetch(path, { method: 'GET' });
     if (!res.ok) throw new Error(`GET ${path} → HTTP ${res.status}`);
@@ -265,7 +276,14 @@ export default function JobDashboard() {
     finally { setRefreshing(false); }
   }, [authedFetch, getEntity, pushToast]);
 
-  useEffect(() => { void refreshAll(true); /* eslint-disable-next-line */ }, []);
+  const connect = useCallback(async () => {
+    setConnState('connecting'); setConnError('');
+    localStorage.setItem(LS_KEY, JSON.stringify({ apiBase: baseRef.current, email: credRef.current.email, password: credRef.current.password }));
+    try { await getToken(true); await refreshAll(true); setShowSettings(false); pushToast('Connected.', 'ok'); }
+    catch (e: unknown) { const msg = e instanceof Error ? e.message : String(e); setConnState('error'); setConnError(msg); pushToast(msg, 'err'); }
+  }, [getToken, refreshAll, pushToast]);
+
+  useEffect(() => { void connect(); /* eslint-disable-next-line */ }, []);
   useEffect(() => { if (!pollEnabled || connState === 'error' || connState === 'idle') return; const id = setInterval(() => { void refreshAll(false); }, Math.max(2, pollSeconds) * 1000); return () => clearInterval(id); }, [pollEnabled, pollSeconds, connState, refreshAll]);
   useEffect(() => { if (connState === 'connected') void refreshAll(false); /* eslint-disable-next-line */ }, [runFilter, runPage]);
 
@@ -405,7 +423,7 @@ export default function JobDashboard() {
 
   return (
     <div className="jobs-dashboard-root">
-      <div className="shell">
+    <div className="shell">
       {/* ── Sidebar ─────────────────────────────────────────────── */}
       <aside className="sidebar no-print">
         <div className="s-logo"><img src={LOGO_URL} alt="CareerPanda" /></div>
@@ -424,7 +442,7 @@ export default function JobDashboard() {
         </nav>
         <div className="s-foot">
           <div className={`s-conn ${dotClass}`}><span className="dot" />{connLabel}</div>
-          <div className="s-tok">{connError ? connError : 'Authenticated via Clerk'}</div>
+          <div className="s-tok">{connError ? connError : token ? `${token.slice(0, 22)}…` : 'no token'}</div>
         </div>
       </aside>
 
@@ -441,7 +459,16 @@ export default function JobDashboard() {
             <button className="btn btn-ghost" onClick={() => { setSched(RUN_ALL_DEF); setSchedKind('Daily'); }}>🕐 Schedule All</button>
             <button className="btn btn-green" onClick={() => void triggerAll()} disabled={busy === 'all'}>{busy === 'all' ? <span className="spin" /> : '▶'} Run All</button>
             <div className="pop-wrap">
-
+              <button className="iconbtn" title="Connection settings" onClick={() => setShowSettings(v => !v)}>⚙</button>
+              {showSettings && (
+                <div className="settings-pop">
+                  <h4>Connection</h4>
+                  <div className="field"><label>API Base (blank = dev proxy)</label><input value={apiBase} placeholder="(blank → proxy)" onChange={e => setApiBase(e.target.value)} /></div>
+                  <div className="field"><label>Email</label><input value={email} onChange={e => setEmail(e.target.value)} /></div>
+                  <div className="field"><label>Password</label><input type="password" value={password} onChange={e => setPassword(e.target.value)} /></div>
+                  <button className="btn btn-dark" style={{ width: '100%', justifyContent: 'center' }} onClick={() => void connect()} disabled={connState === 'connecting'}>{connState === 'connecting' ? <span className="spin" /> : '🔑'} Connect</button>
+                </div>
+              )}
             </div>
           </div>
         </header>
@@ -765,7 +792,7 @@ export default function JobDashboard() {
       )}
 
       <div className="toasts no-print">{toasts.map(t => <div key={t.id} className={`toast ${t.kind}`}>{t.msg}</div>)}</div>
-      </div>
+    </div>
     </div>
   );
 }
