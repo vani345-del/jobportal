@@ -285,7 +285,7 @@ export default function JobDashboard() {
   );
 
   return (
-    <>
+    <div className="jobs-dashboard-root">
       <DashboardNavbar />
       <div className="shell">
         {/* ── Sidebar ─────────────────────────────────────────────── */}
@@ -477,6 +477,6 @@ export default function JobDashboard() {
 
         <div className="toasts no-print">{toasts.map(t => <div key={t.id} className={`toast ${t.kind}`}>{t.msg}</div>)}</div>
       </div>
-    </>
+    </div>
   );
 }

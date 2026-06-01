@@ -1,7 +1,7 @@
 /* CareerPanda Jobs Ops — professional control center.
    Nunito typeface, emerald accent, sidebar shell, report/print support. */
 
-:root {
+.jobs-dashboard-root {
   --green:     #15a05a;
   --green-600: #128a4d;
   --green-700: #0f7342;
@@ -24,11 +24,18 @@
   --shadow:     0 1px 2px rgba(16,36,26,.04), 0 6px 20px rgba(16,36,26,.05);
   --shadow-pop: 0 10px 34px rgba(16,36,26,.18);
   font-family: "Nunito", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  background: var(--canvas);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 100vh;
 }
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
-body { background: var(--canvas); color: var(--ink); -webkit-font-smoothing: antialiased; font-size: 14px; font-weight: 600; }
-h1,h2,h3,h4 { font-weight: 800; letter-spacing: -.2px; }
+
+.jobs-dashboard-root h1, .jobs-dashboard-root h2, .jobs-dashboard-root h3, .jobs-dashboard-root h4 { 
+  font-weight: 800; 
+  letter-spacing: -.2px; 
+}
 
 /* ── Shell: sidebar + content ────────────────────────────────────────────── */
 .shell { display: grid; grid-template-columns: 244px 1fr; min-height: 100vh; }
@@ -71,8 +78,8 @@ h1,h2,h3,h4 { font-weight: 800; letter-spacing: -.2px; }
 .secbox input { width: 52px; text-align: center; }
 .upd { font-size: 11.5px; color: var(--muted); white-space: nowrap; font-weight: 700; }
 
-input, select { font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); border: 1.5px solid var(--line); border-radius: var(--r-xs); padding: 7px 9px; background: #fff; }
-input:focus, select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px var(--green-50); }
+.jobs-dashboard-root input, .jobs-dashboard-root select { font: inherit; font-size: 13px; font-weight: 700; color: var(--ink); border: 1.5px solid var(--line); border-radius: var(--r-xs); padding: 7px 9px; background: #fff; }
+.jobs-dashboard-root input:focus, .jobs-dashboard-root select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px var(--green-50); }
 
 .btn { font: inherit; font-weight: 800; font-size: 13px; cursor: pointer; border: 1.5px solid transparent; border-radius: var(--r-xs); padding: 8px 14px; display: inline-flex; align-items: center; gap: 7px; transition: filter .12s; white-space: nowrap; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
