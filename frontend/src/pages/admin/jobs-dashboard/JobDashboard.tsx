@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import './jobs-dashboard.css';
 
