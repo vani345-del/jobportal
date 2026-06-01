@@ -62,6 +62,7 @@ import { CareersModule } from './careers/careers.module';
 import { CampaignsModule } from './campaigns/campaigns.module';
 import { ConsultationReminderModule } from './consultation-reminders/consultation-reminders.module';
 import { MasterDataModule } from './master-data/master-data.module';
+import { BgJobsModule } from './bg-jobs/bg-jobs.module';
 
 const isJobQueueEnabled =
   process.env.ENABLE_SCHEDULER === 'true' &&
@@ -118,8 +119,8 @@ const isBullEnabled =
     EmailModule,
     CareersModule,
     CampaignsModule,
-    ConsultationReminderModule,
     MasterDataModule,
+    BgJobsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

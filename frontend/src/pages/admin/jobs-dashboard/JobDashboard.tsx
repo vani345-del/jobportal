@@ -55,9 +55,7 @@ const WORKMODE_LABELS: [keyof WorkModeCounts, string][] = [
 ];
 
 const LOGO_URL = 'https://careerpanda.ai/assets/CareerPanda-final-logo-D0LqMvLu.png';
-const API_BASE = (import.meta.env.VITE_BG_JOBS_API_URL || 'https://bg-job-production.up.railway.app').replace(/\/$/, '');
-const AUTH_EMAIL = import.meta.env.VITE_BG_JOBS_EMAIL || '';
-const AUTH_PASSWORD = import.meta.env.VITE_BG_JOBS_PASSWORD || '';
+const API_BASE = '/api/bg-jobs';
 const PALETTE = ['#15a05a', '#2c6ecb', '#c98415', '#7c5cdb', '#df3f36', '#0f7342', '#34b3c9', '#e06aa0'];
 
 const fmt = (n?: number) => (n ?? 0).toLocaleString('en-US');
@@ -113,8 +111,7 @@ function Donut({ data, size = 150, thickness = 24 }: { data: { label: string; va
 }
 
 export default function JobDashboard() {
-  /* ── Auth & connection (from env vars — no user input needed) ── */
-  const [token, setToken] = useState<string>('');
+  const { getToken } = useAuth();
   const [connState, setConnState] = useState<'idle' | 'connecting' | 'connected' | 'error'>('idle');
   const [connError, setConnError] = useState<string>('');
 
@@ -141,7 +138,6 @@ export default function JobDashboard() {
   const [schedDaily, setSchedDaily] = useState<string>('02:00');
   const [schedInterval, setSchedInterval] = useState<number>(6);
 
-  const tokenRef = useRef(token); tokenRef.current = token;
   const filterRef = useRef(runFilter); filterRef.current = runFilter;
   const pageRef = useRef(runPage); pageRef.current = runPage;
 
@@ -151,24 +147,17 @@ export default function JobDashboard() {
   }, []);
   const buildUrl = (path: string) => API_BASE + path;
 
-  /* ── Auth: email/password → Railway API token (from env vars, auto) ── */
-  const getToken = useCallback(async (force = false): Promise<string> => {
-    if (!force && tokenRef.current) return tokenRef.current;
-    const res = await fetch(buildUrl('/api/auth/token'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ Email: AUTH_EMAIL, Password: AUTH_PASSWORD }),
-    });
-    if (!res.ok) throw new Error(`Auth failed (HTTP ${res.status})`);
-    const data = deepCamel(await res.json()) as { accessToken?: string };
-    const t = data.accessToken || ''; if (!t) throw new Error('No accessToken in response');
-    tokenRef.current = t; setToken(t); return t;
-  }, []);
-
+  /* ── Auth: Clerk Token → CareerPanda Backend Proxy ── */
   const authedFetch = useCallback(async (path: string, init?: RequestInit): Promise<Response> => {
-    let t = tokenRef.current || (await getToken());
+    let t = await getToken();
+    if (!t) throw new Error('Not authenticated');
     const go = (tk: string) => fetch(buildUrl(path), { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}), Authorization: `Bearer ${tk}` } });
-    let res = await go(t); if (res.status === 401) { t = await getToken(true); res = await go(t); } return res;
+    let res = await go(t); 
+    if (res.status === 401) { 
+      t = await getToken({ skipCache: true }) || ''; 
+      if (t) res = await go(t); 
+    } 
+    return res;
   }, [getToken]);
 
   const getEntity = useCallback(async <T,>(path: string): Promise<T> => {
@@ -199,9 +188,9 @@ export default function JobDashboard() {
   /* ── Auto-connect on mount ── */
   const connect = useCallback(async () => {
     setConnState('connecting'); setConnError('');
-    try { await getToken(true); await refreshAll(true); pushToast('Connected.', 'ok'); }
+    try { await refreshAll(true); pushToast('Connected.', 'ok'); }
     catch (e: unknown) { const msg = e instanceof Error ? e.message : String(e); setConnState('error'); setConnError(msg); pushToast(msg, 'err'); }
-  }, [getToken, refreshAll, pushToast]);
+  }, [refreshAll, pushToast]);
 
   useEffect(() => { void connect(); /* eslint-disable-next-line */ }, []);
   useEffect(() => { if (!pollEnabled || connState === 'error' || connState === 'idle') return; const id = setInterval(() => { void refreshAll(false); }, Math.max(2, pollSeconds) * 1000); return () => clearInterval(id); }, [pollEnabled, pollSeconds, connState, refreshAll]);
@@ -314,7 +303,7 @@ export default function JobDashboard() {
           </nav>
           <div className="s-foot">
             <div className={`s-conn ${dotClass}`}><span className="dot" />{connLabel}</div>
-            <div className="s-tok">{connError ? connError : token ? `${token.slice(0, 22)}…` : 'no token'}</div>
+            <div className="s-tok">{connError ? connError : 'Secured via Backend Proxy'}</div>
           </div>
         </aside>
 
