@@ -241,7 +241,7 @@ export const AIGeneratedCoverLetter: React.FC = () => {
     ];
 
     return (
-        <div style={{ minHeight: '100vh', background: '#F3F1E4', fontFamily: 'Inter, sans-serif' }}>
+        <div style={{ minHeight: '100vh', background: '#F3F1E4', fontFamily: 'var(--font-jakarta)' }}>
             <DashboardNavbar />
 
             <div style={{ maxWidth: '1440px', margin: '0 auto', padding: '24px 24px' }} className="landing-container">
@@ -301,7 +301,7 @@ export const AIGeneratedCoverLetter: React.FC = () => {
                             <h1 style={{
                                 fontSize: '32px',
                                 fontWeight: 700,
-                                fontFamily: 'Plu Jankta Sans, sans-serif',
+                                fontFamily: 'var(--font-jakarta)',
                                 color: '#111827',
                                 lineHeight: 1.3,
                                 marginBottom: '12px',
