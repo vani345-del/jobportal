@@ -483,21 +483,11 @@ export class SubscriptionsService {
         throw err;
       }
     };
-    const [
-      resumeCount,
-      coverLetterCount,
-      atsRunCount,
-      jobMatchCount,
-      jobApplyCount,
-    ] = await retryOnConnDrop(() =>
-      Promise.all([
-        this.resumeRepo.count({ where: { user_id: userId } }),
-        this.coverLetterRepo.count({ where: { userId: userId } }), // FIXED: CoverLetter entity uses 'userId' not 'user_id'
-        this.atsRunRepo.count({ where: { user_id: userId } }),
-        this.jobMatchRepo.count({ where: { userId: userId } }), // FIXED: JobMatchResult entity uses 'userId' not 'user_id'
-        this.jobRepo.count({ where: { userId: userId, applied: true } }), // FIXED: Job entity uses 'userId' and 'applied' is boolean
-      ]),
-    );
+    const resumeCount = await retryOnConnDrop(() => this.resumeRepo.count({ where: { user_id: userId } }));
+    const coverLetterCount = await retryOnConnDrop(() => this.coverLetterRepo.count({ where: { userId: userId } })); // FIXED: CoverLetter entity uses 'userId' not 'user_id'
+    const atsRunCount = await retryOnConnDrop(() => this.atsRunRepo.count({ where: { user_id: userId } }));
+    const jobMatchCount = await retryOnConnDrop(() => this.jobMatchRepo.count({ where: { userId: userId } })); // FIXED: JobMatchResult entity uses 'userId' not 'user_id'
+    const jobApplyCount = await retryOnConnDrop(() => this.jobRepo.count({ where: { userId: userId, applied: true } })); // FIXED: Job entity uses 'userId' and 'applied' is boolean
 
     // For job tailor, count AI-generated resumes
     const jobTailorCount = await retryOnConnDrop(() =>

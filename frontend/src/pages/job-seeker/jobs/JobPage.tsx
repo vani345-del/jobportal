@@ -47,7 +47,7 @@ import { useToast } from '../../../context/ToastContext';
 
 const CATEGORIES = [
     { label: "University", classificationKey: "is_university_job", icon: <GraduationCap size={18} />, color: "bg-blue-50 text-blue-600" },
-    { label: "H1-B Sponsored", classificationKey: "is_h1b_sponsored", icon: <ShieldCheck size={18} />, color: "bg-teal-50 text-teal-600" },
+    { label: "H1B Sponsored", classificationKey: "is_h1b_sponsored", icon: <ShieldCheck size={18} />, color: "bg-teal-50 text-teal-600" },
     { label: "Prime Vendors", classificationKey: "is_prime_vendor", icon: <Crown size={18} />, color: "bg-amber-50 text-amber-600" },
     { label: "Non-profit Organization", classificationKey: "is_non_profit_job", icon: <Heart size={18} />, color: "bg-rose-50 text-rose-600" },
     { label: "Data Centers", classificationKey: "is_data_center_job", icon: <Server size={18} />, color: "bg-purple-50 text-purple-600" },
@@ -119,6 +119,35 @@ export default function JobPage() {
     // Inline dropdown filter state
     const [openDropdown, setOpenDropdown] = useState<string | null>(null);
     const dropdownRef = useRef<HTMLDivElement>(null);
+
+    // Local state for inline experience slider
+    const [localExpMin, setLocalExpMin] = useState(currentFilters.experienceMin ?? 0);
+    const [localExpMax, setLocalExpMax] = useState(currentFilters.experienceMax ?? 50);
+
+    useEffect(() => {
+        if (openDropdown === 'experience') {
+            setLocalExpMin(currentFilters.experienceMin ?? 0);
+            setLocalExpMax(currentFilters.experienceMax ?? 50);
+        }
+    }, [openDropdown, currentFilters.experienceMin, currentFilters.experienceMax]);
+
+    const handleApplyExperience = () => {
+        handleInlineExperience(localExpMin, localExpMax);
+        setOpenDropdown(null);
+    };
+
+    const handleClearExperience = () => {
+        handleInlineExperience(0, 50);
+        setOpenDropdown(null);
+    };
+
+    const handleLocalExpMinChange = (val) => {
+        setLocalExpMin(Math.min(val, localExpMax - 1));
+    };
+
+    const handleLocalExpMaxChange = (val) => {
+        setLocalExpMax(Math.max(val, localExpMin + 1));
+    };
 
     // Close dropdown on outside click
     useEffect(() => {
@@ -227,6 +256,18 @@ export default function JobPage() {
         }
     }, [dispatch, pagination.page, authToken]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    // Show toast on search/filter failure so user gets feedback without a page redirect
+    useEffect(() => {
+        if (status === 'failed' && jobsState.error) {
+            showToast(
+                jobsState.error === 'Failed to fetch jobs' || jobsState.error === 'Failed to search jobs'
+                    ? 'Search timed out or failed. Please try again.'
+                    : jobsState.error,
+                'error'
+            );
+        }
+    }, [status, jobsState.error, showToast]);
+
     const handleFiltersApplied = useCallback((filters: JobFilters) => {
         if (Object.keys(filters).length === 0) {
             setSearchInput('');
@@ -257,14 +298,23 @@ export default function JobPage() {
 
 
     const handleCategoryClick = useCallback((classificationKey: string) => {
-        const isAlreadySelected = currentFilters.classifications?.includes(classificationKey);
+        const currentClassifications = currentFilters.classifications || [];
+        const isAlreadySelected = currentClassifications.includes(classificationKey);
         
-        // Single select: If already selected, deselect it. If a new one is clicked, it becomes the only selection.
-        const nextClassifications = isAlreadySelected ? undefined : [classificationKey];
+        // Get all top category keys to ensure we act as a radio button among them
+        const topCategoryKeys = CATEGORIES.map(c => c.classificationKey);
+        
+        // Remove all top categories from the current selections, preserving other filters
+        let nextClassifications = currentClassifications.filter(c => !topCategoryKeys.includes(c));
+        
+        // If it wasn't already selected, add it to the active classifications
+        if (!isAlreadySelected) {
+            nextClassifications.push(classificationKey);
+        }
 
         const filters: JobFilters = {
             ...currentFilters,
-            classifications: nextClassifications,
+            classifications: nextClassifications.length > 0 ? nextClassifications : undefined,
             searchString: searchInput || undefined,
             sortColumn,
             sortOrder,
@@ -503,7 +553,7 @@ export default function JobPage() {
                                             </button>
                                             {openDropdown === 'jobMode' && (
                                                 <div className="absolute top-full left-0 mt-1.5 bg-white rounded-xl border border-gray-200 shadow-lg p-3 z-50 min-w-[170px]">
-                                                    {['Remote', 'Hybrid', 'On-Site', 'Full Time', 'Part Time', 'Contract', 'Internship'].map(mode => (
+                                                    {['Remote', 'Hybrid', 'Onsite', 'Full Time', 'Part Time', 'Contract', 'Internship'].map(mode => (
                                                         <label key={mode} className="flex items-center gap-2.5 py-1.5 cursor-pointer hover:bg-gray-50 rounded-lg px-2 -mx-1">
                                                             <input
                                                                 type="checkbox"
@@ -550,31 +600,45 @@ export default function JobPage() {
 
                                         {/* Classifications Dropdown */}
                                         <div className="relative">
+                                            {(() => {
+                                                const topCategoryKeys = CATEGORIES.map(c => c.classificationKey);
+                                                const dropdownClassificationsCount = currentFilters.classifications?.filter(c => !topCategoryKeys.includes(c)).length || 0;
+                                                return (
+                                                    <>
                                             <button
                                                 onClick={() => toggleDropdown('classifications')}
                                                 className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
-                                                    currentFilters.classifications?.length
+                                                    dropdownClassificationsCount > 0
                                                         ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
                                                         : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
                                                 }`}
                                             >
-                                                Classifications{currentFilters.classifications?.length ? ` (${currentFilters.classifications.length})` : ''}
+                                                Classifications{dropdownClassificationsCount > 0 ? ` (${dropdownClassificationsCount})` : ''}
                                                 <ChevronDown size={13} className={`transition-transform ${openDropdown === 'classifications' ? 'rotate-180' : ''}`} />
                                             </button>
                                             {openDropdown === 'classifications' && (
-                                                <div className="absolute top-full left-0 mt-1.5 bg-white rounded-xl border border-gray-200 shadow-lg p-3 z-50 min-w-[280px] max-h-[400px] overflow-y-auto">
+                                                <div className="absolute top-full mt-2 left-0 w-64 bg-white border shadow-xl rounded-xl p-3 z-50 animate-in fade-in slide-in-from-top-2 max-h-96 overflow-y-auto custom-scrollbar">
+                                                    {(() => {
+                                                        const CLASS_MAP: Record<string, string> = {
+                                                            'H1B Sponsored': 'is_h1b_sponsored', 'Sponsored (any)': 'is_sponsored', 'OPT / CPT': 'is_opt_cpt', 'TN Visa': 'is_tn_visa', 'E-3 Visa': 'is_e3_visa', 'J-1 Visa': 'is_j1_visa', 'Green Card (PERM)': 'is_green_card',
+                                                            'W-2': 'is_w2', 'C2C': 'is_c2c', 'Contract': 'is_contract_job', 'Contract-to-Hire': 'is_contract_to_hire', 'Freelance': 'is_freelance_job', 'Prime Vendor': 'is_prime_vendor', 'Staffing': 'is_staffing',
+                                                            'Startup': 'is_startup_job', 'Non-Profit': 'is_non_profit_job', 'University': 'is_university_job', 'Government': 'is_government',
+                                                            'Security Clearance': 'is_security_clearance_required', 'Veterans Eligible': 'is_veterans_eligible'
+                                                        };
+                                                        return (
+                                                            <>
                                                     <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Visa / Sponsorship</p>
                                                     {['H1B Sponsored', 'Sponsored (any)', 'OPT / CPT', 'TN Visa', 'E-3 Visa', 'J-1 Visa', 'Green Card (PERM)'].map(cls => (
                                                         <label key={cls} className="flex items-center gap-2.5 py-1 cursor-pointer hover:bg-gray-50 rounded-lg px-2 -mx-1">
-                                                            <input type="checkbox" checked={currentFilters.classifications?.includes(cls) || false} onChange={() => handleInlineClassification(cls)} className="w-3.5 h-3.5 rounded border-gray-300 text-[#059669] focus:ring-[#059669]" />
+                                                            <input type="checkbox" checked={currentFilters.classifications?.includes(CLASS_MAP[cls] || cls) || false} onChange={() => handleInlineClassification(CLASS_MAP[cls] || cls)} className="w-3.5 h-3.5 rounded border-gray-300 text-[#059669] focus:ring-[#059669]" />
                                                             <span className="text-sm text-gray-700 font-medium">{cls}</span>
                                                         </label>
                                                     ))}
                                                     <div className="border-t my-2" />
                                                     <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Work Arrangement</p>
-                                                    {['W-2', 'C2C', 'Contract', 'Contract-to-Hire', '1099 / Freelance', 'Prime Vendor', 'Staffing'].map(cls => (
+                                                    {['W-2', 'C2C', 'Contract', 'Contract-to-Hire', 'Freelance', 'Prime Vendor', 'Staffing'].map(cls => (
                                                         <label key={cls} className="flex items-center gap-2.5 py-1 cursor-pointer hover:bg-gray-50 rounded-lg px-2 -mx-1">
-                                                            <input type="checkbox" checked={currentFilters.classifications?.includes(cls) || false} onChange={() => handleInlineClassification(cls)} className="w-3.5 h-3.5 rounded border-gray-300 text-[#059669] focus:ring-[#059669]" />
+                                                            <input type="checkbox" checked={currentFilters.classifications?.includes(CLASS_MAP[cls] || cls) || false} onChange={() => handleInlineClassification(CLASS_MAP[cls] || cls)} className="w-3.5 h-3.5 rounded border-gray-300 text-[#059669] focus:ring-[#059669]" />
                                                             <span className="text-sm text-gray-700 font-medium">{cls}</span>
                                                         </label>
                                                     ))}
@@ -582,7 +646,7 @@ export default function JobPage() {
                                                     <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Company / Sector</p>
                                                     {['Startup', 'Non-Profit', 'University', 'Government'].map(cls => (
                                                         <label key={cls} className="flex items-center gap-2.5 py-1 cursor-pointer hover:bg-gray-50 rounded-lg px-2 -mx-1">
-                                                            <input type="checkbox" checked={currentFilters.classifications?.includes(cls) || false} onChange={() => handleInlineClassification(cls)} className="w-3.5 h-3.5 rounded border-gray-300 text-[#059669] focus:ring-[#059669]" />
+                                                            <input type="checkbox" checked={currentFilters.classifications?.includes(CLASS_MAP[cls] || cls) || false} onChange={() => handleInlineClassification(CLASS_MAP[cls] || cls)} className="w-3.5 h-3.5 rounded border-gray-300 text-[#059669] focus:ring-[#059669]" />
                                                             <span className="text-sm text-gray-700 font-medium">{cls}</span>
                                                         </label>
                                                     ))}
@@ -590,19 +654,25 @@ export default function JobPage() {
                                                     <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Special Requirements</p>
                                                     {['Security Clearance', 'Veterans Eligible'].map(cls => (
                                                         <label key={cls} className="flex items-center gap-2.5 py-1 cursor-pointer hover:bg-gray-50 rounded-lg px-2 -mx-1">
-                                                            <input type="checkbox" checked={currentFilters.classifications?.includes(cls) || false} onChange={() => handleInlineClassification(cls)} className="w-3.5 h-3.5 rounded border-gray-300 text-[#059669] focus:ring-[#059669]" />
+                                                            <input type="checkbox" checked={currentFilters.classifications?.includes(CLASS_MAP[cls] || cls) || false} onChange={() => handleInlineClassification(CLASS_MAP[cls] || cls)} className="w-3.5 h-3.5 rounded border-gray-300 text-[#059669] focus:ring-[#059669]" />
                                                             <span className="text-sm text-gray-700 font-medium">{cls}</span>
                                                         </label>
                                                     ))}
+                                                            </>
+                                                        );
+                                                    })()}
                                                 </div>
                                             )}
+                                                    </>
+                                                );
+                                            })()}
                                         </div>
 
-                                        {/* Experience Level Dropdown */}
+                                        {/* Experience Level Dropdown with Range Slider */}
                                         <div className="relative">
                                             <button
                                                 onClick={() => toggleDropdown('experience')}
-                                                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                                                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold border shadow-lg transition-all ${
                                                     currentFilters.experienceMin !== undefined || currentFilters.experienceMax !== undefined
                                                         ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
                                                         : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
@@ -614,38 +684,58 @@ export default function JobPage() {
                                                 <ChevronDown size={13} className={`transition-transform ${openDropdown === 'experience' ? 'rotate-180' : ''}`} />
                                             </button>
                                             {openDropdown === 'experience' && (
-                                                <div className="absolute top-full left-0 mt-1.5 bg-white rounded-xl border border-gray-200 shadow-lg p-4 z-50 min-w-[220px]">
-                                                    <p className="text-[11px] text-gray-400 font-semibold mb-3">Select range (years)</p>
-                                                    {[
-                                                        { label: 'Any', min: 0, max: 50 },
-                                                        { label: '0–2 years', min: 0, max: 2 },
-                                                        { label: '3–5 years', min: 3, max: 5 },
-                                                        { label: '5–10 years', min: 5, max: 10 },
-                                                        { label: '10–15 years', min: 10, max: 15 },
-                                                        { label: '15+ years', min: 15, max: 50 },
-                                                    ].map(opt => {
-                                                        const isActive = opt.label === 'Any'
-                                                            ? (currentFilters.experienceMin === undefined && currentFilters.experienceMax === undefined)
-                                                            : (currentFilters.experienceMin === opt.min && currentFilters.experienceMax === opt.max);
-                                                        return (
-                                                            <button
-                                                                key={opt.label}
-                                                                onClick={() => {
-                                                                    if (opt.label === 'Any') {
-                                                                        handleInlineExperience(0, 50);
-                                                                    } else {
-                                                                        handleInlineExperience(opt.min, opt.max);
-                                                                    }
-                                                                    setOpenDropdown(null);
+                                                <div className="absolute top-full left-0 mt-1.5 bg-white rounded-xl border border-gray-200 shadow-lg p-4 z-50 min-w-[280px]">
+                                                    <div className="flex items-center justify-between mb-2">
+                                                        <label className="text-xs font-semibold text-gray-600">Experience Level</label>
+                                                        <button 
+                                                            onClick={() => {
+                                                                handleInlineExperience(0, 50);
+                                                                setOpenDropdown(null);
+                                                            }} 
+                                                            className="text-xs text-[#059669] flex items-center gap-1"
+                                                        >
+                                                            Clear <div className="w-4 h-4 rounded-full bg-green-50 flex items-center justify-center">🖌️</div>
+                                                        </button>
+                                                    </div>
+                                                    <div className="mt-2">
+                                                        <p className="text-[11px] text-gray-400 mb-2">
+                                                            {currentFilters.experienceMin ?? 0} - {currentFilters.experienceMax ?? 50} years
+                                                        </p>
+                                                        <div className="relative h-6 flex items-center">
+                                                            <div className="absolute w-full h-1 bg-gray-100 rounded-full" />
+                                                            <div
+                                                                className="absolute h-1 bg-[#059669] rounded-full"
+                                                                style={{
+                                                                    left: `${((currentFilters.experienceMin ?? 0) / 50) * 100}%`,
+                                                                    right: `${100 - ((currentFilters.experienceMax ?? 50) / 50) * 100}%`
                                                                 }}
-                                                                className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                                                                    isActive ? 'bg-[#ecfdf5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50'
-                                                                }`}
-                                                            >
-                                                                {opt.label}
-                                                            </button>
-                                                        );
-                                                    })}
+                                                            />
+                                                            <input
+                                                                type="range"
+                                                                min="0"
+                                                                max="50"
+                                                                value={currentFilters.experienceMin ?? 0}
+                                                                onChange={(e) => {
+                                                                    const newMin = parseInt(e.target.value);
+                                                                    const currentMax = currentFilters.experienceMax ?? 50;
+                                                                    handleInlineExperience(newMin, Math.max(newMin, currentMax));
+                                                                }}
+                                                                className="absolute w-full pointer-events-none appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#059669] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow [&::-webkit-slider-thumb]:cursor-pointer"
+                                                            />
+                                                            <input
+                                                                type="range"
+                                                                min="0"
+                                                                max="50"
+                                                                value={currentFilters.experienceMax ?? 50}
+                                                                onChange={(e) => {
+                                                                    const newMax = parseInt(e.target.value);
+                                                                    const currentMin = currentFilters.experienceMin ?? 0;
+                                                                    handleInlineExperience(Math.min(currentMin, newMax), newMax);
+                                                                }}
+                                                                className="absolute w-full pointer-events-none appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#059669] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow [&::-webkit-slider-thumb]:cursor-pointer"
+                                                            />
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             )}
                                         </div>
@@ -712,16 +802,7 @@ export default function JobPage() {
                                         </div>
                                     </div>
 
-                                    {hasActiveFilters && (
-                                        <div className="hidden md:flex flex-wrap gap-1.5">
-                                            {currentFilters.locations?.map((l) => (
-                                                <span key={l} className="px-3 py-1.5 rounded-full text-xs font-extrabold bg-gray-50 text-gray-500 border border-gray-200">{l}</span>
-                                            ))}
-                                            {currentFilters.jobLevels?.map((lv) => (
-                                                <span key={lv} className="px-3 py-1.5 rounded-full text-xs font-extrabold bg-gray-50 text-gray-500 border border-gray-200">{lv}</span>
-                                            ))}
-                                        </div>
-                                    )}
+
                                 </div>
 
                                 {/* Search Bar Group */}

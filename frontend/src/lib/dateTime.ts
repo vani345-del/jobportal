@@ -158,8 +158,10 @@ export function formatRelativeTime(value: unknown, options: RelativeTimeOptions 
     if (days === 1) return '1d ago';
     if (days < 7) return `${days}d ago`;
 
-    const weeks = Math.floor(days / 7);
-    if (weeks < 4) return `${weeks}w ago`;
+    if (days < 30) {
+      const weeks = Math.floor(days / 7);
+      return `${weeks}w ago`;
+    }
 
     const months = Math.floor(days / 30);
     if (months < 12) return `${months}mo ago`;
@@ -172,9 +174,11 @@ export function formatRelativeTime(value: unknown, options: RelativeTimeOptions 
   if (days === 1) return '1 day ago';
   if (days < 7) return `${days} days ago`;
 
-  const weeks = Math.floor(days / 7);
-  if (weeks === 1) return '1 week ago';
-  if (weeks < 4) return `${weeks} weeks ago`;
+  if (days < 30) {
+    const weeks = Math.floor(days / 7);
+    if (weeks === 1) return '1 week ago';
+    return `${weeks} weeks ago`;
+  }
 
   const months = Math.floor(days / 30);
   if (months === 1) return '1 month ago';

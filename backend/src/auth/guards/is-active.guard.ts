@@ -7,6 +7,11 @@ import {
 } from '@nestjs/common';
 import { UsersService } from '../../users/users.service';
 
+interface CacheEntry {
+  user: any;
+  expiresAt: number;
+}
+
 /**
  * IsActiveGuard - Enforces user account active status
  *
@@ -21,6 +26,8 @@ import { UsersService } from '../../users/users.service';
 @Injectable()
 export class IsActiveGuard implements CanActivate {
   private readonly logger = new Logger(IsActiveGuard.name);
+  private userCache = new Map<string, CacheEntry>();
+  private readonly CACHE_TTL_MS = 60 * 1000; // 1 minute cache
 
   constructor(private usersService: UsersService) {}
 
@@ -34,14 +41,37 @@ export class IsActiveGuard implements CanActivate {
     }
 
     try {
-      // Find user in database
-      const user = await this.usersService.findByClerkId(clerkUserId);
+      let user: any = null;
+      const now = Date.now();
+      const cached = this.userCache.get(clerkUserId);
 
-      if (!user) {
-        this.logger.warn(
-          `IsActiveGuard: User not found for Clerk ID: ${clerkUserId}`,
-        );
-        throw new UnauthorizedException('User not found in database');
+      if (cached && cached.expiresAt > now) {
+        user = cached.user;
+      } else {
+        // Find user in database
+        user = await this.usersService.findByClerkId(clerkUserId);
+
+        if (!user) {
+          this.logger.warn(
+            `IsActiveGuard: User not found for Clerk ID: ${clerkUserId}`,
+          );
+          throw new UnauthorizedException('User not found in database');
+        }
+
+        // Cache the user object
+        this.userCache.set(clerkUserId, {
+          user,
+          expiresAt: now + this.CACHE_TTL_MS,
+        });
+
+        // Cleanup expired entries periodically to prevent memory leaks
+        if (this.userCache.size > 1000) {
+          for (const [key, entry] of this.userCache.entries()) {
+            if (entry.expiresAt < now) {
+              this.userCache.delete(key);
+            }
+          }
+        }
       }
 
       // Check if user account is active
@@ -57,9 +87,12 @@ export class IsActiveGuard implements CanActivate {
       // Attach full user object to request for later use in controllers
       request.dbUser = user;
 
-      this.logger.debug(
-        `IsActiveGuard: Active user verified - User ID: ${user.id}`,
-      );
+      // Only debug log if not cached to avoid spam
+      if (!cached || cached.expiresAt <= now) {
+        this.logger.debug(
+          `IsActiveGuard: Active user verified - User ID: ${user.id}`,
+        );
+      }
       return true;
     } catch (error) {
       // Re-throw UnauthorizedException as-is

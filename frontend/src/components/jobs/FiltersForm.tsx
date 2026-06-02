@@ -556,7 +556,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                     <button onClick={() => setJobMode([])} className="text-xs text-[#059669] flex items-center gap-1">Clear <div className="w-4 h-4 rounded-full bg-green-50 flex items-center justify-center">🖌️</div></button>
                                 </div>
                                 <div className="mt-2 grid grid-cols-2 gap-2">
-                                    {['Remote', 'Hybrid', 'On-Site', 'Full Time', 'Part Time', 'Contract', 'Internship'].map(mode => (
+                                    {['Remote', 'Hybrid', 'Onsite', 'Full Time', 'Part Time', 'Contract', 'Internship'].map(mode => (
                                         <label key={mode} className="flex items-center gap-2">
                                             <input
                                                 type="checkbox"
@@ -950,13 +950,22 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                             <label className="text-sm font-bold text-gray-800">Classifications</label>
                             <button onClick={() => setClassifications([])} className="text-xs text-[#059669] flex items-center gap-1">Clear <div className="w-4 h-4 rounded-full bg-green-50 flex items-center justify-center">🖌️</div></button>
                         </div>
-
+                        
+                        {(() => {
+                            const CLASS_MAP: Record<string, string> = {
+                                'H1B Sponsored': 'is_h1b_sponsored', 'Sponsored (any)': 'is_sponsored', 'OPT / CPT': 'is_opt_cpt', 'TN Visa': 'is_tn_visa', 'E-3 Visa': 'is_e3_visa', 'J-1 Visa': 'is_j1_visa', 'Green Card (PERM)': 'is_green_card',
+                                'W-2': 'is_w2', 'C2C': 'is_c2c', 'Contract': 'is_contract_job', 'Contract-to-Hire': 'is_contract_to_hire', 'Freelance': 'is_freelance_job', 'Prime Vendor': 'is_prime_vendor', 'Staffing': 'is_staffing',
+                                'Startup': 'is_startup_job', 'Non-Profit': 'is_non_profit_job', 'University': 'is_university_job', 'Government': 'is_government',
+                                'Security Clearance': 'is_security_clearance_required', 'Veterans Eligible': 'is_veterans_eligible'
+                            };
+                            return (
+                                <>
                         {/* Visa / Sponsorship */}
                         <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Visa / Sponsorship</p>
                         <div className="grid grid-cols-4 gap-2 mb-4">
                             {['H1B Sponsored', 'Sponsored (any)', 'OPT / CPT', 'TN Visa', 'E-3 Visa', 'J-1 Visa', 'Green Card (PERM)'].map(item => (
                                 <label key={item} className="flex items-center gap-2">
-                                    <input type="checkbox" checked={classifications.includes(item)} onChange={() => setClassifications(toggleArray(classifications, item))} className="w-3.5 h-3.5 border-gray-300 rounded text-[#059669] focus:ring-[#059669]" />
+                                    <input type="checkbox" checked={classifications.includes(CLASS_MAP[item] || item)} onChange={() => setClassifications(toggleArray(classifications, CLASS_MAP[item] || item))} className="w-3.5 h-3.5 border-gray-300 rounded text-[#059669] focus:ring-[#059669]" />
                                     <span className="text-xs text-gray-600">{item}</span>
                                 </label>
                             ))}
@@ -965,9 +974,9 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                         {/* Work Arrangement */}
                         <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Work Arrangement</p>
                         <div className="grid grid-cols-4 gap-2 mb-4">
-                            {['W-2', 'C2C', 'Contract', 'Contract-to-Hire', '1099 / Freelance', 'Prime Vendor', 'Staffing'].map(item => (
+                            {['W-2', 'C2C', 'Contract', 'Contract-to-Hire', 'Freelance', 'Prime Vendor', 'Staffing'].map(item => (
                                 <label key={item} className="flex items-center gap-2">
-                                    <input type="checkbox" checked={classifications.includes(item)} onChange={() => setClassifications(toggleArray(classifications, item))} className="w-3.5 h-3.5 border-gray-300 rounded text-[#059669] focus:ring-[#059669]" />
+                                    <input type="checkbox" checked={classifications.includes(CLASS_MAP[item] || item)} onChange={() => setClassifications(toggleArray(classifications, CLASS_MAP[item] || item))} className="w-3.5 h-3.5 border-gray-300 rounded text-[#059669] focus:ring-[#059669]" />
                                     <span className="text-xs text-gray-600">{item}</span>
                                 </label>
                             ))}
@@ -978,7 +987,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                         <div className="grid grid-cols-4 gap-2 mb-4">
                             {['Startup', 'Non-Profit', 'University', 'Government'].map(item => (
                                 <label key={item} className="flex items-center gap-2">
-                                    <input type="checkbox" checked={classifications.includes(item)} onChange={() => setClassifications(toggleArray(classifications, item))} className="w-3.5 h-3.5 border-gray-300 rounded text-[#059669] focus:ring-[#059669]" />
+                                    <input type="checkbox" checked={classifications.includes(CLASS_MAP[item] || item)} onChange={() => setClassifications(toggleArray(classifications, CLASS_MAP[item] || item))} className="w-3.5 h-3.5 border-gray-300 rounded text-[#059669] focus:ring-[#059669]" />
                                     <span className="text-xs text-gray-600">{item}</span>
                                 </label>
                             ))}
@@ -989,11 +998,14 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                         <div className="grid grid-cols-4 gap-2">
                             {['Security Clearance', 'Veterans Eligible'].map(item => (
                                 <label key={item} className="flex items-center gap-2">
-                                    <input type="checkbox" checked={classifications.includes(item)} onChange={() => setClassifications(toggleArray(classifications, item))} className="w-3.5 h-3.5 border-gray-300 rounded text-[#059669] focus:ring-[#059669]" />
+                                    <input type="checkbox" checked={classifications.includes(CLASS_MAP[item] || item)} onChange={() => setClassifications(toggleArray(classifications, CLASS_MAP[item] || item))} className="w-3.5 h-3.5 border-gray-300 rounded text-[#059669] focus:ring-[#059669]" />
                                     <span className="text-xs text-gray-600">{item}</span>
                                 </label>
                             ))}
                         </div>
+                        </>
+                        );
+                        })()}
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">

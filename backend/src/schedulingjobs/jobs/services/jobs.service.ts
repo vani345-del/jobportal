@@ -384,10 +384,14 @@ export class JobsService {
 
       await queryRunner.commitTransaction();
     } catch (error) {
-      await queryRunner.rollbackTransaction();
+      if (queryRunner.isTransactionActive) {
+        await queryRunner.rollbackTransaction();
+      }
       throw error;
     } finally {
-      await queryRunner.release();
+      if (!queryRunner.isReleased) {
+        await queryRunner.release();
+      }
     }
   }
 
@@ -889,10 +893,14 @@ export class JobsService {
           statusRemarks: 'Success',
         };
       } catch (procedureError) {
-        await queryRunner.rollbackTransaction();
+        if (queryRunner.isTransactionActive) {
+          await queryRunner.rollbackTransaction();
+        }
         throw procedureError;
       } finally {
-        await queryRunner.release();
+        if (!queryRunner.isReleased) {
+          await queryRunner.release();
+        }
       }
     } catch (error) {
       this.logger.error(

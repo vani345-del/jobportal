@@ -176,6 +176,7 @@ api.interceptors.response.use(
         }
 
         // Skip redirect if the request URL contains known self-handling paths
+        // These paths handle errors in-component (e.g. toast notifications, inline error states)
         const url = error.config?.url || '';
         const selfHandlingPaths = [
             '/optimize',
@@ -185,6 +186,10 @@ api.interceptors.response.use(
             '/download',
             '/ats-optimize',
             '/job-optimizer',
+            '/jobs',
+            '/resume',
+            '/cover-letter',
+            '/my-jobs',
         ];
         const isSelfHandling = selfHandlingPaths.some(path => url.includes(path));
         if (isSelfHandling) {
@@ -227,16 +232,20 @@ api.interceptors.response.use(
                     break;
             }
         } else if (error.code === 'ECONNABORTED' || error.message === 'Network Error') {
-            // Timeout or network error
+            // Timeout or network error — log but do NOT hard-redirect.
+            // Let the calling code (Redux thunks, component-level catch blocks)
+            // handle it gracefully with toast notifications or inline error states.
+            // Hard redirects via window.location.href destroy React state and cause
+            // the entire page to reload, which is a terrible UX when the user is
+            // in the middle of filtering jobs or editing a resume.
             const context: ErrorContext = {
                 statusCode: 407,
                 message: error.code === 'ECONNABORTED' ? 'Request timed out' : 'Network error',
                 requestUrl: error.config?.url || 'unknown',
                 timestamp: Date.now(),
             };
-            setErrorContext(context);
             logError(context);
-            window.location.href = '/error/407';
+            console.warn('[axios] Network/timeout error — not redirecting, letting caller handle:', context.message, context.requestUrl);
         }
 
         return Promise.reject(error);

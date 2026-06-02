@@ -88,7 +88,7 @@ const FLAG_GROUPS: { heading: string; flags: [keyof Classifications, string][] }
     ['c2C',           'C2C'],
     ['contractJob',   'Contract'],
     ['contractToHire','Contract-to-Hire'],
-    ['freelanceJob',  '1099 / Freelance'],
+    ['freelanceJob',  'Freelance'],
     ['primeVendor',   'Prime Vendor'],
     ['staffing',      'Staffing'],
   ]},
@@ -106,7 +106,7 @@ const FLAG_GROUPS: { heading: string; flags: [keyof Classifications, string][] }
 // Flat list for CSV / reports
 const FLAG_LABELS: [keyof Classifications, string][] = FLAG_GROUPS.flatMap(g => g.flags);
 const WORKMODE_LABELS: [keyof WorkModeCounts, string][] = [
-  ['remote', 'Remote'], ['hybrid', 'Hybrid'], ['onSite', 'On-Site'],
+  ['remote', 'Remote'], ['hybrid', 'Hybrid'], ['onSite', 'Onsite'],
   ['fullTime', 'Full Time'], ['partTime', 'Part Time'], ['contract', 'Contract'], ['internship', 'Internship'],
 ];
 
@@ -358,7 +358,7 @@ export default function JobDashboard() {
     return [
       { label: 'Remote', value: w?.remote ?? 0, color: PALETTE[0] },
       { label: 'Hybrid', value: w?.hybrid ?? 0, color: PALETTE[1] },
-      { label: 'On-Site', value: w?.onSite ?? 0, color: PALETTE[2] },
+      { label: 'Onsite', value: w?.onSite ?? 0, color: PALETTE[2] },
     ];
   }, [overview]);
   const sourceDonut = useMemo(() => jobsBySourceBars.slice(0, 8).map((b, i) => ({ label: b.name, value: b.value, color: PALETTE[i % PALETTE.length] })), [jobsBySourceBars]);
