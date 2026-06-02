@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from 'react';
+import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
@@ -34,9 +34,10 @@ import {
     ArrowRight,
     ArrowLeft,
     GraduationCap,
-    Rocket,
-    Briefcase,
-    Building2
+    ShieldCheck,
+    Crown,
+    Heart,
+    Server
 } from 'lucide-react';
 import FiltersForm from '../../../components/jobs/FiltersForm';
 import { normalizeLogoUrl } from '../../../lib/logoUrl';
@@ -45,21 +46,18 @@ import { useToast } from '../../../context/ToastContext';
 
 
 const CATEGORIES = [
-    { label: "University jobs", icon: <GraduationCap size={18} />, color: "bg-blue-50 text-blue-600" },
-    { label: "Startup Jobs", icon: <Rocket size={18} />, color: "bg-teal-50 text-teal-600" },
-    { label: "Contract jobs", icon: <Briefcase size={18} />, color: "bg-orange-50 text-orange-600" },
-    { label: "Design Jobs", icon: <Building2 size={18} />, color: "bg-purple-50 text-purple-600" },
+    { label: "University", classificationKey: "is_university_job", icon: <GraduationCap size={18} />, color: "bg-blue-50 text-blue-600" },
+    { label: "H1-B Sponsored", classificationKey: "is_h1b_sponsored", icon: <ShieldCheck size={18} />, color: "bg-teal-50 text-teal-600" },
+    { label: "Prime Vendors", classificationKey: "is_prime_vendor", icon: <Crown size={18} />, color: "bg-amber-50 text-amber-600" },
+    { label: "Non-profit Organization", classificationKey: "is_non_profit_job", icon: <Heart size={18} />, color: "bg-rose-50 text-rose-600" },
+    { label: "Data Centers", classificationKey: "is_data_center_job", icon: <Server size={18} />, color: "bg-purple-50 text-purple-600" },
 ];
 
 const MOBILE_ROLE_CHIPS = ['UI Designer', 'UI UX Designer', 'UX Designer', 'Product Designer'];
 const MOBILE_JOB_TYPE_CHIPS = ['Full - Time', 'Contract', 'Internship', 'C2C', 'C2H', 'W2'];
-const MOBILE_VISIBLE_CATEGORIES = CATEGORIES.slice(0, 2);
+const MOBILE_VISIBLE_CATEGORIES = CATEGORIES.slice(0, 3);
 
-const JOB_MODE_OPTIONS = [
-    { label: 'Remote', value: 'Remote' },
-    { label: 'Hybrid', value: 'Hybrid' },
-    { label: 'Onsite', value: 'Onsite' },
-];
+
 
 // We'll map raw backend rows into the `EntityJob` shape used by `JobCard`.
 function formatSalary(min?: number, max?: number, currency?: string) {
@@ -115,6 +113,73 @@ export default function JobPage() {
     const isDelegatedAgentSession =
         String(profileRole || '').toLowerCase() === 'agent' && Boolean(delegatedUserId);
 
+    // Auth token (must be declared before inline filter callbacks that reference it)
+    const [authToken, setAuthToken] = useState<string | null>(null);
+
+    // Inline dropdown filter state
+    const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+    const dropdownRef = useRef<HTMLDivElement>(null);
+
+    // Close dropdown on outside click
+    useEffect(() => {
+        function handleClickOutside(e: MouseEvent) {
+            if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+                setOpenDropdown(null);
+            }
+        }
+        if (openDropdown) {
+            document.addEventListener('mousedown', handleClickOutside);
+            return () => document.removeEventListener('mousedown', handleClickOutside);
+        }
+    }, [openDropdown]);
+
+    const toggleDropdown = useCallback((name: string) => {
+        setOpenDropdown(prev => prev === name ? null : name);
+    }, []);
+
+    // Inline filter helpers (sync with Redux + trigger search)
+    const applyInlineFilter = useCallback((patch: Partial<JobFilters>) => {
+        const filters: JobFilters = {
+            ...currentFilters,
+            ...patch,
+            searchString: searchInput || undefined,
+            sortColumn,
+            sortOrder,
+        };
+        dispatch(setFilters(filters));
+        dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token: authToken }));
+    }, [dispatch, currentFilters, searchInput, sortColumn, sortOrder, pagination.limit, authToken]);
+
+    const handleInlineJobMode = useCallback((mode: string) => {
+        const current = currentFilters.jobMode || [];
+        const next = current.includes(mode) ? current.filter(m => m !== mode) : [...current, mode];
+        applyInlineFilter({ jobMode: next.length ? next : undefined });
+    }, [currentFilters.jobMode, applyInlineFilter]);
+
+    const handleInlineClassification = useCallback((cls: string) => {
+        const current = currentFilters.classifications || [];
+        const next = current.includes(cls) ? current.filter(c => c !== cls) : [...current, cls];
+        applyInlineFilter({ classifications: next.length ? next : undefined });
+    }, [currentFilters.classifications, applyInlineFilter]);
+
+    const handleInlineJobLevel = useCallback((level: string) => {
+        const current = currentFilters.jobLevels || [];
+        const next = current.includes(level) ? current.filter(l => l !== level) : [...current, level];
+        applyInlineFilter({ jobLevels: next.length ? next : undefined });
+    }, [currentFilters.jobLevels, applyInlineFilter]);
+
+    const handleInlinePostedWithin = useCallback((days: number | undefined) => {
+        applyInlineFilter({ postedWithinDays: days });
+        setOpenDropdown(null);
+    }, [applyInlineFilter]);
+
+    const handleInlineExperience = useCallback((min: number, max: number) => {
+        applyInlineFilter({
+            experienceMin: min > 0 ? min : undefined,
+            experienceMax: max < 50 ? max : undefined,
+        });
+    }, [applyInlineFilter]);
+
     const roleNameById = useMemo(() => {
         const map = new Map<number, string>();
         for (const role of availableJobRoles || []) {
@@ -134,7 +199,6 @@ export default function JobPage() {
     const mobileRoleLabels = selectedRoleLabels.length > 0 ? selectedRoleLabels : MOBILE_ROLE_CHIPS;
 
     // Fetch user's saved jobs so JobCard can show correct bookmark state
-    const [authToken, setAuthToken] = useState<string | null>(null);
     useEffect(() => {
         (async () => {
             const token = await getToken();
@@ -190,26 +254,13 @@ export default function JobPage() {
         dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token: authToken }));
     }, [dispatch, searchInput, currentFilters, sortColumn, sortOrder, pagination.limit, authToken]);
 
-    const handleJobModeClick = useCallback((mode: string) => {
-        const isAlreadySelected = currentFilters.jobMode?.includes(mode);
-        const nextJobMode = isAlreadySelected ? undefined : [mode];
-        const filters: JobFilters = {
-            ...currentFilters,
-            jobMode: nextJobMode,
-            searchString: searchInput || undefined,
-            sortColumn,
-            sortOrder,
-        };
 
-        dispatch(setFilters(filters));
-        dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token: authToken }));
-    }, [dispatch, currentFilters, searchInput, sortColumn, sortOrder, pagination.limit, authToken]);
 
-    const handleCategoryClick = useCallback((label: string) => {
-        const isAlreadySelected = currentFilters.classifications?.includes(label);
+    const handleCategoryClick = useCallback((classificationKey: string) => {
+        const isAlreadySelected = currentFilters.classifications?.includes(classificationKey);
         
         // Single select: If already selected, deselect it. If a new one is clicked, it becomes the only selection.
-        const nextClassifications = isAlreadySelected ? undefined : [label];
+        const nextClassifications = isAlreadySelected ? undefined : [classificationKey];
 
         const filters: JobFilters = {
             ...currentFilters,
@@ -359,18 +410,18 @@ export default function JobPage() {
                             <ArrowRight size={14} />
                         </button>
 
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-3 gap-2">
                             {MOBILE_VISIBLE_CATEGORIES.map((cat, idx) => {
-                                const isSelected = currentFilters.classifications?.includes(cat.label);
+                                const isSelected = currentFilters.classifications?.includes(cat.classificationKey);
                                 return (
                                     <button
                                         key={idx}
                                         type="button"
-                                        onClick={() => handleCategoryClick(cat.label)}
+                                        onClick={() => handleCategoryClick(cat.classificationKey)}
                                         className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border ${isSelected ? 'border-[#059669] bg-[#ECFDF5]' : 'border-[#D9DDE3] bg-[#F3F3F3]'}`}
                                     >
                                         <span className={`p-1.5 rounded-md ${cat.color}`}>{cat.icon}</span>
-                                        <span className={`font-semibold whitespace-nowrap text-[15px] leading-none ${isSelected ? 'text-[#059669]' : 'text-[#2D2F33]'}`}>{cat.label}</span>
+                                        <span className={`font-semibold whitespace-nowrap text-[13px] leading-none ${isSelected ? 'text-[#059669]' : 'text-[#2D2F33]'}`}>{cat.label}</span>
                                     </button>
                                 );
                             })}
@@ -378,14 +429,14 @@ export default function JobPage() {
                     </div>
                 </div>
 
-                <div className="hidden md:flex items-center justify-center gap-4 mb-5 overflow-hidden">
-                    <div className="flex gap-4 overflow-x-auto no-scrollbar justify-center pb-1">
+                <div className="hidden md:flex items-center gap-4 mb-5 overflow-hidden">
+                    <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
                         {CATEGORIES.map((cat, idx) => {
-                            const isSelected = currentFilters.classifications?.includes(cat.label);
+                            const isSelected = currentFilters.classifications?.includes(cat.classificationKey);
                             return (
                                 <button 
                                     key={idx} 
-                                    onClick={() => handleCategoryClick(cat.label)}
+                                    onClick={() => handleCategoryClick(cat.classificationKey)}
                                     className={`flex items-center gap-3 px-6 py-3 rounded-none border border-transparent transition-all shadow-sm group ${isSelected ? 'bg-blue-50 ring-2 ring-blue-400/50 shadow-blue-100/50' : 'bg-white hover:bg-gray-50'}`}
                                 >
                                     <span className={`p-2 rounded-none ${cat.color} group-hover:scale-110 transition-transform`}>{cat.icon}</span>
@@ -398,8 +449,8 @@ export default function JobPage() {
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-8">
 
-                    {/* --- LEFT COLUMN: JOBS LIST (8/12) --- */}
-                    <div className="lg:col-span-8 space-y-4 md:space-y-6">
+                    {/* --- LEFT COLUMN: JOBS LIST (9/12) --- */}
+                    <div className="lg:col-span-9 space-y-4 md:space-y-6">
 
                         {/* ── Unified Filter + Cards Section ── */}
                         <div className="rounded-none md:rounded-3xl p-0 md:p-5 space-y-4 md:space-y-6 md:bg-[#FCFCFC]">
@@ -435,22 +486,213 @@ export default function JobPage() {
                                         </div>
                                     </div>
 
-                                    <div className="hidden md:flex flex-wrap gap-1.5">
-                                        {JOB_MODE_OPTIONS.map((option) => {
-                                            const active = currentFilters.jobMode?.includes(option.value);
-                                            return (
-                                                <button
-                                                    key={option.value}
-                                                    onClick={() => handleJobModeClick(option.value)}
-                                                    className={`px-3 py-1.5 rounded-full text-xs font-extrabold border transition-all ${active
+                                    {/* Inline Dropdown Filters */}
+                                    <div className="hidden md:flex flex-wrap gap-2" ref={dropdownRef}>
+                                        {/* Job Mode Dropdown */}
+                                        <div className="relative">
+                                            <button
+                                                onClick={() => toggleDropdown('jobMode')}
+                                                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                                                    currentFilters.jobMode?.length
                                                         ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
                                                         : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-                                                        }`}
-                                                >
-                                                    {option.label}
-                                                </button>
-                                            );
-                                        })}
+                                                }`}
+                                            >
+                                                Job Mode{currentFilters.jobMode?.length ? ` (${currentFilters.jobMode.length})` : ''}
+                                                <ChevronDown size={13} className={`transition-transform ${openDropdown === 'jobMode' ? 'rotate-180' : ''}`} />
+                                            </button>
+                                            {openDropdown === 'jobMode' && (
+                                                <div className="absolute top-full left-0 mt-1.5 bg-white rounded-xl border border-gray-200 shadow-lg p-3 z-50 min-w-[170px]">
+                                                    {['Remote', 'Hybrid', 'On-Site', 'Full Time', 'Part Time', 'Contract', 'Internship'].map(mode => (
+                                                        <label key={mode} className="flex items-center gap-2.5 py-1.5 cursor-pointer hover:bg-gray-50 rounded-lg px-2 -mx-1">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={currentFilters.jobMode?.includes(mode) || false}
+                                                                onChange={() => handleInlineJobMode(mode)}
+                                                                className="w-3.5 h-3.5 rounded border-gray-300 text-[#059669] focus:ring-[#059669]"
+                                                            />
+                                                            <span className="text-sm text-gray-700 font-medium">{mode}</span>
+                                                        </label>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Job Types Dropdown (Director/Entry/etc) */}
+                                        <div className="relative">
+                                            <button
+                                                onClick={() => toggleDropdown('jobLevels')}
+                                                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                                                    currentFilters.jobLevels?.length
+                                                        ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
+                                                        : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                                                }`}
+                                            >
+                                                Job Types{currentFilters.jobLevels?.length ? ` (${currentFilters.jobLevels.length})` : ''}
+                                                <ChevronDown size={13} className={`transition-transform ${openDropdown === 'jobLevels' ? 'rotate-180' : ''}`} />
+                                            </button>
+                                            {openDropdown === 'jobLevels' && (
+                                                <div className="absolute top-full left-0 mt-1.5 bg-white rounded-xl border border-gray-200 shadow-lg p-3 z-50 min-w-[160px]">
+                                                    {['Director', 'Entry', 'Executive', 'Lead', 'Manager', 'Mid', 'Senior'].map(level => (
+                                                        <label key={level} className="flex items-center gap-2.5 py-1.5 cursor-pointer hover:bg-gray-50 rounded-lg px-2 -mx-1">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={currentFilters.jobLevels?.includes(level) || false}
+                                                                onChange={() => handleInlineJobLevel(level)}
+                                                                className="w-3.5 h-3.5 rounded border-gray-300 text-[#059669] focus:ring-[#059669]"
+                                                            />
+                                                            <span className="text-sm text-gray-700 font-medium">{level}</span>
+                                                        </label>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Classifications Dropdown */}
+                                        <div className="relative">
+                                            <button
+                                                onClick={() => toggleDropdown('classifications')}
+                                                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                                                    currentFilters.classifications?.length
+                                                        ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
+                                                        : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                                                }`}
+                                            >
+                                                Classifications{currentFilters.classifications?.length ? ` (${currentFilters.classifications.length})` : ''}
+                                                <ChevronDown size={13} className={`transition-transform ${openDropdown === 'classifications' ? 'rotate-180' : ''}`} />
+                                            </button>
+                                            {openDropdown === 'classifications' && (
+                                                <div className="absolute top-full left-0 mt-1.5 bg-white rounded-xl border border-gray-200 shadow-lg p-3 z-50 min-w-[280px] max-h-[400px] overflow-y-auto">
+                                                    <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Visa / Sponsorship</p>
+                                                    {['H1B Sponsored', 'Sponsored (any)', 'OPT / CPT', 'TN Visa', 'E-3 Visa', 'J-1 Visa', 'Green Card (PERM)'].map(cls => (
+                                                        <label key={cls} className="flex items-center gap-2.5 py-1 cursor-pointer hover:bg-gray-50 rounded-lg px-2 -mx-1">
+                                                            <input type="checkbox" checked={currentFilters.classifications?.includes(cls) || false} onChange={() => handleInlineClassification(cls)} className="w-3.5 h-3.5 rounded border-gray-300 text-[#059669] focus:ring-[#059669]" />
+                                                            <span className="text-sm text-gray-700 font-medium">{cls}</span>
+                                                        </label>
+                                                    ))}
+                                                    <div className="border-t my-2" />
+                                                    <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Work Arrangement</p>
+                                                    {['W-2', 'C2C', 'Contract', 'Contract-to-Hire', '1099 / Freelance', 'Prime Vendor', 'Staffing'].map(cls => (
+                                                        <label key={cls} className="flex items-center gap-2.5 py-1 cursor-pointer hover:bg-gray-50 rounded-lg px-2 -mx-1">
+                                                            <input type="checkbox" checked={currentFilters.classifications?.includes(cls) || false} onChange={() => handleInlineClassification(cls)} className="w-3.5 h-3.5 rounded border-gray-300 text-[#059669] focus:ring-[#059669]" />
+                                                            <span className="text-sm text-gray-700 font-medium">{cls}</span>
+                                                        </label>
+                                                    ))}
+                                                    <div className="border-t my-2" />
+                                                    <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Company / Sector</p>
+                                                    {['Startup', 'Non-Profit', 'University', 'Government'].map(cls => (
+                                                        <label key={cls} className="flex items-center gap-2.5 py-1 cursor-pointer hover:bg-gray-50 rounded-lg px-2 -mx-1">
+                                                            <input type="checkbox" checked={currentFilters.classifications?.includes(cls) || false} onChange={() => handleInlineClassification(cls)} className="w-3.5 h-3.5 rounded border-gray-300 text-[#059669] focus:ring-[#059669]" />
+                                                            <span className="text-sm text-gray-700 font-medium">{cls}</span>
+                                                        </label>
+                                                    ))}
+                                                    <div className="border-t my-2" />
+                                                    <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Special Requirements</p>
+                                                    {['Security Clearance', 'Veterans Eligible'].map(cls => (
+                                                        <label key={cls} className="flex items-center gap-2.5 py-1 cursor-pointer hover:bg-gray-50 rounded-lg px-2 -mx-1">
+                                                            <input type="checkbox" checked={currentFilters.classifications?.includes(cls) || false} onChange={() => handleInlineClassification(cls)} className="w-3.5 h-3.5 rounded border-gray-300 text-[#059669] focus:ring-[#059669]" />
+                                                            <span className="text-sm text-gray-700 font-medium">{cls}</span>
+                                                        </label>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Experience Level Dropdown */}
+                                        <div className="relative">
+                                            <button
+                                                onClick={() => toggleDropdown('experience')}
+                                                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                                                    currentFilters.experienceMin !== undefined || currentFilters.experienceMax !== undefined
+                                                        ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
+                                                        : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                                                }`}
+                                            >
+                                                Experience{currentFilters.experienceMin !== undefined || currentFilters.experienceMax !== undefined
+                                                    ? ` (${currentFilters.experienceMin ?? 0}-${currentFilters.experienceMax ?? 50}yr)`
+                                                    : ''}
+                                                <ChevronDown size={13} className={`transition-transform ${openDropdown === 'experience' ? 'rotate-180' : ''}`} />
+                                            </button>
+                                            {openDropdown === 'experience' && (
+                                                <div className="absolute top-full left-0 mt-1.5 bg-white rounded-xl border border-gray-200 shadow-lg p-4 z-50 min-w-[220px]">
+                                                    <p className="text-[11px] text-gray-400 font-semibold mb-3">Select range (years)</p>
+                                                    {[
+                                                        { label: 'Any', min: 0, max: 50 },
+                                                        { label: '0–2 years', min: 0, max: 2 },
+                                                        { label: '3–5 years', min: 3, max: 5 },
+                                                        { label: '5–10 years', min: 5, max: 10 },
+                                                        { label: '10–15 years', min: 10, max: 15 },
+                                                        { label: '15+ years', min: 15, max: 50 },
+                                                    ].map(opt => {
+                                                        const isActive = opt.label === 'Any'
+                                                            ? (currentFilters.experienceMin === undefined && currentFilters.experienceMax === undefined)
+                                                            : (currentFilters.experienceMin === opt.min && currentFilters.experienceMax === opt.max);
+                                                        return (
+                                                            <button
+                                                                key={opt.label}
+                                                                onClick={() => {
+                                                                    if (opt.label === 'Any') {
+                                                                        handleInlineExperience(0, 50);
+                                                                    } else {
+                                                                        handleInlineExperience(opt.min, opt.max);
+                                                                    }
+                                                                    setOpenDropdown(null);
+                                                                }}
+                                                                className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                                                                    isActive ? 'bg-[#ecfdf5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50'
+                                                                }`}
+                                                            >
+                                                                {opt.label}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* Date Posted Dropdown */}
+                                        <div className="relative">
+                                            <button
+                                                onClick={() => toggleDropdown('datePosted')}
+                                                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                                                    currentFilters.postedWithinDays !== undefined
+                                                        ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
+                                                        : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                                                }`}
+                                            >
+                                                Date Posted{currentFilters.postedWithinDays !== undefined
+                                                    ? ` (${({0:'Today',1:'Yesterday',7:'1w',14:'2w',21:'3w'} as Record<number,string>)[currentFilters.postedWithinDays] || 'Custom'})`
+                                                    : ''}
+                                                <ChevronDown size={13} className={`transition-transform ${openDropdown === 'datePosted' ? 'rotate-180' : ''}`} />
+                                            </button>
+                                            {openDropdown === 'datePosted' && (
+                                                <div className="absolute top-full left-0 mt-1.5 bg-white rounded-xl border border-gray-200 shadow-lg p-2 z-50 min-w-[160px]">
+                                                    {[
+                                                        { label: 'Anytime', days: undefined as number | undefined },
+                                                        { label: 'Today', days: 0 },
+                                                        { label: 'Yesterday', days: 1 },
+                                                        { label: '1 week', days: 7 },
+                                                        { label: '2 weeks', days: 14 },
+                                                        { label: '3 weeks', days: 21 },
+                                                    ].map(opt => {
+                                                        const isActive = opt.days === undefined
+                                                            ? currentFilters.postedWithinDays === undefined
+                                                            : currentFilters.postedWithinDays === opt.days;
+                                                        return (
+                                                            <button
+                                                                key={opt.label}
+                                                                onClick={() => handleInlinePostedWithin(opt.days)}
+                                                                className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                                                                    isActive ? 'bg-[#ecfdf5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50'
+                                                                }`}
+                                                            >
+                                                                {opt.label}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
 
                                     <div className="md:hidden">
@@ -541,15 +783,15 @@ export default function JobPage() {
                             {/* Jobs Grid */}
                             <div className="space-y-4 md:space-y-6">
                                 {status === 'loading' && (
-                                    <div className="p-10 bg-white rounded-[2rem] border border-gray-100 text-center animate-pulse">Loading jobs…</div>
+                                    <div className="p-6 bg-white rounded-[2rem] border border-gray-100 text-center animate-pulse">Loading jobs…</div>
                                 )}
 
                                 {status === 'failed' && (
-                                    <div className="p-10 bg-red-50 rounded-[2rem] border border-red-100 text-red-700 font-bold">{jobsState.error || 'Failed to load jobs'}</div>
+                                    <div className="p-6 bg-red-50 rounded-[2rem] border border-red-100 text-red-700 font-bold">{jobsState.error || 'Failed to load jobs'}</div>
                                 )}
 
                                 {status !== 'loading' && mappedJobs.length === 0 && status !== 'failed' && (
-                                    <div className="p-10 bg-white rounded-[2rem] border border-gray-100 text-center text-gray-400 font-bold">No jobs found</div>
+                                    <div className="p-6 bg-white rounded-[2rem] border border-gray-100 text-center text-gray-400 font-bold">No jobs found</div>
                                 )}
 
                                 {mappedJobs.slice(0, 6).map((job) => (
@@ -585,7 +827,7 @@ export default function JobPage() {
                                         <img
                                             src="https://res.cloudinary.com/dinjlr7se/image/upload/v1771602929/Frame_1891_ck1vpj.png"
                                             alt="Explore CareerPanda pricing"
-                                            className="w-full h-auto object-cover"
+                                            className="w-full h-auto object-contain"
                                         />
                                     </button>
                                 )}
@@ -653,8 +895,8 @@ export default function JobPage() {
 
                     </div> {/* end left column */}
 
-                    {/* --- RIGHT COLUMN: SIDEBAR (4/12) --- */}
-                    <div className="hidden lg:block lg:col-span-4 space-y-8 pb-10">
+                    {/* --- RIGHT COLUMN: SIDEBAR (3/12) --- */}
+                    <div className="hidden lg:block lg:col-span-3 space-y-8 pb-10">
                         <ResumeBuilderWidget />
                         <CoverLetterWidget />
                         {!isDelegatedAgentSession && <FreshArticlesWidget />}

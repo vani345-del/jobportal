@@ -1,12 +1,13 @@
-import { Search, ChevronDown, GraduationCap, Rocket, Briefcase, Building2 } from 'lucide-react';
+import { Search, ChevronDown, GraduationCap, ShieldCheck, Crown, Heart, Server } from 'lucide-react';
 import { useState } from 'react';
 import FiltersForm from '../../jobs/FiltersForm';
 
 const CATEGORIES = [
-    { label: "University Jobs", icon: <GraduationCap size={18} />, color: "bg-green-100 text-green-700" },
-    { label: "Startup Jobs", icon: <Rocket size={18} />, color: "bg-blue-100 text-blue-700" },
-    { label: "Contract Jobs", icon: <Briefcase size={18} />, color: "bg-orange-100 text-orange-700" },
-    { label: "Corporate Jobs", icon: <Building2 size={18} />, color: "bg-purple-100 text-purple-700" },
+    { label: "University", classificationKey: "is_university_job", icon: <GraduationCap size={18} />, color: "bg-green-100 text-green-700" },
+    { label: "H1-B Sponsored", classificationKey: "is_h1b_sponsored", icon: <ShieldCheck size={18} />, color: "bg-blue-100 text-blue-700" },
+    { label: "Prime Vendors", classificationKey: "is_prime_vendor", icon: <Crown size={18} />, color: "bg-amber-100 text-amber-700" },
+    { label: "Non-profit Organization", classificationKey: "is_non_profit_job", icon: <Heart size={18} />, color: "bg-rose-100 text-rose-700" },
+    { label: "Data Centers", classificationKey: "is_data_center_job", icon: <Server size={18} />, color: "bg-purple-100 text-purple-700" },
 ];
 
 const JOB_TAGS = ["UI Designer", "UX Designer", "Product Designer", "Chain", "Remote", "Hybrid", "Internship"];

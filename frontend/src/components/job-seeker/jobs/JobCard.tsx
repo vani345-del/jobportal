@@ -285,16 +285,16 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
     const typeSegments = typeof job.type === 'string'
         ? job.type.split('•').map((part: string) => part.trim()).filter(Boolean)
         : [];
-    const primaryType = typeSegments[0] || 'Full-Time';
-    const workMode = typeSegments[1] || 'Onsite';
-    const salaryLabel = typeof job.salary === 'string' && job.salary ? job.salary : '$200K - $500K';
+    const primaryType = typeSegments[0] || '';
+    const workMode = typeSegments[1] || '';
+    const salaryValue = typeof job.salary === 'string' && job.salary ? job.salary : '';
 
     const parsedExperience = typeof job.experience === 'string'
         ? Number(job.experience.match(/\d+/)?.[0])
         : NaN;
-    const experienceLabel = Number.isFinite(parsedExperience)
-        ? `${parsedExperience}+ year of Experience`
-        : (typeof job.experience === 'string' && job.experience ? job.experience : '1+ year of Experience');
+    const experienceValue = typeof job.experience === 'string' && job.experience ? job.experience : '';
+
+    const locationValue = typeof job.location === 'string' && job.location ? job.location : '';
 
     const metaCandidates = [
         typeof jobDomain === 'string' ? jobDomain : '',
@@ -304,17 +304,10 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
         .map((entry) => String(entry).trim())
         .filter(Boolean);
     const mobileMetaLine = Array.from(new Set(metaCandidates));
-    const fallbackMeta = ['Design', 'User Experience', 'Customer Experience'];
-    for (const item of fallbackMeta) {
-        if (mobileMetaLine.length >= 3) break;
-        if (!mobileMetaLine.includes(item)) {
-            mobileMetaLine.push(item);
-        }
-    }
 
-    const applicantsLabel = typeof job.applicants === 'number' && job.applicants > 0
+    const applicantsValue = typeof job.applicants === 'number' && job.applicants > 0
         ? `${job.applicants}+ Applicants`
-        : '200+ Applicants';
+        : '';
 
     const mobileRadius = 18;
     const mobileCircumference = 2 * Math.PI * mobileRadius;
@@ -535,28 +528,40 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
                     {job.role || 'Untitled Role'}
                 </h3>
                 <p className="mt-0.5 text-[13px] font-normal text-[#4B5563]">{companyName}</p>
-                <p className="mt-1 text-[11px] font-normal text-[#4B5563] leading-snug">
-                    {mobileMetaLine.slice(0, 3).join(' • ')}
-                </p>
+                {mobileMetaLine.length > 0 && (
+                    <p className="mt-1 text-[11px] font-normal text-[#4B5563] leading-snug">
+                        {mobileMetaLine.slice(0, 3).join(' • ')}
+                    </p>
+                )}
 
                 <hr className="my-2.5 border-[#E4E7EC]" />
 
                 <div className="space-y-2">
-                    <div className="flex flex-wrap gap-2">
-                        <span className="px-3 py-1 rounded-full bg-[#E9EEF4] text-[12px] font-medium text-[#4B5563] leading-none">{primaryType}</span>
-                        <span className="px-3 py-1 rounded-full bg-[#E9EEF4] text-[12px] font-medium text-[#4B5563] leading-none">{workMode}</span>
-                        <span className="px-3 py-1 rounded-full bg-[#E9EEF4] text-[12px] font-medium text-[#4B5563] leading-none">{salaryLabel}</span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                        <span className="px-3 py-1 rounded-full bg-[#E9EEF4] text-[12px] font-medium text-[#4B5563] leading-none">{experienceLabel}</span>
-                        <span className="px-3 py-1 rounded-full bg-[#E9EEF4] text-[12px] font-medium text-[#4B5563] leading-none">
-                            {typeof job.location === 'string' && job.location ? job.location : 'New york, NY, United State'}
-                        </span>
-                    </div>
+                    {(primaryType || workMode || salaryValue) && (
+                        <div className="flex flex-wrap gap-2">
+                            {primaryType && <span className="px-3 py-1 rounded-full bg-[#E9EEF4] text-[12px] font-medium text-[#4B5563] leading-none">{primaryType}</span>}
+                            {workMode && <span className="px-3 py-1 rounded-full bg-[#E9EEF4] text-[12px] font-medium text-[#4B5563] leading-none">{workMode}</span>}
+                            {salaryValue && <span className="px-3 py-1 rounded-full bg-[#E9EEF4] text-[12px] font-medium text-[#4B5563] leading-none">{salaryValue}</span>}
+                        </div>
+                    )}
+                    {(experienceValue || locationValue) && (
+                        <div className="flex flex-wrap gap-2">
+                            {experienceValue && <span className="px-3 py-1 rounded-full bg-[#E9EEF4] text-[12px] font-medium text-[#4B5563] leading-none">{experienceValue}</span>}
+                            {locationValue && (
+                                <span className="px-3 py-1 rounded-full bg-[#E9EEF4] text-[12px] font-medium text-[#4B5563] leading-none">
+                                    {locationValue}
+                                </span>
+                            )}
+                        </div>
+                    )}
                 </div>
 
                 <div className="mt-2.5 flex items-center justify-between">
-                    <span className="text-[11px] font-medium text-[#6B7280]">{applicantsLabel}</span>
+                    {applicantsValue ? (
+                        <span className="text-[11px] font-medium text-[#6B7280]">{applicantsValue}</span>
+                    ) : (
+                        <span></span>
+                    )}
                     <button type="button" className="h-6 w-6 inline-flex items-center justify-center text-[#4B5563]" aria-label="More options">
                         <MoreHorizontal size={16} />
                     </button>
@@ -609,28 +614,36 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
 
                     {/* 3. Metadata Grid (2 Rows x 2 Columns) */}
                     <div className="grid grid-cols-2 gap-y-3 mb-5">
-                        {/* Row 1, Col 1 */}
-                        <div className="flex items-center gap-2 text-gray-600 font-semibold text-[13px] sm:text-sm">
-                            <Building2 size={16} className="text-[#3B82F6]" />
-                            <span>{typeof job.type === 'string' ? job.type : '—'}</span>
-                        </div>
-                        {/* Row 1, Col 2 */}
-                        <div className="flex items-center gap-2 text-gray-600 font-semibold text-[13px] sm:text-sm">
-                            <MapPin size={16} className="text-[#3B82F6]" />
-                            <span>{typeof job.location === 'string' && job.location ? job.location : 'Remote'}</span>
-                        </div>
-                        {/* Row 2, Col 1 */}
-                        <div className="flex items-center">
-                            <div className="bg-[#DBEAFE] text-[#2563EB] px-3 py-1.5 rounded-full flex items-center gap-1.5 text-[11px] sm:text-xs font-bold">
-                                <GraduationCap size={16} />
-                                <span>{typeof job.experience === 'string' ? job.experience : 'Not specified'}</span>
+                        {/* Row 1, Col 1 - Type */}
+                        {job.type && (
+                            <div className="flex items-center gap-2 text-gray-600 font-semibold text-[13px] sm:text-sm">
+                                <Building2 size={16} className="text-[#3B82F6]" />
+                                <span>{job.type}</span>
                             </div>
-                        </div>
-                        {/* Row 2, Col 2 */}
-                        <div className="flex items-center gap-2 text-gray-600 font-semibold text-[13px] sm:text-sm">
-                            <Wallet size={16} className="text-[#3B82F6]" />
-                            <span>{typeof job.salary === 'string' ? job.salary : 'Competitive'}</span>
-                        </div>
+                        )}
+                        {/* Row 1, Col 2 - Location */}
+                        {locationValue && (
+                            <div className="flex items-center gap-2 text-gray-600 font-semibold text-[13px] sm:text-sm">
+                                <MapPin size={16} className="text-[#3B82F6]" />
+                                <span>{locationValue}</span>
+                            </div>
+                        )}
+                        {/* Row 2, Col 1 - Experience */}
+                        {experienceValue && (
+                            <div className="flex items-center">
+                                <div className="bg-[#DBEAFE] text-[#2563EB] px-3 py-1.5 rounded-full flex items-center gap-1.5 text-[11px] sm:text-xs font-bold">
+                                    <GraduationCap size={16} />
+                                    <span>{experienceValue}</span>
+                                </div>
+                            </div>
+                        )}
+                        {/* Row 2, Col 2 - Salary */}
+                        {salaryValue && (
+                            <div className="flex items-center gap-2 text-gray-600 font-semibold text-[13px] sm:text-sm">
+                                <Wallet size={16} className="text-[#3B82F6]" />
+                                <span>{salaryValue}</span>
+                            </div>
+                        )}
                     </div>
 
                     {/* 4. Footer Row (Tags + Actions) */}

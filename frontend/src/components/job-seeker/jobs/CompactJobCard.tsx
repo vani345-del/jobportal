@@ -132,12 +132,14 @@ export default function CompactJobCard({ job }: CompactJobCardProps) {
                 </p>
 
                 {/* Location */}
-                <div className="flex items-center gap-1.5 text-gray-500 text-xs">
-                    <MapPin size={14} className="text-blue-500 shrink-0" />
-                    <span className="truncate">
-                        {typeof job.location === 'string' && job.location ? job.location : 'Remote'}
-                    </span>
-                </div>
+                {typeof job.location === 'string' && job.location && (
+                    <div className="flex items-center gap-1.5 text-gray-500 text-xs">
+                        <MapPin size={14} className="text-blue-500 shrink-0" />
+                        <span className="truncate">
+                            {job.location}
+                        </span>
+                    </div>
+                )}
 
                 {/* Salary with bg-[#D4F6EC] background */}
                 {job.salary && (
