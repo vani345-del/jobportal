@@ -353,6 +353,21 @@ export default function JobPage() {
     }, [checkLimit, showToast]);
 
     const mappedJobs: any[] = useMemo(() => {
+        // Map the active postedWithinDays filter to a display label.
+        // The SP already returns jobs for the correct time window,
+        // so we use the filter value directly instead of recalculating from post_date.
+        const postedLabel = (() => {
+            const days = currentFilters.postedWithinDays;
+            if (days === undefined || days === null) return undefined;
+            if (days === 0) return 'Today';
+            if (days === 1) return 'Yesterday';
+            if (days === 7) return '1w ago';
+            if (days === 14) return '2w ago';
+            if (days === 21) return '3w ago';
+            if (days === 28) return '4w ago';
+            return undefined;
+        })();
+
         return (jobsState.jobs || []).map((raw: any, index: number) => {
             const company = raw.company || {};
             const city = raw.city || '';
@@ -387,8 +402,10 @@ export default function JobPage() {
                 experience: (raw.experienceYears ?? raw.experience_years)
                     ? `${raw.experienceYears ?? raw.experience_years} yrs`
                     : undefined,
-                // Keep the raw value so JobCard can format consistently.
+                // Use the filter-based label when a date filter is active;
+                // fall back to raw date for JobCard to calculate when no filter.
                 posted: raw.postDate || raw.post_date || raw.createdOn || raw.created_on,
+                postedLabel,
                 tags: raw.skills || [],
                 featured: !!(company.featured),
                 // Real data from SP
@@ -407,7 +424,7 @@ export default function JobPage() {
                 coverLetterId: raw.coverLetterId ?? raw.cover_letter_id ?? null,
             };
         });
-    }, [jobsState.jobs]);
+    }, [jobsState.jobs, currentFilters.postedWithinDays]);
 
     // Pagination helpers
     const startIdx = (pagination.page - 1) * pagination.limit + 1;

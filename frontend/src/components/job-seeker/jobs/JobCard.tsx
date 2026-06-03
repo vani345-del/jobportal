@@ -488,9 +488,9 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
                         <CompanyLogo logoUrl={companyLogo} companyName={companyName} size="sm" />
 
                         <div className="min-w-0">
-                            {job.posted && (
+                            {(job.postedLabel || job.posted) && (
                                 <span className="inline-flex bg-[#D4F6E0] text-[#0B9A66] text-[10px] font-semibold px-2.5 py-1 rounded-full leading-none">
-                                    {timeAgo(job.posted)}
+                                    {job.postedLabel || timeAgo(job.posted)}
                                 </span>
                             )}
                         </div>
@@ -580,9 +580,9 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
                                 <h3 className="font-bold text-[#111827] text-lg sm:text-xl leading-tight">
                                     {job.role || "Untitled Role"}
                                 </h3>
-                                {job.posted && (
+                                {(job.postedLabel || job.posted) && (
                                     <span className="bg-[#DCFCE7] text-panda-green text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
-                                        {timeAgo(job.posted)}
+                                        {job.postedLabel || timeAgo(job.posted)}
                                     </span>
                                 )}
                                 {isGoodMatch && (

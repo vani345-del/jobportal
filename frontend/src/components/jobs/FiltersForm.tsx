@@ -438,7 +438,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
         if (jobMode.length) filters.jobMode = jobMode;
         const locationParts = [cityInput.trim(), stateInput.trim(), countyInput.trim()].filter(Boolean);
         if (locationParts.length) {
-            filters.locations = [locationParts.join(', ')];
+            filters.locations = locationParts;
         }
         if (salaryMin) filters.salaryMin = parseFloat(salaryMin);
         if (salaryMax) filters.salaryMax = parseFloat(salaryMax);
