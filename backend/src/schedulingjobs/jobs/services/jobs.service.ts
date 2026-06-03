@@ -861,6 +861,9 @@ export class JobsService {
       this.logger.log(
         `Calling api.get_jobs stored procedure for user ${userId}`,
       );
+      this.logger.log(
+        `[DEBUG] postedWithinDays filter: ${params.postedWithinDays ?? 'NULL'}`,
+      );
 
       const queryRunner = this.dataSource.createQueryRunner();
 

@@ -198,6 +198,7 @@ export default function JobPage() {
     }, [currentFilters.jobLevels, applyInlineFilter]);
 
     const handleInlinePostedWithin = useCallback((days: number | undefined) => {
+        console.log('[DEBUG] Date Posted filter selected:', days);
         applyInlineFilter({ postedWithinDays: days });
         setOpenDropdown(null);
     }, [applyInlineFilter]);
@@ -672,7 +673,7 @@ export default function JobPage() {
                                         <div className="relative">
                                             <button
                                                 onClick={() => toggleDropdown('experience')}
-                                                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold border shadow-lg transition-all ${
+                                                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
                                                     currentFilters.experienceMin !== undefined || currentFilters.experienceMax !== undefined
                                                         ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
                                                         : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
@@ -692,9 +693,9 @@ export default function JobPage() {
                                                                 handleInlineExperience(0, 50);
                                                                 setOpenDropdown(null);
                                                             }} 
-                                                            className="text-xs text-[#059669] flex items-center gap-1"
+                                                            className="text-xs text-[#059669] flex items-center gap-1 hover:text-[#047857] transition-colors"
                                                         >
-                                                            Clear <div className="w-4 h-4 rounded-full bg-green-50 flex items-center justify-center">🖌️</div>
+                                                            Clear
                                                         </button>
                                                     </div>
                                                     <div className="mt-2">

@@ -173,7 +173,10 @@ export const searchJobsWithFilters = createAsyncThunk(
             if (filters.experienceMax !== undefined) params.experienceMax = filters.experienceMax;
             if (filters.companySizeMin !== undefined) params.companySizeMin = filters.companySizeMin;
             if (filters.companySizeMax !== undefined) params.companySizeMax = filters.companySizeMax;
-            if (filters.postedWithinDays !== undefined) params.postedWithinDays = filters.postedWithinDays;
+            if (filters.postedWithinDays !== undefined) {
+                console.log('[DEBUG] Sending postedWithinDays to API:', filters.postedWithinDays);
+                params.postedWithinDays = filters.postedWithinDays;
+            }
             if (filters.investmentStage?.length) params.investmentStage = filters.investmentStage.join(',');
             if (filters.remoteCulture !== undefined) params.remoteCulture = filters.remoteCulture;
             if (filters.responsive !== undefined) params.responsive = filters.responsive;

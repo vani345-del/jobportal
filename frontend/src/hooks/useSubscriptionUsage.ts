@@ -45,7 +45,16 @@ export const useSubscriptionUsage = () => {
                 throw new Error('Failed to fetch usage stats');
             }
 
-            const data = await response.json();
+            // Handle empty response gracefully
+            const text = await response.text();
+            if (!text) {
+                console.warn('[useSubscriptionUsage] Empty response from server');
+                setUsage(null);
+                setError(null);
+                return;
+            }
+
+            const data = JSON.parse(text);
             console.log('[useSubscriptionUsage] Fetched usage stats:', data);
             setUsage(data);
             setError(null);
