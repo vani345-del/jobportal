@@ -170,7 +170,7 @@ export default function AdminCareers() {
       <DashboardNavbar />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
-        <div className="mb-8 flex justify-between items-center">
+        <div className="mb-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Careers Management</h1>
             <p className="mt-2 text-sm text-gray-600">
@@ -205,9 +205,9 @@ export default function AdminCareers() {
                 key={job.id}
                 className="bg-white rounded-lg shadow-sm border border-gray-200 p-6"
               >
-                <div className="flex justify-between items-start">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
+                <div className="flex flex-col md:flex-row justify-between items-start gap-4">
+                  <div className="flex-1 w-full">
+                    <div className="flex flex-wrap items-center gap-3 mb-2">
                       <h3 className="text-xl font-semibold text-gray-900">{job.title}</h3>
                       <span
                         className={`px-2 py-1 text-xs font-medium rounded-full ${
@@ -229,7 +229,7 @@ export default function AdminCareers() {
                       )}
                     </div>
                   </div>
-                  <div className="flex gap-2 ml-4">
+                  <div className="flex flex-wrap items-center gap-2 md:ml-4">
                     <button
                       onClick={() => navigate(`/admin/careers/${job.id}/applications`)}
                       className="flex items-center gap-1 px-3 py-2 text-blue-600 hover:text-blue-900 hover:bg-blue-50 rounded transition-colors"

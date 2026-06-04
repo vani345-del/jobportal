@@ -460,7 +460,8 @@ export default function UserManagement() {
                     ))}
                 </div>
 
-                <div className="inline-flex bg-white rounded-full p-1 mb-6 shadow-sm border border-gray-100">
+                <div className="w-full overflow-x-auto mb-6 pb-2">
+                    <div className="inline-flex bg-white rounded-full p-1 shadow-sm border border-gray-100 min-w-max">
                     <button
                         onClick={() => handleTabChange('all')}
                         className={`px-6 py-2 rounded-full text-sm font-medium transition-colors ${
@@ -509,6 +510,7 @@ export default function UserManagement() {
                     >
                         Roles
                     </button>
+                </div>
                 </div>
 
                 {renderTabContent()}

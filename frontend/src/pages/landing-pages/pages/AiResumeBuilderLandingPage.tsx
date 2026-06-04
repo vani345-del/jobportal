@@ -230,7 +230,7 @@ export default function AiResumeBuilderLanding() {
       {/* Success Stories with Panda */}
       <div className="relative mt-8 lg:mt-12">
         {/* Right side hanging panda */}
-        <div className="absolute -top-14 sm:-top-16 md:-top-20 lg:-top-24 xl:-top-28 right-0 sm:right-1 md:right-3 lg:right-5 xl:right-8 w-[98px] sm:w-[125px] md:w-[170px] lg:w-[238px] xl:w-[310px] z-30 pointer-events-none animate-swing origin-top-right">
+        <div className="absolute -top-14 sm:-top-16 md:-top-20 lg:-top-24 xl:-top-28 right-0 sm:right-1 md:right-3 lg:right-5 xl:right-8 w-[140px] md:w-[230px] lg:w-[320px] xl:w-[420px] z-30 pointer-events-none animate-swing origin-top-right">
             <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770110178/leftfallingpanda_gpnh1d.png" alt="Panda hanging" className="w-full h-auto drop-shadow-md" />
         </div>
         <SuccessStories />

@@ -302,6 +302,7 @@ export default function RolesTab() {
                 )}
 
                 {!loading && !error && users.length > 0 && (
+                    <div className="w-full overflow-x-auto">
                     <table className="w-full text-sm">
                         <thead className="bg-gray-50 border-b border-gray-100">
                             <tr>
@@ -348,6 +349,7 @@ export default function RolesTab() {
                             ))}
                         </tbody>
                     </table>
+                    </div>
                 )}
 
                 {/* Pagination */}

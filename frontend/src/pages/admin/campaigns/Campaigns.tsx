@@ -199,7 +199,7 @@ export default function Campaigns() {
       <DashboardNavbar />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
-        <div className="mb-8 flex justify-between items-center">
+        <div className="mb-8 flex flex-col sm:flex-row sm:justify-between items-start sm:items-center gap-4">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Campaign Management</h1>
             <p className="mt-2 text-sm text-gray-600">
@@ -208,7 +208,7 @@ export default function Campaigns() {
           </div>
           <button 
             onClick={() => navigate('/admin/campaigns/create')}
-            className="flex items-center px-4 py-2 bg-[#059669] text-white rounded-lg hover:bg-[#047857] transition-colors"
+            className="flex items-center px-4 py-2 bg-[#059669] text-white rounded-lg hover:bg-[#047857] transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="h-5 w-5 mr-2" />
             New Campaign

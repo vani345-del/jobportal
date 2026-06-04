@@ -276,9 +276,9 @@ export default function SelfMarketingQueueTab() {
                             className="pl-8 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-white w-52 focus:outline-none focus:ring-2 focus:ring-emerald-400"
                         />
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
                         {/* Tab pills */}
-                        <div className="flex items-center rounded-xl border border-slate-200 overflow-hidden">
+                        <div className="flex overflow-x-auto hide-scrollbar items-center rounded-xl border border-slate-200 w-full sm:w-auto">
                             {([
                                 { key: 'all', label: 'All Requests' },
                                 { key: 'pending', label: 'Pending' },
@@ -288,23 +288,13 @@ export default function SelfMarketingQueueTab() {
                                 <button
                                     key={t.key}
                                     onClick={() => { setTab(t.key); setPage(1); }}
-                                    className={`px-3 py-1.5 text-xs font-semibold transition-colors
+                                    className={`px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0
                                         ${tab === t.key ? 'bg-slate-800 text-white' : 'text-slate-500 hover:bg-slate-50'}`}
                                 >
                                     {t.label}
                                 </button>
                             ))}
                         </div>
-                        {tab !== 'agents' && (
-                            <>
-                                <button className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 border border-slate-200">
-                                    <SlidersHorizontal size={14} />
-                                </button>
-                                <button className="p-2 rounded-lg text-slate-400 hover:bg-slate-100 border border-slate-200">
-                                    <Download size={14} />
-                                </button>
-                            </>
-                        )}
                     </div>
                 </div>
 

@@ -925,8 +925,6 @@ export default function Approvals() {
     if (!serviceId) return;
     navigate(`/admin/services/details/${serviceId}?from=consultation-approvals`);
   };
-
-  // ── Feedback derived data ──────────────────────────────────────────────────
   const feedbackConsultants = useMemo(() => {
     const seen = new Set<number>();
     const list: NonNullable<AdminFeedback['consultant']>[] = [];
@@ -968,9 +966,10 @@ export default function Approvals() {
 
       <main className="max-w-330 mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
-        {/* ── Page Header ──────────────────────────────────────────────────── */}
-        <section className="mb-6">
-          <h1 className="text-[42px] leading-tight font-bold text-[#1F2937] font-jakarta">
+        {/* ── Header ────────────────────────────────────────────────────────────── */}
+        <section className="mb-8">
+          <h1 className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight font-jakarta flex items-center gap-3">
+            <UserCheck className="w-7 h-7 md:w-8 md:h-8 text-[#00A16A] shrink-0" />
             Verification Center
           </h1>
           <p className="text-sm text-slate-500 mt-1 font-jakarta">
@@ -978,8 +977,8 @@ export default function Approvals() {
           </p>
         </section>
 
-        {/* ── Outer Tabs ────────────────────────────────────────────────────── */}
-        <section className="mb-6 flex flex-wrap items-center gap-2 rounded-xl bg-white p-1 shadow-sm border border-[#EBECF0] w-fit">
+        {/* ── Outer Tabs ────────────────────────────────────────────────────────── */}
+        <section className="mb-6 flex overflow-x-auto items-center gap-2 rounded-xl bg-white p-1 shadow-sm border border-[#EBECF0] w-full">
           {([
             { key: 'profile' as OuterTab, label: 'Profile Approvals', count: pendingAppsCount },
             { key: 'articles' as OuterTab, label: 'Article Management', count: null },
@@ -988,7 +987,7 @@ export default function Approvals() {
             <button
               key={tab.key}
               onClick={() => setOuterTab(tab.key)}
-              className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors font-jakarta flex items-center gap-1.5 ${
+              className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors font-jakarta flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                 outerTab === tab.key ? 'bg-[#00A16A] text-white' : 'text-slate-500 hover:text-slate-700'
               }`}
             >
@@ -1010,13 +1009,13 @@ export default function Approvals() {
         {outerTab === 'profile' && (
           <div>
             {/* Priority filter */}
-            <div className="flex items-center gap-3 mb-5">
-              <span className="text-sm font-semibold text-slate-600 font-jakarta">Priority Filter:</span>
+            <div className="flex overflow-x-auto hide-scrollbar items-center gap-2 mb-5 w-full pb-2">
+              <span className="text-sm font-semibold text-slate-600 font-jakarta whitespace-nowrap shrink-0">Priority Filter:</span>
               {(['High', 'Medium', 'Low'] as PriorityLevel[]).map((level) => (
                 <button
                   key={level}
                   onClick={() => setPriorityFilter(priorityFilter === level ? null : level)}
-                  className={`px-4 py-1.5 rounded-lg text-sm font-semibold border transition-colors font-jakarta ${
+                  className={`px-4 py-1.5 rounded-lg text-sm font-semibold border transition-colors font-jakarta whitespace-nowrap shrink-0 ${
                     priorityFilter === level
                       ? level === 'High'
                         ? 'bg-rose-500 text-white border-rose-500'
@@ -1029,15 +1028,16 @@ export default function Approvals() {
                   {level}
                 </button>
               ))}
+              <div className="flex-1 min-w-[20px]"></div>
               <button
                 onClick={fetchApplications}
                 disabled={profileLoading}
-                className="ml-auto h-9 px-4 rounded-lg border border-slate-200 bg-white text-sm font-semibold text-slate-600 inline-flex items-center gap-2 hover:bg-slate-50"
+                className="h-9 px-4 rounded-lg border border-slate-200 bg-white text-sm font-semibold text-slate-600 inline-flex items-center gap-2 hover:bg-slate-50 whitespace-nowrap shrink-0"
               >
                 {profileLoading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
-                  <Filter className="w-4 h-4" />
+                  <RefreshCcw className="w-4 h-4" />
                 )}
                 Refresh
               </button>
@@ -1082,7 +1082,7 @@ export default function Approvals() {
                     >
                       <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px]">
                         {/* ─── Profile Card ─────────────────────────────────── */}
-                        <div className="p-5 border-r-0 lg:border-r border-slate-100">
+                        <div className="p-5 border-r-0 lg:border-r border-slate-100 min-w-0">
                           {/* Header row */}
                           <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
                             <div className="flex items-center gap-3">
@@ -1159,8 +1159,8 @@ export default function Approvals() {
 
                           {/* Resume */}
                           {app.resume ? (
-                            <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1">
+                            <div className="flex-auto min-w-[140px] rounded-lg border border-slate-200 bg-slate-50 p-3 flex flex-col justify-between">
+                              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
                                 Resume
                               </p>
                               <a
@@ -1182,7 +1182,7 @@ export default function Approvals() {
 
                           {/* Links */}
                           <div className="flex flex-wrap gap-3 mb-4">
-                            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700">
+                            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 w-full sm:w-auto grow">
                               <Linkedin className="w-4 h-4 text-[#0077B5]" />
                               LinkedIn Profile
                               {linkedinUrl ? (
@@ -1277,7 +1277,7 @@ export default function Approvals() {
                         </div>
 
                         {/* ─── Admin Notes Panel ─────────────────────────────── */}
-                        <div className="p-5 bg-[#FAFBFC] border-t lg:border-t-0 border-slate-100 flex flex-col min-h-full">
+                        <div className="p-5 bg-[#FAFBFC] border-t lg:border-t-0 border-slate-100 flex flex-col min-h-full min-w-0">
                           <div className="flex items-center gap-2 mb-3">
                             <StickyNote className="w-4 h-4 text-slate-400" />
                             <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
