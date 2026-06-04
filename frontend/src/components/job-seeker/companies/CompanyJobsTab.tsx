@@ -243,7 +243,7 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
 
                 <div className="mb-4">
                     <p className="text-gray-500 text-sm leading-relaxed line-clamp-2">
-                        {job.description || job.job_description || `${jobTitle} role at ${companyName}.`}
+                        {(job.description || job.job_description || `${jobTitle} role at ${companyName}.`).replace(/<[^>]*>?/gm, '')}
                     </p>
                 </div>
 

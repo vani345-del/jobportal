@@ -136,46 +136,56 @@ const CompanyDetails = () => {
                                 <h1 className="text-lg font-bold text-gray-900 mb-1">{company.company_name}</h1>
 
                                 <div className="flex items-center gap-2 mb-3">
-                                    <span className="px-2 py-0.5 bg-green-50 text-green-700 text-[10px] font-bold rounded-full border border-green-100">
-                                        Active Hiring
-                                    </span>
-                                    <span className="px-2 py-0.5 bg-gray-50 text-gray-600 text-[10px] font-bold rounded-full border border-gray-100">
-                                        4.8 ★
-                                    </span>
+                                    {(company.job_count ?? 0) > 0 && (
+                                        <span className="px-2 py-0.5 bg-green-50 text-green-700 text-[10px] font-bold rounded-full border border-green-100">
+                                            Active Hiring
+                                        </span>
+                                    )}
+                                    {company.industry && company.industry.toLowerCase() !== 'unknown' && (
+                                        <span className="px-2 py-0.5 bg-gray-50 text-gray-600 text-[10px] font-bold rounded-full border border-gray-100">
+                                            {company.industry}
+                                        </span>
+                                    )}
                                 </div>
 
                                 <div className="w-full h-px bg-gray-100 mb-3"></div>
 
                                 <div className="w-full space-y-3 text-left">
-                                    <div className="flex items-start gap-2.5 group">
-                                        <div className="p-2 bg-orange-50 rounded-lg shrink-0 group-hover:bg-orange-100 transition-colors">
-                                            <MapPin className="w-3.5 h-3.5 text-orange-500" />
+                                    {company.company_type && company.company_type.toLowerCase() !== 'unknown' && (
+                                        <div className="flex items-start gap-2.5 group">
+                                            <div className="p-2 bg-orange-50 rounded-lg shrink-0 group-hover:bg-orange-100 transition-colors">
+                                                <MapPin className="w-3.5 h-3.5 text-orange-500" />
+                                            </div>
+                                            <div>
+                                                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-0.5">COMPANY TYPE</p>
+                                                <p className="text-xs font-bold text-gray-900 line-clamp-2">{company.company_type}</p>
+                                            </div>
                                         </div>
-                                        <div>
-                                            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-0.5">HEADQUARTERS</p>
-                                            <p className="text-xs font-bold text-gray-900 line-clamp-2">New York, United States</p>
-                                        </div>
-                                    </div>
+                                    )}
 
-                                    <div className="flex items-start gap-2.5 group">
-                                        <div className="p-2 bg-orange-50 rounded-lg shrink-0 group-hover:bg-orange-100 transition-colors">
-                                            <Users className="w-3.5 h-3.5 text-orange-500" />
+                                    {company.company_size != null && company.company_size > 0 && (
+                                        <div className="flex items-start gap-2.5 group">
+                                            <div className="p-2 bg-orange-50 rounded-lg shrink-0 group-hover:bg-orange-100 transition-colors">
+                                                <Users className="w-3.5 h-3.5 text-orange-500" />
+                                            </div>
+                                            <div>
+                                                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-0.5">EMPLOYEES</p>
+                                                <p className="text-xs font-bold text-gray-900">{company.company_size.toLocaleString()} People</p>
+                                            </div>
                                         </div>
-                                        <div>
-                                            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-0.5">EMPLOYEES</p>
-                                            <p className="text-xs font-bold text-gray-900">{company.company_size?.toLocaleString() || '10,000+'} People</p>
-                                        </div>
-                                    </div>
+                                    )}
 
-                                    <div className="flex items-start gap-2.5 group">
-                                        <div className="p-2 bg-orange-50 rounded-lg shrink-0 group-hover:bg-orange-100 transition-colors">
-                                            <Calendar className="w-3.5 h-3.5 text-orange-500" />
+                                    {(company.job_count ?? 0) > 0 && (
+                                        <div className="flex items-start gap-2.5 group">
+                                            <div className="p-2 bg-orange-50 rounded-lg shrink-0 group-hover:bg-orange-100 transition-colors">
+                                                <Calendar className="w-3.5 h-3.5 text-orange-500" />
+                                            </div>
+                                            <div>
+                                                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-0.5">OPEN JOBS</p>
+                                                <p className="text-xs font-bold text-gray-900">{company.job_count} Positions</p>
+                                            </div>
                                         </div>
-                                        <div>
-                                            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-0.5">FOUNDED</p>
-                                            <p className="text-xs font-bold text-gray-900">1992</p>
-                                        </div>
-                                    </div>
+                                    )}
 
                                     <div className="flex items-start gap-2.5 group">
                                         <div className="p-2 bg-orange-50 rounded-lg shrink-0 group-hover:bg-orange-100 transition-colors">
@@ -272,19 +282,21 @@ const CompanyDetails = () => {
                                     transition={{ duration: 0.3 }}
                                     className="space-y-10"
                                 >
-                                    {/* Headline */}
+                                    {/* About Section */}
                                     <div>
                                         <h2
                                             className="font-sans font-bold text-2xl md:text-3xl lg:text-4xl leading-tight md:leading-snug text-gray-900 mb-4"
                                             style={{ letterSpacing: '-0.02em' }}
                                         >
-                                            {company.company_name} is best known for its <span className="text-gray-500">customer-centric approach</span>, fast delivery network.
+                                            About {company.company_name}
                                         </h2>
-                                        <div
-                                            className="font-sans font-medium text-sm md:text-base leading-relaxed text-[#605D5D] space-y-4"
-                                            style={{ letterSpacing: '0px' }}
-                                            dangerouslySetInnerHTML={{ __html: company.about_company }}
-                                        />
+                                        {company.about_company && (
+                                            <div
+                                                className="font-sans font-medium text-sm md:text-base leading-relaxed text-[#605D5D] space-y-4"
+                                                style={{ letterSpacing: '0px' }}
+                                                dangerouslySetInnerHTML={{ __html: company.about_company }}
+                                            />
+                                        )}
                                     </div>
 
                                     {/* Gallery */}
