@@ -257,17 +257,19 @@ export default function JobPage() {
         }
     }, [dispatch, pagination.page, authToken]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // Show toast on search/filter failure so user gets feedback without a page redirect
+    // Show toast on search/filter failure only when no jobs are visible
+    // (if user already has cached jobs on screen, the error is less critical)
     useEffect(() => {
-        if (status === 'failed' && jobsState.error) {
+        if (status === 'failed' && jobsState.error && jobsState.jobs.length === 0) {
             showToast(
                 jobsState.error === 'Failed to fetch jobs' || jobsState.error === 'Failed to search jobs'
+                    || jobsState.error === 'Service temporarily unavailable. Please try again.'
                     ? 'Search timed out or failed. Please try again.'
                     : jobsState.error,
                 'error'
             );
         }
-    }, [status, jobsState.error, showToast]);
+    }, [status, jobsState.error, jobsState.jobs.length, showToast]);
 
     const handleFiltersApplied = useCallback((filters: JobFilters) => {
         if (Object.keys(filters).length === 0) {
@@ -881,7 +883,7 @@ export default function JobPage() {
 
                             {/* Jobs Grid */}
                             <div className="space-y-4 md:space-y-6">
-                                {status === 'loading' && mappedJobs.length === 0 && (
+                                {status === 'loading' && (
                                     <div className="p-6 bg-white rounded-[2rem] border border-gray-100 text-center animate-pulse">Loading jobs…</div>
                                 )}
 
@@ -893,7 +895,7 @@ export default function JobPage() {
                                     <div className="p-6 bg-white rounded-[2rem] border border-gray-100 text-center text-gray-400 font-bold">No jobs found</div>
                                 )}
 
-                                {mappedJobs.slice(0, 6).map((job) => (
+                                {status !== 'loading' && mappedJobs.slice(0, 6).map((job) => (
                                     <div
                                         key={job.id}
                                         role="button"
@@ -916,22 +918,24 @@ export default function JobPage() {
                                 ))}
 
                                 {/* Mid-list Banner */}
-                                {mappedJobs.length >= 6 && (
-                                    <button
-                                        type="button"
-                                        onClick={() => navigate('/pricing')}
-                                        className="hidden md:block w-full rounded-3xl overflow-hidden shadow-sm border border-gray-100 focus:outline-none focus:ring-2 focus:ring-[#059669]/40"
-                                        aria-label="View pricing plans"
-                                    >
-                                        <img
-                                            src="https://res.cloudinary.com/dinjlr7se/image/upload/v1771602929/Frame_1891_ck1vpj.png"
-                                            alt="Explore CareerPanda pricing"
-                                            className="w-full h-auto object-contain"
-                                        />
-                                    </button>
+                                {status !== 'loading' && mappedJobs.length >= 6 && (
+                                    <div className="hidden md:flex w-full justify-center my-4">
+                                        <button
+                                            type="button"
+                                            onClick={() => navigate('/pricing')}
+                                            className="w-[85%] lg:w-[75%] rounded-[2rem] overflow-hidden shadow-sm border border-[#E5E7EB] focus:outline-none focus:ring-2 focus:ring-[#059669]/40 hover:shadow-md transition-all hover:-translate-y-0.5 bg-white"
+                                            aria-label="View pricing plans"
+                                        >
+                                            <img
+                                                src="https://res.cloudinary.com/dinjlr7se/image/upload/v1771602929/Frame_1891_ck1vpj.png"
+                                                alt="Explore CareerPanda pricing"
+                                                className="w-full h-auto object-contain block"
+                                            />
+                                        </button>
+                                    </div>
                                 )}
 
-                                {mappedJobs.slice(6).map((job) => (
+                                {status !== 'loading' && mappedJobs.slice(6).map((job) => (
                                     <div
                                         key={job.id}
                                         role="button"

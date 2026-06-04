@@ -12,10 +12,12 @@ export default function FreshCareerPicksWidget({
 }: FreshCareerPicksWidgetProps) {
     // Format salary
     const formatSalary = (job: any) => {
+        const currency = job.salary_currency || '$';
         if (job.salary_min && job.salary_max) {
-            const minK = Math.round(job.salary_min / 1000);
-            const maxK = Math.round(job.salary_max / 1000);
-            return `$${minK}k - $${maxK}k`;
+            return `${currency}${Math.round(job.salary_min).toLocaleString()} - ${currency}${Math.round(job.salary_max).toLocaleString()}`;
+        }
+        if (job.salary_min) {
+            return `${currency}${Math.round(job.salary_min).toLocaleString()}+`;
         }
         return 'Not disclosed';
     };

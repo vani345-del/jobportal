@@ -406,10 +406,16 @@ const jobsSlice = createSlice({
     extraReducers: (builder) => {
         // fetchRecentJobs
         builder.addCase(fetchRecentJobs.pending, (state) => {
-            state.status = 'loading';
+            state.error = null;
+            // Only show loading skeleton when we have no jobs to display
+            // This prevents the jarring flash when refetching with cached data
+            if (state.jobs.length === 0) {
+                state.status = 'loading';
+            }
         });
         builder.addCase(fetchRecentJobs.fulfilled, (state, action) => {
             state.status = 'succeeded';
+            state.error = null;
             if (action.payload.jobs) {
                 state.jobs = action.payload.jobs;
                 state.pagination.total =
@@ -423,12 +429,14 @@ const jobsSlice = createSlice({
             state.error = action.payload as string;
         });
 
-        // searchJobsWithFilters
+        // searchJobsWithFilters — always show loading since user explicitly changed filters
         builder.addCase(searchJobsWithFilters.pending, (state) => {
+            state.error = null;
             state.status = 'loading';
         });
         builder.addCase(searchJobsWithFilters.fulfilled, (state, action) => {
             state.status = 'succeeded';
+            state.error = null;
             if (action.payload.jobs) {
                 state.jobs = action.payload.jobs;
                 state.pagination.total =

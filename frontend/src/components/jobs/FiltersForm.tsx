@@ -244,15 +244,33 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
         const state = (suggestion.state || '').trim();
         const county = (suggestion.county || '').trim();
 
-        if (city) setCityInput(city);
-        if (state) setStateInput(state);
-
         // Avoid bad autofill values like county repeating city/state.
         const invalidCountyValues = new Set(
             [city, state].map((value) => value.toLowerCase()).filter(Boolean),
         );
-        if (county && !invalidCountyValues.has(county.toLowerCase())) {
-            setCountyInput(county);
+        const safeCounty = county && !invalidCountyValues.has(county.toLowerCase()) ? county : '';
+
+        // Always update the field the user is actively typing in.
+        // Only auto-fill OTHER fields if they are currently empty —
+        // this prevents a State search from overwriting a City value the user already entered.
+        if (activeLocationField === 'city') {
+            if (city) setCityInput(city);
+            if (state && !stateInput.trim()) setStateInput(state);
+            if (safeCounty && !countyInput.trim()) setCountyInput(safeCounty);
+        } else if (activeLocationField === 'state') {
+            if (state) setStateInput(state);
+            if (city && !cityInput.trim()) setCityInput(city);
+            if (safeCounty && !countyInput.trim()) setCountyInput(safeCounty);
+        } else if (activeLocationField === 'county') {
+            if (safeCounty) setCountyInput(safeCounty);
+            else if (county) setCountyInput(county); // fallback: use raw county for the active field
+            if (city && !cityInput.trim()) setCityInput(city);
+            if (state && !stateInput.trim()) setStateInput(state);
+        } else {
+            // No active field (shouldn't happen) — fill all
+            if (city) setCityInput(city);
+            if (state) setStateInput(state);
+            if (safeCounty) setCountyInput(safeCounty);
         }
 
         setShowLocationSuggestions(false);
@@ -436,8 +454,8 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
 
         const filters: JobFilters = {};
         if (jobMode.length) filters.jobMode = jobMode;
-        const locationParts = [cityInput.trim(), stateInput.trim(), countyInput.trim()].filter(Boolean);
-        if (locationParts.length) {
+        const locationParts = [cityInput.trim(), stateInput.trim(), countyInput.trim()];
+        if (locationParts.some(Boolean)) {
             filters.locations = locationParts;
         }
         if (salaryMin) filters.salaryMin = parseFloat(salaryMin);
