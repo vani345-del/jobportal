@@ -151,7 +151,7 @@ export const fetchRecentJobs = createAsyncThunk(
                         pageSize: limit,
                     },
                     headers,
-                    timeout: 30000, // 30s for job search (overrides global 120s upload timeout)
+                    timeout: 120000, // Increased to 120s because SP is very slow
                     skipErrorPage: true,
                 } as any);
                 return response.data;
@@ -215,7 +215,7 @@ export const searchJobsWithFilters = createAsyncThunk(
                 if (attempt > 0) {
                     await delay(Math.min(1000 * Math.pow(2, attempt - 1), 4000));
                 }
-                const response = await api.get(`/jobs/search`, { params, headers, timeout: 30000, skipErrorPage: true } as any);
+                const response = await api.get(`/jobs/search`, { params, headers, timeout: 120000, skipErrorPage: true } as any);
                 return response.data;
             } catch (error: any) {
                 lastError = error;
