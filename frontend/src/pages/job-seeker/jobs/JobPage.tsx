@@ -881,11 +881,11 @@ export default function JobPage() {
 
                             {/* Jobs Grid */}
                             <div className="space-y-4 md:space-y-6">
-                                {status === 'loading' && (
+                                {status === 'loading' && mappedJobs.length === 0 && (
                                     <div className="p-6 bg-white rounded-[2rem] border border-gray-100 text-center animate-pulse">Loading jobs…</div>
                                 )}
 
-                                {status === 'failed' && (
+                                {status === 'failed' && mappedJobs.length === 0 && (
                                     <div className="p-6 bg-red-50 rounded-[2rem] border border-red-100 text-red-700 font-bold">{jobsState.error || 'Failed to load jobs'}</div>
                                 )}
 

@@ -150,12 +150,13 @@ export function formatRelativeTime(value: unknown, options: RelativeTimeOptions 
     return parsed.from(dayjs(nowMs));
   }
 
-  const dayMs = 24 * 60 * 60 * 1000;
-  const days = Math.floor(diffMs / dayMs);
+  const nowDate = dayjs(nowMs).utc().startOf('day');
+  const postedDate = parsed.utc().startOf('day');
+  const days = nowDate.diff(postedDate, 'day');
 
   if (style === 'short') {
     if (days <= 0) return 'Today';
-    if (days === 1) return '1d ago';
+    if (days === 1) return 'Yesterday';
     if (days < 7) return `${days}d ago`;
 
     if (days < 30) {
@@ -171,7 +172,7 @@ export function formatRelativeTime(value: unknown, options: RelativeTimeOptions 
   }
 
   if (days <= 0) return 'Today';
-  if (days === 1) return '1 day ago';
+  if (days === 1) return 'Yesterday';
   if (days < 7) return `${days} days ago`;
 
   if (days < 30) {

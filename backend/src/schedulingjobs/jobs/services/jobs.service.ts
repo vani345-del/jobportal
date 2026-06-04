@@ -857,61 +857,100 @@ export class JobsService {
       'p_result_io', // $31 - p_result_io (refcursor)
     ];
 
-    try {
-      this.logger.log(
-        `Calling api.get_jobs stored procedure for user ${userId}`,
+    const MAX_RETRIES = 3;
+    const isTransientError = (err: any): boolean => {
+      const msg = String(err?.message || '').toLowerCase();
+      const code = err?.code || '';
+      return (
+        code === 'ECONNREFUSED' ||
+        code === 'ECONNRESET' ||
+        code === 'ETIMEDOUT' ||
+        code === 'EPIPE' ||
+        msg.includes('connection terminated') ||
+        msg.includes('connection refused') ||
+        msg.includes('connection reset') ||
+        msg.includes('could not connect') ||
+        msg.includes('timeout') ||
+        msg.includes('the server closed the connection') ||
+        msg.includes('connection is not allowed') ||
+        msg.includes('too many clients') ||
+        msg.includes('remaining connection slots') ||
+        msg.includes('ssl connection has been closed') ||
+        msg.includes('client has encountered a connection error')
       );
-      this.logger.log(
-        `[DEBUG] postedWithinDays filter: ${params.postedWithinDays ?? 'NULL'}`,
-      );
+    };
 
-      const queryRunner = this.dataSource.createQueryRunner();
-
+    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
       try {
-        await queryRunner.connect();
-        await queryRunner.startTransaction();
-
-        // Execute CALL statement within transaction
-        const callResult = await queryRunner.query(callQuery, callValues);
-
-        // Execute FETCH statement within the same transaction
-        const result = await queryRunner.query(fetchQuery);
-
-        // Commit the transaction
-        await queryRunner.commitTransaction();
-
-        // Get total count from OUT parameter (p_total_count_op)
-        // Note: For Postgres CALL with OUT params, TypeORM returns an array where the first element contains the OUT params
-        const totalCountFromProcedure =
-          parseInt(callResult[0]?.p_total_count_op) || result?.length || 0;
-
         this.logger.log(
-          `Stored procedure returned ${result?.length || 0} rows, Total count: ${totalCountFromProcedure}`,
+          `Calling api.get_jobs stored procedure for user ${userId}${attempt > 1 ? ` (retry ${attempt}/${MAX_RETRIES})` : ''}`,
         );
+        if (attempt === 1) {
+          this.logger.log(
+            `[DEBUG] postedWithinDays filter: ${params.postedWithinDays ?? 'NULL'}`,
+          );
+        }
 
-        return {
-          rows: result,
-          totalCount: totalCountFromProcedure,
-          statusId: 0,
-          statusRemarks: 'Success',
-        };
-      } catch (procedureError) {
-        if (queryRunner.isTransactionActive) {
-          await queryRunner.rollbackTransaction();
+        const queryRunner = this.dataSource.createQueryRunner();
+
+        try {
+          await queryRunner.connect();
+          await queryRunner.startTransaction();
+
+          // Execute CALL statement within transaction
+          const callResult = await queryRunner.query(callQuery, callValues);
+
+          // Execute FETCH statement within the same transaction
+          const result = await queryRunner.query(fetchQuery);
+
+          // Commit the transaction
+          await queryRunner.commitTransaction();
+
+          // Get total count from OUT parameter (p_total_count_op)
+          // Note: For Postgres CALL with OUT params, TypeORM returns an array where the first element contains the OUT params
+          const totalCountFromProcedure =
+            parseInt(callResult[0]?.p_total_count_op) || result?.length || 0;
+
+          this.logger.log(
+            `Stored procedure returned ${result?.length || 0} rows, Total count: ${totalCountFromProcedure}`,
+          );
+
+          return {
+            rows: result,
+            totalCount: totalCountFromProcedure,
+            statusId: 0,
+            statusRemarks: 'Success',
+          };
+        } catch (procedureError) {
+          if (queryRunner.isTransactionActive) {
+            await queryRunner.rollbackTransaction();
+          }
+          throw procedureError;
+        } finally {
+          if (!queryRunner.isReleased) {
+            await queryRunner.release();
+          }
         }
-        throw procedureError;
-      } finally {
-        if (!queryRunner.isReleased) {
-          await queryRunner.release();
+      } catch (error) {
+        if (isTransientError(error) && attempt < MAX_RETRIES) {
+          const delayMs = Math.min(1000 * Math.pow(2, attempt - 1), 4000);
+          this.logger.warn(
+            `Transient DB error on attempt ${attempt}/${MAX_RETRIES}: ${error.message}. Retrying in ${delayMs}ms...`,
+          );
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+          continue;
         }
+
+        this.logger.error(
+          'Error calling api.get_jobs stored procedure:',
+          error.stack || error.message || error,
+        );
+        throw error;
       }
-    } catch (error) {
-      this.logger.error(
-        'Error calling api.get_jobs stored procedure:',
-        error.stack || error.message || error,
-      );
-      throw error;
     }
+
+    // Should never reach here, but TypeScript needs a return
+    throw new Error('Exhausted all retry attempts for api.get_jobs');
   }
 
   /**

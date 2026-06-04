@@ -117,28 +117,52 @@ const initialState: JobsState = {
 
 // ── Async Thunks ──────────────────────────────────────────────────────────────
 
+// Retry helper for transient errors (503, network failures, timeouts)
+const isRetryableError = (error: any): boolean => {
+    const status = error?.response?.status;
+    if (status === 503 || status === 502 || status === 504) return true;
+    if (error?.code === 'ECONNABORTED' || error?.message === 'Network Error') return true;
+    return false;
+};
+
+const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+const MAX_RETRIES = 2;
+
 /** Fetch recent jobs (no filters, sorted by post_date DESC) */
 export const fetchRecentJobs = createAsyncThunk(
     'jobs/fetchRecent',
     async ({ limit = 20, offset = 0, token }: { limit?: number; offset?: number; token?: string | null }, { rejectWithValue }) => {
-        try {
-            const pageNo = Math.floor(offset / limit) + 1;
-            const headers: Record<string, string> = {};
-            if (token) headers.Authorization = `Bearer ${token}`;
+        const pageNo = Math.floor(offset / limit) + 1;
+        const headers: Record<string, string> = {};
+        if (token) headers.Authorization = `Bearer ${token}`;
 
-            const response = await api.get(`/jobs/search`, {
-                params: {
-                    sortColumn: 'post_date',
-                    sortOrder: 'DESC',
-                    pageNo,
-                    pageSize: limit,
-                },
-                headers,
-            });
-            return response.data;
-        } catch (error: any) {
-            return rejectWithValue(error.response?.data?.message || 'Failed to fetch jobs');
+        let lastError: any;
+        for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+            try {
+                if (attempt > 0) {
+                    await delay(Math.min(1000 * Math.pow(2, attempt - 1), 4000));
+                }
+                const response = await api.get(`/jobs/search`, {
+                    params: {
+                        sortColumn: 'post_date',
+                        sortOrder: 'DESC',
+                        pageNo,
+                        pageSize: limit,
+                    },
+                    headers,
+                    skipErrorPage: true,
+                } as any);
+                return response.data;
+            } catch (error: any) {
+                lastError = error;
+                if (!isRetryableError(error) || attempt === MAX_RETRIES) {
+                    return rejectWithValue(error.response?.data?.message || 'Failed to fetch jobs');
+                }
+                console.warn(`[jobs] fetchRecentJobs attempt ${attempt + 1} failed (${error.response?.status || error.code}), retrying...`);
+            }
         }
+        return rejectWithValue(lastError?.response?.data?.message || 'Failed to fetch jobs');
     },
 );
 
@@ -149,47 +173,58 @@ export const searchJobsWithFilters = createAsyncThunk(
         { filters, page = 1, pageSize = 20, token }: { filters: JobFilters; page?: number; pageSize?: number; token?: string | null },
         { rejectWithValue },
     ) => {
-        try {
-            const params: Record<string, any> = {
-                pageNo: page,
-                pageSize,
-            };
-            if (filters.searchString) params.searchString = filters.searchString;
-            if (filters.sortColumn) params.sortColumn = filters.sortColumn;
-            if (filters.sortOrder) params.sortOrder = filters.sortOrder;
-            if (filters.jobMode?.length) params.jobMode = filters.jobMode.join(',');
-            if (filters.locations?.length) params.locations = filters.locations.join('|');
-            if (filters.salaryMin !== undefined) params.salaryMin = filters.salaryMin;
-            if (filters.salaryMax !== undefined) params.salaryMax = filters.salaryMax;
-            if (filters.workAuth?.length) params.workAuth = filters.workAuth.join(',');
-            // Send skill NAMES (not IDs) — SP p_skills expects text[]
-            if (filters.skillNames?.length) params.skills = filters.skillNames.join('|');
-            else if (filters.skills?.length) params.skills = filters.skills.join('|');
-            if (filters.industries?.length) params.industries = filters.industries.join(',');
-            if (filters.companies?.length) params.companies = filters.companies.join(',');
-            if (filters.jobRoles?.length) params.jobRoles = filters.jobRoles.join(',');
-            if (filters.jobLevels?.length) params.jobLevels = filters.jobLevels.join(',');
-            if (filters.experienceMin !== undefined) params.experienceMin = filters.experienceMin;
-            if (filters.experienceMax !== undefined) params.experienceMax = filters.experienceMax;
-            if (filters.companySizeMin !== undefined) params.companySizeMin = filters.companySizeMin;
-            if (filters.companySizeMax !== undefined) params.companySizeMax = filters.companySizeMax;
-            if (filters.postedWithinDays !== undefined) {
-                console.log('[DEBUG] Sending postedWithinDays to API:', filters.postedWithinDays);
-                params.postedWithinDays = filters.postedWithinDays;
-            }
-            if (filters.investmentStage?.length) params.investmentStage = filters.investmentStage.join(',');
-            if (filters.remoteCulture !== undefined) params.remoteCulture = filters.remoteCulture;
-            if (filters.responsive !== undefined) params.responsive = filters.responsive;
-            if (filters.classifications?.length) params.classifications = filters.classifications.join(',');
-
-            const headers: Record<string, string> = {};
-            if (token) headers.Authorization = `Bearer ${token}`;
-
-            const response = await api.get(`/jobs/search`, { params, headers });
-            return response.data;
-        } catch (error: any) {
-            return rejectWithValue(error.response?.data?.message || 'Failed to search jobs');
+        const params: Record<string, any> = {
+            pageNo: page,
+            pageSize,
+        };
+        if (filters.searchString) params.searchString = filters.searchString;
+        if (filters.sortColumn) params.sortColumn = filters.sortColumn;
+        if (filters.sortOrder) params.sortOrder = filters.sortOrder;
+        if (filters.jobMode?.length) params.jobMode = filters.jobMode.join(',');
+        if (filters.locations?.length) params.locations = filters.locations.join('|');
+        if (filters.salaryMin !== undefined) params.salaryMin = filters.salaryMin;
+        if (filters.salaryMax !== undefined) params.salaryMax = filters.salaryMax;
+        if (filters.workAuth?.length) params.workAuth = filters.workAuth.join(',');
+        // Send skill NAMES (not IDs) — SP p_skills expects text[]
+        if (filters.skillNames?.length) params.skills = filters.skillNames.join('|');
+        else if (filters.skills?.length) params.skills = filters.skills.join('|');
+        if (filters.industries?.length) params.industries = filters.industries.join(',');
+        if (filters.companies?.length) params.companies = filters.companies.join(',');
+        if (filters.jobRoles?.length) params.jobRoles = filters.jobRoles.join(',');
+        if (filters.jobLevels?.length) params.jobLevels = filters.jobLevels.join(',');
+        if (filters.experienceMin !== undefined) params.experienceMin = filters.experienceMin;
+        if (filters.experienceMax !== undefined) params.experienceMax = filters.experienceMax;
+        if (filters.companySizeMin !== undefined) params.companySizeMin = filters.companySizeMin;
+        if (filters.companySizeMax !== undefined) params.companySizeMax = filters.companySizeMax;
+        if (filters.postedWithinDays !== undefined) {
+            console.log('[DEBUG] Sending postedWithinDays to API:', filters.postedWithinDays);
+            params.postedWithinDays = filters.postedWithinDays;
         }
+        if (filters.investmentStage?.length) params.investmentStage = filters.investmentStage.join(',');
+        if (filters.remoteCulture !== undefined) params.remoteCulture = filters.remoteCulture;
+        if (filters.responsive !== undefined) params.responsive = filters.responsive;
+        if (filters.classifications?.length) params.classifications = filters.classifications.join(',');
+
+        const headers: Record<string, string> = {};
+        if (token) headers.Authorization = `Bearer ${token}`;
+
+        let lastError: any;
+        for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+            try {
+                if (attempt > 0) {
+                    await delay(Math.min(1000 * Math.pow(2, attempt - 1), 4000));
+                }
+                const response = await api.get(`/jobs/search`, { params, headers, skipErrorPage: true } as any);
+                return response.data;
+            } catch (error: any) {
+                lastError = error;
+                if (!isRetryableError(error) || attempt === MAX_RETRIES) {
+                    return rejectWithValue(error.response?.data?.message || 'Failed to search jobs');
+                }
+                console.warn(`[jobs] searchJobsWithFilters attempt ${attempt + 1} failed (${error.response?.status || error.code}), retrying...`);
+            }
+        }
+        return rejectWithValue(lastError?.response?.data?.message || 'Failed to search jobs');
     },
 );
 
