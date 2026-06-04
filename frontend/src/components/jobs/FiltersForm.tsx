@@ -541,18 +541,21 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
             <div className="absolute inset-0 bg-black/40" onClick={handleCancel} />
 
             <div className="relative w-full max-w-4xl bg-white rounded-2xl shadow-xl p-6 overflow-auto max-h-[90vh]">
-                <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-3">
-                        <button onClick={handleCancel} className="p-2 rounded-md hover:bg-gray-100">
-                            <ChevronLeft />
-                        </button>
-                        <h3 className="text-lg font-bold">Filters</h3>
+                <div className="flex flex-wrap items-center justify-between mb-4 gap-y-3">
+                    <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
+                        <div className="flex items-center gap-3">
+                            <button onClick={handleCancel} className="p-2 -ml-2 rounded-md hover:bg-gray-100">
+                                <ChevronLeft />
+                            </button>
+                            <h3 className="text-lg font-bold">Filters</h3>
+                        </div>
+                        <button onClick={handleClearAll} className="sm:hidden text-sm font-medium text-red-600">Clear All</button>
                     </div>
 
-                    <div className="flex items-center gap-3">
-                        <button onClick={handleClearAll} className="px-4 py-2 rounded-lg font-medium text-red-600 hover:bg-red-50 border border-red-200">Clear all filters</button>
-                        <button onClick={handleCancel} className="px-4 py-2 rounded-lg font-medium text-gray-700 hover:bg-gray-100">Cancel</button>
-                        <button onClick={handleSave} className="bg-[#059669] text-white px-4 py-2 rounded-lg font-bold">Update</button>
+                    <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end">
+                        <button onClick={handleClearAll} className="hidden sm:block px-4 py-2 rounded-lg font-medium text-red-600 hover:bg-red-50 border border-red-200">Clear all filters</button>
+                        <button onClick={handleCancel} className="hidden sm:block px-4 py-2 rounded-lg font-medium text-gray-700 hover:bg-gray-100">Cancel</button>
+                        <button onClick={handleSave} className="w-full sm:w-auto flex-1 sm:flex-none bg-[#059669] text-white px-4 py-2 rounded-lg font-bold text-center">Update</button>
                     </div>
                 </div>
 
@@ -567,7 +570,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                 <div className="space-y-6">
                     <div>
                         <p className="text-sm font-bold text-gray-500 mb-3">Basic Job Criteria</p>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="border rounded-lg p-4 bg-white">
                                 <div className="flex items-center justify-between">
                                     <label className="text-xs font-semibold text-gray-600">Work Type</label>
@@ -591,7 +594,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                             <div className="border rounded-lg p-4 bg-white">
                                 <label className="text-xs font-semibold text-gray-600">Location</label>
                                 <div className="mt-2 relative">
-                                    <div className="grid grid-cols-3 gap-2">
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                         <input
                                             value={cityInput}
                                             onChange={(e) => handleLocationInputChange('city', e.target.value)}
@@ -654,7 +657,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
 
                     <div>
                         <p className="text-sm font-bold text-gray-500 mb-3">Compensation & sponsorship</p>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="border rounded-lg p-4 bg-white">
                                 <label className="text-xs font-semibold text-gray-600">Salary</label>
                                 <div className="mt-2 flex gap-2 w-full">
@@ -726,7 +729,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
 
                     <div>
                         <p className="text-sm font-bold text-gray-500 mb-3">Areas of Interest</p>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="border rounded-lg p-4 bg-white">
                                 <label className="text-xs font-semibold text-gray-600">Skills</label>
                                 <div className="mt-2 relative">
@@ -980,7 +983,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                 <>
                         {/* Visa / Sponsorship */}
                         <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Visa / Sponsorship</p>
-                        <div className="grid grid-cols-4 gap-2 mb-4">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 mb-4">
                             {['H1B Sponsored', 'Sponsored (any)', 'OPT / CPT', 'TN Visa', 'E-3 Visa', 'J-1 Visa', 'Green Card (PERM)'].map(item => (
                                 <label key={item} className="flex items-center gap-2">
                                     <input type="checkbox" checked={classifications.includes(CLASS_MAP[item] || item)} onChange={() => setClassifications(toggleArray(classifications, CLASS_MAP[item] || item))} className="w-3.5 h-3.5 border-gray-300 rounded text-[#059669] focus:ring-[#059669]" />
@@ -991,7 +994,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
 
                         {/* Work Arrangement */}
                         <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Work Arrangement</p>
-                        <div className="grid grid-cols-4 gap-2 mb-4">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 mb-4">
                             {['W-2', 'C2C', 'Contract', 'Contract-to-Hire', 'Freelance', 'Prime Vendor', 'Staffing'].map(item => (
                                 <label key={item} className="flex items-center gap-2">
                                     <input type="checkbox" checked={classifications.includes(CLASS_MAP[item] || item)} onChange={() => setClassifications(toggleArray(classifications, CLASS_MAP[item] || item))} className="w-3.5 h-3.5 border-gray-300 rounded text-[#059669] focus:ring-[#059669]" />
@@ -1002,7 +1005,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
 
                         {/* Company / Sector */}
                         <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Company / Sector</p>
-                        <div className="grid grid-cols-4 gap-2 mb-4">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 mb-4">
                             {['Startup', 'Non-Profit', 'University', 'Government'].map(item => (
                                 <label key={item} className="flex items-center gap-2">
                                     <input type="checkbox" checked={classifications.includes(CLASS_MAP[item] || item)} onChange={() => setClassifications(toggleArray(classifications, CLASS_MAP[item] || item))} className="w-3.5 h-3.5 border-gray-300 rounded text-[#059669] focus:ring-[#059669]" />
@@ -1013,7 +1016,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
 
                         {/* Special Requirements */}
                         <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Special Requirements</p>
-                        <div className="grid grid-cols-4 gap-2">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                             {['Security Clearance', 'Veterans Eligible'].map(item => (
                                 <label key={item} className="flex items-center gap-2">
                                     <input type="checkbox" checked={classifications.includes(CLASS_MAP[item] || item)} onChange={() => setClassifications(toggleArray(classifications, CLASS_MAP[item] || item))} className="w-3.5 h-3.5 border-gray-300 rounded text-[#059669] focus:ring-[#059669]" />
@@ -1026,7 +1029,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                         })()}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="border rounded-lg p-4 bg-white">
                             <div className="flex items-center justify-between">
                                 <label className="text-xs font-semibold text-gray-600">Experience Level</label>

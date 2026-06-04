@@ -655,32 +655,32 @@ export default function ConsultantList() {
         <div className="flex flex-col lg:flex-row gap-6 mb-12">
           
           {/* Left: Upcoming Sessions */}
-          <div className="flex-1 bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+          <div className="flex-1 bg-white rounded-2xl p-6 shadow-sm border border-gray-100 min-w-0">
             {/* Tabs */}
-            <div className="flex space-x-8 border-b border-gray-100 mb-6">
+            <div className="flex overflow-x-auto hide-scrollbar space-x-8 border-b border-gray-100 mb-6 w-full">
               <button
                 onClick={() => setActiveTab('upcoming')}
-                className={`pb-3 text-sm font-semibold transition-colors flex items-center gap-2 ${activeTab === 'upcoming' ? 'text-[#00A859] border-b-2 border-[#00A859]' : 'text-gray-500 hover:text-gray-900'}`}
+                className={`pb-3 text-sm font-semibold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 ${activeTab === 'upcoming' ? 'text-[#00A859] border-b-2 border-[#00A859]' : 'text-gray-500 hover:text-gray-900'}`}
               >
                 Upcoming
                 {upcomingSessions.length > 0 && <span className="bg-[#E6F7ED] text-[#00A859] text-[10px] font-bold px-1.5 py-0.5 rounded-full">{upcomingSessions.length}</span>}
               </button>
               <button
                 onClick={() => setActiveTab('completed')}
-                className={`pb-3 text-sm font-semibold transition-colors ${activeTab === 'completed' ? 'text-[#00A859] border-b-2 border-[#00A859]' : 'text-gray-500 hover:text-gray-900'}`}
+                className={`pb-3 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${activeTab === 'completed' ? 'text-[#00A859] border-b-2 border-[#00A859]' : 'text-gray-500 hover:text-gray-900'}`}
               >
                 Completed
               </button>
               <button
                 onClick={() => setActiveTab('pending')}
-                className={`pb-3 text-sm font-semibold transition-colors flex items-center gap-2 ${activeTab === 'pending' ? 'text-[#00A859] border-b-2 border-[#00A859]' : 'text-gray-500 hover:text-gray-900'}`}
+                className={`pb-3 text-sm font-semibold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 ${activeTab === 'pending' ? 'text-[#00A859] border-b-2 border-[#00A859]' : 'text-gray-500 hover:text-gray-900'}`}
               >
                 Pending Requests
                 {pendingSessions.length > 0 && <span className="bg-amber-100 text-amber-600 text-[10px] font-bold px-1.5 py-0.5 rounded-full">{pendingSessions.length}</span>}
               </button>
               <button
                 onClick={() => setActiveTab('cancelled')}
-                className={`pb-3 text-sm font-semibold transition-colors flex items-center gap-2 ${activeTab === 'cancelled' ? 'text-[#00A859] border-b-2 border-[#00A859]' : 'text-gray-500 hover:text-gray-900'}`}
+                className={`pb-3 text-sm font-semibold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 ${activeTab === 'cancelled' ? 'text-[#00A859] border-b-2 border-[#00A859]' : 'text-gray-500 hover:text-gray-900'}`}
               >
                 Cancelled Sessions
                 {cancelledSessions.length > 0 && <span className="bg-rose-100 text-rose-600 text-[10px] font-bold px-1.5 py-0.5 rounded-full">{cancelledSessions.length}</span>}

@@ -16,7 +16,9 @@ import {
   Sparkles,
   Star,
 } from 'lucide-react';
+import { useAuth } from '@clerk/clerk-react';
 import Navbar from '../../../../components/layout/Navbar';
+import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import Footer from '../../../../components/layout/Footer';
 import { getApiUrl } from '../../../../config/api';
 
@@ -81,6 +83,7 @@ const SORT_OPTIONS = ['Highest Rated', 'Price: Low to High', 'Price: High to Low
 export default function ConsultationServiceDetail() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const { isSignedIn } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [service, setService] = useState<MasterService | null>(null);
@@ -287,7 +290,7 @@ export default function ConsultationServiceDetail() {
 
   return (
     <div className="min-h-screen bg-[#F3F1E4] text-gray-800 font-sans">
-      <Navbar />
+      {isSignedIn ? <DashboardNavbar /> : <Navbar />}
 
       <main className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <button
@@ -351,7 +354,7 @@ export default function ConsultationServiceDetail() {
 
                 <aside className="flex flex-col gap-4 p-2">
                   <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)]">
-                    <div className="flex items-end justify-between gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 sm:gap-4">
                       <p className="text-[22px] font-medium text-[#4B5563]">Standard Investment</p>
                       <p className="text-[40px] font-extrabold leading-none text-[#0A9B6D]">
                         ${standardPrice.toFixed(0)}

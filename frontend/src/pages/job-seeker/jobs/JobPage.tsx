@@ -53,9 +53,7 @@ const CATEGORIES = [
     { label: "Data Centers", classificationKey: "is_data_center_job", icon: <Server size={18} />, color: "bg-purple-50 text-purple-600" },
 ];
 
-const MOBILE_ROLE_CHIPS = ['UI Designer', 'UI UX Designer', 'UX Designer', 'Product Designer'];
-const MOBILE_JOB_TYPE_CHIPS = ['Full - Time', 'Contract', 'Internship', 'C2C', 'C2H', 'W2'];
-const MOBILE_VISIBLE_CATEGORIES = CATEGORIES.slice(0, 3);
+
 
 
 
@@ -227,7 +225,7 @@ export default function JobPage() {
         return (currentFilters.jobRoles || []).map((roleId) => roleNameById.get(roleId) || `Role ${roleId}`);
     }, [currentFilters.jobRoleLabels, currentFilters.jobRoles, roleNameById]);
 
-    const mobileRoleLabels = selectedRoleLabels.length > 0 ? selectedRoleLabels : MOBILE_ROLE_CHIPS;
+
 
     // Fetch user's saved jobs so JobCard can show correct bookmark state
     useEffect(() => {
@@ -469,54 +467,18 @@ export default function JobPage() {
             <div className="max-w-[1400px] xl:max-w-[1800px] mx-auto px-3 sm:px-4 lg:px-8 py-4 md:py-8">
 
                 {/* --- 1. Top Category Carousel --- */}
-                <div className="md:hidden mb-4">
-                    <div className="relative rounded-2xl border border-[#DADDD6] bg-[#F6F5EE] p-2 shadow-sm">
-                        <button
-                            type="button"
-                            className="absolute -left-1.5 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full bg-[#E7DCA0] text-[#3E3E3E] flex items-center justify-center"
-                            aria-label="Previous category"
-                        >
-                            <ArrowLeft size={14} />
-                        </button>
-                        <button
-                            type="button"
-                            className="absolute -right-1.5 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full bg-[#E7DCA0] text-[#3E3E3E] flex items-center justify-center"
-                            aria-label="Next category"
-                        >
-                            <ArrowRight size={14} />
-                        </button>
-
-                        <div className="grid grid-cols-3 gap-2">
-                            {MOBILE_VISIBLE_CATEGORIES.map((cat, idx) => {
-                                const isSelected = currentFilters.classifications?.includes(cat.classificationKey);
-                                return (
-                                    <button
-                                        key={idx}
-                                        type="button"
-                                        onClick={() => handleCategoryClick(cat.classificationKey)}
-                                        className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border ${isSelected ? 'border-[#059669] bg-[#ECFDF5]' : 'border-[#D9DDE3] bg-[#F3F3F3]'}`}
-                                    >
-                                        <span className={`p-1.5 rounded-md ${cat.color}`}>{cat.icon}</span>
-                                        <span className={`font-semibold whitespace-nowrap text-[13px] leading-none ${isSelected ? 'text-[#059669]' : 'text-[#2D2F33]'}`}>{cat.label}</span>
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    </div>
-                </div>
-
-                <div className="hidden md:flex items-center gap-4 mb-5 overflow-hidden">
-                    <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+                <div className="flex items-center mb-4 md:mb-5 overflow-hidden">
+                    <div className="flex gap-2 md:gap-3 overflow-x-auto no-scrollbar pb-1">
                         {CATEGORIES.map((cat, idx) => {
                             const isSelected = currentFilters.classifications?.includes(cat.classificationKey);
                             return (
                                 <button 
                                     key={idx} 
                                     onClick={() => handleCategoryClick(cat.classificationKey)}
-                                    className={`flex items-center gap-3 px-6 py-3 rounded-none border border-transparent transition-all shadow-sm group ${isSelected ? 'bg-blue-50 ring-2 ring-blue-400/50 shadow-blue-100/50' : 'bg-white hover:bg-gray-50'}`}
+                                    className={`flex-shrink-0 flex items-center gap-2 md:gap-3 px-4 md:px-6 py-2 md:py-3 rounded-xl md:rounded-none border border-transparent transition-all shadow-sm group ${isSelected ? 'bg-blue-50 ring-2 ring-blue-400/50 shadow-blue-100/50' : 'bg-white hover:bg-gray-50'}`}
                                 >
-                                    <span className={`p-2 rounded-none ${cat.color} group-hover:scale-110 transition-transform`}>{cat.icon}</span>
-                                    <span className={`font-black whitespace-nowrap text-base md:text-lg tracking-tight ${isSelected ? 'text-blue-700' : 'text-[#111827]'}`}>{cat.label}</span>
+                                    <span className={`p-1.5 md:p-2 rounded-md md:rounded-none ${cat.color} group-hover:scale-110 transition-transform`}>{cat.icon}</span>
+                                    <span className={`font-bold md:font-black whitespace-nowrap text-[13px] md:text-base lg:text-lg tracking-tight ${isSelected ? 'text-blue-700' : 'text-[#111827]'}`}>{cat.label}</span>
                                 </button>
                             );
                         })}
@@ -536,8 +498,7 @@ export default function JobPage() {
                                 <div className="flex flex-col gap-3">
                                     <div className="flex items-center justify-between">
                                         <p className="text-sm md:text-[10px] font-black text-[#1F2937] md:text-gray-400 uppercase tracking-[0.06em] md:tracking-[0.25em]">
-                                            <span className="md:hidden">JOB ROLES</span>
-                                            <span className="hidden md:inline">JOB FILTERS</span>
+                                            <span>JOB FILTERS</span>
                                         </p>
                                         <div className="flex items-center gap-2">
                                             {hasActiveFilters && (
@@ -552,9 +513,9 @@ export default function JobPage() {
                                         </div>
                                     </div>
 
-                                    <div className={selectedRoleLabels.length > 0 ? '' : 'md:hidden'}>
+                                    <div className={selectedRoleLabels.length > 0 ? '' : 'hidden'}>
                                         <div className="flex flex-wrap gap-2 md:gap-1.5">
-                                            {(selectedRoleLabels.length > 0 ? selectedRoleLabels : mobileRoleLabels).map((label) => (
+                                            {selectedRoleLabels.map((label) => (
                                                 <span key={label} className="px-4 py-2 md:px-3 md:py-1.5 rounded-xl md:rounded-full text-[13px] md:text-xs font-semibold md:font-extrabold bg-[#E9EDF3] md:bg-gray-50 text-[#374151] md:text-gray-500 border border-[#D3D9E2] md:border-gray-200">
                                                     {label}
                                                 </span>
@@ -563,7 +524,7 @@ export default function JobPage() {
                                     </div>
 
                                     {/* Inline Dropdown Filters */}
-                                    <div className="hidden md:flex flex-wrap gap-2" ref={dropdownRef}>
+                                    <div className="flex flex-wrap gap-2" ref={dropdownRef}>
                                         {/* Job Mode Dropdown */}
                                         <div className="relative">
                                             <button
@@ -811,29 +772,14 @@ export default function JobPage() {
                                         </div>
                                     </div>
 
-                                    <div className="md:hidden">
-                                        <p className="text-sm font-black text-[#1F2937] uppercase tracking-[0.06em] mb-2">JOB TYPE</p>
-                                        <div className="flex flex-wrap gap-2">
-                                            {MOBILE_JOB_TYPE_CHIPS.map((chip, idx) => (
-                                                <span
-                                                    key={chip}
-                                                    className={`px-4 py-1.5 rounded-xl text-[13px] font-medium border ${idx === 0
-                                                        ? 'bg-[#ECFDF5] text-[#059669] border-[#059669]'
-                                                        : 'bg-[#F5F7FA] text-[#657084] border-[#B6BEC8]'
-                                                        }`}
-                                                >
-                                                    {chip}
-                                                </span>
-                                            ))}
-                                        </div>
-                                    </div>
+
 
 
                                 </div>
 
                                 {/* Search Bar Group */}
-                                <div className="flex items-center gap-2 md:gap-3">
-                                    <div className="relative flex-1 group">
+                                <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-3">
+                                    <div className="relative flex-1 group w-full">
                                         <input
                                             type="text"
                                             value={searchInput}
@@ -850,7 +796,7 @@ export default function JobPage() {
                                     >
                                         Search
                                     </button>
-                                    <div className="relative">
+                                    <div className="relative w-full md:w-auto">
                                         <select
                                             value={`${sortColumn}:${sortOrder}`}
                                             onChange={(e) => {
@@ -861,7 +807,7 @@ export default function JobPage() {
                                                 dispatch(setFilters(filters));
                                                 dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token: authToken }));
                                             }}
-                                            className="h-11 min-w-[132px] px-3 md:px-4 pr-8 md:pr-9 bg-[#F7F7F7] md:bg-white border border-[#C9CFD9] md:border-gray-200 rounded-xl text-[13px] font-medium md:font-extrabold text-gray-800 appearance-none hover:bg-gray-50 transition-all shadow-sm"
+                                            className="w-full md:w-auto h-11 min-w-[132px] px-3 md:px-4 pr-8 md:pr-9 bg-[#F7F7F7] md:bg-white border border-[#C9CFD9] md:border-gray-200 rounded-xl text-[13px] font-medium md:font-extrabold text-gray-800 appearance-none hover:bg-gray-50 transition-all shadow-sm"
                                         >
                                             <option value="post_date:DESC">Recommended</option>
                                             <option value="post_date:DESC">Newest First</option>

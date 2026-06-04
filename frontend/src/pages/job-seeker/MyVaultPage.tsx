@@ -199,15 +199,15 @@ const MyVaultPage: React.FC = () => {
             <DashboardNavbar />
 
             <main className="max-w-[1400px] xl:max-w-[1680px] mx-auto px-4 lg:px-8 py-8">
-                <div className="relative mb-3 flex items-center justify-center min-h-10">
+                <div className="relative mb-6 md:mb-8 flex flex-col md:block">
                     <button
                         onClick={() => navigate('/dashboard')}
-                        className="absolute left-0 top-1/2 -translate-y-1/2 flex items-center gap-1 text-sm font-semibold text-gray-700 hover:text-gray-900"
+                        className="md:absolute left-0 top-1/2 md:-translate-y-1/2 flex items-center gap-1 text-sm font-semibold text-gray-700 hover:text-gray-900 self-start mb-4 md:mb-0"
                     >
                         <ChevronLeft size={18} /> Back to Dashboard
                     </button>
                     <div className="text-center">
-                        <h1 className="text-4xl font-extrabold text-gray-900">My Vault</h1>
+                        <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900">My Vault</h1>
                         <p className="text-sm text-gray-500 mt-1">Manage your resumes and cover letters in one place.</p>
                     </div>
                 </div>
@@ -338,7 +338,8 @@ const MyVaultPage: React.FC = () => {
                                 />
                             </div>
 
-                            <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
+                            <div className="rounded-xl border border-gray-200 bg-white overflow-x-auto">
+                                <div className="min-w-[660px]">
                                 <div className="grid grid-cols-[minmax(220px,1.6fr)_130px_130px_180px] gap-2 px-4 py-3 bg-gray-50 border-b border-gray-200 text-xs font-bold uppercase tracking-wide text-gray-500">
                                     <span>Name</span>
                                     <span>Type</span>
@@ -401,6 +402,7 @@ const MyVaultPage: React.FC = () => {
                                         ))}
                                     </div>
                                 )}
+                                </div>
                             </div>
                         </div>
                     </div>
