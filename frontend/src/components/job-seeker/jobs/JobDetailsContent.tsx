@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Briefcase, GraduationCap, Building2, Wallet } from 'lucide-react';
 import DOMPurify from 'dompurify';
 
@@ -8,6 +8,24 @@ interface JobDetailsContentProps {
 
 export default function JobDetailsContent({ job }: JobDetailsContentProps) {
     const [isExpanded, setIsExpanded] = useState(false);
+    const [needsExpansion, setNeedsExpansion] = useState(false);
+    const contentRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!contentRef.current) return;
+        
+        // Use ResizeObserver to accurately measure the content height
+        const resizeObserver = new ResizeObserver((entries) => {
+            for (let entry of entries) {
+                // 400px is our threshold. If content is taller, we show Read More.
+                setNeedsExpansion(entry.target.scrollHeight > 400);
+            }
+        });
+        
+        resizeObserver.observe(contentRef.current);
+        
+        return () => resizeObserver.disconnect();
+    }, [job.job_description]);
 
     const parseResponsibilities = () => {
         if (job.responsibilities) {
@@ -54,21 +72,26 @@ export default function JobDetailsContent({ job }: JobDetailsContentProps) {
             {/* Job Description Section */}
             <div className="p-0">
                 <h2 className="text-lg font-bold text-gray-900 mb-4">Job Description</h2>
-                <div className={`relative ${!isExpanded ? 'max-h-64 overflow-hidden' : ''}`}>
+                <div 
+                    className={`relative w-full ${!isExpanded ? 'max-h-[400px] overflow-hidden' : ''}`}
+                >
                     <div 
+                        ref={contentRef}
                         className="text-gray-700 text-sm leading-relaxed [&_ul]:list-disc [&_ul]:ml-5 [&_ul]:mb-3 [&_ol]:list-decimal [&_ol]:ml-5 [&_ol]:mb-3 [&_li]:mb-1 [&_p]:mb-3 [&_a]:text-blue-600 [&_a]:underline"
                         dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(job.job_description || '') }}
                     />
-                    {!isExpanded && (
+                    {!isExpanded && needsExpansion && (
                         <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-white to-transparent" />
                     )}
                 </div>
-                <button
-                    onClick={() => setIsExpanded(!isExpanded)}
-                    className="mt-2 text-[#059669] font-semibold text-sm hover:text-[#047857] transition-colors"
-                >
-                    {isExpanded ? 'Show Less' : 'Read More'}
-                </button>
+                {needsExpansion && (
+                    <button
+                        onClick={() => setIsExpanded(!isExpanded)}
+                        className="mt-4 h-10 px-6 rounded-xl bg-[#059669] text-white text-sm font-bold hover:bg-[#047857] transition-all shadow-sm inline-flex items-center justify-center"
+                    >
+                        {isExpanded ? 'Show Less' : 'Read More'}
+                    </button>
+                )}
             </div>
 
             {/* Key Responsibilities Section */}
