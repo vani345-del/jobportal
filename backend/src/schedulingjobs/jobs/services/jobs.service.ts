@@ -894,14 +894,29 @@ export class JobsService {
         const queryRunner = this.dataSource.createQueryRunner();
 
         try {
+          const t0 = Date.now();
           await queryRunner.connect();
           await queryRunner.startTransaction();
+          this.logger.log(`[PERF] DB connect + begin txn: ${Date.now() - t0}ms`);
+
+          // CRITICAL: Set statement_timeout INSIDE the transaction.
+          // Railway's PgBouncer ignores pool-level SET commands because it can
+          // assign different server connections across sessions. SET LOCAL only
+          // applies to the current transaction, which PgBouncer respects because
+          // it pins the server connection for the transaction duration.
+          // Without this, PgBouncer's default ~15s timeout kills the SP query.
+          await queryRunner.query(`SET LOCAL statement_timeout = '120000'`);
+          await queryRunner.query(`SET LOCAL lock_timeout = '30000'`);
 
           // Execute CALL statement within transaction
+          const t1 = Date.now();
           const callResult = await queryRunner.query(callQuery, callValues);
+          this.logger.log(`[PERF] SP CALL took: ${Date.now() - t1}ms`);
 
           // Execute FETCH statement within the same transaction
+          const t2 = Date.now();
           const result = await queryRunner.query(fetchQuery);
+          this.logger.log(`[PERF] FETCH ALL took: ${Date.now() - t2}ms, rows: ${result?.length ?? 0}`);
 
           // Commit the transaction
           await queryRunner.commitTransaction();
@@ -1159,6 +1174,7 @@ export class JobsService {
     }
 
     try {
+      const totalStart = Date.now();
       this.logger.log(
         `🔍 searchJobs called via SP for user ${userId}, industries: ${params.industries?.join(',') || 'none'}`,
       );
@@ -1168,6 +1184,7 @@ export class JobsService {
 
       // ─── NEW: Call api.get_jobs stored procedure ───────────────────────────
       const spResult = await this.callGetJobsProcedure(params, userId);
+      this.logger.log(`[PERF] Total SP call: ${Date.now() - totalStart}ms`);
 
       if (!spResult.rows || spResult.rows.length === 0) {
         this.logger.warn('SP returned no results');
@@ -1186,12 +1203,18 @@ export class JobsService {
         pageSize,
       );
 
+      const tEnrich = Date.now();
       await this.enrichMissingLogosInJobs(response.jobs);
+      this.logger.log(`[PERF] enrichMissingLogos: ${Date.now() - tEnrich}ms`);
 
       // Enrich jobs with optimizedResumeId and coverLetterId for the authenticated user
       if (userId && response.jobs.length > 0) {
+        const tArtifact = Date.now();
         await this.enrichJobsWithArtifactIds(response.jobs, userId);
+        this.logger.log(`[PERF] enrichArtifactIds: ${Date.now() - tArtifact}ms`);
       }
+
+      this.logger.log(`[PERF] ✅ Total searchJobs: ${Date.now() - totalStart}ms (${spResult.rows.length} rows)`);
 
       return {
         success: true,

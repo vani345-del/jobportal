@@ -127,7 +127,7 @@ const isRetryableError = (error: any): boolean => {
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-const MAX_RETRIES = 2;
+const MAX_RETRIES = 1;
 
 /** Fetch recent jobs (no filters, sorted by post_date DESC) */
 export const fetchRecentJobs = createAsyncThunk(
@@ -151,6 +151,7 @@ export const fetchRecentJobs = createAsyncThunk(
                         pageSize: limit,
                     },
                     headers,
+                    timeout: 30000, // 30s for job search (overrides global 120s upload timeout)
                     skipErrorPage: true,
                 } as any);
                 return response.data;
@@ -214,7 +215,7 @@ export const searchJobsWithFilters = createAsyncThunk(
                 if (attempt > 0) {
                     await delay(Math.min(1000 * Math.pow(2, attempt - 1), 4000));
                 }
-                const response = await api.get(`/jobs/search`, { params, headers, skipErrorPage: true } as any);
+                const response = await api.get(`/jobs/search`, { params, headers, timeout: 30000, skipErrorPage: true } as any);
                 return response.data;
             } catch (error: any) {
                 lastError = error;

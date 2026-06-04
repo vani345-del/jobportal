@@ -210,14 +210,20 @@ export const connectionSource = new DataSource({
   ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false,
   extra: {
     timezone: 'UTC',
-    max: Math.min(dbPoolMax, 10),
-    // FIX: min=0 so no idle connections sit in the pool.
+    // Pool max: allow more concurrent connections to avoid pool starvation.
+    // Railway PgBouncer can handle many connections; the bottleneck was the 10-cap
+    // causing 22s waits when the pool was full.
+    max: Math.min(dbPoolMax, 20),
+    // min=0 so no idle connections sit in the pool.
     // With min>0, pg-pool keeps connections alive permanently. Railway's PgBouncer
     // eventually kills these idle connections server-side, but pg-pool thinks they
     // are still valid — next query on a dead connection → "Connection terminated unexpectedly".
     min: 0,
-    // Recycle connections after 5s idle — well before Railway's proxy timeout.
-    idleTimeoutMillis: 5000,
+    // Recycle connections after 30s idle — long enough to reuse across requests,
+    // short enough to avoid Railway's proxy killing them silently.
+    // Previous value (5000ms) was too aggressive — every request had to create a new
+    // connection through Railway's proxy, which takes 7-22 seconds!
+    idleTimeoutMillis: 30000,
     connectionTimeoutMillis: dbConnectionTimeoutMs,
     statement_timeout: dbStatementTimeoutMs,
     query_timeout: dbStatementTimeoutMs,

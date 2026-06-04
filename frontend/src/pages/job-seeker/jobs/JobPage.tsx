@@ -115,6 +115,7 @@ export default function JobPage() {
 
     // Auth token (must be declared before inline filter callbacks that reference it)
     const [authToken, setAuthToken] = useState<string | null>(null);
+    const authResolved = useRef(false);
 
     // Inline dropdown filter state
     const [openDropdown, setOpenDropdown] = useState<string | null>(null);
@@ -232,9 +233,13 @@ export default function JobPage() {
     useEffect(() => {
         (async () => {
             const token = await getToken();
+            authResolved.current = true;
             if (token) {
                 setAuthToken(token);
                 dispatch(fetchMyJobs({ token }));
+            } else {
+                // Force re-render so the data-fetch effect sees authResolved=true
+                setAuthToken(null);
             }
         })();
     }, [dispatch, getToken]);
@@ -248,8 +253,9 @@ export default function JobPage() {
         }
     }, [dispatch, currentFilters.jobRoles, currentFilters.industries, currentFilters.companies]);
 
-    // Initial load
+    // Initial load — wait for auth resolution to avoid a double-fetch
     useEffect(() => {
+        if (!authResolved.current) return; // auth not resolved yet, skip
         if (hasActiveFilters) {
             dispatch(searchJobsWithFilters({ filters: currentFilters, page: pagination.page, pageSize: pagination.limit, token: authToken }));
         } else {
