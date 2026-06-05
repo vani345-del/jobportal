@@ -17,8 +17,8 @@ import {
   X,
 } from "lucide-react";
 
-const PLAN_ID = "self_marketing_400";
-const PLAN_PRICE_USD = 400;
+const PLAN_ID = "self_marketing_225";
+const PLAN_PRICE_USD = 225;
 
 type CreateOrderResponse = {
   data?: {
@@ -296,7 +296,7 @@ export default function SelfMarketingCheckout() {
               Total Investment
             </p>
             <div className="mt-2 flex items-end gap-1">
-              <span className="text-[3rem] leading-none font-black">$400</span>
+              <span className="text-[3rem] leading-none font-black">$225</span>
               <span className="text-slate-400 pb-1">/mo</span>
             </div>
             <span className="mt-2 inline-flex rounded-full bg-[#11372A] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#4ADE80]">

@@ -1,4 +1,4 @@
-﻿import { useAuth } from '@clerk/clerk-react';
+import { useAuth } from '@clerk/clerk-react';
 import { useNavigate } from 'react-router-dom';
 
 const ServicesGrid = () => {
@@ -13,7 +13,7 @@ const ServicesGrid = () => {
     4: '/consultation-booking', // Attorney Consultation
     5: '/consultation-booking', // 1-to-1 Professional consult
     6: null,              // Mock Interviews - no route
-    7: null,              // Salary Calculator - no route
+    7: '/salary-calculator', // Salary Calculator
     8: null,              // File Your Taxes - no route
   };
 
@@ -21,7 +21,7 @@ const ServicesGrid = () => {
     const route = serviceRoutes[index];
     if (!route) return; // Do nothing if no route defined
 
-    if (!isSignedIn) {
+    if (!isSignedIn && route !== '/salary-calculator') {
       navigate(`/login?redirect=${encodeURIComponent(route)}`);
       return;
     }

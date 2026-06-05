@@ -254,7 +254,7 @@ export const OptimizationProgress: React.FC = () => {
     // same file would just fail again, so we surface a tailored CTA instead.
     const isUnreadableResumeError = errorCode === 'RESUME_TEXT_UNREADABLE';
 
-    // Determine error message type
+    // Determine error message — show exact API error, no hardcoded overrides
     const getErrorMessage = (): string => {
         if (!error) return '';
 
@@ -264,19 +264,6 @@ export const OptimizationProgress: React.FC = () => {
             : typeof error === 'string'
                 ? error
                 : (error as any)?.message || JSON.stringify(error)) || 'Optimization failed';
-
-        const errorLower = errorStr.toLowerCase();
-
-        if (errorLower.includes('rate limit') || errorLower.includes('too many requests')) {
-            return 'You have reached the optimization limit (10 per hour). Please try again later.';
-        }
-
-        if (
-            errorLower.includes('timeout') ||
-            errorLower.includes('taking longer than expected')
-        ) {
-            return 'Optimization is taking longer than expected. Please try again.';
-        }
 
         return errorStr;
     };

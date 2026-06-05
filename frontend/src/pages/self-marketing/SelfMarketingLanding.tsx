@@ -17,9 +17,9 @@ import CompanyLogos from "../../components/homepage/CompanyLogos";
 import FaqSection from "../../components/homepage/FaqSection";
 
 const PLAN = {
-  id: "self_marketing_400",
+  id: "self_marketing_225",
   name: "Self-Marketing Agent",
-  price: 400,
+  price: 225,
   period: "month",
   applications: "20–30",
   badge: "Full-service career automation",
@@ -40,7 +40,7 @@ const SELF_MARKETING_FAQS = [
       "You subscribe, share your target roles and profile details, and we assign an agent who manages tailored applications on your behalf while you monitor progress from your dashboard.",
   },
   {
-    question: "What is included in the $400 monthly plan?",
+    question: "What is included in the $225 monthly plan?",
     answer:
       "The plan includes 20–30 targeted applications daily, dedicated agent support, tailored resume and cover letter optimization, and real-time tracking of submitted applications.",
   },

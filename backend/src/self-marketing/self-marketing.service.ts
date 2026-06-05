@@ -26,7 +26,7 @@ import { PaymentGatewayFactory } from '../subscriptions/payment-gateway.factory'
 import { EmailNotificationService } from '../email/email-notification.service';
 import { EmailCustomTags } from '../email/email-custom-tags';
 
-const SELF_MARKETING_PRICE_USD = 400;
+const SELF_MARKETING_PRICE_USD = 225;
 const SELF_MARKETING_PRICE_CENTS = SELF_MARKETING_PRICE_USD * 100;
 
 @Injectable()
@@ -274,7 +274,7 @@ export class SelfMarketingService {
     const smRequest = this.requestRepo.create({
       user_id: userId,
       stripe_payment_id: dto.stripe_payment_id,
-      plan: dto.plan || 'self_marketing_400',
+      plan: dto.plan || 'self_marketing_225',
       payment_amount: SELF_MARKETING_PRICE_USD,
       payment_status: 'completed',
       request_status: 'pending_assignment',

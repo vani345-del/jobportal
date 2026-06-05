@@ -12,6 +12,9 @@ interface SelfMarketingRequest {
     request_status: RequestStatus;
     plan: string | null;
     created_at: string;
+    subscription_start_date?: string | null;
+    payment_date?: string | null;
+    subscription_end_date?: string | null;
     agent?: {
         first_name: string;
         last_name: string;
@@ -53,6 +56,15 @@ export default function SelfMarketingStatusBanner() {
 
     if (loading || !request) return null;
     if (request.request_status === 'completed' || request.request_status === 'cancelled') return null;
+
+    const startSource = request.subscription_start_date || request.payment_date || request.created_at;
+    if (startSource) {
+        const start = new Date(startSource).getTime();
+        const end = request.subscription_end_date 
+            ? new Date(request.subscription_end_date).getTime() 
+            : start + 30 * 24 * 60 * 60 * 1000;
+        if (Date.now() >= end) return null;
+    }
 
     const isPending = request.request_status === 'pending_assignment';
     const isAssigned = request.request_status === 'assigned';

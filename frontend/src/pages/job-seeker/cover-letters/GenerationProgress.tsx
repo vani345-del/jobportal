@@ -236,7 +236,7 @@ export const GenerationProgress: React.FC = () => {
         navigate('/cover-letters/job-details');
     };
 
-    // Determine error message type
+    // Determine error message — show exact API error, no hardcoded overrides
     const getErrorMessage = (): string => {
         if (!generateError) return '';
 
@@ -244,17 +244,6 @@ export const GenerationProgress: React.FC = () => {
 
         if (errorLower.includes('limit') || errorLower.includes('upgrade')) {
             return 'You have reached your cover letter limit for this month. Please upgrade your plan to continue.';
-        }
-
-        if (errorLower.includes('rate limit') || errorLower.includes('too many requests')) {
-            return 'You have reached the generation limit (10 per hour). Please try again later.';
-        }
-
-        if (
-            errorLower.includes('timeout') ||
-            errorLower.includes('taking longer than expected')
-        ) {
-            return 'Generation is taking longer than expected. Please try again.';
         }
 
         return generateError;

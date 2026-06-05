@@ -37,11 +37,11 @@ export class CreateSelfMarketingOrderDto {
   @IsString()
   stripe_payment_id: string;
 
-  /** Plan identifier, e.g. 'self_marketing_400' */
+  /** Plan identifier, e.g. 'self_marketing_225' */
   @IsString()
   plan: string;
 
-  /** Amount in USD cents (e.g. 40000 for $400) */
+  /** Amount in USD cents (e.g. 22500 for $225) */
   amount_cents: number;
 
   @IsOptional()

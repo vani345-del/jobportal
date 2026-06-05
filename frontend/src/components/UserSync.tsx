@@ -217,7 +217,15 @@ export default function UserSync() {
                         && !hasProfileRequestStatus
                         : Boolean(isNewUser);
 
-                    const shouldSkipAutoRedirect = normalizedRole === 'consultant' && isConsultationRoute;
+                    const isPaymentCallbackRoute =
+                        location.pathname.startsWith('/payment-callback') ||
+                        location.pathname.startsWith('/events/payment-callback') ||
+                        location.pathname.startsWith('/consultation/payment-success') ||
+                        location.pathname.startsWith('/self-marketing/success');
+
+                    const shouldSkipAutoRedirect = 
+                        (normalizedRole === 'consultant' && isConsultationRoute) ||
+                        isPaymentCallbackRoute;
 
                     // Debug logging for admin users
                     if (normalizedRole === 'admin' || normalizedRole === 'super admin' || normalizedRole === 'superadmin') {

@@ -11,7 +11,9 @@ import {
     Briefcase,
     ChevronRight,
     ChevronLeft,
-    Home
+    Home,
+    Calculator,
+    ArrowRight
 } from 'lucide-react';
 import {
     fetchCompanyDetails,
@@ -229,6 +231,41 @@ const CompanyDetails = () => {
                                     </button>
                                 </div>
                             </div>
+                        </div>
+
+                        {/* Salary Calculator Promo Card */}
+                        <div
+                            className="relative overflow-hidden rounded-3xl cursor-pointer group transition-all duration-300 hover:shadow-xl hover:shadow-emerald-100/50"
+                            onClick={() => navigate('/salary-calculator')}
+                            style={{ background: 'linear-gradient(165deg, #059669 0%, #047857 50%, #065f46 100%)' }}
+                        >
+                            <div className="relative z-10 p-5 pb-0">
+                                <h3 className="text-xl font-extrabold text-white leading-tight mb-2">
+                                    In Hand<br />Salary Calculator
+                                </h3>
+                                <p className="text-emerald-100 text-xs leading-relaxed mb-4 font-medium">
+                                    Get an accurate estimate of in hand salary based on your CTC, deductions, and tax regime choices.
+                                </p>
+                                <button
+                                    className="inline-flex items-center gap-2 bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white text-xs font-bold px-4 py-2.5 rounded-xl transition-all duration-200 border border-white/20 group-hover:bg-white/25 mb-5"
+                                    onClick={(e) => { e.stopPropagation(); navigate('/salary-calculator'); }}
+                                >
+                                    <Calculator size={14} />
+                                    Calculate Now
+                                    <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
+                                </button>
+                            </div>
+                            <div className="relative w-full h-44 flex items-end justify-center overflow-hidden">
+                                <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(5,150,105,0) 0%, rgba(4,120,87,0.3) 100%)' }} />
+                                <img
+                                    src="https://res.cloudinary.com/dinjlr7se/image/upload/v1780649290/6d9927a8-5668-4566-8b05-04b0d749d583_1_mvuwsq.png"
+                                    alt="Panda with calculator"
+                                    className="relative z-10 w-48 h-auto object-contain drop-shadow-lg"
+                                    onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                                />
+                            </div>
+                            <div className="absolute top-4 right-4 w-20 h-20 rounded-full bg-white/5" />
+                            <div className="absolute bottom-20 left-[-10px] w-16 h-16 rounded-full bg-white/5" />
                         </div>
                     </div>
 

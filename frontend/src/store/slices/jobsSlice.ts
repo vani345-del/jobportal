@@ -391,6 +391,7 @@ const jobsSlice = createSlice({
         },
         clearFilters: (state) => {
             state.filters = {};
+            state.jobs = []; // Clear jobs so the loading skeleton appears
         },
         setPage: (state, action: PayloadAction<number>) => {
             state.pagination.page = action.payload;

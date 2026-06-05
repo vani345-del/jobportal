@@ -64,7 +64,7 @@ interface Application {
     match_label: string | null;
 }
 
-type Stage = 'loading' | 'no_request' | 'pending' | 'active' | 'error';
+type Stage = 'loading' | 'no_request' | 'pending' | 'active' | 'expired' | 'error';
 type TabFilter = 'all' | 'applied' | 'interview';
 type AnalyticsRange = 'all' | 'yesterday' | 'last_7_days' | 'custom';
 
@@ -181,6 +181,24 @@ export default function SelfMarketingDashboard() {
                 if (!mounted) return;
                 if (!reqData) { setStage('no_request'); return; }
                 setRequestPlan(reqData.plan ?? null);
+
+                const startSource = reqData.subscription_start_date || reqData.payment_date || reqData.created_at;
+                let isExpired = false;
+                if (startSource) {
+                    const start = new Date(startSource).getTime();
+                    const end = reqData.subscription_end_date 
+                        ? new Date(reqData.subscription_end_date).getTime() 
+                        : start + 30 * 24 * 60 * 60 * 1000;
+                    if (Date.now() >= end) {
+                        isExpired = true;
+                    }
+                }
+
+                if (isExpired || reqData.request_status === 'completed') {
+                    setStage('expired');
+                    return;
+                }
+
                 if (reqData.request_status === 'pending_assignment') { setStage('pending'); return; }
                 setStage('active');
             } catch (err: any) {
@@ -358,6 +376,29 @@ export default function SelfMarketingDashboard() {
                     <AlertCircle size={40} className="mx-auto text-red-400 mb-3" />
                     <h2 className="text-lg font-bold text-slate-700 mb-1">Failed to load dashboard</h2>
                     <p className="text-slate-400 text-sm">Please refresh the page or try again later.</p>
+                </main>
+            </div>
+        );
+    }
+
+    if (stage === 'expired') {
+        return (
+            <div className="min-h-screen bg-[#F3F1E4]">
+                <DashboardNavbar />
+                <main className="max-w-[700px] mx-auto px-4 py-16">
+                    <div className="bg-white border border-slate-200 rounded-2xl p-10 flex flex-col items-center text-center gap-4 shadow-sm">
+                        <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center">
+                            <Clock size={28} className="text-red-500" />
+                        </div>
+                        <h2 className="text-xl font-bold text-slate-800">Plan Expired</h2>
+                        <p className="text-slate-500 text-sm max-w-md">
+                            Your 30-day Self-Marketing plan has expired. To regain access to your dashboard and have an agent continue applying on your behalf, please upgrade your plan.
+                        </p>
+                        <button onClick={() => navigate('/self-marketing')}
+                            className="mt-4 inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-3 rounded-xl transition-colors">
+                            Upgrade Plan <ArrowRight size={16} />
+                        </button>
+                    </div>
                 </main>
             </div>
         );

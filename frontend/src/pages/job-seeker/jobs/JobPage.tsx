@@ -12,6 +12,7 @@ import {
     searchJobsWithFilters,
     setFilters,
     clearFilters,
+    setPage,
     selectJobsPagination,
     selectJobsStatus,
     selectFilters,
@@ -49,7 +50,7 @@ const CATEGORIES = [
     { label: "University", classificationKey: "is_university_job", icon: <GraduationCap size={18} />, color: "bg-blue-50 text-blue-600" },
     { label: "H1B Sponsored", classificationKey: "is_h1b_sponsored", icon: <ShieldCheck size={18} />, color: "bg-teal-50 text-teal-600" },
     { label: "Prime Vendors", classificationKey: "is_prime_vendor", icon: <Crown size={18} />, color: "bg-amber-50 text-amber-600" },
-    { label: "Non-profit Organization", classificationKey: "is_non_profit_job", icon: <Heart size={18} />, color: "bg-rose-50 text-rose-600" },
+    { label: "Startup", classificationKey: "is_startup_job", icon: <Heart size={18} />, color: "bg-rose-50 text-rose-600" },
     { label: "Data Centers", classificationKey: "is_data_center_job", icon: <Server size={18} />, color: "bg-purple-50 text-purple-600" },
 ];
 
@@ -281,6 +282,7 @@ export default function JobPage() {
             setSortColumn('post_date');
             setSortOrder('DESC');
             dispatch(clearFilters());
+            dispatch(setPage(1));
             dispatch(fetchRecentJobs({ limit: pagination.limit, offset: 0, token: authToken }));
             return;
         }
@@ -336,6 +338,7 @@ export default function JobPage() {
         setSortColumn('post_date');
         setSortOrder('DESC');
         dispatch(clearFilters());
+        dispatch(setPage(1));
         dispatch(fetchRecentJobs({ limit: pagination.limit, offset: 0, token: authToken }));
     }, [dispatch, pagination.limit, authToken]);
 

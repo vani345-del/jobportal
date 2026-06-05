@@ -39,6 +39,7 @@ import Companies from './pages/job-seeker/companies/Companies'
 import CompanyDetails from './pages/job-seeker/companies/CompanyDetails'
 import AddSalary from './pages/job-seeker/companies/AddSalary'
 import AddBenefits from './pages/job-seeker/companies/AddBenefits'
+import SalaryCalculatorPage from './pages/job-seeker/calculator/SalaryCalculatorPage'
 import CareerHub from './pages/job-seeker/CareerHub'
 import AtsLandingPage from './pages/job-seeker/ats/AtsLandingPage'
 import AtsAnalyzePage from './pages/job-seeker/ats/AtsAnalyzePage'
@@ -323,6 +324,10 @@ export default function App() {
               <Route path="/companies/:id" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><CompanyDetails /></ScopedProtectedRoute>} />
               <Route path="/companies/:id/add-salary" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><AddSalary /></ScopedProtectedRoute>} />
               <Route path="/companies/:id/add-benefits" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><AddBenefits /></ScopedProtectedRoute>} />
+
+              
+              {/* Public tools */}
+              <Route path="/salary-calculator" element={<SalaryCalculatorPage />} />
               <Route path="/career-hub" element={<ScopedProtectedRoute requiredScopes={['jobs.read']}><CareerHub /></ScopedProtectedRoute>} />
 
               {/* Resources — public (no auth required to browse, auth needed for like/comment) */}
