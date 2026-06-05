@@ -174,6 +174,7 @@ import SelfMarketingManagement from './pages/self-marketing/SelfMarketingManagem
 import AgentGuard from './components/guards/AgentGuard'
 import BlockAgentGuard from './components/guards/BlockAgentGuard'
 import DelegationScopeGuard from './components/guards/DelegationScopeGuard'
+import AgentManagedGuard from './components/guards/AgentManagedGuard'
 import AgentLayout from './components/agent/AgentLayout'
 import AgentDashboard from './pages/agent/AgentDashboard'
 import AgentUserView from './pages/agent/AgentUserView'
@@ -426,27 +427,27 @@ export default function App() {
 
               {SHOW_SUCCESS_STORIES && <Route path="/success-stories" element={<ProtectedRoute><SuccessStories /></ProtectedRoute>} />}
               
-              <Route path="/resume-builder" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><ResumeBuilder /></ScopedProtectedRoute>} />
+              <Route path="/resume-builder" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><AgentManagedGuard><ResumeBuilder /></AgentManagedGuard></ScopedProtectedRoute>} />
               <Route path="/ai-resume-builder" element={<AiResumeBuilderLandingPage />} />
               
-              <Route path="/resume-builder/templates" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><TemplateSelection /></ScopedProtectedRoute>} />
+              <Route path="/resume-builder/templates" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><AgentManagedGuard><TemplateSelection /></AgentManagedGuard></ScopedProtectedRoute>} />
               <Route path="/resume-builder/editor/:id" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><ResumeEditor /></ScopedProtectedRoute>} />
               <Route path="/resume-builder/success/:id" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><ResumeSuccess /></ScopedProtectedRoute>} />
               <Route path="/resume-builder/directory" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><ResumeDirectory /></ScopedProtectedRoute>} />
-              <Route path="/resume-builder/job-optimizer/input" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><JobInputForm /></ScopedProtectedRoute>} />
-              <Route path="/resume-builder/job-optimizer/select-template" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><TemplateSelection /></ScopedProtectedRoute>} />
-              <Route path="/resume-builder/job-optimizer/progress" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><OptimizationProgress /></ScopedProtectedRoute>} />
-              <Route path="/resume-builder/job-optimizer/review" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><AIResumeReview /></ScopedProtectedRoute>} />
+              <Route path="/resume-builder/job-optimizer/input" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><AgentManagedGuard><JobInputForm /></AgentManagedGuard></ScopedProtectedRoute>} />
+              <Route path="/resume-builder/job-optimizer/select-template" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><AgentManagedGuard><TemplateSelection /></AgentManagedGuard></ScopedProtectedRoute>} />
+              <Route path="/resume-builder/job-optimizer/progress" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><AgentManagedGuard><OptimizationProgress /></AgentManagedGuard></ScopedProtectedRoute>} />
+              <Route path="/resume-builder/job-optimizer/review" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><AgentManagedGuard><AIResumeReview /></AgentManagedGuard></ScopedProtectedRoute>} />
               <Route path="/resume-builder/job-optimizer/success/:id" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><JobOptimizerSuccess /></ScopedProtectedRoute>} />
-              <Route path="/ats-check" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AtsLandingPage /></ScopedProtectedRoute>} />
-              <Route path="/ats-score-checker" element={<AtsScoreCheckerLandingPage />} />
-              <Route path="/ats-check/analyze" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AtsAnalyzePage /></ScopedProtectedRoute>} />
-              <Route path="/ats-check/generating" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AtsGeneratingPage /></ScopedProtectedRoute>} />
+              <Route path="/ats-check" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AgentManagedGuard><AtsLandingPage /></AgentManagedGuard></ScopedProtectedRoute>} />
+              <Route path="/ats-score-checker" element={<AgentManagedGuard><AtsScoreCheckerLandingPage /></AgentManagedGuard>} />
+              <Route path="/ats-check/analyze" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AgentManagedGuard><AtsAnalyzePage /></AgentManagedGuard></ScopedProtectedRoute>} />
+              <Route path="/ats-check/generating" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AgentManagedGuard><AtsGeneratingPage /></AgentManagedGuard></ScopedProtectedRoute>} />
               <Route path="/ats-check/report/:resumeId" element={<ScopedProtectedRoute requiredScopes={['ats.read']}><AtsReportPage /></ScopedProtectedRoute>} />
 
               {/* ATS Optimize Routes — new isolated flow, does NOT touch ATS scanning or job-optimizer */}
-              <Route path="/ats-optimize/processing/:resumeId" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><AtsOptimizeProcessing /></ScopedProtectedRoute>} />
-              <Route path="/ats-optimize/review/:optimizedResumeId" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><AtsOptimizeReview /></ScopedProtectedRoute>} />
+              <Route path="/ats-optimize/processing/:resumeId" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><AgentManagedGuard><AtsOptimizeProcessing /></AgentManagedGuard></ScopedProtectedRoute>} />
+              <Route path="/ats-optimize/review/:optimizedResumeId" element={<ScopedProtectedRoute requiredScopes={['resume.read', 'resume.write']}><AgentManagedGuard><AtsOptimizeReview /></AgentManagedGuard></ScopedProtectedRoute>} />
               {/* Consultation Browse Pages - PUBLIC (no login required to view) */}
               <Route path="/consultations" element={<Navigate to="/consultation" replace />} />
               <Route path="/consultation" element={<BlockAgentGuard><ConsultantList /></BlockAgentGuard>} />
@@ -477,22 +478,22 @@ export default function App() {
               <Route path="/consultation/review/success" element={<ProtectedRoute><BlockAgentGuard><ConsultationThankYou /></BlockAgentGuard></ProtectedRoute>} />
 
               {/* Cover Letter Routes */}
-              <Route path="/cover-letters" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><AIGeneratedCoverLetter /></ScopedProtectedRoute>} />
+              <Route path="/cover-letters" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><AgentManagedGuard><AIGeneratedCoverLetter /></AgentManagedGuard></ScopedProtectedRoute>} />
               <Route path="/cover-letters/list" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><MyCoverLetters /></ScopedProtectedRoute>} />
-              <Route path="/cover-letters/templates" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><CoverLetterTemplateSelection /></ScopedProtectedRoute>} />
-              <Route path="/cover-letters/resumes" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><ResumeSelection /></ScopedProtectedRoute>} />
-              <Route path="/cover-letters/job-details" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><JobDetailsForm /></ScopedProtectedRoute>} />
-              <Route path="/cover-letters/generating" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><GenerationProgress /></ScopedProtectedRoute>} />
+              <Route path="/cover-letters/templates" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><AgentManagedGuard><CoverLetterTemplateSelection /></AgentManagedGuard></ScopedProtectedRoute>} />
+              <Route path="/cover-letters/resumes" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><AgentManagedGuard><ResumeSelection /></AgentManagedGuard></ScopedProtectedRoute>} />
+              <Route path="/cover-letters/job-details" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><AgentManagedGuard><JobDetailsForm /></AgentManagedGuard></ScopedProtectedRoute>} />
+              <Route path="/cover-letters/generating" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><AgentManagedGuard><GenerationProgress /></AgentManagedGuard></ScopedProtectedRoute>} />
               <Route path="/cover-letters/editor/:id" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><CoverLetterEditor /></ScopedProtectedRoute>} />
               <Route path="/cover-letters/success/:id" element={<ScopedProtectedRoute requiredScopes={['coverletter.read', 'coverletter.write']}><CoverLetterSuccess /></ScopedProtectedRoute>} />
 
               {/* Job Match Routes */}
               <Route path="/ai-job-match" element={<JobMatchLandingPage />} />
               <Route path="/job-match" element={<Navigate to="/ai-job-match" replace />} />
-              <Route path="/jobmatch" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><JobMatchLanding /></ScopedProtectedRoute>} />
+              <Route path="/jobmatch" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><AgentManagedGuard><JobMatchLanding /></AgentManagedGuard></ScopedProtectedRoute>} />
               <Route path="/job-match/home" element={<Navigate to="/jobmatch" replace />} />
-              <Route path="/job-match/analyze" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><JobMatchAnalyzer /></ScopedProtectedRoute>} />
-              <Route path="/job-match/processing" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><JobMatchProcessing /></ScopedProtectedRoute>} />
+              <Route path="/job-match/analyze" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><AgentManagedGuard><JobMatchAnalyzer /></AgentManagedGuard></ScopedProtectedRoute>} />
+              <Route path="/job-match/processing" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><AgentManagedGuard><JobMatchProcessing /></AgentManagedGuard></ScopedProtectedRoute>} />
               <Route path="/job-match/results/:id" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><JobMatchResults /></ScopedProtectedRoute>} />
               <Route path="/job-match/history" element={<ScopedProtectedRoute requiredScopes={['job-match.read', 'job-match.write']}><JobMatchHistory /></ScopedProtectedRoute>} />
 

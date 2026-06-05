@@ -19,6 +19,7 @@ import type { AppDispatch } from "../../../store";
 import { saveJob, unsaveJob } from "../../../store/slices/jobsSlice";
 import { fetchMyJobs, selectMyJobs, selectMyJobsStatus, createJobTracking, ensureJobTracking, updateJobStatus } from "../../../store/slices/myJobsSlice";
 import { getTrackedJob as matchTrackedJob } from '../../../utils/getTrackedJob';
+import type { RootState } from '../../../store';
 import { normalizeLogoUrl } from "../../../lib/logoUrl";
 import { useToast } from "../../../context/ToastContext";
 import { encodeId } from '../../../utils/idEncoder';
@@ -66,6 +67,10 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
     const handleCoverLetter = async (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            return;
+        }
         if (!job || isOpeningCoverLetter) return;
 
         setIsOpeningCoverLetter(true);
@@ -161,6 +166,10 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
     const handleCreateAIResume = (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            return;
+        }
         if (!job || isOpeningResume) return;
 
         setIsOpeningResume(true);
@@ -200,6 +209,7 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
     const { showToast } = useToast();
     const myJobs = useSelector(selectMyJobs);
     const myJobsStatus = useSelector(selectMyJobsStatus);
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
 
     // Determine if job is already saved: only explicit saved entries should mark bookmark active
     const rawCompanyName = typeof job.company === 'object'
@@ -316,6 +326,10 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
     const handleSaveToggle = async (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            return;
+        }
         const numericId = Number(job._rawId || job.id);
         if (!numericId || isSaving) return;
         setIsSaving(true);
@@ -363,6 +377,10 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
     const handleApply = async (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            return;
+        }
         if (!job || !job.jobLink) return;
         if (checkApplyLimit) {
             const allowed = await checkApplyLimit();
