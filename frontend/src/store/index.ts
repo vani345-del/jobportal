@@ -27,6 +27,7 @@ import { adminConsultationReducer, adminEventsReducer } from './slices/admin';
 import { consultantExpertiseReducer } from './slices/consultant';
 import notificationReducer from './slices/notifications/notificationSlice';
 import delegationReducer from './slices/delegationSlice';
+import agentManagedReducer from './slices/agentManagedSlice';
 import { statePersistenceMiddleware, loadState } from './middleware/statePersistenceMiddleware';
 import { setFilters, setPage } from './slices/jobsSlice';
 
@@ -59,6 +60,7 @@ const store = configureStore({
         consultantExpertise: consultantExpertiseReducer,
         notifications: notificationReducer,
         delegation: delegationReducer,
+        agentManaged: agentManagedReducer,
     },
     middleware: (getDefaultMiddleware) =>
         getDefaultMiddleware({

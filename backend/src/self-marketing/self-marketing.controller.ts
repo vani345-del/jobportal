@@ -101,6 +101,15 @@ export class SelfMarketingController {
     );
   }
 
+  /** Get whether the user is currently managed by an agent */
+  @Get('self-marketing/my-delegation-status')
+  @UseGuards(ClerkAuthGuard)
+  async getMyDelegationStatus(@Req() req: any) {
+    const user = await this.usersService.findByClerkId(req.user.sub);
+    if (!user) throw new UnauthorizedException('User not found');
+    return this.smService.getDelegationStatus(user.id);
+  }
+
   // ═══════════════════════════════════════════════════════════════════════════
   // ADMIN ROUTES
   // ═══════════════════════════════════════════════════════════════════════════

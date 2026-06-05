@@ -6,6 +6,7 @@ import { useDispatch } from 'react-redux';
 import axios from 'axios';
 import { API_BASE_URL } from '../config/api';
 import { setProfile } from '../store/slices/profile/userSlice';
+import { fetchAgentManagedStatus } from '../store/slices/agentManagedSlice';
 import type { AppDispatch } from '../store';
 
 interface SyncResponse {
@@ -128,6 +129,11 @@ export default function UserSync() {
                             applicationProfileType: userData.applicationProfileType ?? null,
                             consultantAccountEnabled: userData.consultantAccountEnabled !== false,
                         }));
+
+                        // Fetch agent-managed status for job seekers
+                        if (userData.role === 'job_seeker' || userData.role === 'STUDENT' || !userData.role) {
+                            dispatch(fetchAgentManagedStatus());
+                        }
                     }
 
                     // Update local storage
@@ -217,6 +223,8 @@ export default function UserSync() {
                         && !hasProfileRequestStatus
                         : Boolean(isNewUser);
 
+                    const isSelfMarketingRoute = location.pathname.startsWith('/self-marketing');
+
                     const isPaymentCallbackRoute =
                         location.pathname.startsWith('/payment-callback') ||
                         location.pathname.startsWith('/events/payment-callback') ||
@@ -225,7 +233,8 @@ export default function UserSync() {
 
                     const shouldSkipAutoRedirect = 
                         (normalizedRole === 'consultant' && isConsultationRoute) ||
-                        isPaymentCallbackRoute;
+                        isPaymentCallbackRoute ||
+                        isSelfMarketingRoute;
 
                     // Debug logging for admin users
                     if (normalizedRole === 'admin' || normalizedRole === 'super admin' || normalizedRole === 'superadmin') {

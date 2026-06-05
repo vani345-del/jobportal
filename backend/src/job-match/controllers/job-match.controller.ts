@@ -27,6 +27,9 @@ import { NotificationTypeId } from '../../notifications/entities/notification.en
 import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
 import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
 
+import { AgentManagedScope } from '../../shared/decorators/agent-managed-scope.decorator';
+
+@AgentManagedScope('job-match.write')
 @Controller('job-match')
 @UseGuards(ClerkAuthGuard)
 export class JobMatchController {

@@ -72,6 +72,9 @@ class ImproveEducationDto {
   user_instruction?: string;
 }
 
+import { AgentManagedScope } from '../../shared/decorators/agent-managed-scope.decorator';
+
+@AgentManagedScope('resume.write')
 @Controller('resume-builder/ai')
 @UseGuards(ClerkAuthGuard)
 export class AiResumeController {

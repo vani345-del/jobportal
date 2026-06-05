@@ -22,7 +22,9 @@ import { TabFilter } from '../dto/job-filters.dto';
 import { UsersService } from '../../users/users.service';
 import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.entity';
 import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
+import { AgentManagedScope } from '../../shared/decorators/agent-managed-scope.decorator';
 
+@AgentManagedScope('jobs.write')
 @Controller('my-jobs')
 @UseGuards(ClerkAuthGuard)
 export class MyJobsController {

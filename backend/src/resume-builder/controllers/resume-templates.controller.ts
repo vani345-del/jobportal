@@ -24,6 +24,9 @@ import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guar
 
 const HIDDEN_RESUME_TEMPLATE_IDS = [166];
 
+import { AgentManagedScope } from '../../shared/decorators/agent-managed-scope.decorator';
+
+@AgentManagedScope('resume.write')
 @Controller('resume-builder/templates')
 export class ResumeTemplatesController {
   constructor(

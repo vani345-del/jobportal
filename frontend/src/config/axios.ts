@@ -1,4 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import toast from 'react-hot-toast';
 import { setErrorContext, logError } from '../utils/errorContext';
 import type { ErrorContext } from '../types/error.types';
 
@@ -218,6 +219,10 @@ api.interceptors.response.use(
                     window.location.href = '/error/404';
                     break;
                 case 403:
+                    if ((error.response.data as any)?.error === 'AGENT_MANAGED') {
+                        toast.error("Your agent is currently handling this feature for you. You are in read-only mode.", { id: 'agent-managed-error', duration: 5000 });
+                        return Promise.reject(error);
+                    }
                     setErrorContext(context);
                     logError(context);
                     window.location.href = '/error/403';

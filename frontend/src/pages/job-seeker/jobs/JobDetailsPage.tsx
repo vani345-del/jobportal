@@ -211,6 +211,8 @@ export default function JobDetailsPage() {
         }
     }, [selectedJob, myJobs]);
 
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
+
     // Get current job status with priority
     const getJobStatus = (): 'saved' | 'applied' | 'interviewed' | 'offered' | 'rejected' | null => {
         if (!selectedJob) return null;
@@ -258,6 +260,11 @@ export default function JobDetailsPage() {
     // Handle bookmark toggle
     const handleBookmark = async () => {
         if (!selectedJob) return;
+
+        if (agentManaged?.isManagedByAgent) {
+            showToast("Your agent is currently handling this feature for you. You are in read-only mode.", "error");
+            return;
+        }
 
         const wasBookmarked = isBookmarked;
 
@@ -343,6 +350,11 @@ export default function JobDetailsPage() {
     // Handle Apply Now button click
     const handleApplyNow = async () => {
         if (!selectedJob || !selectedJob.job_link) return;
+
+        if (agentManaged?.isManagedByAgent) {
+            showToast("Your agent is currently handling this feature for you. You are in read-only mode.", "error");
+            return;
+        }
 
         const allowed = await checkApplyLimit();
         if (!allowed) return;
@@ -487,6 +499,11 @@ export default function JobDetailsPage() {
     const handleCoverLetter = async () => {
         if (!selectedJob || isOpeningCoverLetter) return;
 
+        if (agentManaged?.isManagedByAgent) {
+            showToast("Your agent is currently handling this feature for you. You are in read-only mode.", "error");
+            return;
+        }
+
         // If cover letter already exists, navigate directly to the editor
         const existingClId = currentTrackedJob?.coverLetterId || (selectedJob as any)?.coverLetterId;
         if (existingClId) {
@@ -584,6 +601,11 @@ export default function JobDetailsPage() {
     // Handle Create AI Resume button - Entry Point from Job Details (Requirement 2.2)
     const handleCreateAIResume = () => {
         if (!selectedJob) return;
+
+        if (agentManaged?.isManagedByAgent) {
+            showToast("Your agent is currently handling this feature for you. You are in read-only mode.", "error");
+            return;
+        }
 
         // If resume already exists, navigate directly to the editor
         const existingResumeId = currentTrackedJob?.optimizedResumeId || (selectedJob as any)?.optimizedResumeId;

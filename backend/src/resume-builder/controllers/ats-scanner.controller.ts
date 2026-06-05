@@ -27,7 +27,9 @@ import { AgentAssignment } from '../../self-marketing/entities/agent-assignment.
 import { resolveEffectiveDelegation } from '../../self-marketing/delegation.guard';
 import { ResumeBuilderService } from '../services/resume-builder.service';
 import { Resume } from '../../profile/entities/resume.entity';
+import { AgentManagedScope } from '../../shared/decorators/agent-managed-scope.decorator';
 
+@AgentManagedScope('ats.read', 'resume.write')
 @Controller('ats')
 @UseGuards(ClerkAuthGuard)
 export class AtsScannerController {

@@ -95,6 +95,9 @@ function buildCoverLetterDownloadBaseName(user: any, coverLetter: any): string {
   return [fullName, 'CoverLetter', role].join('_');
 }
 
+import { AgentManagedScope } from '../../shared/decorators/agent-managed-scope.decorator';
+
+@AgentManagedScope('coverletter.write')
 @Controller('cover-letters')
 @UseGuards(ClerkAuthGuard)
 export class CoverLettersController {

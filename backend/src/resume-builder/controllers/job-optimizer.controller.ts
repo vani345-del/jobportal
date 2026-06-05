@@ -41,6 +41,9 @@ import { NotificationTypeId } from '../../notifications/entities/notification.en
  *
  * Validates: Requirements 11.1
  */
+import { AgentManagedScope } from '../../shared/decorators/agent-managed-scope.decorator';
+
+@AgentManagedScope('resume.write')
 @Controller('resume-builder')
 @UseGuards(ClerkAuthGuard)
 export class JobOptimizerController {

@@ -41,6 +41,7 @@ import {
     Globe,
     Package,
     Activity,
+    Lock,
 } from 'lucide-react';
 import { useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
@@ -91,6 +92,7 @@ export default function DashboardNavbar() {
     const isRecruiter = currentRole === 'recruiter';
     const isAgent = currentRole === 'agent';
     const delegation = useSelector((state: RootState) => state.delegation);
+    const agentManaged = useSelector((state: RootState) => (state as any).agentManaged); // Using any temporarily if RootState isn't perfectly typed yet
     const isDelegatedAgentSession = isAgent && Boolean(delegation.userId);
 
     const isDelegatedFeatureAllowed = (requiredScopes?: string[]) => {
@@ -172,7 +174,7 @@ export default function DashboardNavbar() {
         { label: 'Pricing', path: '/pricing', icon: DollarSign, hideInDelegation: true },
         { label: 'Referral Request', path: '/referral-request', icon: UserCheck, hideInDelegation: true },
         { label: 'Referrals', path: '/referrals', icon: Users2, hideInDelegation: true },
-        { label: 'Self Marketing', path: '/self-marketing', icon: Rocket, hideInDelegation: true },
+        { label: 'Self Marketing', path: agentManaged?.isManagedByAgent ? '/self-marketing/dashboard' : '/self-marketing', icon: Rocket, hideInDelegation: true },
     ];
 
     const visibleNavItemsBefore = filterDelegatedNavItems(navItemsBefore);
@@ -312,6 +314,14 @@ export default function DashboardNavbar() {
     return (
         <>
             <ActingAsBanner />
+            {agentManaged?.isManagedByAgent && !isAdminRoute && !isAgentRoute && !isConsultantRoute && (
+                <div className="bg-amber-100 text-amber-800 px-4 py-2 text-sm text-center font-medium border-b border-amber-200">
+                    <span className="font-bold flex items-center justify-center gap-2">
+                        <Lock className="w-4 h-4" />
+                        Read-Only Mode: Your agent ({agentManaged.agentName || 'Agent'}) is currently managing your account.
+                    </span>
+                </div>
+            )}
             <nav className="sticky top-0 z-[9999] w-full bg-white border-b border-gray-200 shadow-sm overflow-visible">
                 <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="flex items-center justify-between h-20">

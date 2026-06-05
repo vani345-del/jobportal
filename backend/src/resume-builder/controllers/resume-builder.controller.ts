@@ -44,6 +44,7 @@ import {
   resolveResumeFileName,
   sanitizeFilenameBase,
 } from '../utils/resume-naming';
+import { AgentManagedScope } from '../../shared/decorators/agent-managed-scope.decorator';
 
 function normalizePreviewText(value?: string | null, maxLength = 280): string {
   const cleaned = (value || '').replace(/\s+/g, ' ').trim();
@@ -83,6 +84,7 @@ function buildResumeDownloadBaseName(resume: any): string {
   return sanitizeFilenameBase(resolvedName);
 }
 
+@AgentManagedScope('resume.write')
 @Controller('resume-builder/resumes')
 @UseGuards(ClerkAuthGuard)
 export class ResumeBuilderController {

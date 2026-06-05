@@ -258,6 +258,15 @@ export class SelfMarketingService {
       throw new BadRequestException('Payment has not been completed');
     }
 
+    // Check for existing request to prevent duplicates
+    const existingRequest = await this.requestRepo.findOne({
+      where: { stripe_payment_id: dto.stripe_payment_id },
+    });
+
+    if (existingRequest) {
+      return existingRequest;
+    }
+
     // Insert Transaction
     const transaction = this.transactionRepo.create({
       payment_id: dto.stripe_payment_id,
@@ -333,6 +342,32 @@ export class SelfMarketingService {
             specialty: agentProfile?.specialty || null,
           }
         : null,
+    };
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // USER: Get delegation status
+  // ─────────────────────────────────────────────────────────────────────────────
+  async getDelegationStatus(userId: number) {
+    const activeRequest = await this.requestRepo.findOne({
+      where: { 
+        user_id: userId,
+        request_status: In(['assigned', 'active'])
+      },
+      relations: ['agentUser'],
+      order: { created_at: 'DESC' }
+    });
+
+    if (!activeRequest) {
+      return { isManagedByAgent: false, agentId: null, agentName: null };
+    }
+
+    return {
+      isManagedByAgent: true,
+      agentId: activeRequest.assigned_agent,
+      agentName: activeRequest.agentUser 
+        ? `${activeRequest.agentUser.first_name} ${activeRequest.agentUser.last_name}`.trim()
+        : null
     };
   }
 
