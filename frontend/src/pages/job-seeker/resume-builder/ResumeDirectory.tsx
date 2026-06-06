@@ -446,10 +446,10 @@ export const ResumeDirectory: React.FC = () => {
                                     }
                                     navigate('/resume-builder/templates');
                                 }}
-                                className="mt-4 px-5 py-2 rounded-xl text-sm font-bold text-white"
-                                style={{ backgroundColor: '#059669' }}
+                                className={`mt-4 px-5 py-2 rounded-xl text-sm font-bold text-white ${agentManaged?.isManagedByAgent ? 'bg-gray-300 text-gray-500 cursor-not-allowed opacity-50 shadow-none' : ''}`}
+                                style={agentManaged?.isManagedByAgent ? {} : { backgroundColor: '#059669' }}
                             >
-                                Create Your First Resume
+                                {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Create Your First Resume'}
                             </button>
                         )}
                     </div>

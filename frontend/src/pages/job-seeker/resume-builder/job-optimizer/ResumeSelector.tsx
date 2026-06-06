@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
-import type { AppDispatch } from '../../../../store';
+import type { AppDispatch, RootState } from '../../../../store';
 import {
     fetchOptimizerResumes,
     setSelectedResumeId,
@@ -42,6 +42,7 @@ const ResumeSelector: React.FC = () => {
     const error = useSelector(selectOptimizerResumesError);
     const selectedResumeId = useSelector(selectSelectedResumeId);
     const jobContext = useSelector(selectJobContext);
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
 
     // Local state for preview
     const [previewResume, setPreviewResume] = useState<Resume | null>(null);
@@ -258,10 +259,13 @@ const ResumeSelector: React.FC = () => {
                             You need to create a resume first before using the Job Optimizer.
                         </p>
                         <button
-                            onClick={handleCreateResume}
-                            className="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium"
+                            onClick={() => {
+                                if (agentManaged?.isManagedByAgent) return;
+                                handleCreateResume();
+                            }}
+                            className={`px-6 py-3 rounded-lg transition-colors font-medium ${agentManaged?.isManagedByAgent ? 'bg-gray-300 text-gray-500 cursor-not-allowed opacity-50' : 'bg-green-600 text-white hover:bg-green-700'}`}
                         >
-                            Create Resume
+                            {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Create Resume'}
                         </button>
                     </div>
                 )}
@@ -334,14 +338,17 @@ const ResumeSelector: React.FC = () => {
 
                                 {/* Choose Template Button */}
                                 <button
-                                    onClick={handleChooseTemplate}
+                                    onClick={() => {
+                                        if (agentManaged?.isManagedByAgent) return;
+                                        handleChooseTemplate();
+                                    }}
                                     disabled={!selectedResumeId}
-                                    className={`w-full py-3 rounded-lg font-medium transition-all ${selectedResumeId
+                                    className={`w-full py-3 rounded-lg font-medium transition-all ${agentManaged?.isManagedByAgent ? 'bg-gray-300 text-gray-500 cursor-not-allowed opacity-50' : (selectedResumeId
                                         ? 'bg-green-600 text-white hover:bg-green-700 shadow-md hover:shadow-lg'
-                                        : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                                        : 'bg-gray-300 text-gray-500 cursor-not-allowed')
                                         }`}
                                 >
-                                    Choose Template
+                                    {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Choose Template'}
                                 </button>
                             </div>
                         </div>

@@ -49,6 +49,7 @@ export const TemplateSelection: React.FC = () => {
     const optimizerResumeId = useSelector(selectOptimizerSelectedResumeId);
     const optimizerJobContext = useSelector(selectJobContext);
     const optimizerTemplateId = useSelector(selectJobOptimizerTemplateId);
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
 
     // Fetch resumes to check for existing data to use in preview
     const resumes = useSelector(selectResumes);
@@ -558,11 +559,13 @@ export const TemplateSelection: React.FC = () => {
                                 Prefer your saved default template? Use it instantly.
                             </p>
                             <button
-                                onClick={handleUseDefaultTemplateForResume}
-                                disabled={isCreating}
-                                className={`rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors ${isCreating ? 'cursor-not-allowed bg-gray-300' : 'bg-[#10B981] hover:bg-[#059669]'}`}
+                                onClick={() => {
+                                    if (agentManaged?.isManagedByAgent) return;
+                                    handleUseDefaultTemplateForResume();
+                                }}
+                                className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${agentManaged?.isManagedByAgent ? 'cursor-not-allowed bg-gray-300 text-gray-500 opacity-50' : (isCreating ? 'cursor-not-allowed bg-gray-300 text-white' : 'bg-[#10B981] hover:bg-[#059669] text-white')}`}
                             >
-                                {isCreating ? 'Starting...' : 'Use Default Template and Continue'}
+                                {agentManaged?.isManagedByAgent ? 'Handled by Agent' : (isCreating ? 'Starting...' : 'Use Default Template and Continue')}
                             </button>
                         </div>
                     )}
@@ -659,25 +662,31 @@ export const TemplateSelection: React.FC = () => {
                                     </button>
                                     {isDefaultPickerMode ? (
                                         <button
-                                            onClick={handleSetDefaultTemplate}
-                                            disabled={!selectedTemplateId || isSavingDefault}
-                                            className={`rounded-xl border-2 px-8 py-2.5 text-sm font-semibold transition-colors ${selectedTemplateId && !isSavingDefault && selectedTemplateId !== defaultTemplateId
-                                                ? 'border-emerald-500 bg-white text-emerald-700 hover:bg-emerald-50'
-                                                : selectedTemplateId && !isSavingDefault
-                                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                                    : 'cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400'
+                                            onClick={() => {
+                                                if (agentManaged?.isManagedByAgent) return;
+                                                handleSetDefaultTemplate();
+                                            }}
+                                            className={`rounded-xl border-2 px-8 py-2.5 text-sm font-semibold transition-colors ${agentManaged?.isManagedByAgent
+                                                ? 'cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400 opacity-50'
+                                                : selectedTemplateId && !isSavingDefault && selectedTemplateId !== defaultTemplateId
+                                                    ? 'border-emerald-500 bg-white text-emerald-700 hover:bg-emerald-50'
+                                                    : selectedTemplateId && !isSavingDefault
+                                                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                                        : 'cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400'
                                                 }`}
                                         >
-                                            {selectedTemplateId === defaultTemplateId ? 'Default Template' : (isSavingDefault ? 'Setting Default...' : 'Set as Default')}
+                                            {agentManaged?.isManagedByAgent ? 'Handled by Agent' : (selectedTemplateId === defaultTemplateId ? 'Default Template' : (isSavingDefault ? 'Setting Default...' : 'Set as Default'))}
                                         </button>
                                     ) : (
                                         <button
-                                            onClick={handleContinue}
-                                            disabled={!selectedTemplateId || isCreating || isCheckingAtsLimit}
-                                            className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating && !isCheckingAtsLimit ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
+                                            onClick={() => {
+                                                if (agentManaged?.isManagedByAgent) return;
+                                                handleContinue();
+                                            }}
+                                            className={`rounded-xl px-8 py-2.5 text-sm font-semibold transition-colors flex items-center gap-2 ${agentManaged?.isManagedByAgent ? 'cursor-not-allowed bg-gray-300 text-gray-500 opacity-50' : (selectedTemplateId && !isCreating && !isCheckingAtsLimit ? 'bg-[#10B981] hover:bg-[#059669] text-white' : 'cursor-not-allowed bg-gray-300 text-white')}`}
                                         >
-                                            {(isCreating || isCheckingAtsLimit) && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
-                                            {isAtsOptimizeMode ? (isCheckingAtsLimit ? 'Checking...' : 'Optimize with ATS') : isOptimizerMode ? 'Analyze & Tailor' : 'Next'}
+                                            {(isCreating || isCheckingAtsLimit) && !agentManaged?.isManagedByAgent && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
+                                            {agentManaged?.isManagedByAgent ? 'Handled by Agent' : (isAtsOptimizeMode ? (isCheckingAtsLimit ? 'Checking...' : 'Optimize with ATS') : isOptimizerMode ? 'Analyze & Tailor' : 'Next')}
                                         </button>
                                     )}
                                 </div>
@@ -795,25 +804,31 @@ export const TemplateSelection: React.FC = () => {
                             </button>
                             {isDefaultPickerMode ? (
                                 <button
-                                    onClick={handleSetDefaultTemplate}
-                                    disabled={!selectedTemplateId || isSavingDefault}
-                                    className={`rounded-xl border-2 px-8 py-2.5 text-sm font-semibold transition-colors ${selectedTemplateId && !isSavingDefault && selectedTemplateId !== defaultTemplateId
-                                        ? 'border-emerald-500 bg-white text-emerald-700 hover:bg-emerald-50'
-                                        : selectedTemplateId && !isSavingDefault
-                                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                            : 'cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400'
+                                    onClick={() => {
+                                        if (agentManaged?.isManagedByAgent) return;
+                                        handleSetDefaultTemplate();
+                                    }}
+                                    className={`rounded-xl border-2 px-8 py-2.5 text-sm font-semibold transition-colors ${agentManaged?.isManagedByAgent
+                                        ? 'cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400 opacity-50'
+                                        : selectedTemplateId && !isSavingDefault && selectedTemplateId !== defaultTemplateId
+                                            ? 'border-emerald-500 bg-white text-emerald-700 hover:bg-emerald-50'
+                                            : selectedTemplateId && !isSavingDefault
+                                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                                : 'cursor-not-allowed border-gray-300 bg-gray-100 text-gray-400'
                                         }`}
                                 >
-                                    {selectedTemplateId === defaultTemplateId ? 'Default Template' : (isSavingDefault ? 'Setting Default...' : 'Set as Default')}
+                                    {agentManaged?.isManagedByAgent ? 'Handled by Agent' : (selectedTemplateId === defaultTemplateId ? 'Default Template' : (isSavingDefault ? 'Setting Default...' : 'Set as Default'))}
                                 </button>
                             ) : (
                                 <button
-                                    onClick={handleContinue}
-                                    disabled={!selectedTemplateId || isCreating || isCheckingAtsLimit}
-                                    className={`rounded-xl px-8 py-2.5 text-sm font-semibold text-white transition-colors flex items-center gap-2 ${selectedTemplateId && !isCreating && !isCheckingAtsLimit ? 'bg-[#10B981] hover:bg-[#059669]' : 'cursor-not-allowed bg-gray-300'}`}
+                                    onClick={() => {
+                                        if (agentManaged?.isManagedByAgent) return;
+                                        handleContinue();
+                                    }}
+                                    className={`rounded-xl px-8 py-2.5 text-sm font-semibold transition-colors flex items-center gap-2 ${agentManaged?.isManagedByAgent ? 'cursor-not-allowed bg-gray-300 text-gray-500 opacity-50' : (selectedTemplateId && !isCreating && !isCheckingAtsLimit ? 'bg-[#10B981] hover:bg-[#059669] text-white' : 'cursor-not-allowed bg-gray-300 text-white')}`}
                                 >
-                                    {(isCreating || isCheckingAtsLimit) && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
-                                    {isAtsOptimizeMode ? (isCheckingAtsLimit ? 'Checking...' : 'Optimize with ATS') : isOptimizerMode ? 'Analyze & Tailor' : 'Continue'}
+                                    {(isCreating || isCheckingAtsLimit) && !agentManaged?.isManagedByAgent && <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>}
+                                    {agentManaged?.isManagedByAgent ? 'Handled by Agent' : (isAtsOptimizeMode ? (isCheckingAtsLimit ? 'Checking...' : 'Optimize with ATS') : isOptimizerMode ? 'Analyze & Tailor' : 'Continue')}
                                 </button>
                             )}
                         </div>
@@ -837,11 +852,13 @@ export const TemplateSelection: React.FC = () => {
                             </p>
                             <div className="flex flex-col sm:flex-row gap-3">
                                 <button
-                                    onClick={handleUseDefaultAndContinue}
-                                    disabled={isCreating}
-                                    className={`flex-1 rounded-xl px-5 py-3 text-sm font-semibold text-white transition-colors ${isCreating ? 'cursor-not-allowed bg-gray-300' : 'bg-[#10B981] hover:bg-[#059669]'}`}
+                                    onClick={() => {
+                                        if (agentManaged?.isManagedByAgent) return;
+                                        handleUseDefaultAndContinue();
+                                    }}
+                                    className={`flex-1 rounded-xl px-5 py-3 text-sm font-semibold transition-colors ${agentManaged?.isManagedByAgent ? 'cursor-not-allowed bg-gray-300 text-gray-500 opacity-50' : (isCreating ? 'cursor-not-allowed bg-gray-300 text-white' : 'bg-[#10B981] hover:bg-[#059669] text-white')}`}
                                 >
-                                    {isCreating ? 'Starting...' : 'Use Default and Continue'}
+                                    {agentManaged?.isManagedByAgent ? 'Handled by Agent' : (isCreating ? 'Starting...' : 'Use Default and Continue')}
                                 </button>
                                 <button
                                     onClick={handleChooseAnotherTemplate}

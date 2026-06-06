@@ -31,6 +31,12 @@ const formatDate = (iso?: string | null) => {
     return formatUtcToLocal(iso, { format: 'MMM D, YYYY', fallback: '' });
 };
 
+const resolveResumeDisplayName = (resume: ResumeItem): string => {
+    const raw = resume.file_name || resume.headline || 'Untitled Resume';
+    // Strip known file extensions so uploaded resumes show "My_Resume" not "My_Resume.pdf"
+    return raw.replace(/\.(pdf|docx|doc|txt)$/i, '');
+};
+
 // ─── Saved Job Card ──────────────────────────────────────────────────────────
 
 const SavedJobCard: React.FC<{
@@ -108,7 +114,7 @@ const ResumeCard: React.FC<{
             </div>
             <div className="min-w-0 flex-1">
                 <p className="font-semibold text-gray-900 text-xs truncate">
-                    {resume.file_name || resume.headline || `Resume v${resume.version}`}
+                    {resolveResumeDisplayName(resume)}
                 </p>
                 <p className="text-[10px] text-gray-400 mt-0.5">
                     Updated {formatDate(resume.createdOn || resume.created_on)}
@@ -507,7 +513,7 @@ export const JobMatchAnalyzer: React.FC = () => {
                                                 <option value="">— Select a resume —</option>
                                                 {resumes.map(r => (
                                                     <option key={r.id} value={r.id}>
-                                                        {r.is_default ? '[Default] ' : ''}{r.file_name || r.headline || `Resume v${r.version}`}
+                                                        {r.is_default ? '[Default] ' : ''}{resolveResumeDisplayName(r)}
                                                     </option>
                                                 ))}
                                             </select>

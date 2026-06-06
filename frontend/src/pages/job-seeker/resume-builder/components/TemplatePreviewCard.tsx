@@ -1,7 +1,8 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
+import type { RootState } from '../../../../store';
 import { setSelectedTemplate } from '../../../../store/slices/resume-builder/templatesSlice';
 import type { ResumeTemplate } from '../api/resumeBuilderApi';
 import { useTemplateRenderer } from '../hooks/useTemplateRenderer';
@@ -26,6 +27,7 @@ const TemplatePreviewCard: React.FC<TemplatePreviewCardProps> = ({ template }) =
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const { isSignedIn } = useAuth();
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
     const badge = getTemplateTypeBadge(template.template_type);
     const resumeBuilderTemplatePath = '/resume-builder/templates';
 
@@ -92,6 +94,9 @@ const TemplatePreviewCard: React.FC<TemplatePreviewCardProps> = ({ template }) =
             <div className="absolute bottom-6 left-0 right-0 flex justify-center w-full z-10 px-8">
                 <button
                     onClick={() => {
+                        if (agentManaged?.isManagedByAgent) {
+                            return;
+                        }
                         if (!isSignedIn) {
                             navigate(`/login?redirect=${encodeURIComponent(resumeBuilderTemplatePath)}`);
                             return;
@@ -100,9 +105,9 @@ const TemplatePreviewCard: React.FC<TemplatePreviewCardProps> = ({ template }) =
                         dispatch(setSelectedTemplate(template.id));
                         navigate(resumeBuilderTemplatePath);
                     }}
-                    className="w-full bg-[#00A36C] text-white px-8 py-3 rounded-full text-sm md:text-base font-bold shadow-lg shadow-black/20 hover:bg-[#008f5d] transition-transform hover:scale-105"
+                    className={`w-full px-8 py-3 rounded-full text-sm md:text-base font-bold shadow-lg shadow-black/20 transition-all ${agentManaged?.isManagedByAgent ? 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-none opacity-50' : 'bg-[#00A36C] text-white hover:bg-[#008f5d] hover:scale-105'}`}
                 >
-                    Use Template
+                    {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Use Template'}
                 </button>
             </div>
         </div>
