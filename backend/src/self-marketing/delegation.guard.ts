@@ -48,8 +48,8 @@ export class DelegationGuard implements CanActivate {
       throw new UnauthorizedException('Not authenticated');
     }
 
-    // Resolve DB user to check role
-    const dbUser = await this.usersService.findByClerkId(clerkUser.sub);
+    // Resolve DB user to check role, using cached req.dbUser if populated by IsActiveGuard
+    const dbUser = request.dbUser || await this.usersService.findByClerkId(clerkUser.sub);
     if (!dbUser) {
       throw new UnauthorizedException('User not found');
     }

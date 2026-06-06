@@ -71,7 +71,7 @@ export class SubscriptionsController {
     if (!['resume', 'cover_letter', 'ats', 'match', 'apply'].includes(action)) {
       throw new BadRequestException('Invalid action');
     }
-    const user = await this.usersService.findByClerkId(req.user.sub);
+    const user = await this.usersService.findBasicByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
 
     const result = await this.subscriptionsService.canPerformAction(
@@ -124,7 +124,7 @@ export class SubscriptionsController {
       body,
       user: req.user.sub,
     });
-    const user = await this.usersService.findByClerkId(req.user.sub);
+    const user = await this.usersService.findBasicByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
     const origin = req.headers.origin;
     console.log(
@@ -147,7 +147,7 @@ export class SubscriptionsController {
       body,
       user: req.user.sub,
     });
-    const user = await this.usersService.findByClerkId(req.user.sub);
+    const user = await this.usersService.findBasicByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
 
     // TASK 11.2: Accept userId, planId, origin parameters
@@ -171,7 +171,7 @@ export class SubscriptionsController {
     @Req() req: any,
     @Body() body: { planId: number; paymentDetails: any },
   ) {
-    const user = await this.usersService.findByClerkId(req.user.sub);
+    const user = await this.usersService.findBasicByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
     return this.subscriptionsService.verifyPayment(
       user.id,
@@ -183,7 +183,7 @@ export class SubscriptionsController {
   @Get('trial-status')
   @UseGuards(ClerkAuthGuard, IsActiveGuard)
   async getTrialStatus(@Req() req: any) {
-    const user = await this.usersService.findByClerkId(req.user.sub);
+    const user = await this.usersService.findBasicByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
     return this.subscriptionsService.getTrialStatus(user.id);
   }
@@ -191,7 +191,7 @@ export class SubscriptionsController {
   @Get('usage')
   @UseGuards(ClerkAuthGuard, IsActiveGuard)
   async getUsageStats(@Req() req: any): Promise<UsageStatsDto | null> {
-    const user = await this.usersService.findByClerkId(req.user.sub);
+    const user = await this.usersService.findBasicByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
     return this.subscriptionsService.getUsageStats(user.id);
   }
@@ -202,7 +202,7 @@ export class SubscriptionsController {
     if (!body.additionalDays || body.additionalDays < 1) {
       throw new BadRequestException('additionalDays must be >= 1');
     }
-    const user = await this.usersService.findByClerkId(req.user.sub);
+    const user = await this.usersService.findBasicByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
     return this.subscriptionsService.extendTrial(user.id, body.additionalDays);
   }
@@ -214,7 +214,7 @@ export class SubscriptionsController {
   @Get('trial-eligibility')
   @UseGuards(ClerkAuthGuard, IsActiveGuard)
   async checkTrialEligibility(@Req() req: any) {
-    const user = await this.usersService.findByClerkId(req.user.sub);
+    const user = await this.usersService.findBasicByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
     return this.subscriptionsService.checkTrialEligibility(user.id);
   }
@@ -230,7 +230,7 @@ export class SubscriptionsController {
       body,
       user: req.user.sub,
     });
-    const user = await this.usersService.findByClerkId(req.user.sub);
+    const user = await this.usersService.findBasicByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
 
     const origin = req.headers.origin;
@@ -255,7 +255,7 @@ export class SubscriptionsController {
   @Get('consultation-benefits')
   @UseGuards(ClerkAuthGuard, IsActiveGuard)
   async getConsultationBenefits(@Req() req: any) {
-    const user = await this.usersService.findByClerkId(req.user.sub);
+    const user = await this.usersService.findBasicByClerkId(req.user.sub);
     if (!user) throw new UnauthorizedException('User not found');
 
     // Get active subscriptions with benefits

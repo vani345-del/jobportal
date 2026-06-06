@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ClerkAuthGuard } from '../auth/guards/clerk-auth.guard';
+import { IsActiveGuard } from '../auth/guards/is-active.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { DelegationGuard, RequireScope } from './delegation.guard';
@@ -33,9 +34,9 @@ export class SelfMarketingController {
 
   /** Create Stripe payment order (returns redirect URL / clientSecret) */
   @Post('self-marketing/create-order')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, IsActiveGuard)
   async createOrder(@Req() req: any) {
-    const user = await this.usersService.findByClerkId(req.user.sub);
+    const user = req.dbUser;
     if (!user) throw new UnauthorizedException('User not found');
     const origin = req.headers.origin;
     return this.smService.createPaymentOrder(user.id, origin);
@@ -43,42 +44,42 @@ export class SelfMarketingController {
 
   /** Called after successful Stripe redirect — records the request */
   @Post('self-marketing/verify-payment')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, IsActiveGuard)
   async verifyPayment(
     @Req() req: any,
     @Body() dto: CreateSelfMarketingOrderDto,
   ) {
-    const user = await this.usersService.findByClerkId(req.user.sub);
+    const user = req.dbUser;
     if (!user) throw new UnauthorizedException('User not found');
     return this.smService.verifyPaymentAndCreateRequest(user.id, dto);
   }
 
   /** Get authenticated user's latest self-marketing request */
   @Get('self-marketing/my-request')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, IsActiveGuard)
   async getMyRequest(@Req() req: any) {
-    const user = await this.usersService.findByClerkId(req.user.sub);
+    const user = req.dbUser;
     if (!user) throw new UnauthorizedException('User not found');
     return this.smService.getMyRequest(user.id);
   }
 
   /** Analytics page — only available after agent is assigned */
   @Get('self-marketing/analytics')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, IsActiveGuard)
   async getAnalytics(
     @Req() req: any,
     @Query('range') range = 'all',
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
   ) {
-    const user = await this.usersService.findByClerkId(req.user.sub);
+    const user = req.dbUser;
     if (!user) throw new UnauthorizedException('User not found');
     return this.smService.getAnalytics(user.id, range, startDate, endDate);
   }
 
   /** User's own application ledger */
   @Get('self-marketing/applications')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, IsActiveGuard)
   async getMyApplications(
     @Req() req: any,
     @Query('page') page = '1',
@@ -88,7 +89,7 @@ export class SelfMarketingController {
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
   ) {
-    const user = await this.usersService.findByClerkId(req.user.sub);
+    const user = req.dbUser;
     if (!user) throw new UnauthorizedException('User not found');
     return this.smService.getMyApplications(
       user.id,
@@ -103,9 +104,9 @@ export class SelfMarketingController {
 
   /** Get whether the user is currently managed by an agent */
   @Get('self-marketing/my-delegation-status')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, IsActiveGuard)
   async getMyDelegationStatus(@Req() req: any) {
-    const user = await this.usersService.findByClerkId(req.user.sub);
+    const user = req.dbUser;
     if (!user) throw new UnauthorizedException('User not found');
     return this.smService.getDelegationStatus(user.id);
   }
@@ -211,23 +212,23 @@ export class SelfMarketingController {
 
   /** Assign an agent to a pending request */
   @Post('admin/self-marketing/assign-agent')
-  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @UseGuards(ClerkAuthGuard, IsActiveGuard, RolesGuard)
   @Roles('admin', 'super admin')
   async assignAgent(@Req() req: any, @Body() dto: AssignAgentDto) {
-    const admin = await this.usersService.findByClerkId(req.user.sub);
+    const admin = req.dbUser;
     if (!admin) throw new UnauthorizedException('Admin user not found');
     return this.smService.assignAgent(admin.id, dto);
   }
 
   /** Revoke an active assignment */
   @Patch('admin/self-marketing/assignments/:id/revoke')
-  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @UseGuards(ClerkAuthGuard, IsActiveGuard, RolesGuard)
   @Roles('admin', 'super admin')
   async revokeAssignment(
     @Param('id', ParseIntPipe) id: number,
     @Req() req: any,
   ) {
-    const admin = await this.usersService.findByClerkId(req.user.sub);
+    const admin = req.dbUser;
     if (!admin) throw new UnauthorizedException('Admin user not found');
     return this.smService.revokeAssignment(id, admin.id);
   }
@@ -238,10 +239,10 @@ export class SelfMarketingController {
 
   /** Agent: list all assigned users */
   @Get('agent/my-users')
-  @UseGuards(ClerkAuthGuard, RolesGuard)
+  @UseGuards(ClerkAuthGuard, IsActiveGuard, RolesGuard)
   @Roles('agent')
   async getMyUsers(@Req() req: any) {
-    const user = await this.usersService.findByClerkId(req.user.sub);
+    const user = req.dbUser;
     if (!user) throw new UnauthorizedException('User not found');
     return this.smService.getAgentAssignedUsers(user.id);
   }
