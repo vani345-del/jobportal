@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, X, Search } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
-import type { AppDispatch } from '../../store';
+import type { AppDispatch, RootState } from '../../store';
 import {
     fetchSkills,
     fetchIndustries,
@@ -28,6 +28,15 @@ type Props = {
 export default function FiltersForm({ open, onClose, onSave }: Props) {
     const dispatch = useDispatch<AppDispatch>();
     const currentFilters = useSelector(selectFilters);
+
+    const currentPlan = useSelector((s: RootState) => s.billing?.currentPlan);
+    const hasFilterFeature = Array.isArray(currentPlan?.features) && currentPlan.features.some((f: string) => 
+        f.toLowerCase().includes('filter') || 
+        f.toLowerCase().includes('12h') || 
+        f.toLowerCase().includes('24h')
+    );
+    const planName = currentPlan?.name || '';
+    const isPremium = hasFilterFeature || (planName && planName.toLowerCase() !== 'free');
     const skillsDataRaw = useSelector(selectSkills);
     const industriesDataRaw = useSelector(selectIndustries);
     const companiesDataRaw = useSelector(selectFilteredCompanies);
@@ -146,14 +155,17 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
             setCompanySizeMax(currentFilters.companySizeMax ?? 1000);
 
 
-            // Map days back to selection label
-            if (currentFilters.postedWithinDays != null) {
+            if (currentFilters.postedWithinHours === 12) {
+                setPostedWithin('12h');
+            } else if (currentFilters.postedWithinHours === 24) {
+                setPostedWithin('24h');
+            } else if (currentFilters.postedWithinDays !== undefined) {
                 const daysMap: Record<number, string> = {
                     0: 'Today',
                     1: 'Yesterday',
                     7: '1 week',
                     14: '2 weeks',
-                    21: '3 weeks',
+                    21: '3 weeks'
                 };
                 setPostedWithin(daysMap[currentFilters.postedWithinDays] || 'Anytime');
             } else {
@@ -484,6 +496,8 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
         if (companySizeMax < 1000) filters.companySizeMax = companySizeMax;
         const days = mapPostedWithinToDays(postedWithin);
         if (days !== undefined) filters.postedWithinDays = days;
+        if (postedWithin === '12h') filters.postedWithinHours = 12;
+        if (postedWithin === '24h') filters.postedWithinHours = 24;
         if (currentFilters.searchString) filters.searchString = currentFilters.searchString;
 
         onSave(filters);
@@ -1120,7 +1134,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                     <div>
                         <p className="text-sm font-bold text-gray-500 mb-3">Posted</p>
                         <div className="flex flex-wrap gap-2">
-                            {['Anytime', 'Today', 'Yesterday', '1 week', '2 weeks', '3 weeks'].map((time) => (
+                            {(isPremium ? ['Anytime', '12h', '24h', 'Yesterday', '1 week', '2 weeks', '3 weeks'] : ['Anytime', 'Today', 'Yesterday', '1 week', '2 weeks', '3 weeks']).map((time) => (
                                 <button
                                     key={time}
                                     onClick={() => setPostedWithin(time)}

@@ -168,6 +168,12 @@ export class SearchJobsDto {
   postedWithinDays?: number;
 
   @IsOptional()
+  @IsNumber()
+  @Type(() => Number)
+  p_hours?: number;
+
+
+  @IsOptional()
   @Transform(({ value }) => {
     if (typeof value === 'string')
       return value.split(',').filter((v) => v.trim() !== '');

@@ -8,7 +8,9 @@ export const fetchCurrentPlan = createAsyncThunk('billing/fetchCurrentPlan', asy
         const response = await axios.get(getApiUrl('/api/billing/current-plan'), {
             headers: { Authorization: `Bearer ${token}` }
         });
-        console.log('[fetchCurrentPlan] Response:', response.data);
+        if (response.data) {
+            console.log('[fetchCurrentPlan] Fetched plan:', response.data.name || 'Unknown');
+        }
         return response.data;
     } catch (error: any) {
         console.error('[fetchCurrentPlan] Error:', error.response?.status, error.response?.data);
@@ -86,7 +88,9 @@ const billingSlice = createSlice({
                 state.loading = true;
             })
             .addCase(fetchCurrentPlan.fulfilled, (state, action) => {
-                console.log('[billingSlice] fetchCurrentPlan fulfilled:', action.payload);
+                if (action.payload) {
+                    console.log('[billingSlice] fetchCurrentPlan fulfilled:', action.payload.name || 'Unknown');
+                }
                 state.loading = false;
                 state.currentPlan = action.payload;
             })

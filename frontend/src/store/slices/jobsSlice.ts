@@ -26,6 +26,7 @@ export interface JobFilters {
     companySizeMin?: number;
     companySizeMax?: number;
     postedWithinDays?: number;
+    postedWithinHours?: number;
     investmentStage?: string[];
     remoteCulture?: number;
     responsive?: number;
@@ -200,6 +201,10 @@ export const searchJobsWithFilters = createAsyncThunk(
         if (filters.postedWithinDays !== undefined) {
             console.log('[DEBUG] Sending postedWithinDays to API:', filters.postedWithinDays);
             params.postedWithinDays = filters.postedWithinDays;
+        }
+        if (filters.postedWithinHours !== undefined) {
+            console.log('[DEBUG] Sending p_hours to API:', filters.postedWithinHours);
+            params.p_hours = filters.postedWithinHours;
         }
         if (filters.investmentStage?.length) params.investmentStage = filters.investmentStage.join(',');
         if (filters.remoteCulture !== undefined) params.remoteCulture = filters.remoteCulture;

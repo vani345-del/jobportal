@@ -773,6 +773,7 @@ export class JobsService {
       jobRoles?: number[];
       jobLevels?: string[];
       postedWithinDays?: number;
+      p_hours?: number;
       investmentStage?: string[];
       employmentType?: string[];
       responsive?: boolean;
@@ -817,7 +818,8 @@ export class JobsService {
         p_job_mode           => $28,
         p_responsive         => $29,
         p_job_category       => $30,
-        p_result_io          => $31
+        p_hours              => $31,
+        p_result_io          => $32
       );
     `;
 
@@ -854,13 +856,13 @@ export class JobsService {
       params.employmentType ?? null, // $28 - p_job_mode (text[])
       params.responsive ?? null, // $29 - p_responsive (boolean)
       params.jobCategory ?? null, // $30 - p_job_category
-      'p_result_io', // $31 - p_result_io (refcursor)
+      params.p_hours ?? null, // $31 - p_hours
+      'p_result_io', // $32 - p_result_io (refcursor)
     ];
 
     const MAX_RETRIES = 3;
     const isTransientError = (err: any): boolean => {
       const msg = String(err?.message || '').toLowerCase();
-      const code = err?.code || '';
       return (
         code === 'ECONNREFUSED' ||
         code === 'ECONNRESET' ||
@@ -1148,6 +1150,7 @@ export class JobsService {
       jobRoles?: number[];
       jobLevels?: string[];
       postedWithinDays?: number;
+      p_hours?: number;
       investmentStage?: string[];
       employmentType?: string[];
       responsive?: boolean;

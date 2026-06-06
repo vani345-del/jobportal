@@ -1,3 +1,5 @@
+
+
 CALL api.get_jobs(
  p_total_count_op => NULL::integer,
  p_status_id_op => NULL::boolean,
@@ -25,6 +27,7 @@ CALL api.get_jobs(
  p_job_levels => NULL::text[],
  p_companies => NULL::bigint[],
  p_posted_within_days => NULL::integer,
+ p_hours => NULL::numeric,
  p_investment_stage => NULL::text[],
  p_job_mode => NULL::text[],
  p_responsive => NULL::boolean,
@@ -32,3 +35,29 @@ CALL api.get_jobs(
  p_result_io => 'job_cursor'::refcursor
  );
  FETCH ALL FROM job_cursor;
+
+
+
+ SELECT 
+    id,
+    api_job_id,
+    job_title,
+    our_company_id,
+    job_description,
+    requirements,
+    responsibilities,
+    skills,
+    post_date,
+    city,
+    state,
+    country,
+    salary_min,
+    salary_max,
+    salary_currency,
+    salary_type,
+    job_work_mode,
+    status
+FROM 
+    api.raw_jobs 
+WHERE 
+    id = 177109;

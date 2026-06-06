@@ -21,6 +21,7 @@ import {
     type JobFilters,
 } from '../../../store/slices/jobsSlice';
 import { fetchMyJobs } from '../../../store/slices/myJobsSlice';
+import { fetchCurrentPlan } from '../../../store/slices/billingSlice';
 import {
     ResumeBuilderWidget,
     CoverLetterWidget,
@@ -144,6 +145,21 @@ export default function JobPage() {
     const [sortColumn, setSortColumn] = useState(currentFilters.sortColumn || 'post_date');
     const [sortOrder, setSortOrder] = useState(currentFilters.sortOrder || 'DESC');
     const { usage, checkLimit } = useSubscriptionUsage();
+    
+    // Better premium check relying on billing.currentPlan fetched below
+    const currentPlan = useSelector((s: RootState) => s.billing?.currentPlan);
+    const planName = currentPlan?.name || usage?.planName || 'Free';
+    
+    // Do not hardcode just the plan name, allow checking features dynamically
+    const hasFilterFeature = Array.isArray(currentPlan?.features) && currentPlan.features.some((f: string) => 
+        f.toLowerCase().includes('filter') || 
+        f.toLowerCase().includes('12h') || 
+        f.toLowerCase().includes('24h')
+    );
+    
+    // Only show for Premium plan or if the feature is explicitly found
+    const isPremium = hasFilterFeature || (planName && planName.toLowerCase() !== 'free');
+    
     const [showUpgradeModal, setShowUpgradeModal] = useState(false);
     const { showToast } = useToast();
     const agentManaged = useSelector((s: RootState) => s.agentManaged);
@@ -236,9 +252,9 @@ export default function JobPage() {
         applyInlineFilter({ jobLevels: next.length ? next : undefined });
     }, [currentFilters.jobLevels, applyInlineFilter]);
 
-    const handleInlinePostedWithin = useCallback((days: number | undefined) => {
-        console.log('[DEBUG] Date Posted filter selected:', days);
-        applyInlineFilter({ postedWithinDays: days });
+    const handleInlinePostedWithin = useCallback((days: number | undefined, hours: number | undefined = undefined) => {
+        console.log('[DEBUG] Date Posted filter selected:', days, 'hours:', hours);
+        applyInlineFilter({ postedWithinDays: days, postedWithinHours: hours });
         setOpenDropdown(null);
     }, [applyInlineFilter]);
 
@@ -275,6 +291,7 @@ export default function JobPage() {
             if (token) {
                 setAuthToken(token);
                 dispatch(fetchMyJobs({ token }));
+                dispatch(fetchCurrentPlan(token) as any);
             } else {
                 // Force re-render so the data-fetch effect sees authResolved=true
                 setAuthToken(null);
@@ -405,6 +422,8 @@ export default function JobPage() {
         // The SP already returns jobs for the correct time window,
         // so we use the filter value directly instead of recalculating from post_date.
         const postedLabel = (() => {
+            if (currentFilters.postedWithinHours === 12) return '12h ago';
+            if (currentFilters.postedWithinHours === 24) return '24h ago';
             const days = currentFilters.postedWithinDays;
             if (days === undefined || days === null) return undefined;
             if (days === 0) return 'Today';
@@ -774,33 +793,45 @@ export default function JobPage() {
                                             <button
                                                 onClick={() => toggleDropdown('datePosted')}
                                                 className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
-                                                    currentFilters.postedWithinDays !== undefined
+                                                    currentFilters.postedWithinDays !== undefined || currentFilters.postedWithinHours !== undefined
                                                         ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
                                                         : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
                                                 }`}
                                             >
-                                                Date Posted{currentFilters.postedWithinDays !== undefined
-                                                    ? ` (${({0:'Today',1:'Yesterday',7:'1w',14:'2w',21:'3w'} as Record<number,string>)[currentFilters.postedWithinDays] || 'Custom'})`
-                                                    : ''}
+                                                Date Posted{currentFilters.postedWithinHours !== undefined
+                                                    ? ` (${currentFilters.postedWithinHours}h)`
+                                                    : currentFilters.postedWithinDays !== undefined
+                                                        ? ` (${({0:'Today',1:'Yesterday',7:'1w',14:'2w',21:'3w'} as Record<number,string>)[currentFilters.postedWithinDays] || 'Custom'})`
+                                                        : ''}
                                                 <ChevronDown size={13} className={`transition-transform ${openDropdown === 'datePosted' ? 'rotate-180' : ''}`} />
                                             </button>
                                             {openDropdown === 'datePosted' && (
                                                 <div className="absolute top-full left-0 mt-1.5 bg-white rounded-xl border border-gray-200 shadow-lg p-2 z-50 min-w-[160px]">
-                                                    {[
-                                                        { label: 'Anytime', days: undefined as number | undefined },
-                                                        { label: 'Today', days: 0 },
-                                                        { label: 'Yesterday', days: 1 },
-                                                        { label: '1 week', days: 7 },
-                                                        { label: '2 weeks', days: 14 },
-                                                        { label: '3 weeks', days: 21 },
-                                                    ].map(opt => {
-                                                        const isActive = opt.days === undefined
-                                                            ? currentFilters.postedWithinDays === undefined
-                                                            : currentFilters.postedWithinDays === opt.days;
+                                                    {(isPremium ? [
+                                                        { label: 'Anytime', days: undefined as number | undefined, hours: undefined as number | undefined },
+                                                        { label: '12h', days: undefined, hours: 12 },
+                                                        { label: '24h', days: undefined, hours: 24 },
+                                                        { label: 'Yesterday', days: 1, hours: undefined },
+                                                        { label: '1 week', days: 7, hours: undefined },
+                                                        { label: '2 weeks', days: 14, hours: undefined },
+                                                        { label: '3 weeks', days: 21, hours: undefined },
+                                                    ] : [
+                                                        { label: 'Anytime', days: undefined as number | undefined, hours: undefined as number | undefined },
+                                                        { label: 'Today', days: 0, hours: undefined },
+                                                        { label: 'Yesterday', days: 1, hours: undefined },
+                                                        { label: '1 week', days: 7, hours: undefined },
+                                                        { label: '2 weeks', days: 14, hours: undefined },
+                                                        { label: '3 weeks', days: 21, hours: undefined },
+                                                    ]).map(opt => {
+                                                        const isActive = (opt.days === undefined && opt.hours === undefined)
+                                                            ? (currentFilters.postedWithinDays === undefined && currentFilters.postedWithinHours === undefined)
+                                                            : (opt.hours !== undefined 
+                                                                ? currentFilters.postedWithinHours === opt.hours
+                                                                : currentFilters.postedWithinDays === opt.days);
                                                         return (
                                                             <button
                                                                 key={opt.label}
-                                                                onClick={() => handleInlinePostedWithin(opt.days)}
+                                                                onClick={() => handleInlinePostedWithin(opt.days, opt.hours)}
                                                                 className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-all ${
                                                                     isActive ? 'bg-[#ecfdf5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50'
                                                                 }`}

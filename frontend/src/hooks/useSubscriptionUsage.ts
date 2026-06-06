@@ -48,7 +48,7 @@ export const useSubscriptionUsage = () => {
             // Handle empty response gracefully
             const text = await response.text();
             if (!text) {
-                console.warn('[useSubscriptionUsage] Empty response from server');
+                // Ignore empty responses without warning, as admins won't have usage stats.
                 setUsage(null);
                 setError(null);
                 return;
