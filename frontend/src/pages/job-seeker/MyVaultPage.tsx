@@ -1,8 +1,11 @@
 import React, { useMemo, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import { ChevronLeft, FileUp, FileText, FileType2, Search, Pencil, Download } from 'lucide-react';
 import DashboardNavbar from '../../components/layout/DashboardNavbar';
+import { useToast } from '../../context/ToastContext';
+import type { RootState } from '../../store';
 import { useCareerDocs } from './dashboard/hooks/useCareerDocs';
 import { resumeBuilderApi } from './resume-builder/api/resumeBuilderApi';
 import type { DashboardCareerDoc } from './dashboard/types';
@@ -34,6 +37,8 @@ const labelForType = (type: DashboardCareerDoc['type']) => {
 
 const MyVaultPage: React.FC = () => {
     const navigate = useNavigate();
+    const { showToast } = useToast();
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
     const { getToken } = useAuth();
     const { data, loading, error, retry } = useCareerDocs({ includeDefaultResumes: true });
     const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -308,6 +313,10 @@ const MyVaultPage: React.FC = () => {
                                             type="button"
                                             onClick={(e) => {
                                                 e.stopPropagation();
+                                                if (agentManaged?.isManagedByAgent) {
+                                                    showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                                                    return;
+                                                }
                                                 navigate('/resume-builder/templates');
                                             }}
                                             className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 border border-emerald-300 bg-white rounded-full px-3 py-1 hover:bg-emerald-50 transition-colors"
@@ -318,6 +327,10 @@ const MyVaultPage: React.FC = () => {
                                             type="button"
                                             onClick={(e) => {
                                                 e.stopPropagation();
+                                                if (agentManaged?.isManagedByAgent) {
+                                                    showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                                                    return;
+                                                }
                                                 navigate('/cover-letters');
                                             }}
                                             className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 border border-emerald-300 bg-white rounded-full px-3 py-1 hover:bg-emerald-50 transition-colors"
@@ -383,7 +396,14 @@ const MyVaultPage: React.FC = () => {
                                                     {!doc.isUploaded && (
                                                         <button
                                                             type="button"
-                                                            onClick={() => navigate(routeForDoc(doc))}
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                if (agentManaged?.isManagedByAgent) {
+                                                                    showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                                                                    return;
+                                                                }
+                                                                navigate(routeForDoc(doc));
+                                                            }}
                                                             className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                                                         >
                                                             <Pencil size={12} /> Edit

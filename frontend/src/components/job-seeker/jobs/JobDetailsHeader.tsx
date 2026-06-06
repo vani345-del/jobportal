@@ -105,7 +105,7 @@ export default function JobDetailsHeader({
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     <button
                         onClick={onBookmark}
-                        disabled={isManagedByAgent}
+                        disabled={false}
                         className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0 shadow-sm ${isManagedByAgent ? 'bg-gray-100 cursor-not-allowed text-gray-400' : (isBookmarked ? 'bg-[#059669] text-white hover:bg-[#047857]' : 'bg-blue-50 text-[#1e293b] hover:bg-blue-100')}`}
                         aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark job'}
                     >
@@ -114,7 +114,7 @@ export default function JobDetailsHeader({
                     {onCreateAIResume && (
                         <button
                             onClick={onCreateAIResume}
-                            disabled={isManagedByAgent}
+                            disabled={false}
                             className={`h-9 sm:h-10 px-3 sm:px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 ${isManagedByAgent ? 'opacity-50 cursor-not-allowed bg-gray-100 border-gray-300 text-gray-500' : 'hover:bg-purple-50'}`}
                         >
                             <Star size={14} className={isManagedByAgent ? 'fill-gray-500' : 'fill-[#8B5CF6]'} />
@@ -123,7 +123,7 @@ export default function JobDetailsHeader({
                     )}
                     <button
                         onClick={onCoverLetter}
-                        disabled={isCoverLetterLoading || isManagedByAgent}
+                        disabled={isCoverLetterLoading}
                         className={`h-9 sm:h-10 px-3 sm:px-5 rounded-xl border border-[#059669] text-[#059669] text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 ${isCoverLetterLoading || isManagedByAgent ? 'opacity-50 cursor-not-allowed bg-gray-100 border-gray-300 text-gray-500' : 'hover:bg-green-50'}`}
                     >
                         {isCoverLetterLoading ? (
@@ -140,7 +140,7 @@ export default function JobDetailsHeader({
                     </button>
                     <button
                         onClick={onApply}
-                        disabled={!job.job_link || isManagedByAgent}
+                        disabled={!job.job_link}
                         className={`h-9 sm:h-10 px-4 sm:px-6 rounded-xl text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all shadow-sm ${isManagedByAgent
                             ? 'bg-gray-400 cursor-not-allowed opacity-70'
                             : (job.job_link

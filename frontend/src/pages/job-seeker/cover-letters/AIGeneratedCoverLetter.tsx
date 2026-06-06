@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
+import { useToast } from '../../../context/ToastContext';
+import type { RootState } from '../../../store';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import { TemplateCard } from './components/TemplateCard';
 import {
@@ -112,6 +114,8 @@ export const AIGeneratedCoverLetter: React.FC = () => {
     const navigate = useNavigate();
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
+    const { showToast } = useToast();
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
 
     const templates = useSelector(selectTemplates);
     const templatesStatus = useSelector(selectTemplatesStatus);
@@ -319,27 +323,34 @@ export const AIGeneratedCoverLetter: React.FC = () => {
                                 Generate tailored, job-specific cover letters in seconds — personalized to match every role you apply for.
                             </p>
                             <button
-                                onClick={() => navigate('/cover-letters/templates')}
+                                onClick={() => {
+                                    if (agentManaged?.isManagedByAgent) {
+                                        showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                                        return;
+                                    }
+                                    navigate('/cover-letters/templates');
+                                }}
                                 style={{
                                     display: 'inline-flex',
                                     alignItems: 'center',
                                     gap: '8px',
-                                    background: '#059669',
-                                    color: 'white',
+                                    background: agentManaged?.isManagedByAgent ? '#e5e7eb' : '#059669',
+                                    color: agentManaged?.isManagedByAgent ? '#9ca3af' : 'white',
                                     border: 'none',
                                     borderRadius: '10px',
                                     padding: '12px 28px',
                                     fontSize: '14px',
                                     fontWeight: 600,
-                                    cursor: 'pointer',
-                                    boxShadow: '0 4px 12px rgba(5,150,105,0.3)',
+                                    cursor: agentManaged?.isManagedByAgent ? 'not-allowed' : 'pointer',
+                                    boxShadow: agentManaged?.isManagedByAgent ? 'none' : '0 4px 12px rgba(5,150,105,0.3)',
+                                    opacity: agentManaged?.isManagedByAgent ? 0.5 : 1,
                                     transition: 'all 0.2s',
                                 }}
                             >
                                 <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                                 </svg>
-                                Generate Cover Letter
+                                {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Generate Cover Letter'}
                             </button>
                         </div>
 
@@ -398,23 +409,31 @@ export const AIGeneratedCoverLetter: React.FC = () => {
                             </p>
                         </div>
                         <button
-                            onClick={() => setShowDefaultTemplateModal(true)}
+                            onClick={() => {
+                                if (agentManaged?.isManagedByAgent) {
+                                    showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                                    return;
+                                }
+                                setShowDefaultTemplateModal(true);
+                            }}
+                            disabled={agentManaged?.isManagedByAgent}
                             style={{
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '8px',
-                                background: '#059669',
-                                color: 'white',
+                                background: agentManaged?.isManagedByAgent ? '#e5e7eb' : '#059669',
+                                color: agentManaged?.isManagedByAgent ? '#9ca3af' : 'white',
                                 border: 'none',
                                 borderRadius: '10px',
                                 padding: '10px 20px',
                                 fontSize: '13px',
                                 fontWeight: 700,
-                                cursor: 'pointer',
-                                boxShadow: '0 4px 10px rgba(5,150,105,0.25)',
+                                cursor: agentManaged?.isManagedByAgent ? 'not-allowed' : 'pointer',
+                                boxShadow: agentManaged?.isManagedByAgent ? 'none' : '0 4px 10px rgba(5,150,105,0.25)',
+                                opacity: agentManaged?.isManagedByAgent ? 0.5 : 1,
                             }}
                         >
-                            {defaultTemplateId ? 'Change Default Template' : 'Set Default Template'}
+                            {agentManaged?.isManagedByAgent ? 'Handled by Agent' : (defaultTemplateId ? 'Change Default Template' : 'Set Default Template')}
                         </button>
                     </div>
                 </section>
@@ -449,7 +468,12 @@ export const AIGeneratedCoverLetter: React.FC = () => {
                                         template={template}
                                         isSelected={selectedTemplateId === template.id}
                                         initialExpanded={idx === 0}
+                                        disabled={agentManaged?.isManagedByAgent}
                                         onUse={(id) => {
+                                            if (agentManaged?.isManagedByAgent) {
+                                                showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                                                return;
+                                            }
                                             dispatch(resetWizard());
                                             dispatch(selectTemplate(id));
                                             navigate('/cover-letters/resumes');
@@ -746,14 +770,21 @@ export const AIGeneratedCoverLetter: React.FC = () => {
                             </svg>
                             <p style={{ color: '#6b7280', marginBottom: '16px' }}>No cover letters generated yet.</p>
                             <button
-                                onClick={() => navigate('/cover-letters/templates')}
+                                onClick={() => {
+                                    if (agentManaged?.isManagedByAgent) {
+                                        showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                                        return;
+                                    }
+                                    navigate('/cover-letters/templates');
+                                }}
                                 style={{
-                                    background: '#059669', color: 'white', border: 'none',
+                                    background: agentManaged?.isManagedByAgent ? '#e5e7eb' : '#059669', color: agentManaged?.isManagedByAgent ? '#9ca3af' : 'white', border: 'none',
                                     borderRadius: '12px', padding: '12px 24px', fontSize: '14px',
-                                    fontWeight: 600, cursor: 'pointer',
+                                    fontWeight: 600, cursor: agentManaged?.isManagedByAgent ? 'not-allowed' : 'pointer',
+                                    opacity: agentManaged?.isManagedByAgent ? 0.5 : 1,
                                 }}
                             >
-                                Create Your First Cover Letter
+                                {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Create Your First Cover Letter'}
                             </button>
                         </div>
                     )}

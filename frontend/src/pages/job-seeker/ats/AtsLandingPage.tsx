@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
+import { useSelector } from 'react-redux';
+import type { RootState } from '../../../store';
+import { useToast } from '../../../context/ToastContext';
 import { FileText, TrendingUp, MoreVertical } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import { atsApi, type AtsSummaryItem } from '../../../services/atsApi';
@@ -334,6 +337,8 @@ const UploadedResumePreview: React.FC<{ fileName?: string; resumeName?: string }
 export const AtsLandingPage: React.FC = () => {
     const navigate = useNavigate();
     const { getToken } = useAuth();
+    const { showToast } = useToast();
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
     const [items, setItems] = useState<AtsSummaryItem[]>([]);
     const [resumesMap, setResumesMap] = useState<Record<number, Resume>>({});
     const [templatesMap, setTemplatesMap] = useState<Record<number, string>>({});
@@ -444,7 +449,13 @@ export const AtsLandingPage: React.FC = () => {
         void load();
     }, [getToken, retryCount]);
 
-    const handleCheckScore = () => navigate('/ats-check/analyze');
+    const handleCheckScore = () => {
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            return;
+        }
+        navigate('/ats-check/analyze');
+    };
     const handleViewReport = (resumeId: number) => navigate(`/ats-check/report/${resumeId}`);
     const latestItem = useMemo(() => {
         if (!items.length) return null;
@@ -524,10 +535,10 @@ export const AtsLandingPage: React.FC = () => {
                             </p>
                             <button
                                 onClick={handleCheckScore}
-                                className="inline-flex items-center justify-center gap-2 bg-[#2563EB] hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl font-bold transition-all shadow-md hover:shadow-lg sm:w-auto w-full text-sm"
+                                className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold transition-all shadow-md sm:w-auto w-full text-sm ${agentManaged?.isManagedByAgent ? 'bg-gray-200 text-gray-500 cursor-not-allowed shadow-none opacity-50' : 'bg-[#2563EB] hover:bg-blue-700 text-white hover:shadow-lg'}`}
                             >
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z" /><path d="m14 7 3 3" /><path d="M5 6v4" /><path d="M19 14v4" /><path d="M10 2v2" /><path d="M7 8H3" /><path d="M21 16h-4" /><path d="M11 3H9" /></svg>
-                                Check ATS Score
+                                {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Check ATS Score'}
                             </button>
                         </div>
                     </div>
@@ -571,9 +582,9 @@ export const AtsLandingPage: React.FC = () => {
                                     </button>
                                     <button
                                         onClick={handleCheckScore}
-                                        className="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 px-5 py-2 rounded-lg font-bold transition-colors shadow-sm text-sm"
+                                        className={`w-full md:w-auto inline-flex items-center justify-center gap-2 px-5 py-2 rounded-lg font-bold transition-colors shadow-sm text-sm ${agentManaged?.isManagedByAgent ? 'bg-gray-100 text-gray-500 border border-gray-200 cursor-not-allowed opacity-50' : 'bg-white hover:bg-gray-50 text-gray-700 border border-gray-300'}`}
                                     >
-                                        Refresh score
+                                        {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Refresh score'}
                                     </button>
                                     {latestItem.analyzed_on && (
                                         <p className="text-xs font-medium text-gray-500 mt-1 uppercase tracking-wide">
@@ -585,10 +596,10 @@ export const AtsLandingPage: React.FC = () => {
                                 <>
                                     <button
                                         onClick={handleCheckScore}
-                                        className="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-panda-green hover:bg-[#047857] text-white px-5 py-2 rounded-lg font-bold transition-all shadow-sm hover:shadow-md text-sm"
+                                        className={`w-full md:w-auto inline-flex items-center justify-center gap-2 px-5 py-2 rounded-lg font-bold transition-all shadow-sm text-sm ${agentManaged?.isManagedByAgent ? 'bg-gray-200 text-gray-500 cursor-not-allowed shadow-none opacity-50' : 'bg-panda-green hover:bg-[#047857] text-white hover:shadow-md'}`}
                                     >
                                         <TrendingUp size={15} />
-                                        Get Your First Score
+                                        {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Get Your First Score'}
                                     </button>
                                     <p className="text-xs font-medium text-gray-500 mt-1 uppercase tracking-wide text-center">
                                         Upload or select a resume to begin
@@ -662,8 +673,8 @@ export const AtsLandingPage: React.FC = () => {
                             <p className="text-gray-400 text-sm mb-4 text-center max-w-md">
                                 Upload a resume or select from your saved resumes to get your first ATS compatibility score.
                             </p>
-                            <button onClick={handleCheckScore} className="bg-panda-green hover:bg-[#047857] text-white font-bold py-2.5 px-6 rounded-xl transition-colors shadow-md">
-                                Check ATS Score
+                            <button onClick={handleCheckScore} className={`font-bold py-2.5 px-6 rounded-xl transition-colors shadow-md ${agentManaged?.isManagedByAgent ? 'bg-gray-200 text-gray-500 cursor-not-allowed shadow-none opacity-50' : 'bg-panda-green hover:bg-[#047857] text-white'}`}>
+                                {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Check ATS Score'}
                             </button>
                         </div>
                     )}

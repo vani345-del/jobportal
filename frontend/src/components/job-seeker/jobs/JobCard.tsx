@@ -697,7 +697,7 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
                         <div className="flex items-center gap-2 sm:gap-3 overflow-hidden flex-nowrap">
                             <button
                                 onClick={handleSaveToggle}
-                                disabled={agentManaged?.isManagedByAgent}
+                                disabled={false}
                                 className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0 shadow-sm ${agentManaged?.isManagedByAgent ? 'bg-gray-100 cursor-not-allowed text-gray-400' : (isSaved ? 'bg-panda-green text-white hover:bg-[#047857]' : 'bg-blue-50 text-[#1e293b] hover:bg-blue-100')}
                                     `}
                             >
@@ -705,24 +705,24 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
                             </button>
                             <button
                                 onClick={handleCreateAIResume}
-                                disabled={isOpeningResume || agentManaged?.isManagedByAgent}
-                                className={`h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap shrink-0 leading-none ${agentManaged?.isManagedByAgent ? 'opacity-50 cursor-not-allowed bg-gray-100 border-gray-300 text-gray-500' : (isOpeningResume ? 'cursor-wait opacity-70' : 'hover:bg-purple-50')}`}
+                                disabled={isOpeningResume}
+                                className={`h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap shrink-0 leading-none ${agentManaged?.isManagedByAgent ? 'opacity-50 cursor-not-allowed bg-gray-100 border-gray-300 text-gray-500' : (isOpeningResume ? 'cursor-wait opacity-70' : 'hover:bg-purple-50')} `}
                             >
                                 <Star size={16} className={agentManaged?.isManagedByAgent ? 'fill-gray-500' : 'fill-[#8B5CF6]'} />
                                 {agentManaged?.isManagedByAgent ? 'Handled by Agent' : (isOpeningResume ? 'Opening...' : effectiveResumeId ? 'Check Resume' : 'Tailor Resume')}
                             </button>
                             <button
                                 onClick={handleCoverLetter}
-                                disabled={isOpeningCoverLetter || agentManaged?.isManagedByAgent}
-                                className={`h-9 px-3 sm:px-4 rounded-lg border border-panda-green text-panda-green text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 leading-none shadow-sm ${agentManaged?.isManagedByAgent ? 'opacity-50 cursor-not-allowed bg-gray-100 border-gray-300 text-gray-500' : (isOpeningCoverLetter ? 'cursor-wait opacity-70' : 'hover:bg-green-50')}`}
+                                disabled={isOpeningCoverLetter}
+                                className={`h-9 px-3 sm:px-4 rounded-lg border border-panda-green text-panda-green text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 leading-none shadow-sm ${agentManaged?.isManagedByAgent ? 'opacity-50 cursor-not-allowed bg-gray-100 border-gray-300 text-gray-500' : (isOpeningCoverLetter ? 'cursor-wait opacity-70' : 'hover:bg-green-50')} `}
                             >
                                 <ChevronRight size={14} className="-rotate-45" />
                                 <span className="whitespace-nowrap">{agentManaged?.isManagedByAgent ? 'Handled by Agent' : (isOpeningCoverLetter ? 'Opening...' : effectiveCoverLetterId ? 'Check Cover Letter' : 'Cover Letter')}</span>
                             </button>
                             <button
                                 onClick={handleApply}
-                                disabled={agentManaged?.isManagedByAgent}
-                                className={`h-9 px-4 sm:px-5 rounded-lg text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 transition-all shadow-sm whitespace-nowrap shrink-0 ${agentManaged?.isManagedByAgent ? 'bg-gray-400 cursor-not-allowed opacity-70' : 'bg-panda-green hover:bg-[#047857]'}`}
+                                disabled={false}
+                                className={`h-9 px-4 sm:px-5 rounded-lg text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 transition-all shadow-sm whitespace-nowrap shrink-0 ${agentManaged?.isManagedByAgent ? 'bg-gray-400 cursor-not-allowed opacity-70' : 'bg-panda-green hover:bg-[#047857]'} `}
                             >
                                 {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Apply Now'}
                                 {!agentManaged?.isManagedByAgent && <ExternalLink size={14} />}

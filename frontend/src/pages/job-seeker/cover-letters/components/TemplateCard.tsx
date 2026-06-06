@@ -6,6 +6,7 @@ interface TemplateCardProps {
     isSelected?: boolean;
     onUse: (templateId: number) => void;
     initialExpanded?: boolean;
+    disabled?: boolean;
 }
 
 // Shared sample data used to preview templates
@@ -124,7 +125,7 @@ const fillTemplateWithSampleData = (htmlCode: string, templateType: string, isMo
     return filledHtml;
 };
 
-export const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected = false, onUse, initialExpanded = false }) => {
+export const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected = false, onUse, initialExpanded = false, disabled = false }) => {
     const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
     const previewContainerRef = useRef<HTMLDivElement | null>(null);
     const [previewScale, setPreviewScale] = useState(0.3);
@@ -242,12 +243,14 @@ export const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected
                             onClick={() => onUse(template.id)}
                             style={{
                                 width: '100%', padding: '11px 0',
-                                background: '#059669', color: 'white', border: 'none',
+                                background: disabled ? '#e5e7eb' : '#059669', color: disabled ? '#9ca3af' : 'white', border: 'none',
                                 borderRadius: '12px', fontSize: '14px', fontWeight: 700,
-                                cursor: 'pointer', boxShadow: '0 4px 12px rgba(5,150,105,0.25)',
+                                cursor: disabled ? 'not-allowed' : 'pointer', boxShadow: disabled ? 'none' : '0 4px 12px rgba(5,150,105,0.25)',
+                                opacity: disabled ? 0.5 : 1,
+                                transition: 'all 0.2s'
                             }}
                         >
-                            Use Template
+                            {disabled ? 'Handled by Agent' : 'Use Template'}
                         </button>
                     </div>
                 )}
@@ -314,13 +317,14 @@ export const TemplateCard: React.FC<TemplateCardProps> = ({ template, isSelected
                         onClick={(e) => { e.stopPropagation(); onUse(template.id); }}
                         style={{
                             width: '100%', padding: '10px 0',
-                            background: '#059669', color: 'white', border: 'none',
+                            background: disabled ? '#e5e7eb' : '#059669', color: disabled ? '#9ca3af' : 'white', border: 'none',
                             borderRadius: '24px', fontSize: '13px', fontWeight: 700,
-                            cursor: 'pointer', boxShadow: '0 4px 12px rgba(5,150,105,0.3)',
+                            cursor: disabled ? 'not-allowed' : 'pointer', boxShadow: disabled ? 'none' : '0 4px 12px rgba(5,150,105,0.3)',
+                            opacity: disabled ? 0.5 : 1,
                             transition: 'all 0.2s',
                         }}
                     >
-                        Use Template
+                        {disabled ? 'Handled by Agent' : 'Use Template'}
                     </button>
                 </div>
             </div>

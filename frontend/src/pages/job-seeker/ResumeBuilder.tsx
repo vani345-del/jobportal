@@ -19,7 +19,8 @@ import {
     selectResumeTemplatesStatus,
 } from '../../store/slices/resume-builder/templatesSlice';
 import type { Resume } from './resume-builder/api/resumeBuilderApi';
-import type { AppDispatch } from '../../store';
+import type { AppDispatch, RootState } from '../../store';
+import { useToast } from '../../context/ToastContext';
 import TemplatePreviewCard from './resume-builder/components/TemplatePreviewCard';
 import { resumeBuilderApi } from './resume-builder/api/resumeBuilderApi';
 import { useSubscriptionUsage } from '../../hooks/useSubscriptionUsage';
@@ -165,6 +166,9 @@ export default function ResumeBuilder() {
     const navigate = useNavigate();
     const { getToken } = useAuth();
     const dispatch = useDispatch<AppDispatch>();
+
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
+    const { showToast } = useToast();
 
     const resumes = useSelector(selectResumes);
     const resumesStatus = useSelector(selectResumesStatus);
@@ -318,6 +322,12 @@ export default function ResumeBuilder() {
     const handleDelete = async () => {
         if (!deleteConfirm) return;
 
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            setDeleteConfirm(null);
+            return;
+        }
+
         setIsDeleting(true);
         try {
             const token = await getToken();
@@ -335,11 +345,35 @@ export default function ResumeBuilder() {
     };
 
     const handleEdit = (id: number) => {
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            return;
+        }
         navigate(`/resume-builder/editor/${id}`);
     };
 
     const handleCreate = () => {
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            return;
+        }
         navigate('/resume-builder/templates');
+    };
+
+    const handleGenerate = () => {
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            return;
+        }
+        navigate('/resume-builder/job-optimizer/input');
+    };
+
+    const handleSetTemplate = () => {
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            return;
+        }
+        navigate('/resume-builder/templates?mode=default');
     };
 
     const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -516,7 +550,7 @@ export default function ResumeBuilder() {
                             </div>
                         </div>
                         <button
-                            onClick={() => navigate('/resume-builder/job-optimizer/input')}
+                            onClick={handleGenerate}
                             className="w-full bg-[#8B5CF6] text-white py-2.5 rounded-lg text-xs md:text-sm font-bold uppercase tracking-wide hover:bg-[#7C3AED] transition-colors flex items-center justify-center gap-2"
                         >
                             <Wand2 size={14} className="md:w-4 md:h-4" /> Generate My Resume
@@ -542,7 +576,7 @@ export default function ResumeBuilder() {
                                 </p>
                             </div>
                         </div>
-                        <button onClick={() => navigate('/resume-builder/templates?mode=default')} className="w-full bg-[#00A36C] text-white py-2.5 rounded-lg text-xs md:text-sm font-bold tracking-wide hover:bg-[#008f5d] transition-colors flex items-center justify-center gap-2">
+                        <button onClick={handleSetTemplate} className="w-full bg-[#00A36C] text-white py-2.5 rounded-lg text-xs md:text-sm font-bold tracking-wide hover:bg-[#008f5d] transition-colors flex items-center justify-center gap-2">
                             Set Template <ArrowRight size={14} className="md:w-4 md:h-4" />
                         </button>
                     </motion.div>
@@ -750,7 +784,14 @@ export default function ResumeBuilder() {
                                     />
                                 </div>
                                 <button
-                                    onClick={() => { setUploadModalOpen(true); setUploadError(null); }}
+                                    onClick={() => {
+                                        if (agentManaged?.isManagedByAgent) {
+                                            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                                            return;
+                                        }
+                                        setUploadModalOpen(true); 
+                                        setUploadError(null); 
+                                    }}
                                     className="flex items-center justify-center gap-1.5 px-3 py-3 md:py-2 rounded-lg border border-green-500 text-green-600 text-sm font-semibold hover:bg-green-50 transition-colors whitespace-nowrap w-full md:w-auto"
                                 >
                                     <Upload size={14} /> Upload

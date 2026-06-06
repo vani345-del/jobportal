@@ -132,7 +132,7 @@ export default function UserSync() {
 
                         // Fetch agent-managed status for job seekers
                         const roleStr = String(userData.role || '').toLowerCase();
-                        if (roleStr === 'job_seeker' || roleStr === 'student' || !userData.role) {
+                        if (roleStr === 'user' || roleStr === 'job_seeker' || roleStr === 'job-seeker' || roleStr === 'job seeker' || roleStr === 'student' || !userData.role) {
                             console.log('[UserSync] Dispatching fetchAgentManagedStatus for role:', roleStr);
                             dispatch(fetchAgentManagedStatus());
                         } else {

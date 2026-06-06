@@ -4,6 +4,7 @@ import { useAuth } from '@clerk/clerk-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Search, Filter, PlayCircle } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
+import { useToast } from '../../../context/ToastContext';
 import type { AppDispatch, RootState } from '../../../store';
 import { fetchJobMatchHistory } from '../../../store/slices/jobMatchSlice';
 import { formatUtcToLocal } from '../../../lib/dateTime';
@@ -80,6 +81,8 @@ export const JobMatchLanding: React.FC = () => {
     const navigate = useNavigate();
     const { getToken } = useAuth();
     const dispatch = useDispatch<AppDispatch>();
+    const { showToast } = useToast();
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
     const { history, historyLoading } = useSelector((s: RootState) => s.jobMatch);
     const [search, setSearch] = useState('');
 
@@ -129,10 +132,17 @@ export const JobMatchLanding: React.FC = () => {
                             Ensure your resume gets noticed! Our ATS-Friendly Resume Evaluator scans your resume against industry-standard Applicant Tracking Systems.
                         </p>
                         <button
-                            onClick={() => navigate('/job-match/analyze')}
-                            className="bg-[#EA580C] hover:bg-[#C2410C] text-white px-6 py-2.5 rounded-xl font-bold text-sm md:text-base shadow-lg shadow-orange-500/20 transition-all flex items-center gap-2"
+                            onClick={() => {
+                                if (agentManaged?.isManagedByAgent) {
+                                    showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                                    return;
+                                }
+                                navigate('/job-match/analyze');
+                            }}
+                            className={`${agentManaged?.isManagedByAgent ? 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-none opacity-50' : 'bg-[#EA580C] hover:bg-[#C2410C] text-white shadow-orange-500/20 shadow-lg'} px-6 py-2.5 rounded-xl font-bold text-sm md:text-base transition-all flex items-center gap-2`}
                         >
-                            <PlayCircle size={18} fill="currentColor" stroke="none" className="text-white/20 md:w-5 md:h-5" /> See Your Match!
+                            <PlayCircle size={18} fill="currentColor" stroke="none" className="text-white/20 md:w-5 md:h-5" /> 
+                            {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'See Your Match!'}
                         </button>
                     </div>
 
@@ -190,10 +200,16 @@ export const JobMatchLanding: React.FC = () => {
                                         <h3 className="text-lg font-bold text-gray-900">No job matches yet</h3>
                                         <p className="text-sm text-gray-400 mt-1 mb-8">Start by analyzing a job match to see your history here.</p>
                                         <button
-                                            onClick={() => navigate('/job-match/analyze')}
-                                            className="bg-[#059669] hover:bg-[#047857] text-white px-8 py-3 rounded-xl font-bold transition-all shadow-lg shadow-green-600/20"
+                                            onClick={() => {
+                                                if (agentManaged?.isManagedByAgent) {
+                                                    showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                                                    return;
+                                                }
+                                                navigate('/job-match/analyze');
+                                            }}
+                                            className={`${agentManaged?.isManagedByAgent ? 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-none opacity-50' : 'bg-[#059669] hover:bg-[#047857] text-white shadow-green-600/20 shadow-lg'} px-8 py-3 rounded-xl font-bold transition-all`}
                                         >
-                                            ✨ Start Your First Match
+                                            {agentManaged?.isManagedByAgent ? 'Handled by Agent' : '✨ Start Your First Match'}
                                         </button>
                                     </div>
                                 </div>
@@ -330,11 +346,17 @@ export const JobMatchLanding: React.FC = () => {
                     <div className="mt-12">
                         <button
                             type="button"
-                            onClick={() => navigate('/job-match/analyze')}
-                            className="bg-[#059669] hover:bg-[#047857] text-white px-8 py-3 rounded-lg font-bold md:text-lg shadow-lg shadow-green-500/30 transition-all flex items-center gap-2 mx-auto"
+                            onClick={() => {
+                                if (agentManaged?.isManagedByAgent) {
+                                    showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                                    return;
+                                }
+                                navigate('/job-match/analyze');
+                            }}
+                            className={`${agentManaged?.isManagedByAgent ? 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-none opacity-50' : 'bg-[#059669] hover:bg-[#047857] text-white shadow-green-500/30 shadow-lg'} px-8 py-3 rounded-lg font-bold md:text-lg transition-all flex items-center gap-2 mx-auto`}
                         >
                             <PlayCircle size={18} fill="currentColor" stroke="none" className="text-white/20 md:w-5 md:h-5" />
-                            See Your Match!
+                            {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'See Your Match!'}
                         </button>
                     </div>
                 </section>

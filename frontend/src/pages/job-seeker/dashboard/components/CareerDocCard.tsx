@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { MoreVertical, FileText, FilePlus } from 'lucide-react';
 import { useAuth } from '@clerk/clerk-react';
 import axios from 'axios';
@@ -10,6 +11,8 @@ import { resumeBuilderApi, type Resume } from '../../resume-builder/api/resumeBu
 import { useTemplateRenderer } from '../../resume-builder/hooks/useTemplateRenderer';
 import type { ResumeContent } from '../../resume-builder/types';
 import { getApiUrl } from '../../../../config/api';
+import { useToast } from '../../../../context/ToastContext';
+import type { RootState } from '../../../../store';
 
 dayjs.extend(relativeTime);
 
@@ -202,6 +205,8 @@ export function CareerDocPlaceholderCard({
     type: 'resume' | 'cover-letter';
 }) {
     const navigate = useNavigate();
+    const { showToast } = useToast();
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
     const isResume = type === 'resume';
     const label = isResume ? 'Resume' : 'Cover Letter';
     const route = isResume ? '/resume-builder' : '/cover-letters';
@@ -231,7 +236,14 @@ export function CareerDocPlaceholderCard({
                     </p>
                 </div>
                 <button
-                    onClick={() => navigate(route)}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        if (agentManaged?.isManagedByAgent) {
+                            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                            return;
+                        }
+                        navigate(route);
+                    }}
                     className="shrink-0 ml-3 bg-panda-green text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg hover:bg-[#047857] transition-colors"
                 >
                     {actionLabel}
@@ -245,6 +257,8 @@ export function CareerDocPlaceholderCard({
 export default function CareerDocCard(props: DashboardCareerDoc) {
     const { id, name, type, updatedAt, isDefault, atsScore, isUploaded, previewText } = props;
     const navigate = useNavigate();
+    const { showToast } = useToast();
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
     const { getToken } = useAuth();
     const isResume = type === 'resume';
     const typeLabel = isResume ? 'Resume' : 'Cover Letter';
@@ -447,10 +461,21 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
                 data-testid="career-doc-card"
                 role="button"
                 tabIndex={0}
-                onClick={() => navigate(route)}
+                onClick={(e) => {
+                    if (agentManaged?.isManagedByAgent) {
+                        e.stopPropagation();
+                        showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                        return;
+                    }
+                    navigate(route);
+                }}
                 onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
+                        if (agentManaged?.isManagedByAgent) {
+                            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                            return;
+                        }
                         navigate(route);
                     }
                 }}
@@ -526,10 +551,21 @@ export default function CareerDocCard(props: DashboardCareerDoc) {
             data-testid="career-doc-card"
             role="button"
             tabIndex={0}
-            onClick={() => navigate(route)}
+            onClick={(e) => {
+                if (agentManaged?.isManagedByAgent) {
+                    e.stopPropagation();
+                    showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                    return;
+                }
+                navigate(route);
+            }}
             onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
+                    if (agentManaged?.isManagedByAgent) {
+                        showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                        return;
+                    }
                     navigate(route);
                 }
             }}

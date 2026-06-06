@@ -13,7 +13,8 @@ import {
 } from '../../../store/slices/resume-builder/resumesSlice';
 import { resumeBuilderApi, type Resume } from './api/resumeBuilderApi';
 import type { ResumeContent } from './types';
-import type { AppDispatch } from '../../../store';
+import type { AppDispatch, RootState } from '../../../store';
+import { useToast } from '../../../context/ToastContext';
 import { formatUtcToLocal } from '../../../lib/dateTime';
 
 const formatDate = (s?: string) => {
@@ -285,6 +286,8 @@ export const ResumeDirectory: React.FC = () => {
 
     const resumes = useSelector(selectResumes);
     const resumesStatus = useSelector(selectResumesStatus);
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
+    const { showToast } = useToast();
 
     const [search, setSearch] = useState('');
     const [sortBy, setSortBy] = useState('Most Recent');
@@ -301,6 +304,11 @@ export const ResumeDirectory: React.FC = () => {
 
     const handleDelete = async () => {
         if (!deleteConfirm) return;
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            setDeleteConfirm(null);
+            return;
+        }
         setIsDeleting(true);
         try {
             const token = await getToken();
@@ -431,7 +439,13 @@ export const ResumeDirectory: React.FC = () => {
                         </p>
                         {!search && (
                             <button
-                                onClick={() => navigate('/resume-builder/templates')}
+                                onClick={() => {
+                                    if (agentManaged?.isManagedByAgent) {
+                                        showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                                        return;
+                                    }
+                                    navigate('/resume-builder/templates');
+                                }}
                                 className="mt-4 px-5 py-2 rounded-xl text-sm font-bold text-white"
                                 style={{ backgroundColor: '#059669' }}
                             >
@@ -464,7 +478,13 @@ export const ResumeDirectory: React.FC = () => {
                                     <div
                                         className="relative bg-white cursor-pointer overflow-hidden"
                                         style={{ height: '220px' }}
-                                        onClick={() => navigate(`/resume-builder/editor/${resume.id}`)}
+                                        onClick={() => {
+                                            if (agentManaged?.isManagedByAgent) {
+                                                showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                                                return;
+                                            }
+                                            navigate(`/resume-builder/editor/${resume.id}`);
+                                        }}
                                     >
                                         <ResumeTemplatePreview resume={resume} getToken={getToken} />
                                     </div>
@@ -488,13 +508,25 @@ export const ResumeDirectory: React.FC = () => {
                                     {/* Edit + Delete row */}
                                     <div className="px-3 pt-2 pb-1.5 border-t border-gray-100 flex items-center gap-1.5">
                                         <button
-                                            onClick={() => navigate(`/resume-builder/editor/${resume.id}`)}
+                                            onClick={() => {
+                                                if (agentManaged?.isManagedByAgent) {
+                                                    showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                                                    return;
+                                                }
+                                                navigate(`/resume-builder/editor/${resume.id}`);
+                                            }}
                                             className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg border border-gray-300 text-[11px] font-bold text-gray-700 hover:bg-gray-50 transition-colors"
                                         >
                                             <Edit2 size={11} /> Edit
                                         </button>
                                         <button
-                                            onClick={() => setDeleteConfirm(resume)}
+                                            onClick={() => {
+                                                if (agentManaged?.isManagedByAgent) {
+                                                    showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                                                    return;
+                                                }
+                                                setDeleteConfirm(resume);
+                                            }}
                                             className="p-1.5 rounded-lg border border-gray-200 text-gray-400 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-colors"
                                             title="Delete resume"
                                         >

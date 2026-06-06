@@ -1,6 +1,12 @@
 import { useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { useToast } from '../../../context/ToastContext';
+import type { RootState } from '../../../store';
+
 export function CoverLetterSidebarWidget() {
     const navigate = useNavigate();
+    const { showToast } = useToast();
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
     return (
         <div className="bg-[#F6FAFF] rounded-[20px] p-6 border border-gray-100 shadow-sm relative overflow-hidden group hover:shadow-xl transition-all duration-500">
             {/* SECTION 1: HEADING AREA */}
@@ -44,7 +50,14 @@ export function CoverLetterSidebarWidget() {
                 style={{
                     background: 'linear-gradient(360deg, #059669 0%, #059669 51.8%)'
                 }}
-                onClick={() => navigate('/cover-letters')}
+                onClick={(e) => {
+                    if (agentManaged?.isManagedByAgent) {
+                        e.preventDefault();
+                        showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                        return;
+                    }
+                    navigate('/cover-letters');
+                }}
             >
                 Write cover letter
             </button>

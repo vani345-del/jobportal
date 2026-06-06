@@ -86,6 +86,10 @@ export default function JobPage() {
     // Handler for Create AI Resume button on job card
     const handleCreateAIResume = (job: any) => {
         if (!job) return;
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            return;
+        }
         const rawJobId = Number(job._rawId || job.id);
 
         const params = new URLSearchParams({
@@ -142,6 +146,7 @@ export default function JobPage() {
     const { usage, checkLimit } = useSubscriptionUsage();
     const [showUpgradeModal, setShowUpgradeModal] = useState(false);
     const { showToast } = useToast();
+    const agentManaged = useSelector((s: RootState) => s.agentManaged);
     const hasActiveFilters = Object.keys(currentFilters).length > 0;
     const isDelegatedAgentSession =
         String(profileRole || '').toLowerCase() === 'agent' && Boolean(delegatedUserId);

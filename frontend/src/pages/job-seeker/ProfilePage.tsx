@@ -618,6 +618,7 @@ export default function ProfilePage() {
     const [activeModal, setActiveModal] = useState<string | null>(null);
     const [defaultResume, setDefaultResume] = useState<any>(null);
     const navigate = useNavigate();
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
     const [isCreatingResume, setIsCreatingResume] = useState(false);
     const [resumeAutoCreated, setResumeAutoCreated] = useState(false);
     const [uploadedResumes, setUploadedResumes] = useState<any[]>([]);
@@ -2079,7 +2080,14 @@ export default function ProfilePage() {
                                             <span className="text-sm font-bold text-gray-900">My Resume</span>
                                         </div>
                                         <button
-                                            onClick={() => navigate('/resume-builder')}
+                                            onClick={(e) => {
+                                                if (agentManaged?.isManagedByAgent) {
+                                                    e.preventDefault();
+                                                    showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+                                                    return;
+                                                }
+                                                navigate('/resume-builder');
+                                            }}
                                             className="text-xs text-[#059669] font-semibold hover:underline flex items-center gap-0.5"
                                         >
                                             View all <ChevronRight size={12} />

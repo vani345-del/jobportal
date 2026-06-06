@@ -4,6 +4,7 @@ import { useAuth } from '@clerk/clerk-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { ChevronLeft, Download, ExternalLink, CheckCircle2, AlertTriangle, X, Bookmark } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
+import { useToast } from '../../../context/ToastContext';
 import type { AppDispatch, RootState } from '../../../store';
 import { fetchJobMatchResult, applyFromMatch } from '../../../store/slices/jobMatchSlice';
 
@@ -94,6 +95,8 @@ export const JobMatchResults: React.FC = () => {
     const navigate = useNavigate();
     const { getToken } = useAuth();
     const dispatch = useDispatch<AppDispatch>();
+    const { showToast } = useToast();
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
     const { currentResult } = useSelector((s: RootState) => s.jobMatch);
 
     const [showApplyModal, setShowApplyModal] = useState(false);
@@ -142,6 +145,10 @@ export const JobMatchResults: React.FC = () => {
 
     const handleDownloadOptimized = () => {
         if (!currentResult) return;
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            return;
+        }
 
         // Build query params to indicate this is from job-match flow
         const queryParams = new URLSearchParams();
@@ -349,9 +356,9 @@ export const JobMatchResults: React.FC = () => {
                 <div className="flex flex-col sm:flex-row items-center gap-3 justify-center pb-4">
                     <button
                         onClick={handleDownloadOptimized}
-                        className="inline-flex items-center gap-2 bg-gray-900 hover:bg-gray-800 text-white px-7 py-3 rounded-xl font-bold transition-all shadow-md hover:shadow-lg text-sm"
+                        className={`inline-flex items-center gap-2 px-7 py-3 rounded-xl font-bold transition-all shadow-md text-sm ${agentManaged?.isManagedByAgent ? 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-none opacity-50' : 'bg-gray-900 hover:bg-gray-800 text-white hover:shadow-lg'}`}
                     >
-                        <Download size={16} /> Personalized AI Resume
+                        <Download size={16} /> {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Personalized AI Resume'}
                     </button>
 
                     {/* Case 1 – manual paste: show Mark as Applied */}
