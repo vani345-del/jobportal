@@ -209,8 +209,13 @@ const JobInputForm: React.FC = () => {
             const stateDesc = locationState?.jobDescription || '';
             const stateResumeId = locationState?.resumeId;
 
-            const initialTitle = stateTitle || (queryJobId && selectedJob ? (selectedJob.job_title || '') : '');
-            const initialDescription = stateDesc || (queryJobId && selectedJob ? (selectedJob.job_description || '') : '');
+            const isSelectedJobMatching = selectedJob && decodedJobId && (
+                String(selectedJob.id) === decodedJobId || 
+                String(selectedJob._rawId) === decodedJobId
+            );
+
+            const initialTitle = stateTitle || (queryJobId && isSelectedJobMatching ? (selectedJob.job_title || '') : '');
+            const initialDescription = stateDesc || (queryJobId && isSelectedJobMatching ? (selectedJob.job_description || '') : '');
 
             // For job-card entry: always overwrite with fresh data from the selected job card.
             // For manual entry: only fill if empty (preserve what the user typed).
