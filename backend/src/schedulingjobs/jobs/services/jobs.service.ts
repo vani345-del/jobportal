@@ -863,6 +863,7 @@ export class JobsService {
     const MAX_RETRIES = 3;
     const isTransientError = (err: any): boolean => {
       const msg = String(err?.message || '').toLowerCase();
+      const code = err?.code || '';
       return (
         code === 'ECONNREFUSED' ||
         code === 'ECONNRESET' ||
