@@ -911,6 +911,15 @@ export const AIResumeReview: React.FC = () => {
     const sectionScores = useMemo(() => {
         if (!sourceResume || !optimizedResume || keywords.length === 0) return [] as Array<{ label: string; before: number; after: number; delta: number }>;
 
+        // Check if source resume is purely an unstructured PDF
+        const hasStructuredContent =
+            (sourceResume.profile_skills && sourceResume.profile_skills.length > 0) ||
+            (sourceResume.experiences && sourceResume.experiences.length > 0) ||
+            (sourceResume.educations && sourceResume.educations.length > 0);
+
+        // If unstructured, section-by-section comparison is mathematically invalid
+        if (!hasStructuredContent) return [] as Array<{ label: string; before: number; after: number; delta: number }>;
+
         // Show section scores only for sections the user actually owns (appear in effective order)
         const allSections: Array<{ key: 'summary' | 'experience' | 'skills' | 'education' | 'projects'; label: string; sectionId: string }> = [
             { key: 'summary',   label: 'Summary',    sectionId: 'summary' },
@@ -1094,21 +1103,23 @@ export const AIResumeReview: React.FC = () => {
                             </div>
                         </div>
 
-                        <div className="mb-4">
-                            <p className="text-sm font-semibold text-gray-800 mb-2">Section Match Improvement</p>
-                            <div className="space-y-2">
-                                {sectionScores.map((section) => (
-                                    <div key={section.label} className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">
-                                        <div className="flex items-center justify-between text-xs font-semibold text-gray-700">
-                                            <span>{section.label}</span>
-                                            <span className={section.delta >= 0 ? 'text-emerald-600' : 'text-red-500'}>
-                                                {section.before}%{' -> '}{section.after}% ({section.delta >= 0 ? '+' : ''}{section.delta}%)
-                                            </span>
+                        {sectionScores.length > 0 && (
+                            <div className="mb-4">
+                                <p className="text-sm font-semibold text-gray-800 mb-2">Section Match Improvement</p>
+                                <div className="space-y-2">
+                                    {sectionScores.map((section) => (
+                                        <div key={section.label} className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2">
+                                            <div className="flex items-center justify-between text-xs font-semibold text-gray-700">
+                                                <span>{section.label}</span>
+                                                <span className={section.delta >= 0 ? 'text-emerald-600' : 'text-red-500'}>
+                                                    {section.before}%{' -> '}{section.after}% ({section.delta >= 0 ? '+' : ''}{section.delta}%)
+                                                </span>
+                                            </div>
                                         </div>
-                                    </div>
-                                ))}
+                                    ))}
+                                </div>
                             </div>
-                        </div>
+                        )}
 
                         {/* Found Keywords */}
                         <div className="mb-4">

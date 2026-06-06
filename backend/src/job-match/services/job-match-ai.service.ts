@@ -226,7 +226,7 @@ ${truncatedJD}
 === SCORING INSTRUCTIONS ===
 
 STEP 1 — Extract from the JD before scoring:
-A) ALL technologies, frameworks, languages, and tools mentioned ANYWHERE in the JD (both required and nice-to-have sections) — this is your skill list for scoring and matchedSkills/missingSkills
+A) ALL HARD technologies, frameworks, programming languages, methodologies, and specific industry tools mentioned ANYWHERE in the JD. DO NOT extract soft skills, general responsibilities, or physical requirements (e.g., 'Moderate physical activity', 'Team player', 'Record retention'). This strict technical skill list is your basis for scoring and matchedSkills/missingSkills.
 B) Which of list A are explicitly marked as REQUIRED vs which are "nice to have" / "preferred" — needed to prioritise missingSkills
 C) 10–15 key terms central to this role (tools, frameworks, concepts, domain areas) — for keyword scoring
 D) Required experience level (years and employment type: intern, junior FTE, senior, etc.)
@@ -268,8 +268,8 @@ matchQualityLabel:
 - 0–49   → "Needs Improvement"
 
 CRITICAL RULES FOR SKILLS ARRAYS:
-matchedSkills: ALL technologies/frameworks/tools from ANYWHERE in the JD (list A combined — required AND nice-to-have) that explicitly appear in the resume. Must be non-empty whenever there is any overlap. Include abbreviation matches (React ↔ React.js, JS ↔ JavaScript, Node ↔ Node.js, TS ↔ TypeScript).
-missingSkills: technologies/frameworks/tools mentioned ANYWHERE in the JD that are NOT found in the resume. Prioritise the explicitly required ones first, then nice-to-have. Limit to the 8 most impactful gaps.
+matchedSkills: ALL hard technologies/frameworks/tools from ANYWHERE in the JD (list A combined — required AND nice-to-have) that explicitly appear in the resume. Must be non-empty whenever there is any overlap. Include abbreviation matches (React ↔ React.js, JS ↔ JavaScript, Node ↔ Node.js, TS ↔ TypeScript).
+missingSkills: HARD technologies/frameworks/tools mentioned ANYWHERE in the JD that are NOT found in the resume. Prioritise the explicitly required ones first, then nice-to-have. Limit to the 8 most impactful gaps. NEVER include general responsibilities, physical requirements, or soft skills here.
 optimizationAdvice: 3–5 tips naming EXACT gaps from the JD (e.g. "Add TypeScript to your skills — it is listed in the JD tech stack" not "Add more keywords"). At least 1 tip must reference experience level if there is a gap.
 
 Return ONLY this JSON object — no markdown, no explanation:
