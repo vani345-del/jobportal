@@ -131,8 +131,12 @@ export default function UserSync() {
                         }));
 
                         // Fetch agent-managed status for job seekers
-                        if (userData.role === 'job_seeker' || userData.role === 'STUDENT' || !userData.role) {
+                        const roleStr = String(userData.role || '').toLowerCase();
+                        if (roleStr === 'job_seeker' || roleStr === 'student' || !userData.role) {
+                            console.log('[UserSync] Dispatching fetchAgentManagedStatus for role:', roleStr);
                             dispatch(fetchAgentManagedStatus());
+                        } else {
+                            console.log('[UserSync] Skipping fetchAgentManagedStatus. Role:', roleStr);
                         }
                     }
 

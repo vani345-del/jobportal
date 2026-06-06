@@ -350,12 +350,11 @@ export class SelfMarketingService {
   // ─────────────────────────────────────────────────────────────────────────────
   async getDelegationStatus(userId: number) {
     const activeRequest = await this.requestRepo.findOne({
-      where: { 
+      where: {
         user_id: userId,
-        request_status: In(['assigned', 'active'])
+        request_status: In(['assigned', 'active']),
       },
-      relations: ['agentUser'],
-      order: { created_at: 'DESC' }
+      relations: ['agentUser']
     });
 
     if (!activeRequest) {

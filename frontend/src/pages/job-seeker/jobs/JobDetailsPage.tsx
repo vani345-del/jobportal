@@ -770,6 +770,7 @@ export default function JobDetailsPage() {
                                 jobStatus={getJobStatus()}
                                 optimizedResumeId={currentTrackedJob?.optimizedResumeId || (selectedJob as any)?.optimizedResumeId || null}
                                 coverLetterId={currentTrackedJob?.coverLetterId || (selectedJob as any)?.coverLetterId || null}
+                                isManagedByAgent={agentManaged?.isManagedByAgent}
                             />
                         </motion.div>
 

@@ -333,19 +333,17 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
         const numericId = Number(job._rawId || job.id);
         if (!numericId || isSaving) return;
         setIsSaving(true);
-        // Optimistic update
-        const previousState = isSaved;
-        setIsSaved(!isSaved);
+        // Do NOT optimistic update here because the guard might reject it
         try {
             const token = await getToken();
             if (!token) {
-                setIsSaved(previousState);
                 showToast('Authentication required', 'error');
                 return;
             }
             const tracked = getTrackedJob();
-            if (previousState) {
+            if (isSaved) {
                 await dispatch(unsaveJob({ jobId: tracked?.id || numericId, token })).unwrap();
+                setIsSaved(false);
                 showToast('Job removed from saved list', 'success');
             } else {
                 if (tracked && !tracked.saved) {
@@ -354,18 +352,28 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
                         status: 'saved',
                         token,
                     })).unwrap();
+                    setIsSaved(true);
                     showToast('Job saved successfully', 'success');
                 } else {
                     await dispatch(saveJob({ jobId: numericId, token })).unwrap();
+                    setIsSaved(true);
                     showToast('Job saved successfully', 'success');
                 }
             }
             // Fire-and-forget refresh for My Jobs page sync
             dispatch(fetchMyJobs({ token }));
-        } catch (_err) {
-            // Revert on failure
-            setIsSaved(previousState);
-            showToast('Failed to update saved status', 'error');
+        } catch (_err: any) {
+            const errorMsg = typeof _err === 'string' ? _err : _err?.message || '';
+            if (
+                errorMsg.includes('AGENT_MANAGED') || 
+                errorMsg.toLowerCase().includes('agent') || 
+                _err?.statusCode === 403 || 
+                _err?.errorCode === 'AGENT_MANAGED'
+            ) {
+                showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            } else {
+                showToast('Failed to update saved status', 'error');
+            }
         } finally {
             setIsSaving(false);
         }
@@ -375,6 +383,7 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
 
     // Apply Now button logic matching JobDetailsPage
     const handleApply = async (e: React.MouseEvent) => {
+        console.log('[JobCard] handleApply clicked. agentManaged state:', agentManaged);
         e.preventDefault();
         e.stopPropagation();
         if (agentManaged?.isManagedByAgent) {
@@ -679,33 +688,35 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
                         <div className="flex items-center gap-2 sm:gap-3 overflow-hidden flex-nowrap">
                             <button
                                 onClick={handleSaveToggle}
-                                className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0 shadow-sm ${isSaved ? 'bg-panda-green text-white hover:bg-[#047857]' : 'bg-blue-50 text-[#1e293b] hover:bg-blue-100'
-                                    }`}
+                                disabled={agentManaged?.isManagedByAgent}
+                                className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0 shadow-sm ${agentManaged?.isManagedByAgent ? 'bg-gray-100 cursor-not-allowed text-gray-400' : (isSaved ? 'bg-panda-green text-white hover:bg-[#047857]' : 'bg-blue-50 text-[#1e293b] hover:bg-blue-100')}
+                                    `}
                             >
-                                <Bookmark size={16} className={isSaved ? 'fill-white' : ''} />
+                                <Bookmark size={16} className={isSaved && !agentManaged?.isManagedByAgent ? 'fill-white' : ''} />
                             </button>
                             <button
                                 onClick={handleCreateAIResume}
-                                disabled={isOpeningResume}
-                                className={`h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap shrink-0 leading-none ${isOpeningResume ? 'cursor-wait opacity-70' : 'hover:bg-purple-50'}`}
+                                disabled={isOpeningResume || agentManaged?.isManagedByAgent}
+                                className={`h-10 px-5 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-sm font-bold flex items-center gap-2 transition-all whitespace-nowrap shrink-0 leading-none ${agentManaged?.isManagedByAgent ? 'opacity-50 cursor-not-allowed bg-gray-100 border-gray-300 text-gray-500' : (isOpeningResume ? 'cursor-wait opacity-70' : 'hover:bg-purple-50')}`}
                             >
-                                <Star size={16} className="fill-[#8B5CF6]" />
-                                {isOpeningResume ? 'Opening...' : effectiveResumeId ? 'Check Resume' : 'Tailor Resume'}
+                                <Star size={16} className={agentManaged?.isManagedByAgent ? 'fill-gray-500' : 'fill-[#8B5CF6]'} />
+                                {agentManaged?.isManagedByAgent ? 'Handled by Agent' : (isOpeningResume ? 'Opening...' : effectiveResumeId ? 'Check Resume' : 'Tailor Resume')}
                             </button>
                             <button
                                 onClick={handleCoverLetter}
-                                disabled={isOpeningCoverLetter}
-                                className={`h-9 px-3 sm:px-4 rounded-lg border border-panda-green text-panda-green text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 leading-none shadow-sm ${isOpeningCoverLetter ? 'cursor-wait opacity-70' : 'hover:bg-green-50'}`}
+                                disabled={isOpeningCoverLetter || agentManaged?.isManagedByAgent}
+                                className={`h-9 px-3 sm:px-4 rounded-lg border border-panda-green text-panda-green text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 leading-none shadow-sm ${agentManaged?.isManagedByAgent ? 'opacity-50 cursor-not-allowed bg-gray-100 border-gray-300 text-gray-500' : (isOpeningCoverLetter ? 'cursor-wait opacity-70' : 'hover:bg-green-50')}`}
                             >
                                 <ChevronRight size={14} className="-rotate-45" />
-                                <span className="whitespace-nowrap">{isOpeningCoverLetter ? 'Opening...' : effectiveCoverLetterId ? 'Check Cover Letter' : 'Cover Letter'}</span>
+                                <span className="whitespace-nowrap">{agentManaged?.isManagedByAgent ? 'Handled by Agent' : (isOpeningCoverLetter ? 'Opening...' : effectiveCoverLetterId ? 'Check Cover Letter' : 'Cover Letter')}</span>
                             </button>
                             <button
                                 onClick={handleApply}
-                                className="h-9 px-4 sm:px-5 rounded-lg bg-panda-green text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 hover:bg-[#047857] transition-all shadow-sm whitespace-nowrap shrink-0"
+                                disabled={agentManaged?.isManagedByAgent}
+                                className={`h-9 px-4 sm:px-5 rounded-lg text-white text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 transition-all shadow-sm whitespace-nowrap shrink-0 ${agentManaged?.isManagedByAgent ? 'bg-gray-400 cursor-not-allowed opacity-70' : 'bg-panda-green hover:bg-[#047857]'}`}
                             >
-                                Apply Now
-                                <ExternalLink size={14} />
+                                {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Apply Now'}
+                                {!agentManaged?.isManagedByAgent && <ExternalLink size={14} />}
                             </button>
                         </div>
                     </div>

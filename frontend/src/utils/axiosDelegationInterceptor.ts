@@ -5,11 +5,13 @@
  * Call setupDelegationInterceptor(store) once in main.tsx BEFORE the app renders.
  */
 import axios from 'axios';
+import api from '../config/axios';
 import type { Store } from '@reduxjs/toolkit';
 import type { RootState } from '../store';
 import { resumeApi } from '../pages/job-seeker/resume-builder/api/resumeBuilderApi';
 
 let interceptorId: number | null = null;
+let apiInterceptorId: number | null = null;
 let resumeApiInterceptorId: number | null = null;
 
 export function setupDelegationInterceptor(store: Store<RootState>) {
@@ -26,5 +28,6 @@ export function setupDelegationInterceptor(store: Store<RootState>) {
   };
 
   interceptorId = axios.interceptors.request.use(applyHeader);
+  apiInterceptorId = api.interceptors.request.use(applyHeader);
   resumeApiInterceptorId = resumeApi.interceptors.request.use(applyHeader);
 }

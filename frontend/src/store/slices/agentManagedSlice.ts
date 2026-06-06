@@ -54,9 +54,11 @@ const agentManagedSlice = createSlice({
             })
             .addCase(fetchAgentManagedStatus.fulfilled, (state, action) => {
                 state.loading = false;
-                state.isManagedByAgent = action.payload.isManagedByAgent;
-                state.agentId = action.payload.agentId;
-                state.agentName = action.payload.agentName;
+                const payload = action.payload?.data || action.payload;
+                console.log('[agentManagedSlice] Fulfilled with payload:', payload);
+                state.isManagedByAgent = payload?.isManagedByAgent === true;
+                state.agentId = payload?.agentId ?? null;
+                state.agentName = payload?.agentName ?? null;
             })
             .addCase(fetchAgentManagedStatus.rejected, (state, action) => {
                 state.loading = false;

@@ -219,7 +219,7 @@ api.interceptors.response.use(
                     window.location.href = '/error/404';
                     break;
                 case 403:
-                    if ((error.response.data as any)?.error === 'AGENT_MANAGED') {
+                    if ((error.response.data as any)?.errorCode === 'AGENT_MANAGED') {
                         toast.error("Your agent is currently handling this feature for you. You are in read-only mode.", { id: 'agent-managed-error', duration: 5000 });
                         return Promise.reject(error);
                     }
