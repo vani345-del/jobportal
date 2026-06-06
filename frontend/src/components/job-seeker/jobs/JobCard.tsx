@@ -201,7 +201,16 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
         if (trackedJobId) {
             params.set('trackedJobId', String(trackedJobId));
         }
-        navigate(`/resume-builder/job-optimizer/input?${params.toString()}`);
+
+        const jobTitle = job.role || job.job_title || job.title || '';
+        const coverLetterDescription = getCoverLetterJobDescription(job);
+
+        navigate(`/resume-builder/job-optimizer/input?${params.toString()}`, {
+            state: {
+                jobTitle: jobTitle,
+                jobDescription: coverLetterDescription
+            }
+        });
         setIsOpeningResume(false);
     };
     const dispatch = useDispatch<AppDispatch>();

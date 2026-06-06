@@ -262,7 +262,7 @@ export default function JobDetailsPage() {
         if (!selectedJob) return;
 
         if (agentManaged?.isManagedByAgent) {
-            showToast("Your agent is currently handling this feature for you. You are in read-only mode.", "error");
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
             return;
         }
 
@@ -352,7 +352,7 @@ export default function JobDetailsPage() {
         if (!selectedJob || !selectedJob.job_link) return;
 
         if (agentManaged?.isManagedByAgent) {
-            showToast("Your agent is currently handling this feature for you. You are in read-only mode.", "error");
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
             return;
         }
 
@@ -500,7 +500,7 @@ export default function JobDetailsPage() {
         if (!selectedJob || isOpeningCoverLetter) return;
 
         if (agentManaged?.isManagedByAgent) {
-            showToast("Your agent is currently handling this feature for you. You are in read-only mode.", "error");
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
             return;
         }
 
@@ -603,7 +603,7 @@ export default function JobDetailsPage() {
         if (!selectedJob) return;
 
         if (agentManaged?.isManagedByAgent) {
-            showToast("Your agent is currently handling this feature for you. You are in read-only mode.", "error");
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
             return;
         }
 
@@ -626,7 +626,12 @@ export default function JobDetailsPage() {
             params.set('trackedJobId', String(trackedJobId));
         }
 
-        navigate(`/resume-builder/job-optimizer/input?${params.toString()}`);
+        navigate(`/resume-builder/job-optimizer/input?${params.toString()}`, {
+            state: {
+                jobTitle: selectedJob.job_title || selectedJob.jobTitle || selectedJob.role || '',
+                jobDescription: selectedJob.job_description || selectedJob.description || ''
+            }
+        });
     };
 
     // Handle recommended job click

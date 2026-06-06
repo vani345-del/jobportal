@@ -18,6 +18,7 @@ import {
     type JobContext,
 } from '../../../../store/slices/resume-builder/jobOptimizerSlice';
 import { ensureJobTracking, fetchMyJobById } from '../../../../store/slices/myJobsSlice';
+import { fetchJobById } from '../../../../store/slices/jobsSlice';
 import type { AppDispatch, RootState } from '../../../../store';
 import DashboardNavbar from '../../../../components/layout/DashboardNavbar';
 import UpgradeModal from '../../../../components/modals/UpgradeModal';
@@ -247,6 +248,58 @@ const JobInputForm: React.FC = () => {
                 const token = await getToken();
                 if (!token || !isMounted) return;
 
+                // 1. Fetch full job details from the main jobs API if description is missing
+                if (!initialDescription && decodedJobId) {
+                    try {
+                        const fullJob = await dispatch(
+                            fetchJobById({ id: decodedJobId, token })
+                        ).unwrap();
+                        
+                        if (!isMounted) return;
+
+                        const toText = (value: unknown): string => {
+                            if (typeof value === 'string') return value.trim();
+                            if (Array.isArray(value)) {
+                                return value
+                                    .map((item) => (typeof item === 'string' ? item.trim() : ''))
+                                    .filter(Boolean)
+                                    .join('\n');
+                            }
+                            return '';
+                        };
+
+                        const getCoverLetterJobDescription = (currentJob: any): string => {
+                            const directDescription =
+                                toText(currentJob?.jobDescription) ||
+                                toText(currentJob?.job_description) ||
+                                toText(currentJob?.description) ||
+                                toText(currentJob?.full_description) ||
+                                toText(currentJob?.summary) ||
+                                toText(currentJob?.overview);
+                            if (directDescription) return directDescription;
+                            const requirements = toText(currentJob?.requirements);
+                            const responsibilities = toText(currentJob?.responsibilities);
+                            return [requirements, responsibilities].filter(Boolean).join('\n\n').trim();
+                        };
+                        
+                        if (fullJob) {
+                            const mainJobDesc = getCoverLetterJobDescription(fullJob);
+                            if (mainJobDesc) {
+                                setJobDescription(prev => prev ? prev : mainJobDesc);
+                            }
+                            if (!initialTitle) {
+                                const mainTitle = fullJob.role || fullJob.job_title || fullJob.title || '';
+                                if (mainTitle) {
+                                    setJobTitle(prev => prev ? prev : mainTitle);
+                                }
+                            }
+                        }
+                    } catch (e) {
+                        console.warn('Failed to fetch full job details to populate description:', e);
+                    }
+                }
+
+                // 2. Ensure job tracking
                 let trackedId = resolvedTrackedJobId;
                 if (!trackedId && Number.isFinite(parsedJobId)) {
                     const tracked = await dispatch(
@@ -269,16 +322,16 @@ const JobInputForm: React.FC = () => {
 
                 if (!isMounted) return;
 
-                // This path is only reached for the isFromJobCard flow — always overwrite.
-                if (trackedJob?.jobTitle) {
-                    setJobTitle(trackedJob.jobTitle);
+                // This path is only reached for the isFromJobCard flow — always overwrite if not provided.
+                if (trackedJob?.jobTitle && !initialTitle) {
+                    setJobTitle(prev => prev ? prev : trackedJob.jobTitle);
                 }
 
-                if (trackedJob?.jobDescription) {
-                    setJobDescription(trackedJob.jobDescription);
+                if (trackedJob?.jobDescription && !initialDescription) {
+                    setJobDescription(prev => prev ? prev : trackedJob.jobDescription);
                 }
             } catch (error) {
-                console.warn('Failed to auto-fill optimizer job details from tracked job:', error);
+                console.warn('Failed to auto-fill optimizer job details:', error);
             } finally {
                 // Only the latest hydration run can transition loading flags.
                 // This prevents stale runs from causing a brief missing-description flash.
@@ -713,10 +766,16 @@ const JobInputForm: React.FC = () => {
                 {/* Top row: back link + stepper */}
                 <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-[1fr_auto_1fr] lg:items-start">
                     <button
-                        onClick={() => navigate('/resume-builder')}
+                        onClick={() => {
+                            if (isFromJobCard) {
+                                navigate(-1);
+                            } else {
+                                navigate('/resume-builder');
+                            }
+                        }}
                         className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 transition-colors shrink-0 lg:justify-self-start lg:pt-1"
                     >
-                        <ArrowLeft size={16} /> Back to Resume Builder
+                        <ArrowLeft size={16} /> {isFromJobCard ? 'Back to Jobs' : 'Back to Resume Builder'}
                     </button>
 
                     <div className="w-full lg:col-start-2 lg:max-w-2xl">

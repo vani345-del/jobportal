@@ -510,6 +510,17 @@ export class UsersService {
   }
 
   /**
+   * Find user by Clerk ID with minimal relations
+   * Used by IsActiveGuard to avoid expensive joins on every request
+   */
+  async findLightweightUserByClerkId(clerkId: string) {
+    return this.usersRepository.findOne({
+      where: { clerk_user_id: clerkId },
+      relations: ['role'],
+    });
+  }
+
+  /**
    * Find user by Clerk ID including inactive users
    * This method is useful for admin operations where you need to access inactive user data
    */

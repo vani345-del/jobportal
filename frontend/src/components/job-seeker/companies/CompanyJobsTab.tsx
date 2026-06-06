@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
 import { useNavigate } from 'react-router-dom';
-import type { AppDispatch } from '../../../store';
+import type { AppDispatch, RootState } from '../../../store';
 import {
     createJobTracking,
     ensureJobTracking,
@@ -37,6 +37,7 @@ interface CompanyJobCardProps {
 const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, companyName, checkApplyLimit }) => {
     const dispatch = useDispatch<AppDispatch>();
     const myJobs = useSelector(selectMyJobs);
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
     const { getToken } = useAuth();
     const { showToast } = useToast();
     const navigate = useNavigate();
@@ -77,6 +78,10 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
 
     const handleSaveToggle = async (e: React.MouseEvent) => {
         e.stopPropagation();
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            return;
+        }
         const numericId = Number(job._rawId || job.id);
         if (!numericId || isSaving) return;
         setIsSaving(true);
@@ -109,6 +114,10 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
     const handleApply = async (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            return;
+        }
         if (checkApplyLimit) {
             const allowed = await checkApplyLimit();
             if (!allowed) {
@@ -154,6 +163,10 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
 
     const handleCoverLetter = async (e: React.MouseEvent) => {
         e.stopPropagation();
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            return;
+        }
         if (isOpeningCoverLetter) return;
 
         setIsOpeningCoverLetter(true);
@@ -204,6 +217,10 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
 
     const handleCreateAI = (e: React.MouseEvent) => {
         e.stopPropagation();
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            return;
+        }
         const numericId = Number(job._rawId || job.id);
         const tracked = getTrackedJob();
         const trackedJobId = tracked?.id ? Number(tracked.id) : null;
@@ -214,7 +231,41 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
         if (trackedJobId) {
             params.set('trackedJobId', String(trackedJobId));
         }
-        navigate(`/resume-builder/job-optimizer/input?${params.toString()}`);
+        const jobTitle = job.role || job.job_title || job.title || '';
+        
+        // getCoverLetterJobDescription is not defined here, so we recreate it
+        const toText = (value: unknown): string => {
+            if (typeof value === 'string') return value.trim();
+            if (Array.isArray(value)) {
+                return value
+                    .map((item) => (typeof item === 'string' ? item.trim() : ''))
+                    .filter(Boolean)
+                    .join('\n');
+            }
+            return '';
+        };
+        const getCoverLetterJobDescription = (currentJob: any): string => {
+            const directDescription =
+                toText(currentJob?.jobDescription) ||
+                toText(currentJob?.job_description) ||
+                toText(currentJob?.description) ||
+                toText(currentJob?.full_description) ||
+                toText(currentJob?.summary) ||
+                toText(currentJob?.overview);
+            if (directDescription) return directDescription;
+            const requirements = toText(currentJob?.requirements);
+            const responsibilities = toText(currentJob?.responsibilities);
+            return [requirements, responsibilities].filter(Boolean).join('\n\n').trim();
+        };
+
+        const jobDescription = getCoverLetterJobDescription(job);
+
+        navigate(`/resume-builder/job-optimizer/input?${params.toString()}`, {
+            state: {
+                jobTitle: jobTitle,
+                jobDescription: jobDescription
+            }
+        });
     };
 
     const salary = job.salary || job.salary_range || job.salaryRange || null;

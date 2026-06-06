@@ -48,8 +48,8 @@ export class IsActiveGuard implements CanActivate {
       if (cached && cached.expiresAt > now) {
         user = cached.user;
       } else {
-        // Find user in database
-        user = await this.usersService.findByClerkId(clerkUserId);
+        // Find user in database with minimal relations to improve performance
+        user = await this.usersService.findLightweightUserByClerkId(clerkUserId);
 
         if (!user) {
           this.logger.warn(

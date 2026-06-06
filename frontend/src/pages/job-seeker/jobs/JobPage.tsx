@@ -91,7 +91,41 @@ export default function JobPage() {
         const params = new URLSearchParams({
             jobId: encodeId(rawJobId)
         });
-        navigate(`/resume-builder/job-optimizer/input?${params.toString()}`);
+
+        const jobTitle = job.role || job.job_title || job.title || '';
+        
+        const toText = (value: unknown): string => {
+            if (typeof value === 'string') return value.trim();
+            if (Array.isArray(value)) {
+                return value
+                    .map((item) => (typeof item === 'string' ? item.trim() : ''))
+                    .filter(Boolean)
+                    .join('\n');
+            }
+            return '';
+        };
+        const getCoverLetterJobDescription = (currentJob: any): string => {
+            const directDescription =
+                toText(currentJob?.jobDescription) ||
+                toText(currentJob?.job_description) ||
+                toText(currentJob?.description) ||
+                toText(currentJob?.full_description) ||
+                toText(currentJob?.summary) ||
+                toText(currentJob?.overview);
+            if (directDescription) return directDescription;
+            const requirements = toText(currentJob?.requirements);
+            const responsibilities = toText(currentJob?.responsibilities);
+            return [requirements, responsibilities].filter(Boolean).join('\n\n').trim();
+        };
+
+        const jobDescription = getCoverLetterJobDescription(job);
+
+        navigate(`/resume-builder/job-optimizer/input?${params.toString()}`, {
+            state: {
+                jobTitle: jobTitle,
+                jobDescription: jobDescription
+            }
+        });
     };
     const dispatch = useDispatch<AppDispatch>();
     const { getToken } = useAuth();
