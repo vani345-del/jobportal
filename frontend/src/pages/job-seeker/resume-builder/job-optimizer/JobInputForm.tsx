@@ -243,6 +243,9 @@ const JobInputForm: React.FC = () => {
 
             const hydrationKey = `${queryJobId || ''}:${queryTrackedJobId || ''}:${resolvedTrackedJobId || ''}`;
             if (hydrationAttemptedRef.current === hydrationKey) {
+                if (hydrationRunIdRef.current === runId) {
+                    setIsHydratingJobContext(false);
+                }
                 return;
             }
             hydrationAttemptedRef.current = hydrationKey;
