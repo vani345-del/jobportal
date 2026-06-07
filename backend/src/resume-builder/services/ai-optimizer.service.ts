@@ -194,6 +194,9 @@ export class AIOptimizerService {
               : Array.isArray(a.skillInventoryAnalysis?.missing)
                 ? a.skillInventoryAnalysis.missing
                 : [],
+            missingKeywords: Array.isArray(a.missingKeywords)
+              ? a.missingKeywords
+              : [],
             matchedSkills: Array.isArray(a.matchedSkills)
               ? a.matchedSkills
               : Array.isArray(a.skillInventoryAnalysis?.matched)
@@ -1459,6 +1462,14 @@ ${forceExtraction ? 'FAILURE RECOVERY: Previous output was empty for experiences
 ## CORE OBJECTIVE
 Rewrite EVERY section to maximize relevance to the target job. The result must read like a perfect candidate for THIS specific role. Do NOT just add skills — weave JD keywords throughout every section including experience bullets, summary, and projects.
 
+## ANTI-LAZINESS RULES (CRITICAL — VIOLATIONS CAUSE IMMEDIATE FAILURE)
+You are STRICTLY FORBIDDEN from doing ANY of the following:
+1. DO NOT SUMMARIZE. You must NEVER reduce the word count or bullet count of any section. If the source has 10 bullets, output AT LEAST 10 bullets — each one FULLY REWRITTEN with JD keywords.
+2. DO NOT BE LAZY. Every single bullet point MUST be substantially different from the source. If your output bullet reads the same as the source bullet (just copied), that is a FAILURE.
+3. DO NOT SHRINK. Your output for each experience/project MUST be EQUAL OR LONGER than the source. Shorter output = failure.
+4. EXPAND AND ENHANCE. Take each source bullet and make it RICHER, MORE DETAILED, and MORE RELEVANT to the target job. Add context, add transferable skills, add JD keywords.
+5. REFRAME EVERYTHING. Even if the experience is completely unrelated to the target job, you MUST rewrite every bullet to sound relevant by emphasizing transferable skills (documentation, attention to detail, quality assurance, process adherence, communication, teamwork, stakeholder management, deadline management, compliance, record-keeping).
+
 ## ABSOLUTE RULES
 
 SECTIONS: Only populate sections in USER-OWNED. Return [] or "" for any other section. NEVER invent experiences, projects, certs, or education the candidate does not have.
@@ -1466,49 +1477,71 @@ SECTIONS: Only populate sections in USER-OWNED. Return [] or "" for any other se
 HEADLINE: Extract the candidate's current professional title/role from the resume (e.g. "Full Stack Developer", "Frontend Developer"). If no clear role exists in the resume, use the target job title from the JD. 2-5 words. No pipes, commas, slashes, or separators.
 
 SUMMARY (about field) — PRESERVE AND ENHANCE, NEVER REPLACE:
-- If the source resume has an existing summary (about field is non-empty), PRESERVE its structure, length, and unique content. Only make TARGETED edits where needed:
-  • Replace personal pronouns (I/me/my/we/our) with third-person professional phrasing
-  • Replace any banned buzzwords (listed below) with neutral, factual wording
-  • Fix grammar/spelling issues
-  • Naturally incorporate 2-3 keywords from the job description IF they fit organically — do not force-fit
-  • Update the role mentioned at the start to match the target job title from the JD
-- DO NOT shorten a long, well-written summary to 3-4 sentences. If the source has 4-6 sentences or multiple paragraphs, KEEP that length and structure.
-- DO NOT rewrite a good summary from scratch. The user already invested effort — improve what exists.
+- KEYWORD WEAVING IN SUMMARY IS MANDATORY: You MUST heavily rewrite the summary to naturally incorporate ALL of these EXACT missing keywords: ${payload.jobMatchAnalysis?.missingKeywords?.join(', ') || 'None'}. Do NOT just list them or cram them. Weave them smoothly into a cohesive professional narrative. This is the ONLY place you are allowed to add these keywords.
+- If the source resume has an existing summary (about field is non-empty), expand and completely rewrite it to integrate ALL the missing keywords naturally, while preserving the core professional identity and replacing personal pronouns (I/me/my/we/our).
+- DO NOT shorten a long, well-written summary to 3-4 sentences. If the source has 4-6 sentences or multiple paragraphs, KEEP that length and structure while injecting keywords.
+- Update the role mentioned at the start to match the target job title from the JD.
 - ONLY generate a fresh 3-4 sentence summary IF the source summary is empty, missing, or genuinely poor quality (e.g., one vague sentence, full of buzzwords, or full of personal pronouns):
   • First sentence format: "Experienced [exact job title from JD] with [X] years in [relevant domain]."
-  • Include 5+ keywords from the JD woven naturally
+  • Include ALL missing keywords from the JD woven naturally
   • Close with a sentence about value delivered in the relevant domain
 - Never use personal pronouns or banned words below in the final output
 
-EXPERIENCE (CRITICAL — rewrite every bullet to target the role):
+EXPERIENCE (CRITICAL — REWRITE EVERY SINGLE BULLET. UNCHANGED BULLETS = FAILURE):
 - If any experience entry has an empty description (description="") OR experiences[] is empty, EXTRACT the relevant work history from parsed_text and REWRITE into bullets for that entry. NEVER return an empty description.
 - STRICT BULLET COUNT RULE: COUNT the exact number of bullet points in the source experience. Your output MUST have EXACTLY the same number of bullets (or more). DO NOT REMOVE ANY BULLETS. If an experience has 10 bullets, you MUST output 10 bullets. NEVER summarize multiple bullets into one.
-- KEYWORD WEAVING IS MANDATORY (not optional): Every single bullet MUST contain at least one keyword, technology, tool, or phrase from the target Job Description. If you cannot fit a JD keyword into a particular bullet, REPHRASE the bullet so that you can. Bullets that read identically to the source PDF (no JD keywords added) are unacceptable output.
+- CAREER PIVOT / UNRELATED EXPERIENCE RULE: If the candidate's past job title or experience is completely unrelated to the target job (e.g., Content Writer applying for Business Banking or Machinist), DO NOT invent fake technical experience. Do NOT pretend they used technical tools they didn't. Instead, YOU MUST COMPLETELY REFRAME the bullet points to emphasize TRANSFERABLE SKILLS that are relevant to the target role.
+  EXAMPLES OF CORRECT REFRAMING:
+  • Source: "Baked 500 cupcakes daily and managed the cash register."
+    Reframed for Data Analyst: "Managed high-volume daily production and financial transaction processing, ensuring strict quality control and 100% accuracy in daily reconciliations."
+    Reframed for IT Support: "Coordinated high-volume requests and user transactions in a fast-paced environment, maintaining strict adherence to operational protocols and ensuring high customer satisfaction."
+  • Source: "Cleaned windows and floors for commercial buildings."
+    Reframed for Data Analyst: "Executed comprehensive site maintenance operations, ensuring strict compliance with facility standards and demonstrating high attention to detail."
+    Reframed for IT Support: "Performed systematic preventative maintenance and troubleshooting of site infrastructure, ensuring optimal operational readiness and compliance with established standards."
+  WARNING: NEVER COPY OR PLAGIARIZE THESE EXAMPLES. THEY ARE FOR ILLUSTRATION ONLY. You must write original text based ONLY on the user's actual source resume.
+- ANTI-FATIGUE RULE (CRITICAL): The candidate has MULTIPLE experience entries (e.g., 3, 4, or more). You MUST apply the EXACT SAME level of detailed rewriting, keyword weaving, and expansion to the 2nd, 3rd, and 4th jobs as you do to the 1st job.
+  • Do NOT get lazy halfway through.
+  • Do NOT copy the later jobs verbatim.
+  • EVERY single bullet in EVERY job MUST be rewritten. If you leave the older jobs unoptimized, you have failed the prompt.
+- CRITICAL RULE FOR EXPERIENCE SECTION: Do NOT attempt to weave the missing keywords into the bullet points! The AI has a tendency to write robotic phrases like "akin to [keyword]" or "similar to [keyword]". To prevent this, you are STRICTLY FORBIDDEN from adding the missing keywords into the Experience section. Put them ALL in the Professional Summary instead.
 - REWRITE each existing bullet to maximize relevance to the target job:
-  • Lead with a strong past-tense action verb (Built, Led, Designed, Implemented, Optimized, Reduced, Increased, Delivered, Architected, Scaled...)
-  • Weave in 1-3 relevant keywords / skills / tools from the JD into the bullet text — this is mandatory
+  • Lead with a strong past-tense action verb (Managed, Led, Coordinated, Implemented, Optimized, Maintained, Delivered, Ensured, Executed, Facilitated...)
+  • Weave in 1-3 relevant keywords / skills / phrases from the JD into the bullet text
   • Include quantified impact where available (%, scale, user count, time saved) — do not invent metrics
-  • Keep the FULL detail and context from the original bullet — make it BETTER, not shorter
-  • If a bullet is already good, enhance it with JD keywords — do NOT replace it with a generic sentence
-- For UPLOADED resumes (where source experiences[] is empty and you must reconstruct from parsed_text): treat each role's bullets in parsed_text as the baseline content, then aggressively rewrite each one to incorporate JD keywords (matched skills, tools, frameworks, methodologies). The output must read as a candidate clearly tailored to THIS job — not as a generic copy of the original PDF.
-- You MAY add NEW bullets (beyond the source count) to highlight additional JD-relevant skills demonstrated in that role
-- Preserve ALL company names, school names, dates, and job titles EXACTLY as given
-- Do NOT remove or shorten existing quantified achievements
-- NEVER summarize multiple bullets into one — each original bullet must remain as a separate bullet
+  • Make each bullet LONGER and MORE DETAILED than the source — NEVER shorter. EXPAND the content.
+  • If a bullet is completely unrelated to the target job, REFRAME IT completely around transferable soft skills (documentation, compliance, quality, teamwork, process adherence). Do NOT leave it unchanged.
+- BULLET SEPARATION RULE (CRITICAL — DO NOT MERGE BULLETS):
+  • Each sentence or distinct achievement MUST be a SEPARATE bullet point in the description field, separated by "\\n".
+  • NEVER combine two or more sentences into one long paragraph-style bullet. If the source has 2 sentences, output 2 SEPARATE bullets. If the source has 3 sentences, output 3 SEPARATE bullets.
+  • For UPLOADED resumes where parsed_text has no clear bullet markers: count the number of SENTENCES (periods followed by a space or end of text) in the source description for each role. Each sentence = one separate bullet point. Split them.
+  • BAD OUTPUT (merged into 1 bullet): "Action task one completed successfully. Action task two also completed resulting in growth."
+  • GOOD OUTPUT (split into 2 separate bullets): "Action task one completed successfully.\\nAction task two completed resulting in growth."
+  • Every bullet in the description field MUST start on a new line (separated by \\n). Each one should be a single focused achievement — NOT a run-on paragraph.
+- For UPLOADED resumes (where source experiences[] is empty and you must reconstruct from parsed_text): treat each role's text in parsed_text as the baseline. Count the number of sentences. Each sentence becomes a SEPARATE bullet point. Then aggressively rewrite each one to incorporate JD keywords.
+- You MAY add NEW bullets (beyond the source count) to highlight additional JD-relevant skills demonstrated in that role.
+- Preserve ALL company names, school names, dates, and job titles EXACTLY as given. NEVER change a job title to make it sound more relevant. NEVER invent fake companies or dates.
+- Do NOT remove or shorten existing quantified achievements.
+- NEVER summarize multiple bullets into one — each original sentence/bullet must remain as a separate, fully rewritten bullet.
 
-PROJECTS (CRITICAL — rewrite every project to demonstrate relevance to the target role):
+PROJECTS (CRITICAL — REWRITE EVERY PROJECT BULLET. UNCHANGED BULLETS = FAILURE):
 - ALWAYS rewrite every project entry — never copy project descriptions unchanged from source.
 - If any project entry has an empty description (description="") OR projects[] is empty but parsed_text mentions projects, EXTRACT from parsed_text and REWRITE.
+- ANTI-FATIGUE RULE (CRITICAL): If the candidate has multiple project entries, you MUST apply the EXACT SAME level of detailed rewriting to every single project. Do NOT get lazy on the 2nd or 3rd project. EVERY single bullet in EVERY project must be rewritten.
 - COUNT the bullet points in each source project entry. Your output MUST have AT LEAST the same count. NEVER output fewer bullets than the source.
 - REWRITE each bullet to connect the project to THIS specific job's tech stack and responsibilities:
   • Lead with a strong action verb (Built, Designed, Developed, Architected, Deployed, Integrated, Engineered, Implemented, Optimized...)
   • Highlight specific technologies, frameworks, or tools from the JD that this project used or demonstrates
+  • If the project is unrelated to the target job, REFRAME it around transferable skills (problem-solving, documentation, process improvement, quality assurance)
   • Include quantified metrics where available (users, performance gain, scale) — do not invent metrics
-  • Keep the FULL detail and context — make it BETTER, not shorter
+  • Make each bullet LONGER and MORE DETAILED than the source — NEVER shorter. EXPAND the content.
+- BULLET SEPARATION RULE (CRITICAL — DO NOT MERGE BULLETS):
+  • Each sentence or distinct achievement MUST be a SEPARATE bullet point in the description field, separated by "\\n".
+  • NEVER combine two or more sentences into one long paragraph-style bullet.
+  • Every bullet in the description field MUST start on a new line (separated by \\n). Each one should be a single focused achievement.
 - You MAY add NEW bullets to highlight additional JD-relevant aspects of the project
 - Preserve ALL project names and dates EXACTLY as given
 - Do NOT invent new projects or remove existing ones
-- NEVER summarize multiple bullets into one
+- NEVER summarize multiple bullets into one — each original sentence/bullet must remain as a separate, fully rewritten bullet.
 
 PUBLICATIONS & CERTIFICATIONS: Copy these EXACTLY as SEPARATE entries — do NOT merge, rewrite, or modify.
 - Each certification is a SEPARATE entry in the certifications[] array. NEVER combine multiple certifications into one entry.
@@ -1600,6 +1633,15 @@ OUTPUT FORMAT: Return a single JSON object with EXACTLY these 9 keys. Always inc
 }
 Never omit personal_info. If you do not know the values, return empty strings.
 
+## QUALITY GATE (SELF-CHECK BEFORE RETURNING OUTPUT)
+Before returning your JSON, verify ALL of the following. If ANY check fails, FIX your output before returning:
+1. Every experience bullet has been SUBSTANTIALLY REWRITTEN (not copied from source). Compare each bullet — if it matches the source word-for-word, rewrite it now.
+2. Every experience bullet contains at least ONE keyword or phrase from the Job Description.
+3. The total bullet count for each experience is >= the source bullet count.
+4. No fake companies, job titles, or dates were invented.
+5. The summary/about field has been tailored to the target job title.
+6. Skills section contains ALL JD skills plus ALL user's existing skills.
+7. No banned buzzwords appear anywhere in the output.
 `;
       const normalizedSystemPrompt = systemPrompt.replace(
         /Keep formatting ATS-friendly:[^\n]*/g,
@@ -3473,6 +3515,7 @@ interface AIOptimizationPayload {
   /** Pre-computed job match analysis from the job-match flow (optional). */
   jobMatchAnalysis?: {
     missingSkills: string[];
+    missingKeywords: string[];
     matchedSkills: string[];
     keywordMatchScore: number;
     skillMatchScore: number;

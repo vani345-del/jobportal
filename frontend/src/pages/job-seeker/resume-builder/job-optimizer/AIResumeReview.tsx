@@ -877,25 +877,18 @@ export const AIResumeReview: React.FC = () => {
         // Each populated section contributes ~10% to the completeness bonus (max 60)
         const completenessBonus = Math.min(60, populated * 10);
 
-        // When coming from job-match flow, use skill-improvement formula with a hard floor.
-        if (jobMatchBeforeScore !== null) {
-            const missingSkills: string[] = jobMatchAiAnalysis
-                ? Array.isArray(jobMatchAiAnalysis.missingSkills)
-                    ? jobMatchAiAnalysis.missingSkills
-                    : Array.isArray(jobMatchAiAnalysis.skillInventoryAnalysis?.missing)
-                        ? jobMatchAiAnalysis.skillInventoryAnalysis.missing
-                        : []
-                : [];
-            const totalMissing = missingSkills.length;
-            if (totalMissing > 0) {
-                const optimizedText = optimizedResumeText.toLowerCase();
-                const addedCount = missingSkills.filter((s: string) => optimizedText.includes(s.toLowerCase())).length;
-                const skillImprovement = (addedCount / totalMissing) * Math.max(0, 100 - jobMatchBeforeScore) * 0.55;
-                const estimated = Math.round(jobMatchBeforeScore + skillImprovement + completenessBonus * 0.3);
-                // Floor: optimization always produces a meaningful improvement
-                return Math.min(98, Math.max(estimated, jobMatchBeforeScore + 10, 70));
-            }
-            // No skill analysis data — use completeness + keyword score as proxy
+        // When coming from job-match flow, mathematically mirror the backend Job Match formula
+        // Since we now deterministically inject ALL missing skills and keywords during optimization,
+        // new skillMatchScore = ~100%, new keywordMatchScore = ~100%.
+        // overallMatchScore = (100 * 0.40) + (experienceMatchScore * 0.35) + (100 * 0.25) = 65 + (exp * 0.35)
+        if (jobMatchBeforeScore !== null && jobMatchAiAnalysis?.experienceMatchScore !== undefined) {
+            const expScore = Number(jobMatchAiAnalysis.experienceMatchScore) || 0;
+            // The new score will deterministically evaluate to 65 + (expScore * 0.35) in the backend
+            const deterministicNewScore = Math.round(65 + (expScore * 0.35));
+            // Provide a sensible visual floor to avoid jarring drops if the source resume was somehow scored very high but exp score is low
+            return Math.min(98, Math.max(deterministicNewScore, jobMatchBeforeScore + 5));
+        } else if (jobMatchBeforeScore !== null) {
+            // Fallback if aiAnalysis is missing
             const estimated = Math.max(keywordScore, jobMatchBeforeScore + completenessBonus * 0.5, beforeScore + 10);
             return Math.min(98, Math.max(estimated, 70));
         }

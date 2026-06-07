@@ -10,6 +10,7 @@ export interface JobMatchAnalysisResult {
   matchQualityLabel: string;
   matchedSkills: string[];
   missingSkills: string[];
+  missingKeywords: string[];
   optimizationAdvice: string[];
   skillInventoryAnalysis: {
     matched: string[];
@@ -269,8 +270,9 @@ matchQualityLabel:
 
 CRITICAL RULES FOR SKILLS ARRAYS:
 matchedSkills: ALL hard technologies/frameworks/tools from ANYWHERE in the JD (list A combined — required AND nice-to-have) that explicitly appear in the resume. Must be non-empty whenever there is any overlap. Include abbreviation matches (React ↔ React.js, JS ↔ JavaScript, Node ↔ Node.js, TS ↔ TypeScript).
-missingSkills: HARD technologies/frameworks/tools mentioned ANYWHERE in the JD that are NOT found in the resume. Prioritise the explicitly required ones first, then nice-to-have. Limit to the 8 most impactful gaps. NEVER include general responsibilities, physical requirements, or soft skills here.
-optimizationAdvice: 3–5 tips naming EXACT gaps from the JD (e.g. "Add TypeScript to your skills — it is listed in the JD tech stack" not "Add more keywords"). At least 1 tip must reference experience level if there is a gap.
+missingSkills: HARD technologies/frameworks/tools mentioned ANYWHERE in the JD that are NOT found in the resume. Extract EVERY SINGLE missing hard skill (no limit). NEVER include general responsibilities, physical requirements, or soft skills here.
+missingKeywords: The specific key terms from List D (tools, frameworks, domain areas) that are NOT found anywhere in the resume. Extract EVERY SINGLE missing keyword.
+optimizationAdvice: 3–5 actionable tips. AT LEAST ONE tip MUST explain exactly how to reframe existing experience to match the target domain (e.g., "Refocus your past roles to highlight network security, aligning with the Banking role"). Name EXACT gaps from the JD.
 
 Return ONLY this JSON object — no markdown, no explanation:
 {
@@ -280,8 +282,9 @@ Return ONLY this JSON object — no markdown, no explanation:
   "keywordMatchScore": <integer 0-100>,
   "matchQualityLabel": <"Excellent Fit" | "Good Fit" | "Average Fit" | "Needs Improvement">,
   "matchedSkills": [<ALL JD-mentioned tech skills (required + nice-to-have) that explicitly appear in the resume>],
-  "missingSkills": [<JD tech skills NOT found in the resume — required ones first, up to 8 items>],
-  "optimizationAdvice": [<3-5 specific actionable tips referencing exact JD gaps>],
+  "missingSkills": [<EVERY SINGLE JD tech skill NOT found in the resume>],
+  "missingKeywords": [<EVERY SINGLE key term from List D NOT found in the resume>],
+  "optimizationAdvice": [<3-5 specific actionable tips referencing exact JD gaps and experience reframing>],
   "skillInventoryAnalysis": {
     "matched": [<same list as matchedSkills>],
     "missing": [<same list as missingSkills>],
@@ -318,24 +321,27 @@ Return ONLY this JSON object — no markdown, no explanation:
         ),
         matchQualityLabel: parsed.matchQualityLabel || 'Average Fit',
         matchedSkills: Array.isArray(parsed.matchedSkills)
-          ? parsed.matchedSkills.slice(0, 20)
+          ? parsed.matchedSkills
           : [],
         missingSkills: Array.isArray(parsed.missingSkills)
-          ? parsed.missingSkills.slice(0, 10)
+          ? parsed.missingSkills
+          : [],
+        missingKeywords: Array.isArray(parsed.missingKeywords)
+          ? parsed.missingKeywords
           : [],
         optimizationAdvice: Array.isArray(parsed.optimizationAdvice)
           ? parsed.optimizationAdvice.slice(0, 5)
           : [],
         skillInventoryAnalysis: {
           matched: Array.isArray(parsed.skillInventoryAnalysis?.matched)
-            ? parsed.skillInventoryAnalysis.matched.slice(0, 20)
+            ? parsed.skillInventoryAnalysis.matched
             : Array.isArray(parsed.matchedSkills)
-              ? parsed.matchedSkills.slice(0, 20)
+              ? parsed.matchedSkills
               : [],
           missing: Array.isArray(parsed.skillInventoryAnalysis?.missing)
-            ? parsed.skillInventoryAnalysis.missing.slice(0, 10)
+            ? parsed.skillInventoryAnalysis.missing
             : Array.isArray(parsed.missingSkills)
-              ? parsed.missingSkills.slice(0, 10)
+              ? parsed.missingSkills
               : [],
           wellCovered: Boolean(parsed.skillInventoryAnalysis?.wellCovered),
         },
@@ -426,10 +432,7 @@ Return ONLY this JSON object — no markdown, no explanation:
 
     for (const skill of result.missingSkills) {
       if (isInResume(skill)) {
-        // Avoid duplicates
-        if (
-          !correctedMatched.some((m) => m.toLowerCase() === skill.toLowerCase())
-        ) {
+        if (!correctedMatched.some((m) => m.toLowerCase() === skill.toLowerCase())) {
           correctedMatched.push(skill);
         }
         movedToMatched.push(skill);
@@ -438,30 +441,44 @@ Return ONLY this JSON object — no markdown, no explanation:
       }
     }
 
-    if (movedToMatched.length === 0) {
-      // AI was accurate — no correction needed
-      return result;
+    // Keyword post-correction
+    const correctedMissingKeywords: string[] = [];
+    for (const kw of result.missingKeywords || []) {
+      if (!isInResume(kw)) {
+        correctedMissingKeywords.push(kw);
+      }
     }
 
-    this.logger.warn(
-      `[JobMatch:PostCorrect] AI mis-flagged ${movedToMatched.length} skill(s) as missing — they are actually in the resume: [${movedToMatched.join(', ')}]`,
-    );
+    if (movedToMatched.length > 0) {
+      this.logger.warn(
+        `[JobMatch:PostCorrect] AI mis-flagged ${movedToMatched.length} skill(s) as missing — they are actually in the resume: [${movedToMatched.join(', ')}]`,
+      );
+    }
 
-    // Recompute skillMatchScore from the corrected ratio.
-    // Denominator = total JD skills the AI considered (matched + missing).
-    const totalJdSkills =
-      correctedMatched.length + correctedMissing.length || 1;
-    const correctedSkillScore = Math.min(
-      100,
-      Math.round((correctedMatched.length / totalJdSkills) * 100),
-    );
+    // Recompute skillMatchScore mathematically
+    let correctedSkillScore = result.skillMatchScore;
+    const totalJdSkills = correctedMatched.length + correctedMissing.length;
+    if (correctedMissing.length === 0 && correctedMatched.length > 0) {
+      correctedSkillScore = 100; // Perfect match
+    } else if (totalJdSkills > 0) {
+      correctedSkillScore = Math.min(100, Math.round((correctedMatched.length / totalJdSkills) * 100));
+    }
+
+    // Recompute keywordMatchScore mathematically
+    let correctedKeywordScore = result.keywordMatchScore;
+    if (correctedMissingKeywords.length === 0 && (result.missingKeywords?.length || 0) > 0) {
+      correctedKeywordScore = 100; // All keywords were actually found
+    } else if (correctedMissingKeywords.length === 0) {
+      // If the AI said there are 0 missing keywords, force 100% to override AI hallucinations
+      correctedKeywordScore = 100;
+    }
 
     // Recompute overallMatchScore using the AI's existing weights:
-    //   skill 40% + experience 35% + keyword 25%
+    // skill 40% + experience 35% + keyword 25%
     const correctedOverall = Math.round(
       correctedSkillScore * 0.4 +
         result.experienceMatchScore * 0.35 +
-        result.keywordMatchScore * 0.25,
+        correctedKeywordScore * 0.25,
     );
 
     // Update label to reflect the new overall score
@@ -473,6 +490,7 @@ Return ONLY this JSON object — no markdown, no explanation:
 
     this.logger.log(
       `[JobMatch:PostCorrect] scores recomputed — skill ${result.skillMatchScore}% → ${correctedSkillScore}%, ` +
+        `keyword ${result.keywordMatchScore}% → ${correctedKeywordScore}%, ` +
         `overall ${result.overallMatchScore}% → ${correctedOverall}%, ` +
         `label "${result.matchQualityLabel}" → "${correctedLabel}"`,
     );
@@ -481,12 +499,14 @@ Return ONLY this JSON object — no markdown, no explanation:
       ...result,
       overallMatchScore: correctedOverall,
       skillMatchScore: correctedSkillScore,
+      keywordMatchScore: correctedKeywordScore,
       matchQualityLabel: correctedLabel,
-      matchedSkills: correctedMatched.slice(0, 20),
-      missingSkills: correctedMissing.slice(0, 10),
+      matchedSkills: correctedMatched,
+      missingSkills: correctedMissing,
+      missingKeywords: correctedMissingKeywords,
       skillInventoryAnalysis: {
-        matched: correctedMatched.slice(0, 20),
-        missing: correctedMissing.slice(0, 10),
+        matched: correctedMatched,
+        missing: correctedMissing,
         wellCovered: correctedSkillScore >= 75,
       },
     };
@@ -507,6 +527,7 @@ Return ONLY this JSON object — no markdown, no explanation:
       matchQualityLabel: 'Needs Improvement',
       matchedSkills: [],
       missingSkills: [],
+      missingKeywords: [],
       optimizationAdvice: [
         `Tailor your resume to specifically mention the ${jobTitle} role`,
         'Add the required skills and technologies listed in the job description to your resume',
