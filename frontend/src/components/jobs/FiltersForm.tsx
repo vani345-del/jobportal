@@ -18,6 +18,8 @@ import {
 } from '../../store/slices/jobsSlice';
 import { geolocationService, type LocationSuggestion } from '../../services/geolocation.service';
 import type { JobFilters } from '../../store/slices/jobsSlice';
+import UpgradeModal from '../modals/UpgradeModal';
+import { Crown } from 'lucide-react';
 
 type Props = {
     open: boolean;
@@ -92,6 +94,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
     const [salaryRangeError, setSalaryRangeError] = useState<string>('');
     const [experienceRangeError, setExperienceRangeError] = useState<string>('');
     const [companySizeRangeError, setCompanySizeRangeError] = useState<string>('');
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false);
     const [mounted, setMounted] = useState(false);
     const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const skillsInputRef = useRef<HTMLInputElement>(null);
@@ -1134,11 +1137,11 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                     <div>
                         <p className="text-sm font-bold text-gray-500 mb-3">Posted</p>
                         <div className="flex flex-wrap gap-2">
-                            {(isPremium ? ['Anytime', '12h', '24h', 'Yesterday', '1 week', '2 weeks', '3 weeks'] : ['Anytime', 'Today', 'Yesterday', '1 week', '2 weeks', '3 weeks']).map((time) => (
+                            {['Anytime', 'Today', 'Yesterday', '1 week', '2 weeks', '3 weeks'].map((time) => (
                                 <button
                                     key={time}
                                     onClick={() => setPostedWithin(time)}
-                                    className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all border ${postedWithin === time
+                                    className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all border ${postedWithin === time
                                         ? 'bg-[#059669]/10 text-[#059669] border-[#059669]/20'
                                         : 'bg-white text-gray-600 border-gray-100 hover:border-gray-200'
                                         }`}
@@ -1146,6 +1149,32 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                     {time}
                                 </button>
                             ))}
+                            {isPremium ? (
+                                ['12h', '24h'].map((time) => (
+                                    <button
+                                        key={time}
+                                        onClick={() => setPostedWithin(time)}
+                                        className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all border ${postedWithin === time
+                                            ? 'bg-[#059669]/10 text-[#059669] border-[#059669]/20'
+                                            : 'bg-white text-gray-600 border-gray-100 hover:border-gray-200'
+                                            }`}
+                                    >
+                                        {time}
+                                    </button>
+                                ))
+                            ) : (
+                                <>
+                                    {['12h', '24h'].map((time) => (
+                                        <button
+                                            key={time}
+                                            onClick={() => setShowUpgradeModal(true)}
+                                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold transition-all shadow-sm bg-gradient-to-r from-[#FFF9E6] to-[#FFF1C2] border border-[#FBE38E] text-[#9D710E] hover:from-[#FFF1C2] hover:to-[#FFEA9E] hover:border-[#F5D466]"
+                                        >
+                                            {time} <Crown size={14} className="text-[#D99A1C] ml-0.5" fill="currentColor" />
+                                        </button>
+                                    ))}
+                                </>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -1155,5 +1184,14 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
 
     if (!mounted) return null;
 
-    return createPortal(modal, document.body);
+    return (
+        <>
+            {createPortal(modal, document.body)}
+            <UpgradeModal
+                isOpen={showUpgradeModal}
+                onClose={() => setShowUpgradeModal(false)}
+                featureType="filters"
+            />
+        </>
+    );
 }

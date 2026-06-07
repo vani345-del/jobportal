@@ -11,7 +11,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { useAuth } from '@clerk/clerk-react';
-import type { AppDispatch } from '../../../store';
+import type { AppDispatch, RootState } from '../../../store';
 import { createJobTracking, ensureJobTracking, updateJobStatus, selectMyJobs } from '../../../store/slices/myJobsSlice';
 import { ConfirmationPopup } from '../../../pages/job-seeker/my-jobs/components/ConfirmationPopup';
 import type { Company } from "../../../store/slices/companiesSlice";
@@ -55,6 +55,7 @@ function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | n
     const [isApplying, setIsApplying] = useState(false);
     const [logoFailed, setLogoFailed] = useState(false);
     const safeLogo = normalizeLogoUrl(logo);
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
 
     const jobLink = (jobData as any).jobLink || (jobData as any).job_link || '';
     const jobApiId = (jobData as any).api_job_id || (jobData as any).apiJobId || '';
@@ -80,6 +81,10 @@ function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | n
     const handleApply = (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
+        if (agentManaged?.isManagedByAgent) {
+            showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error');
+            return;
+        }
         if (jobLink) {
             window.open(jobLink, '_blank', 'noopener,noreferrer');
         }
@@ -146,10 +151,10 @@ function JobColumnCard({ jobData, logo, name }: { jobData: Job; logo: string | n
                 </div>
                 <button
                     onClick={handleApply}
-                    className="w-full text-white py-2.5 rounded-xl text-sm font-extrabold transition-all flex items-center justify-center gap-2 shadow-sm"
-                    style={{ background: '#EE9413' }}
+                    className={`w-full py-2.5 rounded-xl text-sm font-extrabold transition-all flex items-center justify-center gap-2 shadow-sm ${agentManaged?.isManagedByAgent ? 'bg-gray-400 cursor-not-allowed text-white opacity-70' : 'text-white'}`}
+                    style={agentManaged?.isManagedByAgent ? {} : { background: '#EE9413' }}
                 >
-                    Apply Now <ExternalLink size={14} />
+                    {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Apply Now'} {!agentManaged?.isManagedByAgent && <ExternalLink size={14} />}
                 </button>
             </div>
 
@@ -174,6 +179,8 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
     // Helper to get common fields safely
     const isCompany = type === 'company';
     const isJob = type === 'job';
+    const agentManaged = useSelector((state: RootState) => state.agentManaged);
+    const { showToast } = useToast();
 
     // Cast data for specific access
     const companyData = isCompany ? (data as any) : null;
@@ -435,14 +442,20 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
                 </div>
 
                 <div className="flex items-center gap-3 w-full sm:w-auto">
-                    <button className="h-11 w-11 flex items-center justify-center rounded-xl border border-gray-200 text-gray-400 hover:text-[#059669] hover:border-[#059669] transition-colors shrink-0">
+                    <button 
+                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (agentManaged?.isManagedByAgent) showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error'); }}
+                        className={`h-11 w-11 flex items-center justify-center rounded-xl border transition-colors shrink-0 ${agentManaged?.isManagedByAgent ? 'border-gray-200 text-gray-300 cursor-not-allowed bg-gray-50' : 'border-gray-200 text-gray-400 hover:text-[#059669] hover:border-[#059669]'}`}>
                         <Bookmark size={20} />
                     </button>
-                    <button className="h-11 px-6 rounded-xl border border-[#059669] text-[#059669] text-sm font-bold hover:bg-[#ECFDF5] transition-colors whitespace-nowrap flex-1 sm:flex-none">
-                        Cover Letter
+                    <button 
+                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (agentManaged?.isManagedByAgent) showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error'); }}
+                        className={`h-11 px-6 rounded-xl border text-sm font-bold transition-colors whitespace-nowrap flex-1 sm:flex-none ${agentManaged?.isManagedByAgent ? 'border-gray-200 text-gray-400 cursor-not-allowed bg-gray-50' : 'border-[#059669] text-[#059669] hover:bg-[#ECFDF5]'}`}>
+                        {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Cover Letter'}
                     </button>
-                    <button className="h-11 px-8 rounded-xl bg-[#059669] text-white text-sm font-bold hover:bg-[#047857] shadow-sm shadow-green-200 transition-all flex items-center justify-center gap-2 whitespace-nowrap flex-1 sm:flex-none">
-                        Apply Now! <ArrowRight size={16} />
+                    <button 
+                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (agentManaged?.isManagedByAgent) showToast('Your assigned career agent is currently managing this feature on your behalf.', 'error'); }}
+                        className={`h-11 px-8 rounded-xl text-sm font-bold shadow-sm transition-all flex items-center justify-center gap-2 whitespace-nowrap flex-1 sm:flex-none ${agentManaged?.isManagedByAgent ? 'bg-gray-400 text-white cursor-not-allowed opacity-70' : 'bg-[#059669] text-white hover:bg-[#047857] shadow-green-200'}`}>
+                        {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Apply Now!'} {!agentManaged?.isManagedByAgent && <ArrowRight size={16} />}
                     </button>
                 </div>
             </div>

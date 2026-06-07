@@ -336,33 +336,33 @@ const CompanyJobCard: React.FC<CompanyJobCardProps> = ({ job, companyLogo, compa
                         <button
                             onClick={handleSaveToggle}
                             disabled={isSaving}
-                            className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0 shadow-sm ${isSaved ? 'bg-[#059669] text-white' : 'bg-blue-50 text-[#1e293b] hover:bg-blue-100'}`}
+                            className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors shrink-0 shadow-sm ${agentManaged?.isManagedByAgent ? 'bg-gray-100 cursor-not-allowed text-gray-400' : (isSaved ? 'bg-[#059669] text-white hover:bg-[#047857]' : 'bg-blue-50 text-[#1e293b] hover:bg-blue-100')}`}
                         >
-                            <Bookmark size={16} className={isSaved ? 'fill-white' : ''} />
+                            <Bookmark size={16} className={isSaved && !agentManaged?.isManagedByAgent ? 'fill-white' : ''} />
                         </button>
                         {/* Create with AI */}
                         <button
                             onClick={handleCreateAI}
-                            className="h-9 px-4 rounded-xl border border-[#8B5CF6] text-[#8B5CF6] text-xs font-bold flex items-center gap-1.5 hover:bg-purple-50 transition-all"
+                            className={`h-9 px-4 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition-all ${agentManaged?.isManagedByAgent ? 'opacity-50 cursor-not-allowed bg-gray-100 border-gray-300 text-gray-500' : 'border-[#8B5CF6] text-[#8B5CF6] hover:bg-purple-50'}`}
                         >
-                            <Star size={14} className="fill-[#8B5CF6]" /> Tailor Resume
+                            <Star size={14} className={agentManaged?.isManagedByAgent ? 'fill-gray-500' : 'fill-[#8B5CF6]'} /> {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Tailor Resume'}
                         </button>
                         {/* Cover Letter */}
                         <button
                             onClick={handleCoverLetter}
                             disabled={isOpeningCoverLetter}
-                            className={`h-9 px-3 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-all ${isOpeningCoverLetter ? 'opacity-70 cursor-wait' : ''}`}
-                            style={{ background: '#FCE7F3', color: '#000000' }}
+                            className={`h-9 px-3 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-all ${agentManaged?.isManagedByAgent ? 'opacity-50 cursor-not-allowed bg-gray-100 text-gray-500' : (isOpeningCoverLetter ? 'opacity-70 cursor-wait bg-[#FCE7F3] text-black' : 'bg-[#FCE7F3] text-black hover:bg-pink-100')}`}
+                            style={agentManaged?.isManagedByAgent ? {} : { background: '#FCE7F3', color: '#000000' }}
                         >
-                            <ChevronRight size={14} className="rotate-[-45deg]" /> {isOpeningCoverLetter ? 'Opening...' : 'Cover Letter'}
+                            <ChevronRight size={14} className="rotate-[-45deg]" /> {agentManaged?.isManagedByAgent ? 'Handled by Agent' : (isOpeningCoverLetter ? 'Opening...' : 'Cover Letter')}
                         </button>
                         {/* Apply Now */}
                         <button
                             onClick={handleApply}
-                            className="h-9 px-4 rounded-lg text-white text-xs font-extrabold flex items-center gap-1.5 transition-all shadow-sm"
-                            style={{ background: '#EE9413' }}
+                            className={`h-9 px-4 rounded-lg text-white text-xs font-extrabold flex items-center gap-1.5 transition-all shadow-sm ${agentManaged?.isManagedByAgent ? 'bg-gray-400 cursor-not-allowed opacity-70' : 'hover:opacity-90'}`}
+                            style={agentManaged?.isManagedByAgent ? {} : { background: '#EE9413' }}
                         >
-                            Apply Now <ExternalLink size={14} />
+                            {agentManaged?.isManagedByAgent ? 'Handled by Agent' : 'Apply Now'} {!agentManaged?.isManagedByAgent && <ExternalLink size={14} />}
                         </button>
                     </div>
                 </div>

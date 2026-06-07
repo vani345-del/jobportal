@@ -384,9 +384,13 @@ export default function SelfMarketingQueueTab() {
                                                     </button>
                                                 )}
                                                 {item.request_status === 'assigned' && (
-                                                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
-                                                        Assigned
-                                                    </span>
+                                                    <button
+                                                        onClick={() => setAssignModal(item)}
+                                                        className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl border border-emerald-200 transition-colors"
+                                                        title="Click to reassign agent"
+                                                    >
+                                                        Assigned <span className="opacity-60 ml-0.5" style={{ fontSize: '10px' }}>✎</span>
+                                                    </button>
                                                 )}
                                             </td>
                                         </tr>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Sparkles, TrendingUp, Zap } from 'lucide-react';
+import { X, Sparkles, TrendingUp, Zap, Clock, Filter } from 'lucide-react';
 
 interface UpgradeModalProps {
     isOpen: boolean;
@@ -9,7 +9,7 @@ interface UpgradeModalProps {
     current?: number;
     max?: number;
     planName?: string;
-    featureType?: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply';
+    featureType?: 'resume' | 'cover_letter' | 'ats' | 'match' | 'apply' | 'filters';
     usageStats?: any;
 }
 
@@ -88,6 +88,8 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({
                 return 'Job Matches';
             case 'apply':
                 return 'Job Applications';
+            case 'filters':
+                return 'Premium Filters';
             default:
                 return 'Resumes';
         }
@@ -99,12 +101,36 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({
     };
 
     const getDefaultMessage = () => {
+        if (featureType === 'filters') {
+            return "Unlock advanced 12h and 24h job posting filters by upgrading to Premium. Be the first to apply to new roles!";
+        }
         const featureName = getFeatureDisplayName().toLowerCase();
         return `You've reached your plan limit. Upgrade to continue creating professional ${featureName} and unlock premium features!`;
     };
 
     const getFeatureCards = () => {
         switch (featureType) {
+            case 'filters':
+                return [
+                    {
+                        icon: Clock,
+                        color: 'emerald',
+                        title: 'Real-time Filters',
+                        description: 'Access 12h and 24h job posting filters'
+                    },
+                    {
+                        icon: Filter,
+                        color: 'blue',
+                        title: 'Advanced Search',
+                        description: 'Pinpoint the exact jobs you want'
+                    },
+                    {
+                        icon: Zap,
+                        color: 'purple',
+                        title: 'Apply Faster',
+                        description: 'Be the first to apply to new roles'
+                    }
+                ];
             case 'cover_letter':
                 return [
                     {
@@ -187,16 +213,20 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({
                             <span className="text-sm font-semibold text-amber-900">
                                 Current Plan: <span className="uppercase">{actualPlanName}</span>
                             </span>
-                            <span className="text-sm font-semibold text-amber-900">
-                                {getFeatureUsageText()}
-                            </span>
+                            {featureType !== 'filters' && (
+                                <span className="text-sm font-semibold text-amber-900">
+                                    {getFeatureUsageText()}
+                                </span>
+                            )}
                         </div>
-                        <div className="w-full bg-amber-200 rounded-full h-2">
-                            <div
-                                className="bg-amber-600 h-2 rounded-full transition-all duration-500"
-                                style={{ width: `${Math.min((actualCurrent / actualMax) * 100, 100)}%` }}
-                            />
-                        </div>
+                        {featureType !== 'filters' && (
+                            <div className="w-full bg-amber-200 rounded-full h-2">
+                                <div
+                                    className="bg-amber-600 h-2 rounded-full transition-all duration-500"
+                                    style={{ width: `${Math.min((actualCurrent / actualMax) * 100, 100)}%` }}
+                                />
+                            </div>
+                        )}
                     </div>
 
                     {/* Message */}

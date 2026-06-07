@@ -274,8 +274,30 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (score / 100) * circumference;
 
-    const timeAgo = (dateStr?: string | Date | number) =>
-        formatRelativeTime(dateStr, { style: 'short', fallback: 'Recently posted' });
+    const timeAgo = (dateStr?: string | Date | number) => {
+        if (!dateStr) return 'Recently posted';
+        const date = new Date(dateStr);
+        if (isNaN(date.getTime())) return 'Recently posted';
+
+        const now = new Date();
+        const diffMs = now.getTime() - date.getTime();
+        const diffHours = diffMs / (1000 * 60 * 60);
+
+        // 1. If under 12 hours old, "12h ago" wins (even if posted today)
+        if (diffHours <= 12) return '12h ago';
+
+        const isToday = date.getDate() === now.getDate() &&
+                        date.getMonth() === now.getMonth() &&
+                        date.getFullYear() === now.getFullYear();
+
+        // 2. If it's older than 12 hours, but still posted today
+        if (isToday) return 'Today';
+
+        // 3. If it wasn't today but within 24 hours
+        if (diffHours <= 24) return '24h ago';
+
+        return formatRelativeTime(dateStr, { style: 'short', fallback: 'Recently posted' });
+    };
 
     // Safely extract company name and logo
     const companyName = typeof job.company === 'object'
@@ -531,8 +553,7 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
                             )}
                         </div>
                     </div>
-
-                    <div className="shrink-0 text-right">
+                    <div className="shrink-0 text-right hidden">
                         <div className="relative w-14 h-14 flex items-center justify-center ml-auto">
                             <svg className="w-full h-full transform -rotate-90" viewBox="0 0 44 44" aria-hidden="true">
                                 <circle cx="22" cy="22" r={mobileRadius} stroke="#E7EEF3" strokeWidth="3.5" fill="transparent" />
@@ -733,7 +754,7 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
 
                 {/* --- RIGHT SECTION: REAL ATS SCORE CARD --- */}
                 <div
-                    className={`w-full md:w-37.5 rounded-2xl flex flex-col items-center justify-center p-5 text-center shrink-0 border border-green-50 self-stretch`}
+                    className={`w-full md:w-37.5 rounded-2xl flex flex-col items-center justify-center p-5 text-center shrink-0 border border-green-50 self-stretch hidden`}
                     style={{ background: 'linear-gradient(270deg, #FFFFFF 0%, #BCF9E6 100%)' }}
                 >
                     <p className="text-xs font-bold text-black/80 mb-3 uppercase tracking-wider">ATS Score</p>

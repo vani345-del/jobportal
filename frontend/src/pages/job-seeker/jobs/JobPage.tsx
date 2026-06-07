@@ -160,7 +160,13 @@ export default function JobPage() {
     // Only show for Premium plan or if the feature is explicitly found
     const isPremium = hasFilterFeature || (planName && planName.toLowerCase() !== 'free');
     
+    const [upgradeModalType, setUpgradeModalType] = useState<'apply' | 'filters'>('apply');
     const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+
+    const openUpgradeModal = useCallback((type: 'apply' | 'filters') => {
+        setUpgradeModalType(type);
+        setShowUpgradeModal(true);
+    }, []);
     const { showToast } = useToast();
     const agentManaged = useSelector((s: RootState) => s.agentManaged);
     const hasActiveFilters = Object.keys(currentFilters).length > 0;
@@ -411,7 +417,7 @@ export default function JobPage() {
                 showToast('Authentication required', 'error');
                 return false;
             }
-            setShowUpgradeModal(true);
+            openUpgradeModal('apply');
             return false;
         }
         return true;
@@ -527,35 +533,36 @@ export default function JobPage() {
 
             <div className="max-w-[1400px] xl:max-w-[1800px] mx-auto px-3 sm:px-4 lg:px-8 py-4 md:py-8">
 
-                {/* --- 1. Top Category Carousel --- */}
-                <div className="flex items-center mb-4 md:mb-5 overflow-hidden">
-                    <div className="flex gap-2 md:gap-3 overflow-x-auto no-scrollbar pb-1">
-                        {CATEGORIES.map((cat, idx) => {
-                            const isSelected = currentFilters.classifications?.includes(cat.classificationKey);
-                            return (
-                                <button 
-                                    key={idx} 
-                                    onClick={() => handleCategoryClick(cat.classificationKey)}
-                                    className={`flex-shrink-0 flex items-center gap-2 md:gap-3 px-4 md:px-6 py-2 md:py-3 rounded-xl md:rounded-none border border-transparent transition-all shadow-sm group ${isSelected ? 'bg-blue-50 ring-2 ring-blue-400/50 shadow-blue-100/50' : 'bg-white hover:bg-gray-50'}`}
-                                >
-                                    <span className={`p-1.5 md:p-2 rounded-md md:rounded-none ${cat.color} group-hover:scale-110 transition-transform`}>{cat.icon}</span>
-                                    <span className={`font-bold md:font-black whitespace-nowrap text-[13px] md:text-base lg:text-lg tracking-tight ${isSelected ? 'text-blue-700' : 'text-[#111827]'}`}>{cat.label}</span>
-                                </button>
-                            );
-                        })}
-                    </div>
-                </div>
-
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-8">
 
-                    {/* --- LEFT COLUMN: JOBS LIST (9/12) --- */}
-                    <div className="lg:col-span-9 space-y-4 md:space-y-6">
+                    {/* --- LEFT COLUMN: CAROUSEL & JOBS LIST (9/12) --- */}
+                    <div className="lg:col-span-9">
+                        {/* --- 1. Top Category Carousel --- */}
+                        <div className={`flex items-center mb-4 md:mb-5 overflow-hidden transition-opacity ${status === 'loading' ? 'pointer-events-none opacity-50' : ''}`}>
+                            <div className="flex gap-2 md:gap-3 overflow-x-auto no-scrollbar pb-1">
+                                {CATEGORIES.map((cat, idx) => {
+                                    const isSelected = currentFilters.classifications?.includes(cat.classificationKey);
+                                    return (
+                                        <button 
+                                            key={idx} 
+                                            onClick={() => handleCategoryClick(cat.classificationKey)}
+                                            className={`flex-shrink-0 flex items-center gap-2 md:gap-3 px-4 md:px-6 py-2 md:py-3 rounded-xl md:rounded-none border border-transparent transition-all shadow-sm group ${isSelected ? 'bg-blue-50 ring-2 ring-blue-400/50 shadow-blue-100/50' : 'bg-white hover:bg-gray-50'}`}
+                                        >
+                                            <span className={`p-1.5 md:p-2 rounded-md md:rounded-none ${cat.color} group-hover:scale-110 transition-transform`}>{cat.icon}</span>
+                                            <span className={`font-bold md:font-black whitespace-nowrap text-[13px] md:text-base lg:text-lg tracking-tight ${isSelected ? 'text-blue-700' : 'text-[#111827]'}`}>{cat.label}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        <div className="space-y-4 md:space-y-6">
 
                         {/* ── Unified Filter + Cards Section ── */}
                         <div className="rounded-none md:rounded-3xl p-0 md:p-5 space-y-4 md:space-y-6 md:bg-[#FCFCFC]">
 
                             {/* Redesigned Filters Section */}
-                            <div className="bg-white rounded-2xl md:rounded-3xl p-4 border border-[#D6DAE2] md:border-gray-100 shadow-sm space-y-3">
+                            <div className={`bg-white rounded-2xl md:rounded-3xl p-4 border border-[#D6DAE2] md:border-gray-100 shadow-sm space-y-3 transition-opacity ${status === 'loading' ? 'pointer-events-none opacity-50' : ''}`}>
                                 <div className="flex flex-col gap-3">
                                     <div className="flex items-center justify-between">
                                         <p className="text-sm md:text-[10px] font-black text-[#1F2937] md:text-gray-400 uppercase tracking-[0.06em] md:tracking-[0.25em]">
@@ -788,61 +795,47 @@ export default function JobPage() {
                                             )}
                                         </div>
 
-                                        {/* Date Posted Dropdown */}
-                                        <div className="relative">
-                                            <button
-                                                onClick={() => toggleDropdown('datePosted')}
-                                                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
-                                                    currentFilters.postedWithinDays !== undefined || currentFilters.postedWithinHours !== undefined
-                                                        ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
-                                                        : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-                                                }`}
-                                            >
-                                                Date Posted{currentFilters.postedWithinHours !== undefined
-                                                    ? ` (${currentFilters.postedWithinHours}h)`
-                                                    : currentFilters.postedWithinDays !== undefined
-                                                        ? ` (${({0:'Today',1:'Yesterday',7:'1w',14:'2w',21:'3w'} as Record<number,string>)[currentFilters.postedWithinDays] || 'Custom'})`
-                                                        : ''}
-                                                <ChevronDown size={13} className={`transition-transform ${openDropdown === 'datePosted' ? 'rotate-180' : ''}`} />
-                                            </button>
-                                            {openDropdown === 'datePosted' && (
-                                                <div className="absolute top-full left-0 mt-1.5 bg-white rounded-xl border border-gray-200 shadow-lg p-2 z-50 min-w-[160px]">
-                                                    {(isPremium ? [
-                                                        { label: 'Anytime', days: undefined as number | undefined, hours: undefined as number | undefined },
-                                                        { label: '12h', days: undefined, hours: 12 },
-                                                        { label: '24h', days: undefined, hours: 24 },
-                                                        { label: 'Yesterday', days: 1, hours: undefined },
-                                                        { label: '1 week', days: 7, hours: undefined },
-                                                        { label: '2 weeks', days: 14, hours: undefined },
-                                                        { label: '3 weeks', days: 21, hours: undefined },
-                                                    ] : [
-                                                        { label: 'Anytime', days: undefined as number | undefined, hours: undefined as number | undefined },
-                                                        { label: 'Today', days: 0, hours: undefined },
-                                                        { label: 'Yesterday', days: 1, hours: undefined },
-                                                        { label: '1 week', days: 7, hours: undefined },
-                                                        { label: '2 weeks', days: 14, hours: undefined },
-                                                        { label: '3 weeks', days: 21, hours: undefined },
-                                                    ]).map(opt => {
-                                                        const isActive = (opt.days === undefined && opt.hours === undefined)
-                                                            ? (currentFilters.postedWithinDays === undefined && currentFilters.postedWithinHours === undefined)
-                                                            : (opt.hours !== undefined 
-                                                                ? currentFilters.postedWithinHours === opt.hours
-                                                                : currentFilters.postedWithinDays === opt.days);
-                                                        return (
-                                                            <button
-                                                                key={opt.label}
-                                                                onClick={() => handleInlinePostedWithin(opt.days, opt.hours)}
-                                                                className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                                                                    isActive ? 'bg-[#ecfdf5] text-[#059669]' : 'text-gray-600 hover:bg-gray-50'
-                                                                }`}
-                                                            >
-                                                                {opt.label}
-                                                            </button>
-                                                        );
-                                                    })}
-                                                </div>
-                                            )}
-                                        </div>
+                                        {/* Premium Date Posted Shortcuts */}
+                                        {!isPremium ? (
+                                            <>
+                                                <button
+                                                    onClick={() => openUpgradeModal('filters')}
+                                                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm bg-gradient-to-r from-[#FFF9E6] to-[#FFF1C2] border border-[#FBE38E] text-[#9D710E] hover:from-[#FFF1C2] hover:to-[#FFEA9E] hover:border-[#F5D466]"
+                                                >
+                                                    12h ago <Crown size={13} className="text-[#D99A1C] ml-0.5" fill="currentColor" />
+                                                </button>
+                                                <button
+                                                    onClick={() => openUpgradeModal('filters')}
+                                                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm bg-gradient-to-r from-[#FFF9E6] to-[#FFF1C2] border border-[#FBE38E] text-[#9D710E] hover:from-[#FFF1C2] hover:to-[#FFEA9E] hover:border-[#F5D466]"
+                                                >
+                                                    24h ago <Crown size={13} className="text-[#D99A1C] ml-0.5" fill="currentColor" />
+                                                </button>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <button
+                                                    onClick={() => handleInlinePostedWithin(undefined, 12)}
+                                                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                                                        currentFilters.postedWithinHours === 12
+                                                            ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
+                                                            : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                                                    }`}
+                                                >
+                                                    12h ago
+                                                </button>
+                                                <button
+                                                    onClick={() => handleInlinePostedWithin(undefined, 24)}
+                                                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                                                        currentFilters.postedWithinHours === 24
+                                                            ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
+                                                            : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                                                    }`}
+                                                >
+                                                    24h ago
+                                                </button>
+                                            </>
+                                        )}
+
                                     </div>
 
 
@@ -1020,7 +1013,7 @@ export default function JobPage() {
                             )}
 
                         </div> {/* end unified section */}
-
+                        </div> {/* end space-y */}
                     </div> {/* end left column */}
 
                     {/* --- RIGHT COLUMN: SIDEBAR (3/12) --- */}
@@ -1037,8 +1030,8 @@ export default function JobPage() {
             <UpgradeModal
                 isOpen={showUpgradeModal}
                 onClose={() => setShowUpgradeModal(false)}
-                message="You've reached your job application limit. Upgrade to apply to more jobs and unlock premium features!"
-                featureType="apply"
+                message={upgradeModalType === 'filters' ? undefined : "You've reached your job application limit. Upgrade to apply to more jobs and unlock premium features!"}
+                featureType={upgradeModalType}
                 usageStats={usage}
             />
         </div>
