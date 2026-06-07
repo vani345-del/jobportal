@@ -233,6 +233,18 @@ export class SelfMarketingController {
     return this.smService.revokeAssignment(id, admin.id);
   }
 
+  @Patch('admin/self-marketing/requests/:id/complete')
+  @UseGuards(ClerkAuthGuard, IsActiveGuard, RolesGuard)
+  @Roles('admin', 'super admin')
+  async completeRequest(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: any,
+  ) {
+    const admin = req.dbUser;
+    if (!admin) throw new UnauthorizedException('Admin user not found');
+    return this.smService.completeRequest(id, admin.id);
+  }
+
   // ═══════════════════════════════════════════════════════════════════════════
   // AGENT ROUTES  (DelegationGuard validates assignment + scope per endpoint)
   // ═══════════════════════════════════════════════════════════════════════════

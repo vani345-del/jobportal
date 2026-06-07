@@ -221,7 +221,7 @@ export const JobMatchAnalyzer: React.FC = () => {
         // Check if the resume name already exists
         const nameExists = resumes.some(r => r.file_name === file.name);
         if (nameExists) {
-            setUploadError(`The resume name "${file.name}" already exists.`);
+            setUploadError(`The PDF file already exists. Please try to change the file name or upload another resume.`);
             if (fileInputRef.current) fileInputRef.current.value = '';
             return;
         }

@@ -81,7 +81,7 @@ export const AtsAnalyzePage: React.FC = () => {
             return existingName === uploadName;
         });
         if (duplicate) {
-            setError(`A resume with this name already exists: "${duplicate.file_name || duplicate.headline}". Please rename the file or select the existing one.`);
+            setError(`The PDF file already exists. Please try to change the file name or upload another resume.`);
             if (fileRef.current) fileRef.current.value = "";
             return;
         }

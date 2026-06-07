@@ -4,7 +4,7 @@ import axios from 'axios';
 import { API_BASE_URL, API_ENDPOINTS } from '../../../../config/api';
 import AssignAgentModal from './AssignAgentModal';
 import {
-    Loader2, AlertCircle, Download, SlidersHorizontal, Search,
+    Loader2, AlertCircle, Download, SlidersHorizontal, Search, CheckCircle2,
 } from 'lucide-react';
 import { useToast } from '../../../../context/ToastContext';
 import AdminSelfMarketingAgentsPanel from './AdminSelfMarketingAgentsPanel';
@@ -159,6 +159,8 @@ export default function SelfMarketingQueueTab() {
     const LIMIT = 15;
 
     const [assignModal, setAssignModal] = useState<QueueItem | null>(null);
+    const [completeConfirmId, setCompleteConfirmId] = useState<number | null>(null);
+    const [isCompleting, setIsCompleting] = useState(false);
 
     // Live ticker
     useEffect(() => {
@@ -197,6 +199,28 @@ export default function SelfMarketingQueueTab() {
             setLoading(false);
         }
     }, [page, tab]);
+
+    const handleCompleteRequest = async () => {
+        if (!completeConfirmId || isCompleting) return;
+        
+        try {
+            setIsCompleting(true);
+            const token = await getToken();
+            await axios.patch(
+                `${API_BASE_URL}/api/admin/self-marketing/requests/${completeConfirmId}/complete`,
+                {},
+                { headers: { Authorization: `Bearer ${token}` }, withCredentials: true }
+            );
+            showToast('Request marked as completed', 'success');
+            setCompleteConfirmId(null);
+            fetchQueue();
+        } catch (error: any) {
+            showToast(error.response?.data?.message || 'Failed to complete request', 'error');
+            setCompleteConfirmId(null);
+        } finally {
+            setIsCompleting(false);
+        }
+    };
 
     useEffect(() => { fetchStats(); }, [fetchStats]);
     useEffect(() => {
@@ -384,13 +408,22 @@ export default function SelfMarketingQueueTab() {
                                                     </button>
                                                 )}
                                                 {item.request_status === 'assigned' && (
-                                                    <button
-                                                        onClick={() => setAssignModal(item)}
-                                                        className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl border border-emerald-200 transition-colors"
-                                                        title="Click to reassign agent"
-                                                    >
-                                                        Assigned <span className="opacity-60 ml-0.5" style={{ fontSize: '10px' }}>✎</span>
-                                                    </button>
+                                                    <div className="flex items-center gap-2">
+                                                        <button
+                                                            onClick={() => setAssignModal(item)}
+                                                            className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl border border-emerald-200 transition-colors"
+                                                            title="Click to reassign agent"
+                                                        >
+                                                            Assigned <span className="opacity-60 ml-0.5" style={{ fontSize: '10px' }}>✎</span>
+                                                        </button>
+                                                        <button
+                                                            onClick={() => setCompleteConfirmId(item.id)}
+                                                            className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-200 text-slate-400 hover:text-emerald-600 transition-colors"
+                                                            title="Mark as Completed"
+                                                        >
+                                                            <CheckCircle2 size={14} />
+                                                        </button>
+                                                    </div>
                                                 )}
                                             </td>
                                         </tr>
@@ -475,9 +508,50 @@ export default function SelfMarketingQueueTab() {
                     userJoinDate={assignModal.user?.created_at ?? null}
                     elapsedMinutes={assignModal.elapsed_minutes}
                     plan={assignModal.plan}
+                    currentAgentId={assignModal.agent?.id}
                     onClose={() => setAssignModal(null)}
                     onAssigned={() => { fetchQueue(); showToast('Agent assigned successfully', 'success'); }}
                 />
+            )}
+
+            {/* Custom Complete Confirmation Modal */}
+            {completeConfirmId && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <div className="bg-white rounded-2xl w-full max-w-[400px] shadow-2xl p-6">
+                        <div className="flex flex-col items-center text-center">
+                            <div className="w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 mb-4">
+                                <CheckCircle2 size={24} />
+                            </div>
+                            <h3 className="text-lg font-bold text-slate-800 mb-2">Mark as Completed?</h3>
+                            <p className="text-sm text-slate-500 mb-6">
+                                Are you sure you want to mark this request as completed? This will instantly revoke the agent's access and restore all action buttons for the user.
+                            </p>
+                            <div className="flex items-center gap-3 w-full">
+                                <button
+                                    onClick={() => setCompleteConfirmId(null)}
+                                    disabled={isCompleting}
+                                    className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={handleCompleteRequest}
+                                    disabled={isCompleting}
+                                    className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition-colors text-sm disabled:opacity-75 disabled:cursor-not-allowed"
+                                >
+                                    {isCompleting ? (
+                                        <>
+                                            <Loader2 size={16} className="animate-spin" />
+                                            <span>Completing...</span>
+                                        </>
+                                    ) : (
+                                        'Confirm'
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             )}
         </div>
     );

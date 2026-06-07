@@ -349,23 +349,26 @@ export class SelfMarketingService {
   // USER: Get delegation status
   // ─────────────────────────────────────────────────────────────────────────────
   async getDelegationStatus(userId: number) {
-    const activeRequest = await this.requestRepo.findOne({
-      where: {
-        user_id: userId,
-        request_status: In(['assigned', 'active']),
-      },
-      relations: ['agentUser']
-    });
+    const qb = this.assignmentRepo.createQueryBuilder('assignment')
+      .select(['assignment.agent_id'])
+      .innerJoin('assignment.request', 'request')
+      .innerJoinAndSelect('assignment.agent', 'agent')
+      .where("assignment.status = 'active'")
+      .andWhere('(assignment.expires_at IS NULL OR assignment.expires_at > NOW())')
+      .andWhere('request.user_id = :userId', { userId })
+      .limit(1);
 
-    if (!activeRequest) {
+    const activeAssignment = await qb.getOne();
+
+    if (!activeAssignment) {
       return { isManagedByAgent: false, agentId: null, agentName: null };
     }
 
     return {
       isManagedByAgent: true,
-      agentId: activeRequest.assigned_agent,
-      agentName: activeRequest.agentUser 
-        ? `${activeRequest.agentUser.first_name} ${activeRequest.agentUser.last_name}`.trim()
+      agentId: activeAssignment.agent_id,
+      agentName: activeAssignment.agent 
+        ? `${activeAssignment.agent.first_name} ${activeAssignment.agent.last_name}`.trim()
         : null
     };
   }
@@ -1070,6 +1073,35 @@ export class SelfMarketingService {
       assignment.request.assigned_by = null;
       await this.requestRepo.save(assignment.request);
     }
+
+    return { success: true };
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // ADMIN: Complete request
+  // ─────────────────────────────────────────────────────────────────────────────
+  async completeRequest(requestId: number, adminId: number) {
+    const request = await this.requestRepo.findOne({
+      where: { id: requestId },
+    });
+
+    if (!request) {
+      throw new NotFoundException('Request not found');
+    }
+
+    if (request.request_status === 'completed') {
+      throw new BadRequestException('Request is already completed');
+    }
+
+    request.request_status = 'completed';
+    request.subscription_end_date = new Date();
+    await this.requestRepo.save(request);
+
+    // Revoke any active assignments for this request
+    await this.assignmentRepo.update(
+      { request_id: requestId, status: 'active' },
+      { status: 'completed', updated_at: new Date() }
+    );
 
     return { success: true };
   }

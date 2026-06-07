@@ -23,6 +23,7 @@ interface Props {
     userJoinDate: string | null;
     elapsedMinutes: number;
     plan: string | null;
+    currentAgentId?: number;
     onClose: () => void;
     onAssigned: () => void;
 }
@@ -44,7 +45,7 @@ function CapacityBar({ load, max }: { load: number; max: number }) {
 }
 
 export default function AssignAgentModal({
-    requestId, userName, userAvatar, userEmail, userJoinDate, elapsedMinutes, plan, onClose, onAssigned,
+    requestId, userName, userAvatar, userEmail, userJoinDate, elapsedMinutes, plan, currentAgentId, onClose, onAssigned,
 }: Props) {
     const { getToken } = useAuth();
     const [agents, setAgents] = useState<AgentOption[]>([]);
@@ -210,14 +211,16 @@ export default function AssignAgentModal({
                     ) : (
                         <div className="space-y-2">
                             {displayAgents.map((agent) => {
+                                const isCurrent = agent.id === currentAgentId;
                                 const overloaded = agent.current_load >= agent.max_capacity;
                                 const isSelected = selectedAgentId === agent.id;
                                 return (
                                     <div
                                         key={agent.id}
-                                        onClick={() => !overloaded && setSelectedAgentId(agent.id)}
+                                        onClick={() => !overloaded && !isCurrent && setSelectedAgentId(agent.id)}
                                         className={`flex items-center gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition-all
-                                            ${isSelected ? 'border-emerald-500 bg-emerald-50/60'
+                                            ${isCurrent ? 'border-slate-200 bg-slate-50/50'
+                                            : isSelected ? 'border-emerald-500 bg-emerald-50/60'
                                             : overloaded ? 'border-slate-100 bg-slate-50 opacity-50 cursor-not-allowed'
                                             : 'border-slate-100 hover:border-emerald-200 bg-white'}`}
                                     >
@@ -231,7 +234,14 @@ export default function AssignAgentModal({
                                         )}
                                         {/* Name + specialty + bar */}
                                         <div className="flex-1 min-w-0">
-                                            <p className="font-semibold text-slate-800 text-sm">{agent.first_name} {agent.last_name}</p>
+                                            <div className="flex items-center gap-2">
+                                                <p className="font-semibold text-slate-800 text-sm">{agent.first_name} {agent.last_name}</p>
+                                                {isCurrent && (
+                                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-600 uppercase tracking-wide">
+                                                        Currently Assigned
+                                                    </span>
+                                                )}
+                                            </div>
                                             {agent.specialty && (
                                                 <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-700 uppercase tracking-wide mt-0.5">
                                                     {agent.specialty}
@@ -247,16 +257,18 @@ export default function AssignAgentModal({
                                         </div>
                                         {/* Select button */}
                                         <button
-                                            onClick={(e) => { e.stopPropagation(); if (!overloaded) setSelectedAgentId(agent.id); }}
-                                            disabled={overloaded}
+                                            onClick={(e) => { e.stopPropagation(); if (!overloaded && !isCurrent) setSelectedAgentId(agent.id); }}
+                                            disabled={overloaded || isCurrent}
                                             className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition-colors flex-shrink-0
-                                                ${isSelected
+                                                ${isCurrent
+                                                    ? 'bg-slate-100 text-slate-500 border-slate-200 cursor-default'
+                                                    : isSelected
                                                     ? 'bg-emerald-600 text-white border-emerald-600'
                                                     : overloaded
                                                     ? 'border-slate-200 text-slate-300 cursor-not-allowed'
                                                     : 'border-emerald-600 text-emerald-700 hover:bg-emerald-600 hover:text-white'}`}
                                         >
-                                            {isSelected ? 'Selected' : 'Select Agent'}
+                                            {isCurrent ? 'Current Agent' : isSelected ? 'Selected' : 'Select Agent'}
                                         </button>
                                     </div>
                                 );
