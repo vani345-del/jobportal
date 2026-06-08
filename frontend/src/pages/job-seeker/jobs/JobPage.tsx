@@ -52,7 +52,7 @@ const CATEGORIES = [
     { label: "H1B Sponsored", classificationKey: "is_h1b_sponsored", icon: <ShieldCheck size={18} />, color: "bg-teal-50 text-teal-600" },
     { label: "Prime Vendors", classificationKey: "is_prime_vendor", icon: <Crown size={18} />, color: "bg-amber-50 text-amber-600" },
     { label: "Startup", classificationKey: "is_startup_job", icon: <Heart size={18} />, color: "bg-rose-50 text-rose-600" },
-    { label: "Data Centers", classificationKey: "is_data_center_job", icon: <Server size={18} />, color: "bg-purple-50 text-purple-600" },
+    { label: "Data Centers", classificationKey: "is_datacenter_job", icon: <Server size={18} />, color: "bg-purple-50 text-purple-600" },
 ];
 
 
@@ -539,7 +539,7 @@ export default function JobPage() {
                     {/* --- LEFT COLUMN: CAROUSEL & JOBS LIST (9/12) --- */}
                     <div className="lg:col-span-9">
                         {/* --- 1. Top Category Carousel --- */}
-                        <div className="flex items-center mb-4 md:mb-5 overflow-hidden">
+                        <div className={`flex items-center mb-4 md:mb-5 overflow-hidden ${status === 'loading' ? 'opacity-60 pointer-events-none' : ''}`}>
                             <div className="flex gap-2 md:gap-3 overflow-x-auto no-scrollbar pb-1">
                                 {CATEGORIES.map((cat, idx) => {
                                     const isSelected = currentFilters.classifications?.includes(cat.classificationKey);
@@ -563,7 +563,7 @@ export default function JobPage() {
                         <div className="rounded-none md:rounded-3xl p-0 md:p-5 space-y-4 md:space-y-6 md:bg-[#FCFCFC]">
 
                             {/* Redesigned Filters Section */}
-                            <div className="bg-white rounded-2xl md:rounded-3xl p-4 border border-[#D6DAE2] md:border-gray-100 shadow-sm space-y-3">
+                            <div className={`bg-white rounded-2xl md:rounded-3xl p-4 border border-[#D6DAE2] md:border-gray-100 shadow-sm space-y-3 ${status === 'loading' ? 'opacity-60 pointer-events-none' : ''}`}>
                                 <div className="flex flex-col gap-3">
                                     <div className="flex items-center justify-between">
                                         <p className="text-sm md:text-[10px] font-black text-[#1F2937] md:text-gray-400 uppercase tracking-[0.06em] md:tracking-[0.25em]">
@@ -891,19 +891,24 @@ export default function JobPage() {
 
                             {/* Results Count */}
                             <div className="hidden md:flex items-center gap-2 ml-2">
-                                {pagination.total > 0 ? (
+                                {status === 'loading' ? (
+                                    <span className="text-xl font-black text-gray-400 tracking-tight">Updating results...</span>
+                                ) : pagination.total > 0 ? (
                                     <span className="text-xl font-black text-gray-900 tracking-tight">
                                         {startIdx} - {endIdx} of {pagination.total.toLocaleString()} jobs
                                     </span>
-                                ) : status !== 'loading' ? (
+                                ) : (
                                     <span className="text-xl font-black text-gray-400 tracking-tight">No jobs found</span>
-                                ) : null}
+                                )}
                             </div>
 
                             {/* Jobs Grid */}
                             <div className="space-y-4 md:space-y-6">
-                                {status === 'loading' && mappedJobs.length === 0 && (
-                                    <div className="p-6 bg-white rounded-[2rem] border border-gray-100 text-center animate-pulse">Loading jobs…</div>
+                                {status === 'loading' && (
+                                    <div className="p-10 bg-white rounded-[2rem] border border-gray-100 flex flex-col items-center justify-center space-y-4">
+                                        <div className="w-10 h-10 border-4 border-[#059669] border-t-transparent rounded-full animate-spin"></div>
+                                        <p className="text-[#059669] font-bold animate-pulse">Fetching latest jobs...</p>
+                                    </div>
                                 )}
 
                                 {status === 'failed' && mappedJobs.length === 0 && (
@@ -914,7 +919,7 @@ export default function JobPage() {
                                     <div className="p-6 bg-white rounded-[2rem] border border-gray-100 text-center text-gray-400 font-bold">No jobs found</div>
                                 )}
 
-                                {mappedJobs.slice(0, 6).map((job) => (
+                                {status !== 'loading' && mappedJobs.slice(0, 6).map((job) => (
                                     <div
                                         key={job.id}
                                         role="button"
@@ -937,7 +942,7 @@ export default function JobPage() {
                                 ))}
 
                                 {/* Mid-list Banner */}
-                                {mappedJobs.length >= 6 && (
+                                {status !== 'loading' && mappedJobs.length >= 6 && (
                                     <div className="hidden md:flex w-full justify-center my-6">
                                         <div className="w-full bg-[#F6FBF7] rounded-[2rem] border border-[#D1FAE5] shadow-sm relative overflow-hidden flex min-h-[140px] md:min-h-[160px] items-center">
                                             {/* Background Image */}
@@ -967,7 +972,7 @@ export default function JobPage() {
                                     </div>
                                 )}
 
-                                {mappedJobs.slice(6).map((job) => (
+                                {status !== 'loading' && mappedJobs.slice(6).map((job) => (
                                     <div
                                         key={job.id}
                                         role="button"
@@ -991,7 +996,7 @@ export default function JobPage() {
                             </div>
 
                             {/* Pagination */}
-                            {pagination.totalPages > 1 && (
+                            {status !== 'loading' && pagination.totalPages > 1 && (
                                 <div className="flex justify-center pt-6 md:pt-12 gap-2 md:gap-3">
                                     <button
                                         onClick={() => handlePageChange(pagination.page - 1)}

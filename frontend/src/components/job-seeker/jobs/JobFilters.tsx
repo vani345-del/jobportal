@@ -7,7 +7,7 @@ const CATEGORIES = [
     { label: "H1B Sponsored", classificationKey: "is_h1b_sponsored", icon: <ShieldCheck size={18} />, color: "bg-blue-100 text-blue-700" },
     { label: "Prime Vendors", classificationKey: "is_prime_vendor", icon: <Crown size={18} />, color: "bg-amber-100 text-amber-700" },
     { label: "Startup", classificationKey: "is_startup_job", icon: <Heart size={18} />, color: "bg-rose-100 text-rose-700" },
-    { label: "Data Centers", classificationKey: "is_data_center_job", icon: <Server size={18} />, color: "bg-purple-100 text-purple-700" },
+    { label: "Data Centers", classificationKey: "is_datacenter_job", icon: <Server size={18} />, color: "bg-purple-100 text-purple-700" },
 ];
 
 const JOB_TAGS = ["UI Designer", "UX Designer", "Product Designer", "Chain", "Remote", "Hybrid", "Internship"];
