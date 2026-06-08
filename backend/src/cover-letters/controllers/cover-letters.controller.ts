@@ -696,6 +696,7 @@ export class CoverLettersController {
   @Post(':id/download/pdf')
   async downloadPDF(
     @Param('id', ParseIntPipe) id: number,
+    @Body('fontFamily') fontFamily: string,
     @Req() req: any,
     @Res() res: Response,
   ) {
@@ -722,6 +723,7 @@ export class CoverLettersController {
       const pdf = await this.coverLettersService.downloadPDF(
         delegation.userId,
         id,
+        fontFamily,
       );
       const coverLetter = await this.coverLettersService.getCoverLetterById(
         delegation.userId,
@@ -759,6 +761,7 @@ export class CoverLettersController {
   @Post(':id/download/docx')
   async downloadDOCX(
     @Param('id', ParseIntPipe) id: number,
+    @Body('fontFamily') fontFamily: string,
     @Req() req: any,
     @Res() res: Response,
   ) {
@@ -785,6 +788,7 @@ export class CoverLettersController {
       const docx = await this.coverLettersService.downloadDOCX(
         delegation.userId,
         id,
+        fontFamily,
       );
       const coverLetter = await this.coverLettersService.getCoverLetterById(
         delegation.userId,

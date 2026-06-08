@@ -47,7 +47,7 @@ type WorkAuthorizationType = {
 const OnboardingTwo = () => {
     const navigate = useNavigate();
     const { getToken } = useAuth();
-    const { onboardingData, updateOnboardingData, isOnboardingCompleted, loading: contextLoading } = useOnboarding();
+    const { onboardingData, updateOnboardingData, loading: contextLoading } = useOnboarding();
 
     // All useState MUST be declared before any early return (Rules of Hooks)
     const [location, setLocation] = useState('');
@@ -75,12 +75,6 @@ const OnboardingTwo = () => {
     // NOTE: bigint IDs from PostgreSQL arrive as strings from the API; use Number() for comparison
     const selectedType = workAuthTypes.find(t => Number(t.id) === selectedVisaTypeId);
     const isOtherSelected = !!(selectedType && selectedType.name && selectedType.name.toLowerCase().includes('other'));
-
-    useEffect(() => {
-        if (isOnboardingCompleted) {
-            navigate('/dashboard', { replace: true });
-        }
-    }, [isOnboardingCompleted, navigate]);
 
     useEffect(() => {
         const loadWorkAuthTypes = async () => {
@@ -217,16 +211,16 @@ const OnboardingTwo = () => {
             }}
         >
             {/* Main Container */}
-            <div className="w-full max-w-2xl lg:max-w-3xl 2xl:max-w-4xl flex flex-col gap-4 sm:gap-6 md:gap-8 lg:gap-10 2xl:gap-12">
+            <div className="w-full max-w-2xl lg:max-w-3xl flex flex-col gap-4 sm:gap-6 md:gap-8 lg:gap-10">
                 {/* Header Section */}
-                <div className="flex-shrink-0 flex flex-col gap-3 sm:gap-4 md:gap-5 lg:gap-6">
+                <div className="flex-shrink-0 flex flex-col gap-3 sm:gap-4 md:gap-5">
                     {/* Top Bar — Task 5.1: ProgressBar currentStep=2 totalSteps=4 */}
                     <div className="flex items-center justify-between gap-4">
                         <ProgressBar currentStep={2} totalSteps={4} />
                         <img
                             src={logo}
                             alt="CareerPanda"
-                            className="h-20 sm:h-24 md:h-28 lg:h-32 2xl:h-36 object-contain"
+                            className="h-16 sm:h-20 md:h-24 lg:h-28 object-contain"
                         />
                     </div>
 

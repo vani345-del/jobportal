@@ -40,6 +40,11 @@ const editorSlice = createSlice({
         },
         updateContent: (state, action: PayloadAction<{ field: string; value: string }>) => {
             state.content[action.payload.field] = action.payload.value;
+            if (state.previewContent) {
+                state.previewContent[action.payload.field] = action.payload.value;
+            } else {
+                state.previewContent = { ...state.content };
+            }
             state.hasUnsavedChanges = true;
         },
         setPreviewContent: (state, action: PayloadAction<Record<string, string>>) => {

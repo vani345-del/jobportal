@@ -15,6 +15,7 @@ interface Classifications {
   startupJob: number; nonProfitJob: number; universityJob: number; government: number;
   // Special
   securityClearanceRequired: number; veteransEligible: number;
+  datacenterJobs?: number; datacenterJob?: number;
 }
 interface WorkModeCounts { remote: number; hybrid: number; onSite: number; fullTime: number; partTime: number; contract: number; internship: number; }
 interface TokenStatusCounts { source: string; valid: number; invalid: number; unknown: number; total: number; }
@@ -471,6 +472,7 @@ export default function JobDashboard() {
                 <div className="kpi"><div className="k-top"><span className="k-label">New Companies</span><span className="k-ico">✨</span></div><div className="k-value">+{fmt(overview?.newCompaniesInWindow)}</div><div className="k-sub">last {overview?.newCompanyWindowHours ?? 24}h</div></div>
                 <div className="kpi"><div className="k-top"><span className="k-label">Sources</span><span className="k-ico">🌐</span></div><div className="k-value">{fmt(overview?.distinctSources)}</div><div className="k-sub">{schedules.length} scheduled</div></div>
                 <div className="kpi"><div className="k-top"><span className="k-label">H1B Sponsored</span><span className="k-ico">🛂</span></div><div className="k-value">{fmt(overview?.classifications?.h1BSponsored)}</div><div className="k-sub">{fmt(overview?.classifications?.greenCard)} green card · {fmt(overview?.classifications?.optCpt)} OPT/CPT</div></div>
+                <div className="kpi"><div className="k-top"><span className="k-label">DATACENTER JOBS</span><span className="k-ico">🖥️</span></div><div className="k-value">{fmt(overview?.classifications?.datacenterJobs ?? overview?.classifications?.datacenterJob)}</div><div className="k-sub">classified via keyword matching</div></div>
               </div>
               <div className="cols2">
                 <div className="panel"><div className="panel-body"><h3 className="section-title"><span className="ico">●</span> Classifications</h3>

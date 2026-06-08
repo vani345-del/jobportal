@@ -28,7 +28,7 @@ import {
     selectTemplatesStatus,
 } from '../../../store/slices/cover-letters/templatesSlice';
 import { EditorPanel } from './components/EditorPanel';
-import { PreviewPanel } from './components/PreviewPanel';
+import { PreviewPanel, getFontFamilyCss } from './components/PreviewPanel';
 import { useAutoSave } from './hooks/useAutoSave';
 import { coverLettersApi } from './api/coverLettersApi';
 import type { AppDispatch } from '../../../store';
@@ -113,7 +113,7 @@ export const CoverLetterEditor: React.FC = () => {
     const [isPreparingDownload, setIsPreparingDownload] = useState<'pdf' | 'docx' | null>(null);
     const [showDownloadMenu, setShowDownloadMenu] = useState(false);
     const [selectedDownloadFormat, setSelectedDownloadFormat] = useState<'pdf' | 'docx'>('pdf');
-    const [selectedFont, setSelectedFont] = useState('Noto Sans');
+    const [selectedFont, setSelectedFont] = useState('');
     const [nameValidationError, setNameValidationError] = useState<string | null>(null);
     const downloadMenuRef = useRef<HTMLDivElement>(null);
     const nameInputRef = useRef<HTMLInputElement>(null);
@@ -447,9 +447,11 @@ export const CoverLetterEditor: React.FC = () => {
                 return;
             }
 
+            const effectiveFontFamily = getFontFamilyCss(selectedFont);
+            
             const response = format === 'pdf'
-                ? await coverLettersApi.downloadPDF(coverLetter.id, token)
-                : await coverLettersApi.downloadDOCX(coverLetter.id, token);
+                ? await coverLettersApi.downloadPDF(coverLetter.id, token, effectiveFontFamily)
+                : await coverLettersApi.downloadDOCX(coverLetter.id, token, effectiveFontFamily);
 
             const blob = response.data as Blob;
             const ext = format === 'pdf' ? 'pdf' : 'docx';

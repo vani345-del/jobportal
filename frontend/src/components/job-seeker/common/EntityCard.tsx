@@ -220,7 +220,7 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
 
                     {/* Company Info */}
                     <div className="mb-4 flex-1 flex flex-col">
-                        <h3 className="text-lg font-bold text-gray-900 mb-0.5 leading-tight">{name}</h3>
+                        <h3 className="text-lg font-bold text-gray-900 mb-0.5 leading-tight w-full truncate" title={name}>{name}</h3>
 
                         {(companyData.industry || companyData.company_type) && (
                             <p className="text-xs text-gray-500 font-medium mb-3">
@@ -303,7 +303,7 @@ export default function EntityCard({ type, data, layout = 'row' }: EntityCardPro
                 <CompanyLogo logoUrl={logo} companyName={name || 'Company'} size="lg" className="border border-gray-100 shadow-sm mb-4" />
 
                 {/* Company Name */}
-                <h3 className="text-xl font-bold text-gray-900 mb-1">{name}</h3>
+                <h3 className="text-xl font-bold text-gray-900 mb-1 w-full truncate" title={name}>{name}</h3>
 
                 {/* Industry/Tags row */}
                 {(companyData.industry || companyData.company_type) && (

@@ -13,9 +13,13 @@ export class DownloadService {
    * Wrap the rendered HTML in a single-page-optimized container.
    * This prevents the cover letter from overflowing onto 2 pages.
    */
-  private wrapForDownload(html: string, format: 'pdf' | 'docx'): string {
+  private wrapForDownload(html: string, format: 'pdf' | 'docx', fontFamily?: string): string {
     // If the HTML already has <html> and <body>, inject CSS into the existing structure
     const hasFullDoc = /<html/i.test(html) && /<body/i.test(html);
+
+    const fontStyles = fontFamily 
+      ? `font-family: ${fontFamily} !important;` 
+      : `font-family: 'Segoe UI', Arial, sans-serif !important;`;
 
     const pageCSS = `
             @page {
@@ -28,12 +32,15 @@ export class DownloadService {
             html, body {
                 margin: 0 !important;
                 padding: 0 !important;
-                font-family: 'Segoe UI', Arial, sans-serif !important;
+                ${fontStyles}
                 font-size: 11pt !important;
                 line-height: 1.45 !important;
                 color: #1f2937 !important;
                 width: 100% !important;
                 max-width: 100% !important;
+            }
+            p, h1, h2, h3, h4, h5, h6, span, div, li, a {
+                ${fontStyles}
             }
             body.cl-one-page {
                 overflow: hidden !important;
@@ -144,13 +151,13 @@ export class DownloadService {
 </html>`;
   }
 
-  async generatePDF(html: string, filename: string): Promise<Buffer> {
+  async generatePDF(html: string, filename: string, fontFamily?: string): Promise<Buffer> {
     let browser: puppeteer.Browser | null = null;
 
     try {
       this.logger.log(`Generating PDF: ${filename}`);
 
-      const wrappedHTML = this.wrapForDownload(html, 'pdf');
+      const wrappedHTML = this.wrapForDownload(html, 'pdf', fontFamily);
 
       // Launch browser with robust settings for Windows and Docker
       const launchOptions: puppeteer.PuppeteerLaunchOptions = {
@@ -272,11 +279,11 @@ export class DownloadService {
     }
   }
 
-  async generateDOCX(html: string, filename: string): Promise<Buffer> {
+  async generateDOCX(html: string, filename: string, fontFamily?: string): Promise<Buffer> {
     try {
       this.logger.log(`Generating DOCX: ${filename}`);
 
-      const wrappedHTML = this.wrapForDownload(html, 'docx');
+      const wrappedHTML = this.wrapForDownload(html, 'docx', fontFamily);
 
       // html-docx-js asBlob() converts HTML string to a Blob-like buffer
       const converted = htmlDocx.asBlob(wrappedHTML);

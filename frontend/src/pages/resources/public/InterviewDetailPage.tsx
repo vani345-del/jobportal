@@ -4,13 +4,13 @@ import { useAuth, useUser } from '@clerk/clerk-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchCurrentPlan } from '../../../store/slices/billingSlice';
 import {
-  fetchInterviewBySlug, toggleLike, addComment, fetchPublicInterviews, downloadInterviewPdf, followAuthor,
+  fetchInterviewBySlug, toggleLike, addComment, editComment, deleteComment, fetchPublicInterviews, downloadInterviewPdf, followAuthor,
 } from '../services/resourceService';
 import type { Post, Comment, ArticleAccessState } from '../services/resourceService';
 import {
   Code2, Heart, Eye, Clock, MessageSquare,
   CheckCircle, XCircle, ChevronDown, ChevronUp,
-  Send, User, Download, Link2, Home, ChevronLeft, ChevronRight, ClipboardList, MoreHorizontal, UserPlus,
+  Send, User, Download, Link2, Home, ChevronLeft, ChevronRight, ClipboardList, MoreHorizontal, UserPlus, Pencil, Trash2,
 } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import { ArticleAccessCard } from './ArticleComponents';
@@ -275,8 +275,9 @@ function MCQQuizSection({ mcqList }: { mcqList: MCQItemData[] }) {
 }
 
 // ── Comment ────────────────────────────────────────────────────────────────
+
 function CommentItem({
-  comment, replies, postId, postType, isSignedIn, getToken, onReplyAdded,
+  comment, replies, postId, postType, isSignedIn, getToken, onReplyAdded, currentUserId, onEdit, onDelete,
 }: {
   comment: Comment;
   replies: Comment[];
@@ -285,10 +286,39 @@ function CommentItem({
   isSignedIn: boolean | undefined;
   getToken: () => Promise<string | null>;
   onReplyAdded: (c: Comment) => void;
+  currentUserId?: number;
+  onEdit: (commentId: number, content: string) => Promise<void>;
+  onDelete: (commentId: number) => Promise<void>;
 }) {
   const [showReplyBox, setShowReplyBox] = useState(false);
   const [replyText, setReplyText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [editContent, setEditContent] = useState(comment.content);
+  const [submittingEdit, setSubmittingEdit] = useState(false);
+
+  const [showMenu, setShowMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  
+  const [activeReplyMenu, setActiveReplyMenu] = useState<number | null>(null);
+  const [editingReplyId, setEditingReplyId] = useState<number | null>(null);
+  const [replyEditContent, setReplyEditContent] = useState('');
+  const [submittingReplyEdit, setSubmittingReplyEdit] = useState(false);
+  const replyMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setShowMenu(false);
+      }
+      if (replyMenuRef.current && !replyMenuRef.current.contains(e.target as Node)) {
+        setActiveReplyMenu(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const name = comment.user
     ? `${comment.user.first_name} ${comment.user.last_name}`.trim()
@@ -315,6 +345,28 @@ function CommentItem({
     setSubmitting(false);
   };
 
+  const handleSaveEdit = async () => {
+    if (!editContent.trim()) return;
+    setSubmittingEdit(true);
+    try {
+      await onEdit(comment.id, editContent);
+      setIsEditing(false);
+    } catch {}
+    setSubmittingEdit(false);
+  };
+
+  const handleSaveReplyEdit = async (replyId: number) => {
+    if (!replyEditContent.trim()) return;
+    setSubmittingReplyEdit(true);
+    try {
+      await onEdit(replyId, replyEditContent);
+      setEditingReplyId(null);
+    } catch {}
+    setSubmittingReplyEdit(false);
+  };
+
+  const isMyComment = currentUserId === comment.userId;
+
   return (
     <div className="py-4 border-b border-gray-100 last:border-0">
       <div className="flex gap-3">
@@ -331,12 +383,63 @@ function CommentItem({
               <span className="text-sm font-bold text-gray-800">{name}</span>
               <span className="text-xs text-gray-400 ml-2">{date}</span>
             </div>
-            <button className="text-gray-300 hover:text-gray-500 transition p-0.5 rounded shrink-0">
-              <MoreHorizontal size={16} />
-            </button>
+            {isMyComment && (
+              <div className="relative" ref={menuRef}>
+                <button 
+                  onClick={() => setShowMenu(!showMenu)}
+                  className="text-gray-300 hover:text-gray-500 transition p-0.5 rounded shrink-0"
+                >
+                  <MoreHorizontal size={16} />
+                </button>
+                {showMenu && (
+                  <div className="absolute right-0 mt-1 w-32 bg-white border border-gray-100 shadow-lg rounded-xl overflow-hidden z-10">
+                    <button 
+                      onClick={() => { setIsEditing(true); setEditContent(comment.content); setShowMenu(false); }}
+                      className="w-full text-left px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 flex items-center gap-2"
+                    >
+                      <Pencil size={12} /> Edit
+                    </button>
+                    <button 
+                      onClick={() => { onDelete(comment.id); setShowMenu(false); }}
+                      className="w-full text-left px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2"
+                    >
+                      <Trash2 size={12} /> Delete
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
-          <p className="text-sm text-gray-900 leading-relaxed italic">&ldquo;{comment.content}&rdquo;</p>
-          {isSignedIn && (
+          
+          {isEditing ? (
+            <div className="mt-2 flex flex-col gap-2">
+              <textarea
+                value={editContent}
+                onChange={(e) => setEditContent(e.target.value)}
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-200 resize-none"
+                rows={2}
+              />
+              <div className="flex gap-2">
+                <button
+                  onClick={handleSaveEdit}
+                  disabled={submittingEdit || !editContent.trim()}
+                  className="px-3 py-1.5 bg-panda-green text-white rounded-xl text-xs font-bold disabled:opacity-50 hover:bg-emerald-700 transition"
+                >
+                  {submittingEdit ? 'Saving...' : 'Save'}
+                </button>
+                <button
+                  onClick={() => setIsEditing(false)}
+                  className="px-3 py-1.5 border border-gray-200 text-gray-500 rounded-xl text-xs font-medium hover:bg-gray-50 transition"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-gray-900 leading-relaxed italic">&ldquo;{comment.content}&rdquo;</p>
+          )}
+
+          {isSignedIn && !isEditing && (
             <button
               onClick={() => setShowReplyBox((v) => !v)}
               className="flex items-center gap-1.5 text-xs text-gray-400 mt-2 hover:text-panda-green transition font-semibold"
@@ -349,7 +452,7 @@ function CommentItem({
               <textarea
                 value={replyText}
                 onChange={(e) => setReplyText(e.target.value)}
-                placeholder={`Reply to ${name}\u2026`}
+                placeholder={`Reply to ${name}...`}
                 rows={2}
                 className="flex-1 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-200 resize-none"
               />
@@ -359,7 +462,7 @@ function CommentItem({
                   disabled={!replyText.trim() || submitting}
                   className="px-3 py-1.5 bg-panda-green text-white rounded-xl text-xs font-bold disabled:opacity-50 hover:bg-emerald-700 transition"
                 >
-                  {submitting ? '\u2026' : 'Post'}
+                  {submitting ? '...' : 'Post'}
                 </button>
                 <button
                   onClick={() => { setShowReplyBox(false); setReplyText(''); }}
@@ -385,6 +488,8 @@ function CommentItem({
               format: 'MMM D, YYYY',
               fallback: 'Just now',
             });
+            const isMyReply = currentUserId === reply.userId;
+
             return (
               <div key={reply.id} className="flex gap-3 border-l-2 border-emerald-100 pl-4">
                 <div className="w-8 h-8 rounded-full overflow-hidden shrink-0 bg-emerald-50 flex items-center justify-center text-xs font-black text-panda-green">
@@ -398,11 +503,61 @@ function CommentItem({
                       <span className="text-sm font-bold text-gray-800">{rName}</span>
                       <span className="text-xs text-gray-400 ml-2">{rDate}</span>
                     </div>
-                    <button className="text-gray-300 hover:text-gray-500 transition p-0.5 rounded shrink-0">
-                      <MoreHorizontal size={14} />
-                    </button>
+                    {isMyReply && (
+                      <div className="relative" ref={activeReplyMenu === reply.id ? replyMenuRef : null}>
+                        <button 
+                          onClick={() => setActiveReplyMenu(activeReplyMenu === reply.id ? null : reply.id)}
+                          className="text-gray-300 hover:text-gray-500 transition p-0.5 rounded shrink-0"
+                        >
+                          <MoreHorizontal size={14} />
+                        </button>
+                        {activeReplyMenu === reply.id && (
+                          <div className="absolute right-0 mt-1 w-32 bg-white border border-gray-100 shadow-lg rounded-xl overflow-hidden z-10">
+                            <button 
+                              onClick={() => { setEditingReplyId(reply.id); setReplyEditContent(reply.content); setActiveReplyMenu(null); }}
+                              className="w-full text-left px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 flex items-center gap-2"
+                            >
+                              <Pencil size={12} /> Edit
+                            </button>
+                            <button 
+                              onClick={() => { onDelete(reply.id); setActiveReplyMenu(null); }}
+                              className="w-full text-left px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2"
+                            >
+                              <Trash2 size={12} /> Delete
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <p className="text-sm text-gray-900 leading-relaxed italic">&ldquo;{reply.content}&rdquo;</p>
+
+                  {editingReplyId === reply.id ? (
+                    <div className="mt-2 flex flex-col gap-2">
+                      <textarea
+                        value={replyEditContent}
+                        onChange={(e) => setReplyEditContent(e.target.value)}
+                        className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-200 resize-none"
+                        rows={2}
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleSaveReplyEdit(reply.id)}
+                          disabled={submittingReplyEdit || !replyEditContent.trim()}
+                          className="px-3 py-1.5 bg-panda-green text-white rounded-xl text-xs font-bold disabled:opacity-50 hover:bg-emerald-700 transition"
+                        >
+                          {submittingReplyEdit ? 'Saving...' : 'Save'}
+                        </button>
+                        <button
+                          onClick={() => setEditingReplyId(null)}
+                          className="px-3 py-1.5 border border-gray-200 text-gray-500 rounded-xl text-xs font-medium hover:bg-gray-50 transition"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-gray-900 leading-relaxed italic">&ldquo;{reply.content}&rdquo;</p>
+                  )}
                 </div>
               </div>
             );
@@ -866,6 +1021,33 @@ export default function InterviewDetailPage() {
     }
   };
 
+  const handleEditComment = async (commentId: number, newContent: string) => {
+    const token = await getToken();
+    if (!token) return;
+    try {
+      await editComment(commentId, newContent, token, 'interview');
+      setComments((prev) => prev.map((c) => {
+        if (c.id === commentId) return { ...c, content: newContent };
+        return c;
+      }));
+    } catch (e) {
+      console.error(e);
+      throw e;
+    }
+  };
+
+  const handleDeleteComment = async (commentId: number) => {
+    const token = await getToken();
+    if (!token) return;
+    try {
+      await deleteComment(commentId, token, 'interview');
+      setComments((prev) => prev.filter((c) => c.id !== commentId));
+    } catch (e) {
+      console.error(e);
+      throw e;
+    }
+  };
+
   const handleComment = async () => {
     if (!post || !commentText.trim() || !isSignedIn || !isFullAccess) return;
     const token = await getToken();
@@ -1282,5 +1464,7 @@ export default function InterviewDetailPage() {
     </div>
   );
 }
+
+
 
 

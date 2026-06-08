@@ -267,10 +267,12 @@ export default function JobDetailsPage() {
         }
 
         const wasBookmarked = isBookmarked;
+        setIsBookmarked(!isBookmarked);
 
         try {
             const token = await getToken();
             if (!token) {
+                setIsBookmarked(wasBookmarked);
                 showToast('Authentication required', 'error');
                 return;
             }
@@ -288,14 +290,12 @@ export default function JobDetailsPage() {
                     return false;
                 });
                 if (trackedJob) {
-                    setIsBookmarked(false);
                     await dispatch(deleteJobTracking({ jobId: trackedJob.id, token })).unwrap();
                     showToast('Job removed from saved list', 'success');
                     // Refresh myJobs to stay in sync
                     dispatch(fetchMyJobs({ token }));
                 }
             } else {
-                setIsBookmarked(true);
                 const apiId = selectedJob.api_job_id || selectedJob.apiJobId || '';
                 const link = selectedJob.job_link || selectedJob.jobLink || '';
                 const title = selectedJob.job_title || selectedJob.jobTitle || '';

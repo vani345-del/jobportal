@@ -340,17 +340,18 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
         const numericId = Number(job._rawId || job.id);
         if (!numericId || isSaving) return;
         setIsSaving(true);
-        // Do NOT optimistic update here because the guard might reject it
+        const previousState = isSaved;
+        setIsSaved(!isSaved);
         try {
             const token = await getToken();
             if (!token) {
+                setIsSaved(previousState);
                 showToast('Authentication required', 'error');
                 return;
             }
             const tracked = getTrackedJob();
-            if (isSaved) {
+            if (previousState) {
                 await dispatch(unsaveJob({ jobId: tracked?.id || numericId, token })).unwrap();
-                setIsSaved(false);
                 showToast('Job removed from saved list', 'success');
             } else {
                 if (tracked && !tracked.saved) {
@@ -359,17 +360,16 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
                         status: 'saved',
                         token,
                     })).unwrap();
-                    setIsSaved(true);
                     showToast('Job saved successfully', 'success');
                 } else {
                     await dispatch(saveJob({ jobId: numericId, token })).unwrap();
-                    setIsSaved(true);
                     showToast('Job saved successfully', 'success');
                 }
             }
             // Fire-and-forget refresh for My Jobs page sync
             dispatch(fetchMyJobs({ token }));
         } catch (_err: any) {
+            setIsSaved(previousState);
             const errorMsg = typeof _err === 'string' ? _err : _err?.message || '';
             if (
                 errorMsg.includes('AGENT_MANAGED') || 

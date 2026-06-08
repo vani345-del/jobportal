@@ -267,15 +267,39 @@ export class AuthController {
       const clerkUser = req.user;
 
       // Extract email - support both JWT template format and API format
-      const email =
+      let email =
         clerkUser.emailAddresses?.[0]?.emailAddress || // From Clerk API (camelCase)
         clerkUser.email_addresses?.[0]?.email_address || // From JWT template (snake_case)
         clerkUser.email || // From JWT template
         clerkUser.primaryEmailAddress?.emailAddress; // From Clerk API
 
+      if (!email) {
+        // Fallback to checking external accounts (e.g. LinkedIn OIDC if email is nested or missing from primary)
+        const extAccount = clerkUser.externalAccounts?.[0] || clerkUser.external_accounts?.[0];
+        if (extAccount?.emailAddress) {
+          email = extAccount.emailAddress;
+        } else if (extAccount?.email_address) {
+          email = extAccount.email_address;
+        } else {
+          // Generate a safe fallback email if absolutely no email is provided
+          const clerkId = clerkUser.sub || clerkUser.id;
+          email = `${clerkId}@placeholder.clerk.com`;
+        }
+      }
+
       // Extract name - support both formats
-      const firstName = clerkUser.firstName || clerkUser.first_name || '';
-      const lastName = clerkUser.lastName || clerkUser.last_name || '';
+      let firstName = clerkUser.firstName || clerkUser.first_name || '';
+      let lastName = clerkUser.lastName || clerkUser.last_name || '';
+
+      if (!firstName && !lastName) {
+        // Fallback to external accounts
+        const extAccount = clerkUser.externalAccounts?.[0] || clerkUser.external_accounts?.[0];
+        if (extAccount) {
+          firstName = extAccount.firstName || extAccount.first_name || '';
+          lastName = extAccount.lastName || extAccount.last_name || '';
+        }
+      }
+
       const name =
         firstName || lastName
           ? `${firstName} ${lastName}`.trim()
@@ -495,20 +519,44 @@ export class AuthController {
       clerkUser.sub || clerkUser.id,
     );
 
-    // Extract email - support both JWT template format and API format
-    const email =
-      clerkUser.emailAddresses?.[0]?.emailAddress || // From Clerk API (camelCase)
-      clerkUser.email_addresses?.[0]?.email_address || // From JWT template (snake_case)
-      clerkUser.email || // From JWT template
-      clerkUser.primaryEmailAddress?.emailAddress; // From Clerk API
+      // Extract email - support both JWT template format and API format
+      let email =
+        clerkUser.emailAddresses?.[0]?.emailAddress || // From Clerk API (camelCase)
+        clerkUser.email_addresses?.[0]?.email_address || // From JWT template (snake_case)
+        clerkUser.email || // From JWT template
+        clerkUser.primaryEmailAddress?.emailAddress; // From Clerk API
 
-    // Extract name - support both formats
-    const firstName = clerkUser.firstName || clerkUser.first_name || '';
-    const lastName = clerkUser.lastName || clerkUser.last_name || '';
-    const name =
-      firstName || lastName
-        ? `${firstName} ${lastName}`.trim()
-        : clerkUser.fullName || clerkUser.full_name || 'User';
+      if (!email) {
+        // Fallback to checking external accounts (e.g. LinkedIn OIDC if email is nested or missing from primary)
+        const extAccount = clerkUser.externalAccounts?.[0] || clerkUser.external_accounts?.[0];
+        if (extAccount?.emailAddress) {
+          email = extAccount.emailAddress;
+        } else if (extAccount?.email_address) {
+          email = extAccount.email_address;
+        } else {
+          // Generate a safe fallback email if absolutely no email is provided
+          const clerkId = clerkUser.sub || clerkUser.id;
+          email = `${clerkId}@placeholder.clerk.com`;
+        }
+      }
+
+      // Extract name - support both formats
+      let firstName = clerkUser.firstName || clerkUser.first_name || '';
+      let lastName = clerkUser.lastName || clerkUser.last_name || '';
+
+      if (!firstName && !lastName) {
+        // Fallback to external accounts
+        const extAccount = clerkUser.externalAccounts?.[0] || clerkUser.external_accounts?.[0];
+        if (extAccount) {
+          firstName = extAccount.firstName || extAccount.first_name || '';
+          lastName = extAccount.lastName || extAccount.last_name || '';
+        }
+      }
+
+      const name =
+        firstName || lastName
+          ? `${firstName} ${lastName}`.trim()
+          : clerkUser.fullName || clerkUser.full_name || 'User';
 
     // Extract contact number - support both formats
     const contactNumber =

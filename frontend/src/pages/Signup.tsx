@@ -118,7 +118,7 @@ export default function Signup() {
         setTimeout(() => setOauthLoading(strategy), 0);
         const redirectUrlComplete = redirectTarget
             ? `${window.location.origin}${redirectTarget}`
-            : `${window.location.origin}/dashboard`;
+            : `${window.location.origin}/onboarding/step-1`;
 
         signUp.authenticateWithRedirect({
             strategy,

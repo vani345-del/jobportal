@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@clerk/clerk-react';
+import { useSelector } from 'react-redux';
+import type { RootState } from '../store';
 
 interface TrialStatus {
   isTrialActive: boolean;
@@ -23,6 +25,7 @@ const SubscriptionContext = createContext<SubscriptionContextType | undefined>(u
 
 export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isSignedIn, getToken, isLoaded } = useAuth();
+  const profileId = useSelector((state: RootState) => state.user.profile?.id);
   const [trialStatus, setTrialStatus] = useState<TrialStatus | null>(null);
   const [usageStats, setUsageStats] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
@@ -31,7 +34,7 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
   const refreshTrialStatus = useCallback(async () => {
-    if (!isSignedIn || !isLoaded) return;
+    if (!isSignedIn || !isLoaded || !profileId) return;
 
     try {
       setLoading(true);
@@ -56,7 +59,7 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   }, [isSignedIn, isLoaded, getToken, API_URL]);
 
   const refreshUsageStats = useCallback(async () => {
-    if (!isSignedIn || !isLoaded) return;
+    if (!isSignedIn || !isLoaded || !profileId) return;
 
     try {
       const token = await getToken();
@@ -77,11 +80,11 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   }, [isSignedIn, isLoaded, getToken, API_URL]);
 
   useEffect(() => {
-    if (isSignedIn && isLoaded) {
+    if (isSignedIn && isLoaded && profileId) {
       refreshTrialStatus();
       refreshUsageStats();
     }
-  }, [isSignedIn, isLoaded, refreshTrialStatus, refreshUsageStats]);
+  }, [isSignedIn, isLoaded, profileId, refreshTrialStatus, refreshUsageStats]);
 
   const canPerformAction = (action: string): boolean => {
     if (!usageStats) return false;

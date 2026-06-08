@@ -304,15 +304,13 @@ export const fetchCompanyDetails = createAsyncThunk(
     }
 );
 
-/**
- * Fetch jobs for a specific company
- */
 export const fetchCompanyJobs = createAsyncThunk(
     'companies/fetchCompanyJobs',
-    async ({ companyId }: { companyId: number }, { rejectWithValue }) => {
+    async ({ companyId, page = 1, limit = 10 }: { companyId: number; page?: number; limit?: number }, { rejectWithValue }) => {
         try {
+            const offset = (page - 1) * limit;
             const response = await api.get(
-                `${API_ENDPOINTS.jobs.all.replace("/api", "")}/company/${companyId}`
+                `${API_ENDPOINTS.jobs.all.replace("/api", "")}/company/${companyId}?limit=${limit}&offset=${offset}`
             );
             return response.data.jobs;
         } catch (error: any) {

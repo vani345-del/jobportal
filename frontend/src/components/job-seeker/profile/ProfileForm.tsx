@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Search, Plus, Calendar, GraduationCap, User, X, BookOpen } from 'lucide-react';
+import { Search, Plus, Calendar, GraduationCap, User, X, BookOpen, Edit2 } from 'lucide-react';
 import PhoneInput from 'react-phone-input-2';
 import 'react-phone-input-2/lib/style.css';
 import SearchableSelect from '../../common/SearchableSelect';
@@ -151,14 +151,16 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
 
     const normalizeYearsExperience = (value: string | number | null | undefined): string => {
         if (value === null || value === undefined || value === '') return '';
-        const digits = onlyDigits(String(value), 2);
+        const str = String(value).split('.')[0];
+        const digits = onlyDigits(str, 2);
         if (!digits) return '';
         return digits;
     };
 
     const normalizeLastUsedYear = (value: string | number | null | undefined): string => {
         if (value === null || value === undefined || value === '') return '';
-        const digits = onlyDigits(String(value), 4);
+        const str = String(value).split('.')[0];
+        const digits = onlyDigits(str, 4);
         if (!digits) return '';
         const normalized = clampNumber(Number(digits), 1900, currentYear);
         return String(normalized);
@@ -453,7 +455,6 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
             }
             setExpSelectedSkills([...expSelectedSkills, skill]);
         } else {
-            if (selectedSkills.length >= 5) return;
             if (selectedSkills.find(s => s.id === skill.id)) return;
             setSelectedSkills([...selectedSkills, {
                 ...skill,
@@ -1045,9 +1046,26 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                     <div key={skill.id} className="bg-white border border-gray-200 rounded-lg p-3 md:p-4 shadow-sm">
                                         <div className="flex justify-between items-center mb-3">
                                             <span className="font-bold text-[#0F172A] text-sm md:text-base 2xl:text-base">{skill.name}</span>
-                                            <button onClick={() => handleRemoveSkill(skill.id)} className="text-red-500 hover:text-red-700">
-                                                <X className="w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7" />
-                                            </button>
+                                            <div className="flex items-center gap-3">
+                                                <button 
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.preventDefault();
+                                                        setSkillSearch(skill.name);
+                                                        handleRemoveSkill(skill.id);
+                                                        searchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                                        const input = searchRef.current?.querySelector('input');
+                                                        if (input) input.focus();
+                                                    }}
+                                                    className="text-gray-400 hover:text-[#059669] transition-colors"
+                                                    title="Edit skill"
+                                                >
+                                                    <Edit2 className="w-4 h-4 md:w-5 md:h-5 2xl:w-6 2xl:h-6" />
+                                                </button>
+                                                <button type="button" onClick={() => handleRemoveSkill(skill.id)} className="text-red-500 hover:text-red-700 transition-colors" title="Remove skill">
+                                                    <X className="w-4 h-4 md:w-5 md:h-5 2xl:w-6 2xl:h-6" />
+                                                </button>
+                                            </div>
                                         </div>
                                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                                             <div>
@@ -2363,7 +2381,6 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                     onChange={handleChange}
                                     value={formData.start_date || ''}
                                     type="date"
-                                    max={new Date().toISOString().split('T')[0]}
                                     className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                 />
                                 {validationErrors.start_date && (
@@ -2379,15 +2396,6 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                     onChange={handleChange}
                                     value={formData.end_date || ''}
                                     type="date"
-                                    min={
-                                        formData.start_date
-                                            ? (() => {
-                                                const startDate = new Date(formData.start_date);
-                                                startDate.setDate(startDate.getDate() + 1); // Add 1 day to start date
-                                                return startDate.toISOString().split('T')[0];
-                                            })()
-                                            : new Date().toISOString().split('T')[0]
-                                    }
                                     className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
                                 />
                                 {validationErrors.end_date && (
@@ -2398,14 +2406,22 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                             {/* Source */}
                             <div>
                                 <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Source/Notes</label>
-                                <input
+                                <select
                                     name="source"
                                     onChange={handleChange}
                                     value={formData.source || ''}
-                                    type="text"
-                                    className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none"
-                                    placeholder="e.g., Applied, Approved, Pending"
-                                />
+                                    className="w-full border border-gray-200 rounded-lg md:rounded-xl py-2 md:py-3 2xl:py-4 px-3 md:px-4 2xl:px-5 text-xs md:text-sm 2xl:text-base text-gray-800 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none bg-white"
+                                >
+                                    <option value="">Select Status / Notes</option>
+                                    <option value="Applied">Applied</option>
+                                    <option value="Pending">Pending</option>
+                                    <option value="Approved">Approved</option>
+                                    <option value="Rejected">Rejected</option>
+                                    {/* Render custom value if it exists but isn't one of the standard options */}
+                                    {formData.source && !['Applied', 'Pending', 'Approved', 'Rejected'].includes(formData.source) && (
+                                        <option value={formData.source}>{formData.source}</option>
+                                    )}
+                                </select>
                             </div>
                         </div>
 

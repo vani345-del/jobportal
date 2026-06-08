@@ -126,7 +126,11 @@ const MyVaultPage: React.FC = () => {
                 const baseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
                 const res = await fetch(`${baseUrl}/api/cover-letters/${doc.id}/download/pdf`, {
                     method: 'POST',
-                    headers: { Authorization: `Bearer ${token}` },
+                    headers: { 
+                        Authorization: `Bearer ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ fontFamily: 'Noto Sans' })
                 });
                 if (!res.ok) throw new Error('Download failed');
                 blob = await res.blob();
@@ -267,8 +271,12 @@ const MyVaultPage: React.FC = () => {
                                                 }`}
                                         >
                                             <span>{item.label}</span>
-                                            <span className={`rounded-full px-2 py-0.5 text-xs ${active ? 'bg-white/25' : 'bg-gray-100 text-gray-700'}`}>
-                                                {item.count}
+                                            <span className={`flex items-center justify-center min-w-[24px] rounded-full px-2 py-0.5 text-xs ${active ? 'bg-white/25' : 'bg-gray-100 text-gray-700'}`}>
+                                                {loading && !data ? (
+                                                    <div className="w-3 h-3 border-[1.5px] border-current border-t-transparent rounded-full animate-spin"></div>
+                                                ) : (
+                                                    item.count
+                                                )}
                                             </span>
                                         </button>
                                     );

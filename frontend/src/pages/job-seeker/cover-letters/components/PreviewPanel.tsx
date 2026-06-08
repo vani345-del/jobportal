@@ -20,7 +20,15 @@ interface PreviewPanelProps {
     canRedo?: boolean;
 }
 
-const FONT_OPTIONS = [
+export const FONT_OPTIONS = [
+    {
+        value: '',
+        name: 'Template Default',
+        description: 'Keep the original AI generated font',
+        atsLabel: 'Default',
+        familyType: 'Template',
+        previewFamily: '',
+    },
     {
         value: 'Liberation Sans',
         name: 'Liberation Sans',
@@ -90,7 +98,8 @@ const FONT_OPTIONS = [
 const A4_WIDTH = 794;
 const A4_HEIGHT = 1123;
 
-const getFontFamilyCss = (font?: string, fallback?: string): string => {
+export const getFontFamilyCss = (font?: string, fallback?: string): string => {
+    if (!font) return '';
     const option = FONT_OPTIONS.find((item) => item.value === font);
     return option?.previewFamily || fallback || 'Arial, sans-serif';
 };
@@ -132,7 +141,7 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
     const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
     const [isFontPickerOpen, setIsFontPickerOpen] = useState(false);
     const renderedHTML = useTemplateRenderer(htmlTemplate, previewContent);
-    const selectedFontOption = FONT_OPTIONS.find((item) => item.value === selectedFont) || FONT_OPTIONS[1];
+    const selectedFontOption = FONT_OPTIONS.find((item) => item.value === selectedFont) || FONT_OPTIONS[0];
     const effectiveFontFamily = getFontFamilyCss(selectedFont, fontFamily);
 
     const calculateScale = useCallback(() => {
@@ -203,12 +212,12 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
         const companyAddress = previewContent.company_address || '';
 
         return (
-            <div style={{ fontFamily: effectiveFontFamily, color: '#1f2937', lineHeight: 1.7, fontSize: '13px' }}>
+            <div style={{ fontFamily: effectiveFontFamily || 'Arial, sans-serif', color: '#1f2937', lineHeight: 1.7, fontSize: '13px' }}>
                 {/* Header */}
                 <div style={{
                     background: '#f8fafc',
                     color: '#111827',
-                    padding: '24px 28px',
+                    padding: '30px 50px 24px',
                     borderRadius: '8px 8px 0 0',
                     marginBottom: '24px',
                 }}>
@@ -224,7 +233,7 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
                 </div>
 
                 {/* Date */}
-                <div style={{ padding: '0 28px' }}>
+                <div style={{ padding: '0 50px 45px' }}>
                     <p style={{ color: '#9ca3af', fontSize: '12px', marginBottom: '16px' }}>
                         {previewContent.date || new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
                     </p>
@@ -241,16 +250,16 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
 
                     {/* Paragraphs */}
                     {previewContent.opening_paragraph && (
-                        <p style={{ marginBottom: '14px', textAlign: 'justify' }}>{previewContent.opening_paragraph}</p>
+                        <p style={{ marginBottom: '14px', textAlign: 'justify', whiteSpace: 'pre-wrap' }}>{previewContent.opening_paragraph}</p>
                     )}
                     {previewContent.body_paragraph_1 && (
-                        <p style={{ marginBottom: '14px', textAlign: 'justify' }}>{previewContent.body_paragraph_1}</p>
+                        <p style={{ marginBottom: '14px', textAlign: 'justify', whiteSpace: 'pre-wrap' }}>{previewContent.body_paragraph_1}</p>
                     )}
                     {previewContent.body_paragraph_2 && (
-                        <p style={{ marginBottom: '14px', textAlign: 'justify' }}>{previewContent.body_paragraph_2}</p>
+                        <p style={{ marginBottom: '14px', textAlign: 'justify', whiteSpace: 'pre-wrap' }}>{previewContent.body_paragraph_2}</p>
                     )}
                     {previewContent.closing_paragraph && (
-                        <p style={{ marginBottom: '14px', textAlign: 'justify' }}>{previewContent.closing_paragraph}</p>
+                        <p style={{ marginBottom: '14px', textAlign: 'justify', whiteSpace: 'pre-wrap' }}>{previewContent.closing_paragraph}</p>
                     )}
 
                     {/* Signature */}
@@ -268,17 +277,21 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
 
         let result = renderedHTML;
 
+        const baseFontFamily = effectiveFontFamily || '"Inter", "Roboto", "Helvetica Neue", "Arial", sans-serif';
+        const fontStyles = effectiveFontFamily ? `font-family: ${effectiveFontFamily} !important;` : `font-family: ${baseFontFamily};`;
+        const allElementsFontStyle = effectiveFontFamily ? `p, h1, h2, h3, h4, h5, h6, span, div, li, a { font-family: ${effectiveFontFamily} !important; }` : '';
+
         const previewStyles = `
             <style>
                 body { 
                     background: #fff !important;
-                    font-family: ${effectiveFontFamily} !important;
+                    ${fontStyles}
                     margin: 0 !important;
-                    padding: 40px !important;
+                    padding: 45px 50px !important;
                     box-sizing: border-box !important;
                 }
                 * { max-width: 100% !important; box-sizing: border-box !important; }
-                p, h1, h2, h3, h4, h5, h6, span, div, li, a { font-family: ${effectiveFontFamily} !important; }
+                ${allElementsFontStyle}
             </style>
         `;
 
@@ -507,9 +520,7 @@ export const PreviewPanel: React.FC<PreviewPanelProps> = ({
                             zIndex: 10,
                             minHeight: A4_HEIGHT + 'px',
                         }}>
-                            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                            </svg>
+                            <div className="h-10 w-10 animate-spin rounded-full border-4 border-emerald-200 border-t-emerald-600"></div>
                             <span style={{ marginTop: '16px', color: '#1f2937', fontSize: '14px', fontWeight: 500 }}>Syncing changes...</span>
                         </div>
                     )}

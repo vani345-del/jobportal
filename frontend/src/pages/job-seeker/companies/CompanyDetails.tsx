@@ -390,6 +390,8 @@ const CompanyDetails = () => {
                                         jobs={companyJobs}
                                         companyName={company.company_name}
                                         logoUrl={company.logo_url}
+                                        totalJobs={jobsTabCount}
+                                        companyId={companyId}
                                     />
                                 </motion.div>
                             )}

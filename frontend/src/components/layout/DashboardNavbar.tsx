@@ -54,9 +54,65 @@ import { hasAnyDelegationScope } from '../../utils/delegationScopes';
 type NavItem = {
     label: string;
     path: string;
-    icon: typeof LayoutGrid;
+    icon: any;
     requiredScopes?: string[];
     hideInDelegation?: boolean;
+    subItems?: NavItem[];
+};
+
+const NavDropdownItem = ({ item, isActiveFunc }: { item: NavItem, isActiveFunc: (path: string) => boolean }) => {
+    const [isOpen, setIsOpen] = useState(false);
+    const ref = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const handleClickOutside = (e: MouseEvent) => {
+            if (ref.current && !ref.current.contains(e.target as Node)) {
+                setIsOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    const isActive = item.subItems?.some(sub => isActiveFunc(sub.path));
+    const Icon = item.icon;
+
+    return (
+        <div ref={ref} className="relative flex items-center h-full">
+            <button
+                type="button"
+                onClick={() => setIsOpen((prev) => !prev)}
+                className={`flex flex-col items-center justify-center min-w-[52px] lg:min-w-[56px] xl:min-w-[60px] px-2 xl:px-3 py-2 rounded-lg transition-all duration-200 group
+                    ${isActive ? 'text-[#059669] bg-gray-50' : 'text-gray-500 hover:text-[#059669] hover:bg-gray-50'}`}
+            >
+                <div className="flex items-center gap-0.5 mb-1">
+                    <Icon size={18} strokeWidth={isActive ? 2.5 : 2}
+                        className={`transition-transform group-hover:scale-110 ${isActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                    />
+                    <ChevronDown size={12}
+                        className={`transition-transform ${isOpen ? 'rotate-180' : ''} ${isActive ? 'text-[#059669]' : 'text-gray-400 group-hover:text-[#059669]'}`}
+                    />
+                </div>
+                <span className={`text-[9px] xl:text-[10px] font-medium whitespace-nowrap ${isActive ? 'font-bold' : ''}`}>
+                    {item.label}
+                </span>
+            </button>
+            {isOpen && (
+                <div className="absolute left-0 top-[calc(100%+1px)] w-48 rounded-xl bg-white shadow-xl border border-gray-100 py-1.5 z-[9999]">
+                    {item.subItems?.map(sub => {
+                        const SubIcon = sub.icon;
+                        return (
+                            <Link key={sub.label} to={sub.path} onClick={() => setIsOpen(false)}
+                                className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                            >
+                                <SubIcon className="w-4 h-4 text-gray-500" />
+                                {sub.label}
+                            </Link>
+                        )
+                    })}
+                </div>
+            )}
+        </div>
+    );
 };
 
 export default function DashboardNavbar() {
@@ -218,18 +274,46 @@ export default function DashboardNavbar() {
         { label: 'Interviews', path: '/author/resources/interviews', icon: MessageCircleQuestion },
     ];
 
-    const adminNavItems = [
+    const adminNavItems: NavItem[] = [
         { label: 'Dashboard', path: '/admin/dashboard', icon: LayoutGrid },
-        { label: 'Job Dashboard', path: '/admin/jobs-dashboard', icon: Activity },
-        { label: 'User Manage', path: '/admin/users', icon: Users2 },
-        { label: 'Meetings', path: '/admin/meetings', icon: Calendar },
-        { label: 'Careers', path: '/admin/careers', icon: Briefcase },
-        { label: 'Approval', path: '/admin/approvals', icon: ClipboardCheck },
-        { label: 'Referral Requests', path: '/admin/referral-requests', icon: UserCheck },
-        { label: 'Self Marketing', path: '/admin/self-marketing', icon: TrendingUp },
-        { label: 'Campaign', path: '/admin/campaigns', icon: Megaphone },
-        { label: 'Finance', path: '/admin/finance', icon: CircleDollarSign },
-        { label: 'Subscriptions', path: '/admin/subscriptions', icon: Package },
+        { label: 'Job Board', path: '/admin/jobs-dashboard', icon: Activity },
+        {
+            label: 'Users',
+            path: '',
+            icon: Users2,
+            subItems: [
+                { label: 'User Manage', path: '/admin/users', icon: Users2 },
+                { label: 'Referral Requests', path: '/admin/referral-requests', icon: UserCheck },
+                { label: 'Meetings', path: '/admin/meetings', icon: Calendar },
+            ]
+        },
+        {
+            label: 'Operations',
+            path: '',
+            icon: Briefcase,
+            subItems: [
+                { label: 'Careers', path: '/admin/careers', icon: Briefcase },
+                { label: 'Approval', path: '/admin/approvals', icon: ClipboardCheck },
+            ]
+        },
+        {
+            label: 'Marketing',
+            path: '',
+            icon: Megaphone,
+            subItems: [
+                { label: 'Campaigns', path: '/admin/campaigns', icon: Megaphone },
+                { label: 'Self Marketing', path: '/admin/self-marketing', icon: TrendingUp },
+            ]
+        },
+        {
+            label: 'Finance',
+            path: '',
+            icon: CircleDollarSign,
+            subItems: [
+                { label: 'Revenue', path: '/admin/finance', icon: CircleDollarSign },
+                { label: 'Subscriptions', path: '/admin/subscriptions', icon: Package },
+            ]
+        },
     ];
 
     const consultantNavItems = [
@@ -293,6 +377,8 @@ export default function DashboardNavbar() {
                         ? recruiterNavItems
                         : [...visibleNavItemsBefore, ...visibleNavItemsAfter];
 
+    const flatMobileItems = allMobileItems.flatMap(item => item.subItems ? item.subItems : [item]);
+
     useEffect(() => {
         document.body.style.overflow = isMenuOpen ? 'hidden' : 'auto';
         return () => {
@@ -354,6 +440,9 @@ export default function DashboardNavbar() {
                             <div className="flex items-center h-full gap-0.5 xl:gap-1 lg:pr-2 overflow-visible">
                                 {/* Main nav items (swapped for author routes) */}
                                 {activeNavItems.map((item) => {
+                                    if (item.subItems) {
+                                        return <NavDropdownItem key={item.label} item={item} isActiveFunc={isActive} />;
+                                    }
                                     const active = isActive(item.path);
                                     const Icon = item.icon;
                                     return (
@@ -726,7 +815,7 @@ export default function DashboardNavbar() {
                     {isMenuOpen && (
                         <div className="lg:hidden fixed inset-0 top-[80px] bg-white z-40 overflow-y-auto pb-20">
                             <div className="px-4 pt-2 pb-6 space-y-2">
-                                {allMobileItems.map((item) => {
+                                {flatMobileItems.map((item) => {
                                     const active = isActive(item.path);
                                     const Icon = item.icon;
                                     return (

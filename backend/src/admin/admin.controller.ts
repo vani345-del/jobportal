@@ -430,16 +430,14 @@ export class AdminController {
         COALESCE(u.last_name, '') ILIKE $2 OR
         COALESCE(u.email, '') ILIKE $2
       )
-      ${roleName ? `AND LOWER(COALESCE(r.name, '')) = $5` : ''}
-      ${locationText ? `AND (LOWER(COALESCE(u.city, '')) ILIKE $${roleName ? 6 : 5} OR LOWER(COALESCE(u.location, '')) ILIKE $${roleName ? 6 : 5})` : ''}
+      ${roleName ? `AND LOWER(COALESCE(r.name, '')) = $3` : ''}
+      ${locationText ? `AND (LOWER(COALESCE(u.city, '')) ILIKE $${roleName ? 4 : 3} OR LOWER(COALESCE(u.location, '')) ILIKE $${roleName ? 4 : 3})` : ''}
     `;
 
-    const baseParams: any[] = [searchText, searchLike];
-    // $3 = pageSize, $4 = offset always added at query level
-    // $5 = role filter (optional), $6 = location filter (optional)
     const filterParams: any[] = [];
     if (roleName) filterParams.push(roleName);
     if (locationText) filterParams.push(`%${locationText}%`);
+    const queryParams: any[] = [searchText, searchLike, ...filterParams];
 
     const countRows = await this.dataSource.query(
       `
@@ -448,7 +446,7 @@ export class AdminController {
       LEFT JOIN md.roles r ON r.id = u.role_id
       ${baseWhere}
       `,
-      [...baseParams, ...filterParams],
+      queryParams,
     );
     const total = Number(countRows?.[0]?.total || 0);
 
@@ -486,9 +484,9 @@ export class AdminController {
       LEFT JOIN md.roles r ON r.id = u.role_id
       ${baseWhere}
       ORDER BY u.created_at DESC NULLS LAST
-      LIMIT $3 OFFSET $4
+      LIMIT ${pageSize} OFFSET ${offset}
       `,
-      [...baseParams, pageSize, offset, ...filterParams],
+      queryParams,
     );
 
     const data = rows.map((row: any) => {

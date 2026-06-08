@@ -24,13 +24,7 @@ const normalizeName = (value: string) => value.trim().toLowerCase();
 const OnboardingFour = () => {
     const navigate = useNavigate();
     const { getToken } = useAuth();
-    const { onboardingData, updateOnboardingData, isOnboardingCompleted, loading: contextLoading } = useOnboarding();
-
-    useEffect(() => {
-        if (isOnboardingCompleted) {
-            navigate('/dashboard', { replace: true });
-        }
-    }, [isOnboardingCompleted, navigate]);
+    const { onboardingData, updateOnboardingData, loading: contextLoading } = useOnboarding();
 
     if (contextLoading) {
         return (
@@ -127,10 +121,6 @@ const OnboardingFour = () => {
     }, [fetchCompanySuggestions]);
 
     const handleCompleteSetup = async () => {
-        if (roles.length === 0) {
-            setApiError('Please enter at least one target role.');
-            return;
-        }
         setIsSubmitting(true);
         setApiError('');
         try {
@@ -161,13 +151,13 @@ const OnboardingFour = () => {
             className="min-h-screen w-screen flex flex-col items-center justify-center p-4 sm:p-6 md:p-8 lg:p-10 2xl:p-12"
             style={{ background: 'linear-gradient(68.02deg, #F3F1E4 18.76%, #DDFFF4 98.03%)' }}
         >
-            <div className="w-full max-w-4xl 2xl:max-w-5xl flex flex-col gap-6 sm:gap-8 md:gap-10">
+            <div className="w-full max-w-2xl lg:max-w-3xl flex flex-col gap-6 sm:gap-8">
 
                 {/* Header Section */}
                 <div className="flex-shrink-0 flex flex-col gap-4">
                     <div className="flex items-start justify-between">
                         <ProgressBar currentStep={4} totalSteps={4} />
-                        <img src={logo} alt="CareerPanda" className="h-16 sm:h-20 md:h-24 lg:h-32 2xl:h-36 object-contain" />
+                        <img src={logo} alt="CareerPanda" className="h-16 sm:h-20 md:h-24 lg:h-28 object-contain" />
                     </div>
                     <OnboardingHeader
                         icon="https://res.cloudinary.com/dinjlr7se/image/upload/v1769835924/buldonbording3_a6aqvc.png"
@@ -175,13 +165,13 @@ const OnboardingFour = () => {
                         highlight="opportunities closer!"
                         subtitle="Find your best job matches instantly."
                     />
-                    <h3 className="text-sm sm:text-base md:text-lg lg:text-2xl 2xl:text-4xl font-semibold text-center text-gray-900 leading-tight mt-4">
+                    <h3 className="text-lg sm:text-xl md:text-2xl font-semibold text-center text-gray-900 leading-tight mt-4">
                         Define Your Job Preferences & Career Targets 🎯
                     </h3>
                 </div>
 
                 {/* Main Content: ChipInput Fields */}
-                <div className="w-full flex flex-col items-center gap-6 2xl:gap-10">
+                <div className="w-full flex flex-col items-center gap-6">
                     <div className="w-full">
                         <ChipInput
                             label="What roles are you Targeting?"

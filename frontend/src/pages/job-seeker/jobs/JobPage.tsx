@@ -539,7 +539,7 @@ export default function JobPage() {
                     {/* --- LEFT COLUMN: CAROUSEL & JOBS LIST (9/12) --- */}
                     <div className="lg:col-span-9">
                         {/* --- 1. Top Category Carousel --- */}
-                        <div className={`flex items-center mb-4 md:mb-5 overflow-hidden transition-opacity ${status === 'loading' ? 'pointer-events-none opacity-50' : ''}`}>
+                        <div className="flex items-center mb-4 md:mb-5 overflow-hidden">
                             <div className="flex gap-2 md:gap-3 overflow-x-auto no-scrollbar pb-1">
                                 {CATEGORIES.map((cat, idx) => {
                                     const isSelected = currentFilters.classifications?.includes(cat.classificationKey);
@@ -563,7 +563,7 @@ export default function JobPage() {
                         <div className="rounded-none md:rounded-3xl p-0 md:p-5 space-y-4 md:space-y-6 md:bg-[#FCFCFC]">
 
                             {/* Redesigned Filters Section */}
-                            <div className={`bg-white rounded-2xl md:rounded-3xl p-4 border border-[#D6DAE2] md:border-gray-100 shadow-sm space-y-3 transition-opacity ${status === 'loading' ? 'pointer-events-none opacity-50' : ''}`}>
+                            <div className="bg-white rounded-2xl md:rounded-3xl p-4 border border-[#D6DAE2] md:border-gray-100 shadow-sm space-y-3">
                                 <div className="flex flex-col gap-3">
                                     <div className="flex items-center justify-between">
                                         <p className="text-sm md:text-[10px] font-black text-[#1F2937] md:text-gray-400 uppercase tracking-[0.06em] md:tracking-[0.25em]">
@@ -678,7 +678,7 @@ export default function JobPage() {
                                                         const CLASS_MAP: Record<string, string> = {
                                                             'H1B Sponsored': 'is_h1b_sponsored', 'Sponsored (any)': 'is_sponsored', 'OPT / CPT': 'is_opt_cpt', 'TN Visa': 'is_tn_visa', 'E-3 Visa': 'is_e3_visa', 'J-1 Visa': 'is_j1_visa', 'Green Card (PERM)': 'is_green_card',
                                                             'W-2': 'is_w2', 'C2C': 'is_c2c', 'Contract': 'is_contract_job', 'Contract-to-Hire': 'is_contract_to_hire', 'Freelance': 'is_freelance_job', 'Prime Vendor': 'is_prime_vendor', 'Staffing': 'is_staffing',
-                                                            'Startup': 'is_startup_job', 'Non-Profit': 'is_non_profit_job', 'University': 'is_university_job', 'Government': 'is_government',
+                                                            'Startup': 'is_startup_job', 'Non-Profit': 'is_non_profit_job', 'University': 'is_university_job', 'Government': 'is_government', 'Datacenter Jobs': 'is_datacenter_job',
                                                             'Security Clearance': 'is_security_clearance_required', 'Veterans Eligible': 'is_veterans_eligible'
                                                         };
                                                         return (
@@ -700,7 +700,7 @@ export default function JobPage() {
                                                     ))}
                                                     <div className="border-t my-2" />
                                                     <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Company / Sector</p>
-                                                    {['Startup', 'Non-Profit', 'University', 'Government'].map(cls => (
+                                                    {['Startup', 'Non-Profit', 'University', 'Government', 'Datacenter Jobs'].map(cls => (
                                                         <label key={cls} className="flex items-center gap-2.5 py-1 cursor-pointer hover:bg-gray-50 rounded-lg px-2 -mx-1">
                                                             <input type="checkbox" checked={currentFilters.classifications?.includes(CLASS_MAP[cls] || cls) || false} onChange={() => handleInlineClassification(CLASS_MAP[cls] || cls)} className="w-3.5 h-3.5 rounded border-gray-300 text-[#059669] focus:ring-[#059669]" />
                                                             <span className="text-sm text-gray-700 font-medium">{cls}</span>
@@ -902,7 +902,7 @@ export default function JobPage() {
 
                             {/* Jobs Grid */}
                             <div className="space-y-4 md:space-y-6">
-                                {status === 'loading' && (
+                                {status === 'loading' && mappedJobs.length === 0 && (
                                     <div className="p-6 bg-white rounded-[2rem] border border-gray-100 text-center animate-pulse">Loading jobs…</div>
                                 )}
 
@@ -914,7 +914,7 @@ export default function JobPage() {
                                     <div className="p-6 bg-white rounded-[2rem] border border-gray-100 text-center text-gray-400 font-bold">No jobs found</div>
                                 )}
 
-                                {status !== 'loading' && mappedJobs.slice(0, 6).map((job) => (
+                                {mappedJobs.slice(0, 6).map((job) => (
                                     <div
                                         key={job.id}
                                         role="button"
@@ -937,7 +937,7 @@ export default function JobPage() {
                                 ))}
 
                                 {/* Mid-list Banner */}
-                                {status !== 'loading' && mappedJobs.length >= 6 && (
+                                {mappedJobs.length >= 6 && (
                                     <div className="hidden md:flex w-full justify-center my-6">
                                         <div className="w-full bg-[#F6FBF7] rounded-[2rem] border border-[#D1FAE5] shadow-sm relative overflow-hidden flex min-h-[140px] md:min-h-[160px] items-center">
                                             {/* Background Image */}
@@ -967,7 +967,7 @@ export default function JobPage() {
                                     </div>
                                 )}
 
-                                {status !== 'loading' && mappedJobs.slice(6).map((job) => (
+                                {mappedJobs.slice(6).map((job) => (
                                     <div
                                         key={job.id}
                                         role="button"

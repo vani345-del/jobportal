@@ -31,13 +31,7 @@ export function validateFileSize(sizeBytes: number): string | null {
 const OnboardingThree = () => {
     const navigate = useNavigate();
     const { getToken } = useAuth();
-    const { updateOnboardingData, isOnboardingCompleted, loading: contextLoading } = useOnboarding();
-
-    useEffect(() => {
-        if (isOnboardingCompleted) {
-            navigate('/dashboard', { replace: true });
-        }
-    }, [isOnboardingCompleted, navigate]);
+    const { updateOnboardingData, loading: contextLoading } = useOnboarding();
 
     if (contextLoading) {
         return (
@@ -118,13 +112,13 @@ const OnboardingThree = () => {
             className="h-screen w-screen overflow-hidden flex flex-col items-center justify-center p-[2vh] md:p-[3vh]"
             style={{ background: 'linear-gradient(68.02deg, #F3F1E4 18.76%, #DDFFF4 98.03%)' }}
         >
-            <div className="w-full h-full max-w-4xl 2xl:max-w-5xl flex flex-col justify-between 2xl:justify-center 2xl:gap-16">
+            <div className="w-full h-full max-w-2xl lg:max-w-3xl flex flex-col justify-between gap-4 md:gap-8">
                 {/* Header */}
                 <div className="flex-shrink-0 flex flex-col gap-[1vh] mb-[1vh]">
                     <div className="flex items-start justify-between">
                         {/* Task 7.2: currentStep=3, totalSteps=4 */}
                         <ProgressBar currentStep={3} totalSteps={4} />
-                        <img src={logo} alt="CareerPanda" className="h-20 sm:h-24 md:h-28 lg:h-32 2xl:h-36 object-contain" />
+                        <img src={logo} alt="CareerPanda" className="h-16 sm:h-20 md:h-24 lg:h-28 object-contain" />
                     </div>
                     <OnboardingHeader
                         icon="https://res.cloudinary.com/dinjlr7se/image/upload/v1769835923/onbording2resumeicon_eg3nc5.png"
@@ -132,7 +126,7 @@ const OnboardingThree = () => {
                         highlight="find you"
                         subtitle="Find your best job matches, instantly."
                     />
-                    <h3 className="text-sm sm:text-base md:text-lg lg:text-3xl 2xl:text-4xl font-semibold text-center text-gray-900 leading-tight mt-[1vh]">
+                    <h3 className="text-lg sm:text-xl md:text-2xl font-semibold text-center text-gray-900 leading-tight mt-[1vh]">
                         Smart job search starts with your Resume 📎
                     </h3>
                 </div>
@@ -144,7 +138,7 @@ const OnboardingThree = () => {
                         onDragLeave={handleDragLeave}
                         onDrop={handleDrop}
                         onClick={() => fileInputRef.current?.click()}
-                        className={`flex-1 w-full lg:max-w-5xl border-2 border-dashed rounded-2xl flex flex-col items-center justify-center cursor-pointer transition-all ${isDragging
+                        className={`flex-1 w-full lg:max-w-3xl mx-auto border-2 border-dashed rounded-2xl flex flex-col items-center justify-center cursor-pointer transition-all ${isDragging
                             ? 'border-teal-500 bg-teal-50/30'
                             : file ? 'border-teal-400 bg-teal-50/30' : 'border-gray-300 bg-white/50 hover:border-gray-400'
                             }`}

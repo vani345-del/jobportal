@@ -129,10 +129,10 @@ export const coverLettersApi = {
     },
 
     // Downloads
-    downloadPDF: async (id: number, token: string) => {
+    downloadPDF: async (id: number, token: string, fontFamily?: string) => {
         return await axios.post(
             `${API_URL}/cover-letters/${id}/download/pdf`,
-            {},
+            { fontFamily },
             {
                 responseType: 'blob',
                 headers: { Authorization: `Bearer ${token}` },
@@ -140,10 +140,10 @@ export const coverLettersApi = {
         );
     },
 
-    downloadDOCX: async (id: number, token: string) => {
+    downloadDOCX: async (id: number, token: string, fontFamily?: string) => {
         return await axios.post(
             `${API_URL}/cover-letters/${id}/download/docx`,
-            {},
+            { fontFamily },
             {
                 responseType: 'blob',
                 headers: { Authorization: `Bearer ${token}` },

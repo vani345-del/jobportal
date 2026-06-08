@@ -1274,11 +1274,13 @@ export default function ProfilePage() {
                                         </button>
                                     }
                                 >
-                                    {displayAboutText ? (
+                                    {hasAboutData ? (
                                         <div className="space-y-4">
-                                            <p className="text-gray-600 leading-relaxed whitespace-pre-line text-sm md:text-base lg:text-lg italic font-medium">
-                                                {displayAboutText}
-                                            </p>
+                                            {displayAboutText && (
+                                                <p className="text-gray-600 leading-relaxed whitespace-pre-line text-sm md:text-base lg:text-lg italic font-medium">
+                                                    {displayAboutText}
+                                                </p>
+                                            )}
 
                                             {profileSkills.length > 0 && (
                                                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-2">
@@ -1291,16 +1293,11 @@ export default function ProfilePage() {
                                                             />
                                                         </div>
                                                         <div className="flex flex-wrap items-center gap-1">
-                                                            {profileSkills.slice(0, 4).map((ps: any, index: number) => (
+                                                            {profileSkills.map((ps: any, index: number) => (
                                                                 <span key={ps.skill_id} className="text-[#3B82F6] text-[10px] md:text-xs lg:text-sm font-medium">
-                                                                    {ps.skill?.name}{index < Math.min(profileSkills.length, 4) - 1 ? ',' : ''}
+                                                                    {ps.skill?.name}{index < profileSkills.length - 1 ? ',' : ''}
                                                                 </span>
                                                             ))}
-                                                            {profileSkills.length > 4 && (
-                                                                <span className="text-[#3B82F6] text-[10px] md:text-xs lg:text-sm font-bold ml-1">
-                                                                    + {profileSkills.length - 4} Skills
-                                                                </span>
-                                                            )}
                                                         </div>
                                                     </div>
                                                 </div>
@@ -1408,8 +1405,8 @@ export default function ProfilePage() {
                                                         <h4 className="font-bold text-gray-900 text-sm">{auth.type_name || 'Work Authorization'}</h4>
                                                         {auth.start_date && (
                                                             <p className="text-xs text-gray-600 mt-1">
-                                                                <span className="font-semibold">Duration:</span> {new Date(auth.start_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short' })}
-                                                                {auth.end_date ? ` - ${new Date(auth.end_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short' })}` : ' - Present'}
+                                                                <span className="font-semibold">Duration:</span> {new Date(auth.start_date).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'short' })}
+                                                                {auth.end_date ? ` - ${new Date(auth.end_date).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'short' })}` : ' - Present'}
                                                             </p>
                                                         )}
                                                         {auth.source && (
@@ -1492,8 +1489,8 @@ export default function ProfilePage() {
                                                         {/* Date Range with Duration */}
                                                         <div className="flex items-center gap-2 mb-3">
                                                             <p className="text-gray-600 text-xs md:text-sm">
-                                                                {startDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {' '}
-                                                                {isCurrent ? 'Present' : endDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                                                                {startDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })} - {' '}
+                                                                {isCurrent ? 'Present' : endDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })}
                                                                 {' '}({duration})
                                                             </p>
                                                         </div>
@@ -1576,7 +1573,7 @@ export default function ProfilePage() {
                                                     if (!value) return null;
                                                     const parsed = new Date(value);
                                                     if (Number.isNaN(parsed.getTime())) return null;
-                                                    return parsed.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+                                                    return parsed.toLocaleDateString('en-US', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
                                                 };
 
                                                 const startDateLabel = formatMaybeDate(startDateRaw);
@@ -1719,8 +1716,8 @@ export default function ProfilePage() {
                                                         {/* Date Range */}
                                                         <div className="flex items-center gap-2 mt-2 mb-3">
                                                             <p className="text-gray-600 text-xs md:text-sm">
-                                                                {startDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {' '}
-                                                                {endDate ? endDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'Ongoing'}
+                                                                {startDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })} - {' '}
+                                                                {endDate ? endDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' }) : 'Ongoing'}
                                                             </p>
                                                         </div>
 
@@ -1854,8 +1851,8 @@ export default function ProfilePage() {
 
                                                         <div className="flex items-center gap-2 mt-2 mb-3">
                                                             <p className="text-gray-600 text-xs md:text-sm">
-                                                                {issueDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - {' '}
-                                                                {expiryDate ? expiryDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'No Expiry'}
+                                                                {issueDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })} - {' '}
+                                                                {expiryDate ? expiryDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' }) : 'No Expiry'}
                                                             </p>
                                                         </div>
 
@@ -2012,7 +2009,7 @@ export default function ProfilePage() {
                                                         {issueDate && (
                                                             <div className="flex items-center gap-2 mt-2 mb-3">
                                                                 <p className="text-gray-600 text-xs md:text-sm">
-                                                                    {issueDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                                                                    {issueDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })}
                                                                 </p>
                                                             </div>
                                                         )}

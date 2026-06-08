@@ -8,14 +8,8 @@ import logo from '../../assets/blacklogo1.png';
 
 const OnboardingOne = () => {
     const navigate = useNavigate();
-    const { updateOnboardingData, skipOnboarding, isOnboardingCompleted, loading: contextLoading } = useOnboarding();
+    const { updateOnboardingData, skipOnboarding, loading: contextLoading } = useOnboarding();
     const [selectedOption, setSelectedOption] = useState<string | null>(null);
-
-    useEffect(() => {
-        if (isOnboardingCompleted) {
-            navigate('/dashboard', { replace: true });
-        }
-    }, [isOnboardingCompleted, navigate]);
 
     if (contextLoading) {
         return (
@@ -71,16 +65,16 @@ const OnboardingOne = () => {
             }}
         >
             {/* Main Container */}
-            <div className="w-full max-w-2xl lg:max-w-3xl 2xl:max-w-4xl flex flex-col gap-4 sm:gap-6 md:gap-8 lg:gap-10 2xl:gap-12">
+            <div className="w-full max-w-2xl lg:max-w-3xl flex flex-col gap-4 sm:gap-6 md:gap-8 lg:gap-10">
                 {/* Header Section */}
-                <div className="flex-shrink-0 flex flex-col gap-3 sm:gap-4 md:gap-5 lg:gap-6">
+                <div className="flex-shrink-0 flex flex-col gap-3 sm:gap-4 md:gap-5">
                     {/* Top Bar */}
                     <div className="flex items-center justify-between gap-4">
                         <ProgressBar currentStep={1} totalSteps={4} />
                         <img
                             src={logo}
                             alt="CareerPanda"
-                            className="h-20 sm:h-24 md:h-28 lg:h-32 2xl:h-36 object-contain"
+                            className="h-16 sm:h-20 md:h-24 lg:h-28 object-contain"
                         />
                     </div>
 
@@ -93,7 +87,7 @@ const OnboardingOne = () => {
                     />
 
                     {/* Question */}
-                    <h2 className="text-lg sm:text-xl md:text-2xl lg:text-3xl 2xl:text-4xl font-semibold text-center text-gray-900">
+                    <h2 className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-semibold text-center text-gray-900">
                         Are you currently open to job opportunities? 🔎
                     </h2>
                 </div>

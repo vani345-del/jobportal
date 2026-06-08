@@ -515,56 +515,33 @@ export class SubscriptionsService {
 
     const stats = {
       resumes: {
-        current: Math.max(
-          0,
-          aggregatedLimits.max_resumes_download -
-            aggregatedLimits.remaining_resumes_download,
-        ),
-        max: aggregatedLimits.max_resumes_download,
+        current: resumeCount,
+        max: Math.max(aggregatedLimits.max_resumes_download, aggregatedLimits.remaining_resumes_download + resumeCount),
         remaining: aggregatedLimits.remaining_resumes_download,
       },
       coverLetters: {
-        current: Math.max(
-          0,
-          aggregatedLimits.max_cover_letters_download -
-            aggregatedLimits.remaining_cover_letters_download,
-        ),
-        max: aggregatedLimits.max_cover_letters_download,
+        current: coverLetterCount,
+        max: Math.max(aggregatedLimits.max_cover_letters_download, aggregatedLimits.remaining_cover_letters_download + coverLetterCount),
         remaining: aggregatedLimits.remaining_cover_letters_download,
       },
       atsRuns: {
-        current: Math.max(
-          0,
-          aggregatedLimits.max_ats_checks -
-            aggregatedLimits.remaining_ats_checks,
-        ),
-        max: aggregatedLimits.max_ats_checks,
+        current: atsRunCount,
+        max: Math.max(aggregatedLimits.max_ats_checks, aggregatedLimits.remaining_ats_checks + atsRunCount),
         remaining: aggregatedLimits.remaining_ats_checks,
       },
       jobMatches: {
-        current: Math.max(
-          0,
-          aggregatedLimits.max_job_match - aggregatedLimits.remaining_job_match,
-        ),
-        max: aggregatedLimits.max_job_match,
+        current: jobMatchCount,
+        max: Math.max(aggregatedLimits.max_job_match, aggregatedLimits.remaining_job_match + jobMatchCount),
         remaining: aggregatedLimits.remaining_job_match,
       },
       jobApplies: {
-        current: Math.max(
-          0,
-          aggregatedLimits.max_jobs_apply -
-            aggregatedLimits.remaining_jobs_apply,
-        ),
-        max: aggregatedLimits.max_jobs_apply,
+        current: jobApplyCount,
+        max: Math.max(aggregatedLimits.max_jobs_apply, aggregatedLimits.remaining_jobs_apply + jobApplyCount),
         remaining: aggregatedLimits.remaining_jobs_apply,
       },
       jobTailor: {
-        current: Math.max(
-          0,
-          aggregatedLimits.max_jobs_tailor -
-            aggregatedLimits.remaining_jobs_tailor,
-        ),
-        max: aggregatedLimits.max_jobs_tailor,
+        current: jobTailorCount,
+        max: Math.max(aggregatedLimits.max_jobs_tailor, aggregatedLimits.remaining_jobs_tailor + jobTailorCount),
         remaining: aggregatedLimits.remaining_jobs_tailor,
       },
       resumesBuild: {

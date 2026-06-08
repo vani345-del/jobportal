@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState, useRef } from 'react';
+import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useAuth, useUser } from '@clerk/clerk-react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Clock, Heart, MessageCircle, Share2, FileText } from 'lucide-react';
+import { Clock, Heart, MessageCircle, Share2, FileText, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import DOMPurify from 'dompurify';
 import { fetchCurrentPlan } from '../../../store/slices/billingSlice';
 import {
   addComment,
+  editComment,
+  deleteComment,
   fetchArticleBySlug,
   fetchPublicArticles,
   followAuthor,
@@ -34,6 +36,7 @@ interface Comment {
   content: string;
   authorName?: string;
   authorAvatar?: string;
+  authorId?: string;
   createdAt: string;
   replies?: Comment[];
 }
@@ -70,18 +73,15 @@ function stripEditorUI(html: string): string {
   if (!html || typeof DOMParser === 'undefined') return html;
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
 
-  // Remove known editor/media chrome and third-party embedded player wrappers.
   doc.querySelectorAll('[data-media-header], [data-delete-btn]').forEach((el) => el.remove());
   doc.querySelectorAll('[data-testid="CnxPlayer"], [id*="video-player"], [class*="cnx-player-module__"]').forEach((el) => el.remove());
 
-  // Convert paragraph-like div blocks to semantic paragraphs so prose styles apply consistently.
   doc.querySelectorAll('div[data-testid^="paragraph"]').forEach((element) => {
     const paragraph = doc.createElement('p');
     paragraph.innerHTML = element.innerHTML;
     element.replaceWith(paragraph);
   });
 
-  // Remove editor/test attributes and source-specific styling hooks.
   doc.querySelectorAll('*').forEach((element) => {
     const attributes = Array.from(element.attributes);
     attributes.forEach((attribute) => {
@@ -93,7 +93,6 @@ function stripEditorUI(html: string): string {
     });
   });
 
-  // Drop empty wrapper blocks left after cleanup.
   doc.querySelectorAll('div').forEach((element) => {
     if (!element.textContent?.trim() && element.children.length === 0) {
       element.remove();
@@ -149,8 +148,9 @@ export default function ArticleDetailPage() {
   const { getToken, isSignedIn } = useAuth();
   const { user } = useUser();
   const userFirstName = user?.firstName ?? '';
+  const location = useLocation();
+  const currentUserId = useSelector((state: RootState) => state.user.profile?.id);
   const { showToast } = useToast();
-  const profileId = useSelector((state: RootState) => state.user.profile?.id);
   const currentPlanName = useSelector((state: RootState) => state.billing.currentPlan?.name?.toLowerCase() ?? null);
   const isTopTenArticle = slug === 'top-10-ficingof-this-aref';
 
@@ -159,12 +159,28 @@ export default function ArticleDetailPage() {
   const [loading, setLoading] = useState(true);
   const [commentText, setCommentText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editCommentText, setEditCommentText] = useState('');
+  const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyText, setReplyText] = useState('');
   const [freshArticles, setFreshArticles] = useState<Post[]>([]);
   const [upNextArticle, setUpNextArticle] = useState<Post | null>(null);
   const [creatorFollowLoadingId, setCreatorFollowLoadingId] = useState<string | null>(null);
   const [topCreators, setTopCreators] = useState<any[]>([]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setActiveMenuId(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const isFullAccess = access?.mode === 'full';
   const isPreviewAccess = access?.mode === 'preview';
@@ -264,6 +280,7 @@ export default function ArticleDetailPage() {
             content: comment.content,
             authorName: comment.user ? `${comment.user.first_name} ${comment.user.last_name}`.trim() : 'User',
             authorAvatar: comment.user?.avatar ?? undefined,
+            authorId: comment.user ? String(comment.user.id) : undefined,
             createdAt: comment.createdOn,
           })),
         });
@@ -311,53 +328,6 @@ export default function ArticleDetailPage() {
     };
   }, [slug, isSignedIn, getToken, currentPlanName]);
 
-  useEffect(() => {
-    if (!article) return;
-
-    const previousTitle = document.title;
-    document.title = article.title ? `${article.title} | CareerPanda` : 'CareerPanda';
-
-    let metaDescription = document.querySelector<HTMLMetaElement>('meta[name="description"]');
-    if (!metaDescription) {
-      metaDescription = document.createElement('meta');
-      metaDescription.name = 'description';
-      document.head.appendChild(metaDescription);
-    }
-
-    const previousDescription = metaDescription.content;
-    metaDescription.content = article.excerpt?.slice(0, 160) ?? '';
-
-    return () => {
-      document.title = previousTitle;
-      metaDescription!.content = previousDescription;
-    };
-  }, [article]);
-
-  useEffect(() => {
-    if (!access || access.mode === 'full') return;
-
-    let robotsMeta = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
-    const createdMeta = !robotsMeta;
-
-    if (!robotsMeta) {
-      robotsMeta = document.createElement('meta');
-      robotsMeta.name = 'robots';
-      document.head.appendChild(robotsMeta);
-    }
-
-    const previousRobots = robotsMeta.content;
-    robotsMeta.content = 'noindex, noarchive, nosnippet';
-
-    return () => {
-      if (createdMeta) {
-        robotsMeta?.remove();
-        return;
-      }
-
-      robotsMeta!.content = previousRobots;
-    };
-  }, [access]);
-
   const handleLike = async () => {
     if (!article || !isSignedIn || !isFullAccess) return;
 
@@ -396,15 +366,61 @@ export default function ArticleDetailPage() {
           id: String((newComment as any).id),
           content: (newComment as any).content,
           authorName: (newComment as any).user ? `${(newComment as any).user.first_name} ${(newComment as any).user.last_name}`.trim() : 'You',
+          authorId: String(currentUserId ?? ''),
           createdAt: (newComment as any).createdOn ?? new Date().toISOString(),
         }],
         commentCount: Number(current.commentCount ?? 0) + 1,
       } : current);
       setCommentText('');
     } catch {
-      // no-op
     }
     setSubmitting(false);
+  };
+
+  const handleEditComment = async (commentId: string) => {
+    if (!editCommentText.trim()) return;
+    const token = await getToken();
+    if (!token) return;
+    setSubmitting(true);
+    try {
+      await editComment(Number(commentId), editCommentText, token, 'article');
+      setArticle((current: any) => {
+        if (!current) return current;
+        return {
+          ...current,
+          comments: current.comments?.map((c: any) => {
+            if (c.id === commentId) return { ...c, content: editCommentText };
+            if (c.replies) {
+              return { ...c, replies: c.replies.map((r: any) => r.id === commentId ? { ...r, content: editCommentText } : r) };
+            }
+            return c;
+          }),
+        };
+      });
+      setEditingCommentId(null);
+    } catch {}
+    setSubmitting(false);
+  };
+
+  const handleDeleteComment = async (commentId: string) => {
+    const token = await getToken();
+    if (!token) return;
+    try {
+      await deleteComment(Number(commentId), token, 'article');
+      setArticle((current: any) => {
+        if (!current) return current;
+        return {
+          ...current,
+          comments: current.comments?.filter((c: any) => c.id !== commentId).map((c: any) => {
+             if (c.replies) {
+               return { ...c, replies: c.replies.filter((r: any) => r.id !== commentId) };
+             }
+             return c;
+          }),
+          commentCount: Number(current.commentCount ?? 0) - 1,
+        };
+      });
+    } catch {}
   };
 
   const handleReply = async (parentId: string) => {
@@ -428,6 +444,7 @@ export default function ArticleDetailPage() {
               id: String((newReply as any).id),
               content: (newReply as any).content,
               authorName: (newReply as any).user ? `${(newReply as any).user.first_name} ${(newReply as any).user.last_name}`.trim() : 'You',
+              authorId: String(currentUserId ?? ''),
               createdAt: (newReply as any).createdOn ?? new Date().toISOString(),
             }],
           };
@@ -442,7 +459,6 @@ export default function ArticleDetailPage() {
       setReplyText('');
       setReplyingTo(null);
     } catch {
-      // no-op
     }
     setSubmitting(false);
   };
@@ -467,7 +483,7 @@ export default function ArticleDetailPage() {
   };
 
   const handleCreatorFollow = async (creatorId: string) => {
-    if (profileId && String(profileId) === creatorId) {
+    if (currentUserId && String(currentUserId) === creatorId) {
       showToast('You cannot follow yourself', 'error');
       return;
     }
@@ -539,10 +555,8 @@ export default function ArticleDetailPage() {
     return (
       <div className="min-h-screen bg-[#F3F1E4]">
         <DashboardNavbar />
-
         <div className="max-w-295 mx-auto px-4 sm:px-6 lg:px-8 py-10">
           <ArticleBreadcrumbs articleTitle={article.title} />
-
           <div className="mx-auto max-w-4xl">
             <h1 className="mb-8 text-center text-[clamp(1.95rem,5vw,3.35rem)] font-extrabold leading-[1.06] tracking-[-0.035em] text-gray-900 lg:text-left">
               {article.title}
@@ -552,7 +566,6 @@ export default function ArticleDetailPage() {
             <ArticleAccessCard variant="pro" userName={userFirstName} authorName={article.authorName} onUpgrade={handleUpgrade} />
           </div>
         </div>
-
         <Footer />
       </div>
     );
@@ -561,24 +574,19 @@ export default function ArticleDetailPage() {
   return (
     <div className="min-h-screen bg-[#F3F1E4]">
       <DashboardNavbar />
-
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
         <ArticleBreadcrumbs articleTitle={article.title} />
-
         <div className="mb-10 sm:mb-12">
-
           <div className="max-w-5xl">
             <h1 className="max-w-4xl text-[clamp(2rem,4.8vw,3.55rem)] font-extrabold leading-[1.05] tracking-[-0.035em] text-gray-900">
               {article.title}
             </h1>
-
             {article.excerpt && (
               <p className="mt-4 max-w-3xl text-base italic leading-8 text-[#666257] sm:text-lg">
                 {article.excerpt}
               </p>
             )}
           </div>
-
           {(article.categoryTerms?.length || article.tagTerms?.length) && (
             <div className="mt-6 flex flex-wrap items-center gap-2">
               {(article.categoryTerms ?? []).map((term) => (
@@ -593,7 +601,6 @@ export default function ArticleDetailPage() {
               ))}
             </div>
           )}
-
           <div className="mt-7 flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-3">
               <img
@@ -606,14 +613,12 @@ export default function ArticleDetailPage() {
                 <span className="text-xs font-medium text-[#6c6658]">Career Panda author</span>
               </div>
             </div>
-
             <button
               onClick={handleFollow}
               className="rounded-xl bg-gray-900 px-5 py-2 text-xs font-bold text-white transition hover:bg-gray-800"
             >
               {article.following ? 'Following' : 'Follow +'}
             </button>
-
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#666257]">
               <Clock size={13} className="text-panda-green" /> {article.readTimeMinutes || 5} mins Read
             </span>
@@ -634,9 +639,7 @@ export default function ArticleDetailPage() {
                 />
               </div>
             )}
-
             {isFullAccess && <QuickRecapCard items={quickRecapItems} />}
-
             {isFullAccess && article.pdfUrl && (
               <div className="mb-8 rounded-2xl border border-emerald-100 bg-linear-to-r from-emerald-50 to-green-50 p-5 flex items-center gap-4 shadow-sm">
                 <div className="w-11 h-11 rounded-xl bg-white border border-emerald-100 flex items-center justify-center shrink-0 shadow-sm">
@@ -656,14 +659,12 @@ export default function ArticleDetailPage() {
                 </a>
               </div>
             )}
-
             <section>
               {isPreviewAccess ? (
                 <>
                   <div className={articleBodyClass}>
                     <div dangerouslySetInnerHTML={{ __html: stripEditorUI(previewContent.leadHtml ?? article.contentHtml ?? '') }} />
                   </div>
-
                   <div className="relative mt-1 overflow-hidden">
                     <div className="pointer-events-none max-h-36 overflow-hidden opacity-50 blur-sm">
                       {hasPreviewRemainder ? (
@@ -689,19 +690,16 @@ export default function ArticleDetailPage() {
               )}
             </section>
           </div>
-
           <aside className={sidebarClass}>
-            <FreshArticlesSidebar posts={freshArticles} />
-
+            <FreshArticlesSidebar posts={latestArticles} />
             {showSidebarTopCreators && (
               <TopCreatorsSidebar
                 creators={topCreators.slice(0, 4)}
                 onFollow={handleCreatorFollow}
-                currentUserId={profileId}
+                currentUserId={currentUserId}
                 followLoadingId={creatorFollowLoadingId}
               />
             )}
-
             {isFullAccess && (
               <div className="group relative overflow-hidden rounded-3xl bg-linear-to-br from-panda-green to-emerald-400 p-8 text-white shadow-xl shadow-emerald-100">
                 <div className="absolute right-0 top-0 -mr-8 -mt-8 h-32 w-32 rounded-full bg-white/10 blur-2xl transition-transform duration-700 group-hover:scale-150" />
@@ -717,7 +715,6 @@ export default function ArticleDetailPage() {
           </aside>
         </div>
 
-        {/* ── Author + Up Next + Top Creators — full width, centred ── */}
         {isFullAccess && (
           <div className="mt-14 mx-auto w-full max-w-4xl">
             <AuthorBioCard
@@ -733,25 +730,22 @@ export default function ArticleDetailPage() {
             />
           </div>
         )}
-
         {isFullAccess && upNextArticle && (
           <div className="mx-auto w-full max-w-4xl">
             <UpNextCard post={upNextArticle} />
           </div>
         )}
-
         {isFullAccess && showInlineTopCreators && (
           <div className="mt-12">
             <TopCreatorsSidebar
               creators={topCreators}
               onFollow={handleCreatorFollow}
-              currentUserId={profileId}
+              currentUserId={currentUserId}
               followLoadingId={creatorFollowLoadingId}
             />
           </div>
         )}
 
-        {/* ── Likes + Comments — full width, centred ── */}
         {isFullAccess && (
           <div className="mt-20 border-t border-gray-100 pt-10">
             <div className="mx-auto w-full max-w-4xl">
@@ -814,9 +808,65 @@ export default function ArticleDetailPage() {
                             alt=""
                             className="h-12 w-12 shrink-0 rounded-full object-cover"
                           />
-                          <div className="flex-1">
-                            <p className="mb-1 font-bold text-gray-900">{comment.authorName ?? 'User'}</p>
-                            <p className="text-[15px] leading-relaxed text-gray-600">{comment.content}</p>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-start justify-between mb-1">
+                              <div>
+                                <span className="font-bold text-gray-900">{comment.authorName ?? 'User'}</span>
+                              </div>
+                              {currentUserId && comment.authorId === String(currentUserId) && (
+                                <div className="relative" ref={activeMenuId === comment.id ? menuRef : null}>
+                                  <button 
+                                    onClick={() => setActiveMenuId(activeMenuId === comment.id ? null : comment.id)}
+                                    className="text-gray-300 hover:text-gray-500 transition p-0.5 rounded shrink-0"
+                                  >
+                                    <MoreHorizontal size={16} />
+                                  </button>
+                                  {activeMenuId === comment.id && (
+                                    <div className="absolute right-0 mt-1 w-32 bg-white border border-gray-100 shadow-lg rounded-xl overflow-hidden z-10">
+                                      <button 
+                                        onClick={() => { setEditingCommentId(comment.id); setEditCommentText(comment.content); setActiveMenuId(null); }}
+                                        className="w-full text-left px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 flex items-center gap-2"
+                                      >
+                                        <Pencil size={12} /> Edit
+                                      </button>
+                                      <button 
+                                        onClick={() => { handleDeleteComment(comment.id); setActiveMenuId(null); }}
+                                        className="w-full text-left px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2"
+                                      >
+                                        <Trash2 size={12} /> Delete
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                            {editingCommentId === comment.id ? (
+                              <div className="mt-2 flex flex-col gap-2">
+                                <textarea
+                                  value={editCommentText}
+                                  onChange={(e) => setEditCommentText(e.target.value)}
+                                  className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-200 resize-none"
+                                  rows={2}
+                                />
+                                <div className="flex gap-2">
+                                  <button
+                                    onClick={() => handleEditComment(comment.id)}
+                                    disabled={submitting || !editCommentText.trim()}
+                                    className="px-3 py-1.5 bg-panda-green text-white rounded-xl text-xs font-bold disabled:opacity-50 hover:bg-emerald-700 transition"
+                                  >
+                                    {submitting ? 'Saving...' : 'Save'}
+                                  </button>
+                                  <button
+                                    onClick={() => setEditingCommentId(null)}
+                                    className="px-3 py-1.5 border border-gray-200 text-gray-500 rounded-xl text-xs font-medium hover:bg-gray-50 transition"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="text-[15px] leading-relaxed text-gray-600">{comment.content}</p>
+                            )}
                             {isSignedIn && (
                               <button
                                 onClick={() => {
@@ -848,7 +898,6 @@ export default function ArticleDetailPage() {
                             )}
                           </div>
                         </div>
-
                         {comment.replies && comment.replies.length > 0 && (
                           <div className="ml-16 space-y-3">
                             {comment.replies.map((reply) => (
@@ -858,9 +907,65 @@ export default function ArticleDetailPage() {
                                   alt=""
                                   className="h-8 w-8 shrink-0 rounded-full object-cover"
                                 />
-                                <div>
-                                  <p className="mb-0.5 text-sm font-bold text-gray-900">{reply.authorName ?? 'User'}</p>
-                                  <p className="text-sm leading-relaxed text-gray-600">{reply.content}</p>
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-start justify-between mb-1">
+                                    <div>
+                                      <span className="mb-0.5 text-sm font-bold text-gray-900">{reply.authorName ?? 'User'}</span>
+                                    </div>
+                                    {currentUserId && reply.authorId === String(currentUserId) && (
+                                      <div className="relative" ref={activeMenuId === reply.id ? menuRef : null}>
+                                        <button 
+                                          onClick={() => setActiveMenuId(activeMenuId === reply.id ? null : reply.id)}
+                                          className="text-gray-300 hover:text-gray-500 transition p-0.5 rounded shrink-0"
+                                        >
+                                          <MoreHorizontal size={14} />
+                                        </button>
+                                        {activeMenuId === reply.id && (
+                                          <div className="absolute right-0 mt-1 w-32 bg-white border border-gray-100 shadow-lg rounded-xl overflow-hidden z-10">
+                                            <button 
+                                              onClick={() => { setEditingCommentId(reply.id); setEditCommentText(reply.content); setActiveMenuId(null); }}
+                                              className="w-full text-left px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 flex items-center gap-2"
+                                            >
+                                              <Pencil size={12} /> Edit
+                                            </button>
+                                            <button 
+                                              onClick={() => { handleDeleteComment(reply.id); setActiveMenuId(null); }}
+                                              className="w-full text-left px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 flex items-center gap-2"
+                                            >
+                                              <Trash2 size={12} /> Delete
+                                            </button>
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                  {editingCommentId === reply.id ? (
+                                    <div className="mt-2 flex flex-col gap-2">
+                                      <textarea
+                                        value={editCommentText}
+                                        onChange={(e) => setEditCommentText(e.target.value)}
+                                        className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-200 resize-none"
+                                        rows={2}
+                                      />
+                                      <div className="flex gap-2">
+                                        <button
+                                          onClick={() => handleEditComment(reply.id)}
+                                          disabled={submitting || !editCommentText.trim()}
+                                          className="px-3 py-1.5 bg-panda-green text-white rounded-xl text-xs font-bold disabled:opacity-50 hover:bg-emerald-700 transition"
+                                        >
+                                          {submitting ? 'Saving...' : 'Save'}
+                                        </button>
+                                        <button
+                                          onClick={() => setEditingCommentId(null)}
+                                          className="px-3 py-1.5 border border-gray-200 text-gray-500 rounded-xl text-xs font-medium hover:bg-gray-50 transition"
+                                        >
+                                          Cancel
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <p className="text-sm leading-relaxed text-gray-600">{reply.content}</p>
+                                  )}
                                 </div>
                               </div>
                             ))}

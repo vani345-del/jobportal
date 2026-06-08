@@ -1239,7 +1239,24 @@ export class PostService {
     if (!comment) throw new NotFoundException('Comment not found');
     if (comment.userId !== userId)
       throw new ForbiddenException('Not your comment');
+
+    if (!comment.parentId) {
+      await this.commentRepo.delete({ parentId: commentId });
+    }
     await this.commentRepo.remove(comment);
+  }
+
+  async editComment(userId: number, commentId: number, content: string): Promise<Comment> {
+    const comment = await this.commentRepo.findOne({
+      where: { id: commentId },
+      relations: ['user'],
+    });
+    if (!comment) throw new NotFoundException('Comment not found');
+    if (comment.userId !== userId)
+      throw new ForbiddenException('Not your comment');
+
+    comment.content = content;
+    return this.commentRepo.save(comment);
   }
 
   // ── Followers ─────────────────────────────────────────────────────────────

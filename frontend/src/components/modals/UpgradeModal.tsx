@@ -97,7 +97,8 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({
 
     const getFeatureUsageText = () => {
         const featureName = getFeatureDisplayName();
-        return `${actualCurrent} / ${actualMax} ${featureName} Used`;
+        const usedCount = actualCurrent;
+        return `${usedCount} / ${actualMax} ${featureName} Used`;
     };
 
     const getDefaultMessage = () => {
@@ -223,7 +224,7 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({
                             <div className="w-full bg-amber-200 rounded-full h-2">
                                 <div
                                     className="bg-amber-600 h-2 rounded-full transition-all duration-500"
-                                    style={{ width: `${Math.min((actualCurrent / actualMax) * 100, 100)}%` }}
+                                    style={{ width: `${actualMax > 0 ? Math.min((actualCurrent / actualMax) * 100, 100) : 100}%` }}
                                 />
                             </div>
                         )}

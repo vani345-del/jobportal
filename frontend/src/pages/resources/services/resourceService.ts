@@ -223,6 +223,25 @@ export async function addComment(postId: number, content: string, token: string,
   return data.data as Comment;
 }
 
+export async function editComment(postId: number, commentId: number, content: string, token: string, postType: 'article' | 'interview' = 'article') {
+  const endpoint = postType === 'interview' ? 'interviews' : 'articles';
+  const { data } = await axios.patch(
+    `${API_BASE}/resources/${endpoint}/${postId}/comment/${commentId}`,
+    { content },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return data.data as Comment;
+}
+
+export async function deleteComment(postId: number, commentId: number, token: string, postType: 'article' | 'interview' = 'article') {
+  const endpoint = postType === 'interview' ? 'interviews' : 'articles';
+  const { data } = await axios.delete(
+    `${API_BASE}/resources/${endpoint}/${postId}/comment/${commentId}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return data;
+}
+
 export async function followAuthor(authorId: number, token: string) {
   const { data } = await axios.post(
     `${API_BASE}/resources/authors/${authorId}/follow`,

@@ -92,19 +92,20 @@ const parseBulletItems = (text: string): string[] => {
     return text
         .split('\n')
         .map((line) => {
-            const trimmed = line.trim();
-            const hadBulletMarker = /^[\u2022\-*]\s*$/.test(trimmed);
+            const cleaned = line.replace(/^\s*[\u2022\-*]?\s*/, '');
+            const hadBulletMarker = /^\s*[\u2022\-*]/.test(line);
             return {
-                cleaned: trimmed.replace(/^[\u2022\-*]\s*/, '').trim(),
+                cleaned,
                 hadBulletMarker,
+                isEmptyOriginal: line.trim().length === 0
             };
         })
-        .filter((line) => line.cleaned.length > 0 || line.hadBulletMarker)
+        .filter((line) => line.cleaned.length > 0 || line.hadBulletMarker || line.isEmptyOriginal)
         .map((line) => line.cleaned);
 };
 
 const serializeBulletItems = (items: string[]): string => {
-    return items.map((item) => `• ${(item || '').trim()}`).join('\n');
+    return items.map((item) => `• ${item || ''}`).join('\n');
 };
 
 const normalizeAiDescriptionToBullets = (text: string): string => {
@@ -466,7 +467,12 @@ const DynamicField: React.FC<DynamicFieldProps> = ({ field, value, entry, onChan
     if (field.type === 'textarea') {
         const isDescriptionField = field.name === 'description';
         const rawItems = parseBulletItems((value as string) || '');
-        const bulletItems = rawItems.length > 0 ? rawItems : [''];
+        let bulletItems = rawItems.length > 0 ? rawItems : [''];
+        
+        // If there are 3 or more completely empty bullet points (e.g. from legacy DB data), collapse them to 1
+        if (bulletItems.length >= 3 && bulletItems.every(item => item.trim() === '')) {
+            bulletItems = [''];
+        }
 
         const commitBullets = (items: string[]) => {
             onChange(serializeBulletItems(items));

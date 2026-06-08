@@ -54,7 +54,9 @@ export const useTemplateRenderer = (
 
                 Object.entries(enrichedContent).forEach(([key, value]) => {
                     const regex = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
-                    rendered = rendered.replace(regex, value || '');
+                    // Convert newlines to <br/> tags to preserve spacing in HTML
+                    const htmlValue = value ? value.replace(/\n/g, '<br/>') : '';
+                    rendered = rendered.replace(regex, htmlValue);
                 });
 
                     // Some templates contain a legacy static sample date.
@@ -72,28 +74,7 @@ export const useTemplateRenderer = (
                 // Sanitize HTML to prevent XSS attacks
                 const sanitized = DOMPurify.sanitize(rendered, {
                     WHOLE_DOCUMENT: true,
-                    ALLOWED_TAGS: [
-                        'html',
-                        'head',
-                        'body',
-                        'style',
-                        'div',
-                        'p',
-                        'h1',
-                        'h2',
-                        'h3',
-                        'h4',
-                        'h5',
-                        'h6',
-                        'span',
-                        'strong',
-                        'em',
-                        'br',
-                        'ul',
-                        'ol',
-                        'li',
-                    ],
-                    ALLOWED_ATTR: ['class', 'style'],
+                    ADD_TAGS: ['style'],
                 });
 
                 setRenderedHTML(sanitized);

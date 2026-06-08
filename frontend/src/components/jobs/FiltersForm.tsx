@@ -993,7 +993,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                             const CLASS_MAP: Record<string, string> = {
                                 'H1B Sponsored': 'is_h1b_sponsored', 'Sponsored (any)': 'is_sponsored', 'OPT / CPT': 'is_opt_cpt', 'TN Visa': 'is_tn_visa', 'E-3 Visa': 'is_e3_visa', 'J-1 Visa': 'is_j1_visa', 'Green Card (PERM)': 'is_green_card',
                                 'W-2': 'is_w2', 'C2C': 'is_c2c', 'Contract': 'is_contract_job', 'Contract-to-Hire': 'is_contract_to_hire', 'Freelance': 'is_freelance_job', 'Prime Vendor': 'is_prime_vendor', 'Staffing': 'is_staffing',
-                                'Startup': 'is_startup_job', 'Non-Profit': 'is_non_profit_job', 'University': 'is_university_job', 'Government': 'is_government',
+                                'Startup': 'is_startup_job', 'Non-Profit': 'is_non_profit_job', 'University': 'is_university_job', 'Government': 'is_government', 'Datacenter Jobs': 'is_datacenter_job',
                                 'Security Clearance': 'is_security_clearance_required', 'Veterans Eligible': 'is_veterans_eligible'
                             };
                             return (
@@ -1023,7 +1023,7 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                         {/* Company / Sector */}
                         <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Company / Sector</p>
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 mb-4">
-                            {['Startup', 'Non-Profit', 'University', 'Government'].map(item => (
+                            {['Startup', 'Non-Profit', 'University', 'Government', 'Datacenter Jobs'].map(item => (
                                 <label key={item} className="flex items-center gap-2">
                                     <input type="checkbox" checked={classifications.includes(CLASS_MAP[item] || item)} onChange={() => setClassifications(toggleArray(classifications, CLASS_MAP[item] || item))} className="w-3.5 h-3.5 border-gray-300 rounded text-[#059669] focus:ring-[#059669]" />
                                     <span className="text-xs text-gray-600">{item}</span>

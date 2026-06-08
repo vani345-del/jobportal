@@ -106,6 +106,54 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
     onAIMagicClick,
     isAIMagicLoading = false,
 }) => {
+    const getCombinedText = (p1?: string, p2?: string, p3?: string, p4?: string) => {
+        const arr = [p1 || '', p2 || '', p3 || '', p4 || ''];
+        while (arr.length > 0 && arr[arr.length - 1] === '') {
+            arr.pop();
+        }
+        return arr.join('\n\n');
+    };
+
+    const [summaryText, setSummaryText] = React.useState(() => {
+        return getCombinedText(
+            content.opening_paragraph,
+            content.body_paragraph_1,
+            content.body_paragraph_2,
+            content.closing_paragraph
+        );
+    });
+
+    React.useEffect(() => {
+        const externalText = getCombinedText(
+            content.opening_paragraph,
+            content.body_paragraph_1,
+            content.body_paragraph_2,
+            content.closing_paragraph
+        );
+        
+        const paragraphs = summaryText.split('\n\n');
+        const localTextFiltered = getCombinedText(
+            paragraphs[0],
+            paragraphs[1],
+            paragraphs[2],
+            paragraphs.slice(3).join('\n\n')
+        );
+
+        if (externalText !== localTextFiltered) {
+            setSummaryText(externalText);
+        }
+    }, [content.opening_paragraph, content.body_paragraph_1, content.body_paragraph_2, content.closing_paragraph, summaryText]);
+
+    const handleSummaryChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+        const val = e.target.value;
+        setSummaryText(val);
+        const paragraphs = val.split('\n\n');
+        onContentChange('opening_paragraph', paragraphs[0] || '');
+        onContentChange('body_paragraph_1', paragraphs[1] || '');
+        onContentChange('body_paragraph_2', paragraphs[2] || '');
+        onContentChange('closing_paragraph', paragraphs.slice(3).join('\n\n') || '');
+    };
+
     return (
         <div
             className="editor-panel-container"
@@ -404,20 +452,8 @@ export const EditorPanel: React.FC<EditorPanelProps> = ({
 
                 <div style={{ marginTop: '12px' }}>
                     <textarea
-                        value={[
-                            content.opening_paragraph || '',
-                            content.body_paragraph_1 || '',
-                            content.body_paragraph_2 || '',
-                            content.closing_paragraph || '',
-                        ].filter(Boolean).join('\n\n')}
-                        onChange={(e) => {
-                            // Split the full text back into paragraphs
-                            const paragraphs = e.target.value.split('\n\n').filter(Boolean);
-                            onContentChange('opening_paragraph', paragraphs[0] || '');
-                            onContentChange('body_paragraph_1', paragraphs[1] || '');
-                            onContentChange('body_paragraph_2', paragraphs[2] || '');
-                            onContentChange('closing_paragraph', paragraphs[3] || '');
-                        }}
+                        value={summaryText}
+                        onChange={handleSummaryChange}
                         rows={12}
                         style={{
                             ...inputStyle,

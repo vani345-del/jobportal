@@ -12,7 +12,7 @@ import type { AppDispatch, RootState } from '../../store';
  * Users with profile request statuses bypass onboarding.
  */
 const RequireOnboardingGuard = ({ children }: { children: React.ReactNode }) => {
-    const { loading, isOnboardingCompleted } = useOnboarding();
+    const { loading } = useOnboarding();
     const { user, isLoaded: userLoaded } = useUser();
     const { isLoaded: authLoaded, getToken } = useAuth();
     const dispatch = useDispatch<AppDispatch>();
@@ -71,6 +71,7 @@ const RequireOnboardingGuard = ({ children }: { children: React.ReactNode }) => 
 
     // Fast-path: if localStorage already says onboarding is NOT done and user is signed in,
     // redirect immediately without waiting for UserSync — eliminates the dashboard flash.
+    // Ensure we only fast-path if it's explicitly 'false'.
     const localOnboardingDone = localStorage.getItem('onboardingCompleted');
     if (
         userLoaded &&
@@ -83,8 +84,8 @@ const RequireOnboardingGuard = ({ children }: { children: React.ReactNode }) => 
     }
 
     // Enhanced loading conditions to prevent dashboard flash
-    // Only block if a profile fetch is actively in-flight AND we have no profile data yet
-    const isProfileLoading = user && !userProfile?.id && userStatus === 'loading';
+    // Block if a profile fetch is actively in-flight, OR if we don't have the profile loaded yet
+    const isProfileLoading = user && (!userProfile?.id || userStatus === 'loading' || userStatus === 'idle');
     const isStillLoading =
         loading ||
         isUserSyncing ||
@@ -105,12 +106,13 @@ const RequireOnboardingGuard = ({ children }: { children: React.ReactNode }) => 
 
     // If we hit the timeout and still don't have onboarding status, allow through
     // This prevents infinite loading but may show dashboard briefly before redirect
-    if (forceComplete && !isOnboardingCompleted && !hasProfileRequest && !userProfile?.id) {
+    if (forceComplete && !userProfile?.onboardingCompleted && !hasProfileRequest && !userProfile?.id) {
         console.warn('[RequireOnboardingGuard] Timeout reached with incomplete data - allowing through');
         return children;
     }
 
-    if (!isOnboardingCompleted && !hasProfileRequest) {
+    const isCompleted = userProfile?.onboardingCompleted === true || localOnboardingDone === 'true';
+    if (!isCompleted && !hasProfileRequest) {
         return <Navigate to="/onboarding/step-1" replace />;
     }
 

@@ -504,13 +504,13 @@ export class CoverLettersService {
     }
   }
 
-  async downloadPDF(userId: number, id: number): Promise<Buffer> {
+  async downloadPDF(userId: number, id: number, fontFamily?: string): Promise<Buffer> {
     try {
       const html = await this.renderCoverLetter(userId, id);
       const coverLetter = await this.getCoverLetterById(userId, id);
 
       const filename = `${coverLetter.companyName || 'Cover_Letter'}_${id}.pdf`;
-      const pdf = await this.downloadService.generatePDF(html, filename);
+      const pdf = await this.downloadService.generatePDF(html, filename, fontFamily);
 
       return pdf;
     } catch (error) {
@@ -519,13 +519,13 @@ export class CoverLettersService {
     }
   }
 
-  async downloadDOCX(userId: number, id: number): Promise<Buffer> {
+  async downloadDOCX(userId: number, id: number, fontFamily?: string): Promise<Buffer> {
     try {
       const html = await this.renderCoverLetter(userId, id);
       const coverLetter = await this.getCoverLetterById(userId, id);
 
       const filename = `${coverLetter.companyName || 'Cover_Letter'}_${id}.docx`;
-      const docx = await this.downloadService.generateDOCX(html, filename);
+      const docx = await this.downloadService.generateDOCX(html, filename, fontFamily);
 
       return docx;
     } catch (error) {

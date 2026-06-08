@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Delete,
+  Patch,
   Body,
   Param,
   Query,
@@ -195,6 +196,57 @@ export class InterviewController {
           HttpStatus.NOT_FOUND,
         );
       const comment = await this.postService.addComment(user.id, id, dto);
+      return { success: true, data: comment };
+    } catch (e) {
+      if (e instanceof HttpException) throw e;
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Delete(':postId/comment/:commentId')
+  @UseGuards(ClerkAuthGuard)
+  async deleteComment(
+    @Param('commentId', ParseIntPipe) commentId: number,
+    @Req() req: any,
+  ) {
+    try {
+      const clerkId = req.user?.sub;
+      const user = await this.usersService.findByClerkId(clerkId);
+      if (!user)
+        throw new HttpException(
+          { success: false, message: 'User not found' },
+          HttpStatus.NOT_FOUND,
+        );
+      await this.postService.deleteComment(user.id, commentId);
+      return { success: true, message: 'Comment deleted' };
+    } catch (e) {
+      if (e instanceof HttpException) throw e;
+      throw new HttpException(
+        { success: false, message: e.message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Patch(':postId/comment/:commentId')
+  @UseGuards(ClerkAuthGuard)
+  async editComment(
+    @Param('commentId', ParseIntPipe) commentId: number,
+    @Body() dto: { content: string },
+    @Req() req: any,
+  ) {
+    try {
+      const clerkId = req.user?.sub;
+      const user = await this.usersService.findByClerkId(clerkId);
+      if (!user)
+        throw new HttpException(
+          { success: false, message: 'User not found' },
+          HttpStatus.NOT_FOUND,
+        );
+      const comment = await this.postService.editComment(user.id, commentId, dto.content);
       return { success: true, data: comment };
     } catch (e) {
       if (e instanceof HttpException) throw e;
