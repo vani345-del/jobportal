@@ -35,10 +35,6 @@ import axios from 'axios';
 interface CompanyFiltersProps {
     searchQuery: string;
     onSearchChange: (value: string) => void;
-    locationQuery: string;
-    onLocationChange: (value: string) => void;
-    jobTitleQuery: string;
-    onJobTitleChange: (value: string) => void;
     selectedIndustry: string | null;
     onIndustryChange: (industry: string | null) => void;
     selectedJobFunctions: string[];
@@ -46,8 +42,6 @@ interface CompanyFiltersProps {
     onClearFilters: () => void;
     onFilterChange: (params: {
         searchQuery?: string;
-        location?: string;
-        jobTitle?: string;
         industry?: string | null;
         jobFunctions?: string[];
     }) => void;
@@ -75,10 +69,6 @@ function useTypeahead(endpoint: string) {
 const CompanyFilters = ({
     searchQuery,
     onSearchChange,
-    locationQuery,
-    onLocationChange,
-    jobTitleQuery,
-    onJobTitleChange,
     selectedIndustry,
     onIndustryChange,
     selectedJobFunctions,
@@ -87,15 +77,11 @@ const CompanyFilters = ({
     onFilterChange,
 }: CompanyFiltersProps) => {
     const nameTa = useTypeahead(API_ENDPOINTS.companies.suggestNames);
-    const locationTa = useTypeahead(API_ENDPOINTS.companies.suggestLocations);
-    const titleTa = useTypeahead(API_ENDPOINTS.companies.suggestJobTitles);
 
     const [jobFunctions, setJobFunctions] = useState<string[]>([]);
     const [industries, setIndustries] = useState<string[]>([]);
 
     const nameRef = useRef<HTMLDivElement>(null);
-    const locationRef = useRef<HTMLDivElement>(null);
-    const titleRef = useRef<HTMLDivElement>(null);
 
     // Fetch job functions and industries on mount
     useEffect(() => {
@@ -111,8 +97,6 @@ const CompanyFilters = ({
     useEffect(() => {
         const handler = (e: MouseEvent) => {
             if (nameRef.current && !nameRef.current.contains(e.target as Node)) nameTa.clear();
-            if (locationRef.current && !locationRef.current.contains(e.target as Node)) locationTa.clear();
-            if (titleRef.current && !titleRef.current.contains(e.target as Node)) titleTa.clear();
         };
         document.addEventListener('mousedown', handler);
         return () => document.removeEventListener('mousedown', handler);
@@ -197,79 +181,6 @@ const CompanyFilters = ({
                 </div>
             </div>
 
-            {/* Location Input */}
-            <div className="space-y-3">
-                <label className="text-sm font-bold text-gray-700">Location</label>
-                <div className="relative" ref={locationRef}>
-                    <input
-                        type="text"
-                        placeholder="Select Location"
-                        value={locationQuery}
-                        onChange={(e) => {
-                            onLocationChange(e.target.value);
-                            locationTa.fetch(e.target.value);
-                        }}
-                        onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                                locationTa.clear();
-                                onFilterChange({ location: locationQuery });
-                            }
-                        }}
-                        onBlur={() => setTimeout(locationTa.clear, 150)}
-                        className="w-full pl-4 pr-10 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] transition-all text-sm"
-                    />
-                    <button
-                        type="button"
-                        onClick={() => { locationTa.clear(); onFilterChange({ location: locationQuery }); }}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#059669]"
-                    >
-                        <Search className="w-4 h-4" />
-                    </button>
-                    <SuggestionDropdown suggestions={locationTa.suggestions} onSelect={(s) => {
-                        const val = typeof s === 'string' ? s : (s.location || s.company_name || s.name || s.job_title || '');
-                        onLocationChange(val);
-                        locationTa.clear();
-                        onFilterChange({ location: val });
-                    }} />
-                </div>
-            </div>
-
-            {/* Job Title Input */}
-            <div className="space-y-3">
-                <label className="text-sm font-bold text-gray-700">Job Title</label>
-                <div className="relative" ref={titleRef}>
-                    <input
-                        type="text"
-                        placeholder="Enter job title"
-                        value={jobTitleQuery}
-                        onChange={(e) => {
-                            onJobTitleChange(e.target.value);
-                            titleTa.fetch(e.target.value);
-                        }}
-                        onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                                titleTa.clear();
-                                onFilterChange({ jobTitle: jobTitleQuery });
-                            }
-                        }}
-                        onBlur={() => setTimeout(titleTa.clear, 150)}
-                        className="w-full pl-4 pr-10 py-3 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#059669]/20 focus:border-[#059669] transition-all text-sm"
-                    />
-                    <button
-                        type="button"
-                        onClick={() => { titleTa.clear(); onFilterChange({ jobTitle: jobTitleQuery }); }}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#059669]"
-                    >
-                        <Search className="w-4 h-4" />
-                    </button>
-                    <SuggestionDropdown suggestions={titleTa.suggestions} onSelect={(s) => {
-                        const val = typeof s === 'string' ? s : (s.job_title || s.company_name || s.name || s.location || '');
-                        onJobTitleChange(val);
-                        titleTa.clear();
-                        onFilterChange({ jobTitle: val });
-                    }} />
-                </div>
-            </div>
 
             {/* Job Functions */}
             {jobFunctions.length > 0 && (
@@ -434,8 +345,6 @@ const Companies = () => {
         searchQuery,
         selectedIndustry,
         selectedJobFunctions,
-        locationQuery,
-        jobTitleQuery,
         sortBy,
     } = useSelector((state: RootState) => state.companies);
 
@@ -470,8 +379,6 @@ const Companies = () => {
             limit: pagination.limit || 12,
             searchQuery: searchQuery || undefined,
             industry: selectedIndustry || undefined,
-            location: locationQuery || undefined,
-            jobTitle: jobTitleQuery || undefined,
             jobDomains: selectedJobFunctions.length ? selectedJobFunctions : undefined,
             sortBy,
         }));
@@ -483,8 +390,6 @@ const Companies = () => {
         pagination.limit,
         searchQuery,
         selectedIndustry,
-        locationQuery,
-        jobTitleQuery,
         selectedJobFunctions,
         sortBy,
         dispatch,
@@ -493,15 +398,11 @@ const Companies = () => {
     // Unified filter change handler
     const handleFilterChange = (params: {
         searchQuery?: string;
-        location?: string;
-        jobTitle?: string;
         industry?: string | null;
         jobFunctions?: string[];
     }) => {
         const sq = params.searchQuery !== undefined ? params.searchQuery : searchQuery;
         const ind = params.industry !== undefined ? params.industry : selectedIndustry;
-        const loc = params.location !== undefined ? params.location : locationQuery;
-        const jt = params.jobTitle !== undefined ? params.jobTitle : jobTitleQuery;
         const jf = params.jobFunctions !== undefined ? params.jobFunctions : selectedJobFunctions;
         dispatch(setPage(1));
         dispatch(fetchCompanies({
@@ -509,8 +410,6 @@ const Companies = () => {
             limit: 12,
             searchQuery: sq || undefined,
             industry: ind || undefined,
-            location: loc || undefined,
-            jobTitle: jt || undefined,
             jobDomains: jf.length ? jf : undefined,
             sortBy,
         }));
@@ -540,8 +439,6 @@ const Companies = () => {
             limit: 12,
             searchQuery: searchQuery || undefined,
             industry: selectedIndustry || undefined,
-            location: locationQuery || undefined,
-            jobTitle: jobTitleQuery || undefined,
             jobDomains: selectedJobFunctions.length ? selectedJobFunctions : undefined,
             sortBy,
         }));
@@ -609,14 +506,6 @@ const Companies = () => {
                         <CompanyFilters
                             searchQuery={searchQuery}
                             onSearchChange={handleSearchChange}
-                            locationQuery={locationQuery}
-                            onLocationChange={(v) => {
-                                dispatch(setLocationQuery(v));
-                            }}
-                            jobTitleQuery={jobTitleQuery}
-                            onJobTitleChange={(v) => {
-                                dispatch(setJobTitleQuery(v));
-                            }}
                             selectedIndustry={selectedIndustry}
                             onIndustryChange={handleIndustryFilter}
                             selectedJobFunctions={selectedJobFunctions}

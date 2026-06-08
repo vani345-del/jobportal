@@ -1013,6 +1013,10 @@ export class JobsService {
     };
   } {
     // Transform each row to JobWithCompany format
+    if (cursorRows && cursorRows.length > 0) {
+      this.logger.log(`[DEBUG] Row keys: ${Object.keys(cursorRows[0]).join(', ')}`);
+      this.logger.log(`[DEBUG] Row tags value: ${cursorRows[0].tags}, Row tag value: ${cursorRows[0].tag}`);
+    }
     const jobs = cursorRows.map((row) => {
       const resolvedLogoUrl =
         row.logo_url ||
@@ -1093,6 +1097,7 @@ export class JobsService {
         featured: row.featured,
         updatedOn: row.updated_on,
         createdOn: row.created_on,
+        tag: row.tags || row.tag || null,
         companyLogoUrl: resolvedLogoUrl,
         company_logo_url: resolvedLogoUrl,
 

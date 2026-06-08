@@ -24,7 +24,6 @@ import { normalizeLogoUrl } from "../../../lib/logoUrl";
 import { useToast } from "../../../context/ToastContext";
 import { encodeId } from '../../../utils/idEncoder';
 import { setAutoPopulatedJobDetails, setContextTrackedJobId, setEntryPointSource } from '../../../store/slices/cover-letters/wizardSlice';
-import { formatRelativeTime } from '../../../lib/dateTime';
 import CompanyLogo from '../../common/CompanyLogo';
 
 interface JobCardProps {
@@ -274,30 +273,7 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (score / 100) * circumference;
 
-    const timeAgo = (dateStr?: string | Date | number) => {
-        if (!dateStr) return 'Recently posted';
-        const date = new Date(dateStr);
-        if (isNaN(date.getTime())) return 'Recently posted';
-
-        const now = new Date();
-        const diffMs = now.getTime() - date.getTime();
-        const diffHours = diffMs / (1000 * 60 * 60);
-
-        // 1. If under 12 hours old, "12h ago" wins (even if posted today)
-        if (diffHours <= 12) return '12h ago';
-
-        const isToday = date.getDate() === now.getDate() &&
-                        date.getMonth() === now.getMonth() &&
-                        date.getFullYear() === now.getFullYear();
-
-        // 2. If it's older than 12 hours, but still posted today
-        if (isToday) return 'Today';
-
-        // 3. If it wasn't today but within 24 hours
-        if (diffHours <= 24) return '24h ago';
-
-        return formatRelativeTime(dateStr, { style: 'short', fallback: 'Recently posted' });
-    };
+    // Removed timeAgo logic, using job.tag from API directly
 
     // Safely extract company name and logo
     const companyName = typeof job.company === 'object'
@@ -546,9 +522,9 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
                         <CompanyLogo logoUrl={companyLogo} companyName={companyName} size="sm" />
 
                         <div className="min-w-0">
-                            {(job.postedLabel || job.posted) && (
+                            {(job.tag || job.postedLabel) && (
                                 <span className="inline-flex bg-[#D4F6E0] text-[#0B9A66] text-[10px] font-semibold px-2.5 py-1 rounded-full leading-none">
-                                    {job.postedLabel || timeAgo(job.posted)}
+                                    {job.tag || job.postedLabel}
                                 </span>
                             )}
                         </div>
@@ -637,9 +613,9 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
                                 <h3 className="font-bold text-[#111827] text-lg sm:text-xl leading-tight">
                                     {job.role || "Untitled Role"}
                                 </h3>
-                                {(job.postedLabel || job.posted) && (
+                                {(job.tag || job.postedLabel) && (
                                     <span className="bg-[#DCFCE7] text-panda-green text-[10px] font-bold px-2.5 py-1 rounded-full whitespace-nowrap">
-                                        {job.postedLabel || timeAgo(job.posted)}
+                                        {job.tag || job.postedLabel}
                                     </span>
                                 )}
                                 {isGoodMatch && (

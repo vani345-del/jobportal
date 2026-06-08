@@ -479,6 +479,7 @@ export default function JobPage() {
                 // fall back to raw date for JobCard to calculate when no filter.
                 posted: raw.postDate || raw.post_date || raw.createdOn || raw.created_on,
                 postedLabel,
+                tag: raw.tag || null,
                 tags: raw.skills || [],
                 featured: !!(company.featured),
                 // Real data from SP
@@ -937,19 +938,32 @@ export default function JobPage() {
 
                                 {/* Mid-list Banner */}
                                 {status !== 'loading' && mappedJobs.length >= 6 && (
-                                    <div className="hidden md:flex w-full justify-center my-4">
-                                        <button
-                                            type="button"
-                                            onClick={() => navigate('/pricing')}
-                                            className="w-[85%] lg:w-[75%] rounded-[2rem] overflow-hidden shadow-sm border border-[#E5E7EB] focus:outline-none focus:ring-2 focus:ring-[#059669]/40 hover:shadow-md transition-all hover:-translate-y-0.5 bg-white"
-                                            aria-label="View pricing plans"
-                                        >
-                                            <img
-                                                src="https://res.cloudinary.com/dinjlr7se/image/upload/v1771602929/Frame_1891_ck1vpj.png"
-                                                alt="Explore CareerPanda pricing"
-                                                className="w-full h-auto object-contain block"
-                                            />
-                                        </button>
+                                    <div className="hidden md:flex w-full justify-center my-6">
+                                        <div className="w-full bg-[#F6FBF7] rounded-[2rem] border border-[#D1FAE5] shadow-sm relative overflow-hidden flex min-h-[140px] md:min-h-[160px] items-center">
+                                            {/* Background Image */}
+                                            <div className="absolute inset-0 z-0">
+                                                <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1773643673/Gemini_Generated_Image_1dzp3k1dzp3k1dzp_1_oeviks.png" alt="Background" className="w-full h-full object-cover opacity-90 object-bottom" />
+                                            </div>
+
+                                            {/* Content Container */}
+                                            <div className="relative z-10 flex flex-row items-center w-full h-full px-6 md:px-10">
+                                                {/* Content Left */}
+                                                <div className="w-[65%] md:w-[60%] flex flex-col justify-center text-left py-4 md:py-8">
+                                                    <h2 className="text-lg md:text-2xl lg:text-3xl font-serif font-bold text-gray-900 mb-3 md:mb-4 leading-tight">
+                                                        <span className="text-[#00A36C]">Psst...</span> Panda Has a Smart<br className="hidden md:block" /> Suggestion Just for You 👀
+                                                    </h2>
+                                                    <div>
+                                                        <button onClick={() => navigate('/pricing')} className="bg-[#00A36C] hover:bg-[#008f5d] text-white px-5 py-2 md:px-6 md:py-2.5 rounded-lg text-xs md:text-sm font-bold shadow-lg transition-colors flex items-center gap-2 w-max">
+                                                            Upgrade Now <span className="text-sm">👑</span>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                                {/* Panda Right */}
+                                                <div className="w-[35%] md:w-[40%] h-full flex items-end justify-center pt-2 md:pt-4">
+                                                    <img src="https://res.cloudinary.com/dinjlr7se/image/upload/v1770355300/Adobe_Express_-_file_13_1_1_tjjjxr.png" alt="Panda" className="h-[120px] md:h-[180px] object-contain drop-shadow-xl" />
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 )}
 
