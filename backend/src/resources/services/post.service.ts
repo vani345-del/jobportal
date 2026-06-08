@@ -1237,13 +1237,19 @@ export class PostService {
       where: { id: commentId },
     });
     if (!comment) throw new NotFoundException('Comment not found');
-    if (comment.userId !== userId)
+    if (Number(comment.userId) !== Number(userId))
       throw new ForbiddenException('Not your comment');
+
+    const postId = comment.postId;
 
     if (!comment.parentId) {
       await this.commentRepo.delete({ parentId: commentId });
     }
     await this.commentRepo.remove(comment);
+
+    // keep commentCount in sync
+    const count = await this.commentRepo.count({ where: { postId } });
+    await this.postRepo.update(postId, { commentCount: count });
   }
 
   async editComment(userId: number, commentId: number, content: string): Promise<Comment> {
@@ -1252,7 +1258,7 @@ export class PostService {
       relations: ['user'],
     });
     if (!comment) throw new NotFoundException('Comment not found');
-    if (comment.userId !== userId)
+    if (Number(comment.userId) !== Number(userId))
       throw new ForbiddenException('Not your comment');
 
     comment.content = content;

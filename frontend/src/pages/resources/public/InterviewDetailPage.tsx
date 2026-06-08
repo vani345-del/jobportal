@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 import { ArticleAccessCard } from './ArticleComponents';
+import { useToast } from '../../../context/ToastContext';
 import type { RootState } from '../../../store';
 import { formatUtcToLocal } from '../../../lib/dateTime';
 
@@ -387,9 +388,9 @@ function CommentItem({
               <div className="relative" ref={menuRef}>
                 <button 
                   onClick={() => setShowMenu(!showMenu)}
-                  className="text-gray-300 hover:text-gray-500 transition p-0.5 rounded shrink-0"
+                  className="text-gray-700 hover:text-gray-900 transition p-0.5 rounded shrink-0"
                 >
-                  <MoreHorizontal size={16} />
+                  <MoreHorizontal size={18} strokeWidth={3} />
                 </button>
                 {showMenu && (
                   <div className="absolute right-0 mt-1 w-32 bg-white border border-gray-100 shadow-lg rounded-xl overflow-hidden z-10">
@@ -507,9 +508,9 @@ function CommentItem({
                       <div className="relative" ref={activeReplyMenu === reply.id ? replyMenuRef : null}>
                         <button 
                           onClick={() => setActiveReplyMenu(activeReplyMenu === reply.id ? null : reply.id)}
-                          className="text-gray-300 hover:text-gray-500 transition p-0.5 rounded shrink-0"
+                          className="text-gray-700 hover:text-gray-900 transition p-0.5 rounded shrink-0"
                         >
-                          <MoreHorizontal size={14} />
+                          <MoreHorizontal size={16} strokeWidth={3} />
                         </button>
                         {activeReplyMenu === reply.id && (
                           <div className="absolute right-0 mt-1 w-32 bg-white border border-gray-100 shadow-lg rounded-xl overflow-hidden z-10">
@@ -794,6 +795,8 @@ export default function InterviewDetailPage() {
   const { user } = useUser();
   const userFirstName = user?.firstName ?? '';
   const currentPlanName = useSelector((state: RootState) => state.billing.currentPlan?.name?.toLowerCase() ?? null);
+  const currentUserId = useSelector((state: RootState) => state.user.profile?.id);
+  const { showToast } = useToast();
 
   const [post, setPost] = useState<Post | null>(null);
   const [access, setAccess] = useState<ArticleAccessState | null>(null);
@@ -1025,7 +1028,7 @@ export default function InterviewDetailPage() {
     const token = await getToken();
     if (!token) return;
     try {
-      await editComment(commentId, newContent, token, 'interview');
+      await editComment(post.id, commentId, newContent, token, 'interview');
       setComments((prev) => prev.map((c) => {
         if (c.id === commentId) return { ...c, content: newContent };
         return c;
@@ -1040,8 +1043,8 @@ export default function InterviewDetailPage() {
     const token = await getToken();
     if (!token) return;
     try {
-      await deleteComment(commentId, token, 'interview');
-      setComments((prev) => prev.filter((c) => c.id !== commentId));
+      await deleteComment(post.id, commentId, token, 'interview');
+      setComments((prev) => prev.filter((c) => c.id !== commentId && Number(c.parentId) !== commentId));
     } catch (e) {
       console.error(e);
       throw e;
@@ -1374,6 +1377,9 @@ export default function InterviewDetailPage() {
                         isSignedIn={isSignedIn}
                         getToken={getToken}
                         onReplyAdded={(nc) => setComments((prev) => [...prev, nc])}
+                        currentUserId={currentUserId}
+                        onEdit={handleEditComment}
+                        onDelete={handleDeleteComment}
                       />
                     ))}
               </div>

@@ -383,7 +383,7 @@ export default function ArticleDetailPage() {
     if (!token) return;
     setSubmitting(true);
     try {
-      await editComment(Number(commentId), editCommentText, token, 'article');
+      await editComment(Number(article.id), Number(commentId), editCommentText, token, 'article');
       setArticle((current: any) => {
         if (!current) return current;
         return {
@@ -406,7 +406,7 @@ export default function ArticleDetailPage() {
     const token = await getToken();
     if (!token) return;
     try {
-      await deleteComment(Number(commentId), token, 'article');
+      await deleteComment(Number(article.id), Number(commentId), token, 'article');
       setArticle((current: any) => {
         if (!current) return current;
         return {
@@ -817,9 +817,9 @@ export default function ArticleDetailPage() {
                                 <div className="relative" ref={activeMenuId === comment.id ? menuRef : null}>
                                   <button 
                                     onClick={() => setActiveMenuId(activeMenuId === comment.id ? null : comment.id)}
-                                    className="text-gray-300 hover:text-gray-500 transition p-0.5 rounded shrink-0"
+                                    className="text-gray-700 hover:text-gray-900 transition p-0.5 rounded shrink-0"
                                   >
-                                    <MoreHorizontal size={16} />
+                                    <MoreHorizontal size={18} strokeWidth={3} />
                                   </button>
                                   {activeMenuId === comment.id && (
                                     <div className="absolute right-0 mt-1 w-32 bg-white border border-gray-100 shadow-lg rounded-xl overflow-hidden z-10">
@@ -916,9 +916,9 @@ export default function ArticleDetailPage() {
                                       <div className="relative" ref={activeMenuId === reply.id ? menuRef : null}>
                                         <button 
                                           onClick={() => setActiveMenuId(activeMenuId === reply.id ? null : reply.id)}
-                                          className="text-gray-300 hover:text-gray-500 transition p-0.5 rounded shrink-0"
+                                          className="text-gray-700 hover:text-gray-900 transition p-0.5 rounded shrink-0"
                                         >
-                                          <MoreHorizontal size={14} />
+                                          <MoreHorizontal size={16} strokeWidth={3} />
                                         </button>
                                         {activeMenuId === reply.id && (
                                           <div className="absolute right-0 mt-1 w-32 bg-white border border-gray-100 shadow-lg rounded-xl overflow-hidden z-10">
