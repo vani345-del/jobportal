@@ -46,7 +46,7 @@ COPY --from=builder /app/dist ./dist
 
 # The Port 'serve' uses by default is 3000, 
 # but Railway will provide the PORT env var.
-EXPOSE 3000
+EXPOSE ${PORT:-3000}
 
 # Start command
-CMD ["serve", "-s", "dist", "-l", "3000"]
+CMD ["sh", "-c", "serve -s dist -l tcp://0.0.0.0:${PORT:-3000}"]
