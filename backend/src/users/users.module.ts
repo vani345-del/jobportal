@@ -16,6 +16,7 @@ import { UserTargetCompany } from '../profile/entities/user-target-company.entit
 import { ProfileRequest } from './entities/profile-request.entity';
 import { UserNotificationPreferences } from './entities/user-notification-preferences.entity';
 import { EmailModule } from '../email/email.module';
+import { JobRole } from '../master-data/entities/job-role.entity';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { EmailModule } from '../email/email.module';
       UserTargetCompany,
       ProfileRequest,
       UserNotificationPreferences,
+      JobRole,
     ]),
     EmailModule,
   ],

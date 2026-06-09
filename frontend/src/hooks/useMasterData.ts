@@ -10,7 +10,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@clerk/clerk-react';
-import { fetchMasterData } from '../services/masterDataApi';
+import { fetchMasterData, fetchMasterDataConfig, fetchUserMasterDataConfig, fetchPendingSuggestions } from '../services/masterDataApi';
 import type {
   TableName,
   MasterDataRow,
@@ -28,6 +28,8 @@ export const masterDataKeys = {
   table: (table: TableName) => [...masterDataKeys.all, table] as const,
   list: (table: TableName, params: ListQueryParams) =>
     [...masterDataKeys.table(table), 'list', params] as const,
+  config: (table: TableName) => [...masterDataKeys.table(table), 'config'] as const,
+  pending: (table: TableName) => [...masterDataKeys.table(table), 'pending'] as const,
 };
 
 /**
@@ -167,6 +169,46 @@ export function useParentOptions(
     staleTime: 300000, // 5 minutes - parent options change infrequently
     gcTime: 600000, // 10 minutes
     retry: 2,
+  });
+}
+export function useMasterDataConfig(table: TableName) {
+  const { getToken } = useAuth();
+  
+  return useQuery({
+    queryKey: masterDataKeys.config(table),
+    queryFn: async () => {
+      const token = await getToken();
+      if (!token) throw new Error('Authentication token not available');
+      return fetchMasterDataConfig(table, token);
+    },
+    staleTime: 60000,
+  });
+}
+
+export function useUserMasterDataConfig(table: TableName) {
+    const { getToken } = useAuth();
+    
+    return useQuery({
+      queryKey: [...masterDataKeys.config(table), 'user'],
+      queryFn: async () => {
+        const token = await getToken();
+        if (!token) throw new Error('Authentication token not available');
+        return fetchUserMasterDataConfig(table, token);
+      },
+      staleTime: 60000,
+    });
+  }
+
+export function usePendingSuggestions(table: TableName) {
+  const { getToken } = useAuth();
+  
+  return useQuery({
+    queryKey: masterDataKeys.pending(table),
+    queryFn: async () => {
+      const token = await getToken();
+      if (!token) throw new Error('Authentication token not available');
+      return fetchPendingSuggestions(table, token);
+    },
   });
 }
 

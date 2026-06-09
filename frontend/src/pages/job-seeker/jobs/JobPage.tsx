@@ -496,6 +496,13 @@ export default function JobPage() {
                 apiJobId: raw.apiJobId || raw.api_job_id || null,
                 optimizedResumeId: raw.optimizedResumeId ?? raw.optimized_resume_id ?? null,
                 coverLetterId: raw.coverLetterId ?? raw.cover_letter_id ?? null,
+                is_h1b_sponsored: raw.is_h1b_sponsored || raw.isH1bSponsored || currentFilters.classifications?.includes('is_h1b_sponsored') || false,
+                is_sponsored: raw.is_sponsored || raw.isSponsored || currentFilters.classifications?.includes('is_sponsored') || false,
+                is_opt_cpt: raw.is_opt_cpt || raw.isOptCpt || currentFilters.classifications?.includes('is_opt_cpt') || false,
+                is_tn_visa: raw.is_tn_visa || raw.isTnVisa || currentFilters.classifications?.includes('is_tn_visa') || false,
+                is_e3_visa: raw.is_e3_visa || raw.isE3Visa || currentFilters.classifications?.includes('is_e3_visa') || false,
+                is_j1_visa: raw.is_j1_visa || raw.isJ1Visa || currentFilters.classifications?.includes('is_j1_visa') || false,
+                is_green_card: raw.is_green_card || raw.isGreenCard || currentFilters.classifications?.includes('is_green_card') || false,
             };
         });
     }, [jobsState.jobs, currentFilters.postedWithinDays]);

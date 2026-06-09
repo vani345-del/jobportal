@@ -21,11 +21,14 @@ import {
   Country,
 } from './entities';
 
+import { ConfigKey } from '../config/entities/config-key.entity';
+
 // Services
 import { MasterDataService, UploadService, CountriesService } from './services';
 
 // Controllers
 import { MasterDataController } from './master-data.controller';
+import { UserMasterDataController } from './user-master-data.controller';
 import { UploadController } from './upload.controller';
 import { CountriesController } from './countries.controller';
 import { CountriesUploadController } from './countries-upload.controller';
@@ -43,6 +46,7 @@ import { UsersModule } from '../users/users.module';
       JobRole,
       Skill,
       Country,
+      ConfigKey,
     ]),
 
     // Import UsersModule for RolesGuard dependency
@@ -52,6 +56,7 @@ import { UsersModule } from '../users/users.module';
     CountriesController,
     CountriesUploadController,
     MasterDataController,
+    UserMasterDataController,
     UploadController,
   ],
   providers: [MasterDataService, UploadService, CountriesService],

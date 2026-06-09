@@ -18,6 +18,9 @@ import {
   updateMasterData,
   deleteMasterData,
   bulkDeleteMasterData,
+  updateMasterDataConfig,
+  approveSuggestion,
+  rejectSuggestion,
 } from '../services/masterDataApi';
 import { masterDataKeys } from './useMasterData';
 import type {
@@ -360,6 +363,54 @@ export function useBulkDeleteMasterData(
     onBulkDelete: options,
   });
   return bulkDeleteMutation;
+}
+
+export function useMasterDataConfigMutations(table: TableName) {
+  const { getToken } = useAuth();
+  const queryClient = useQueryClient();
+
+  const updateConfigMutation = useMutation({
+    mutationFn: async (allowUserSuggestions: boolean) => {
+      const token = await getToken();
+      if (!token) throw new Error('Authentication token not available');
+      return updateMasterDataConfig(table, { allowUserSuggestions }, token);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: masterDataKeys.config(table) });
+    },
+  });
+
+  return { updateConfigMutation };
+}
+
+export function useSuggestionMutations(table: TableName) {
+  const { getToken } = useAuth();
+  const queryClient = useQueryClient();
+
+  const approveMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: { finalName?: string; finalSlug?: string } }) => {
+      const token = await getToken();
+      if (!token) throw new Error('Authentication token not available');
+      return approveSuggestion(table, id, data, token);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: masterDataKeys.table(table) });
+      queryClient.invalidateQueries({ queryKey: masterDataKeys.pending(table) });
+    },
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const token = await getToken();
+      if (!token) throw new Error('Authentication token not available');
+      return rejectSuggestion(table, id, token);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: masterDataKeys.pending(table) });
+    },
+  });
+
+  return { approveMutation, rejectMutation };
 }
 
 export default useMasterDataMutations;

@@ -12,7 +12,7 @@ interface SearchableSelectProps {
     value: string;
     onChange: (value: string) => void;
     placeholder?: string;
-    label?: string;
+    label?: string | React.ReactNode;
     error?: string;
     className?: string;
     icon?: React.ReactNode;

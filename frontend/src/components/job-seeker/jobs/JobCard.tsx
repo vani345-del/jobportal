@@ -313,14 +313,33 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
 
     const locationValue = typeof job.location === 'string' && job.location ? job.location : '';
 
+    const visaTags: string[] = [];
+    const hasH1b = job.is_h1b_sponsored || showH1b;
+    
+    if (hasH1b) visaTags.push('H1B Sponsored');
+    if (job.is_opt_cpt) visaTags.push('OPT / CPT');
+    if (job.is_tn_visa) visaTags.push('TN Visa');
+    if (job.is_e3_visa) visaTags.push('E-3 Visa');
+    if (job.is_j1_visa) visaTags.push('J-1 Visa');
+    if (job.is_green_card) visaTags.push('Green Card (PERM)');
+
+    // Only show generic "Sponsored (any)" if no specific visa tags were identified
+    if (job.is_sponsored && visaTags.length === 0) {
+        visaTags.push('Sponsored (any)');
+    }
+
+
     const metaCandidates = [
         typeof jobDomain === 'string' ? jobDomain : '',
         typeof industry === 'string' ? industry : '',
+        ...visaTags,
         ...(Array.isArray(job.tags) ? job.tags.filter((tag: unknown) => typeof tag === 'string') : []),
     ]
         .map((entry) => String(entry).trim())
         .filter(Boolean);
     const mobileMetaLine = Array.from(new Set(metaCandidates));
+
+    const displayTags = [...visaTags, ...(Array.isArray(job.tags) ? job.tags : [])].filter(Boolean) as string[];
 
     const applicantsValue = typeof job.applicants === 'number' && job.applicants > 0
         ? `${job.applicants}+ Applicants`
@@ -681,13 +700,15 @@ export default function JobCard({ job, checkApplyLimit }: JobCardProps) {
 
                     {/* 4. Footer Row (Tags + Actions) */}
                     <div className="flex items-center justify-between mt-auto">
-                        {/* Skills tags */}
+                        {/* Skills and Visa tags */}
                         <div className="flex items-center gap-1.5 overflow-hidden flex-1 mr-2">
-                            {(job.tags || []).slice(0, 3).map((tag: string, idx: number) => (
-                                <span key={idx} className="px-3 py-1 rounded-full bg-gray-50 text-gray-500 text-[11px] sm:text-xs font-medium whitespace-nowrap">{tag}</span>
+                            {displayTags.slice(0, 4).map((tag: string, idx: number) => (
+                                <span key={idx} className={`px-3 py-1 rounded-full text-[11px] sm:text-xs font-medium whitespace-nowrap ${visaTags.includes(tag) ? 'bg-blue-50 text-blue-600' : 'bg-gray-50 text-gray-500'}`}>
+                                    {tag}
+                                </span>
                             ))}
-                            {(job.tags || []).length > 3 && (
-                                <span className="text-gray-400 text-[11px] font-semibold">+{job.tags.length - 3}</span>
+                            {displayTags.length > 4 && (
+                                <span className="text-gray-400 text-[11px] font-semibold">+{displayTags.length - 4}</span>
                             )}
                         </div>
 

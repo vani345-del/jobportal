@@ -13,6 +13,7 @@ import { createExperience } from '../../../store/slices/profile/experienceSlice'
 import { createEducation } from '../../../store/slices/profile/educationSlice';
 import { getApiUrl, API_ENDPOINTS } from '../../../config/api';
 import { useToast } from '../../../context/ToastContext';
+import api from '../../../config/axios';
 
 type SectionType = 'profile' | 'about' | 'experience' | 'education' | 'projects' | 'certifications' | 'publications' | string;
 
@@ -83,6 +84,7 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
             // experience/education/project fields
             title: data.title ?? data.role ?? data.job_role?.name ?? '',
             job_role_id: data.job_role_id ?? data.job_role?.id ?? null,
+            current_position_valid: true,
             company_name: data.company_name ?? data.companyName ?? data.company ?? '',
             school_name: data.school_name ?? data.schoolName ?? '',
             start_date: toDateInput(data.start_date ?? data.startDate),
@@ -97,6 +99,19 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
     const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
     const [isMediaUploading, setIsMediaUploading] = useState(false);
     const mediaInputRef = useRef<HTMLInputElement>(null);
+    const [allowJobRoleSuggestions, setAllowJobRoleSuggestions] = useState(false);
+
+    useEffect(() => {
+        const fetchConfig = async () => {
+            try {
+                const res = await api.get('/user/master/job-roles/config');
+                setAllowJobRoleSuggestions(res.data?.data?.allowUserSuggestions ?? false);
+            } catch (error) {
+                console.error('Failed to fetch job role suggestions config:', error);
+            }
+        };
+        fetchConfig();
+    }, []);
     const [skillSearch, setSkillSearch] = useState('');
     const [searchResults, setSearchResults] = useState<any[]>([]);
     const [selectedSkills, setSelectedSkills] = useState<any[]>([]);
@@ -114,6 +129,7 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
     const [positionSearch, setPositionSearch] = useState('');
     const [positionResults, setPositionResults] = useState<{ id: number; name: string }[]>([]);
     const [showPositionResults, setShowPositionResults] = useState(false);
+    const [isPositionLoading, setIsPositionLoading] = useState(false);
     const positionRef = useRef<HTMLDivElement>(null);
 
     // Autocomplete for current_company (company names from api.companies)
@@ -361,6 +377,7 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
     // Debounced job role search for current_position
     useEffect(() => {
         if (positionSearch.length < 2) { setPositionResults([]); return; }
+        setIsPositionLoading(true);
         const id = setTimeout(async () => {
             try {
                 const token = await getToken();
@@ -373,7 +390,9 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                     setPositionResults(json.data || []);
                     setShowPositionResults(true);
                 }
-            } catch { /* silent */ }
+            } catch { /* silent */ } finally {
+                setIsPositionLoading(false);
+            }
         }, 300);
         return () => clearTimeout(id);
     }, [positionSearch]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -546,7 +565,11 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
         // Validate experience form
         if (type === 'experience') {
             const errors: Record<string, string> = {};
-            if (!formData.title?.trim()) errors.title = 'Role is required';
+            if (!formData.title?.trim()) {
+                errors.title = 'Role is required';
+            } else if (!allowJobRoleSuggestions && !formData.job_role_id) {
+                errors.title = 'Please select a valid job role from the suggestions';
+            }
             if (!formData.company_name?.trim()) errors.company_name = 'Company is required';
             if (!formData.start_date) {
                 errors.start_date = 'Start date is required';
@@ -566,6 +589,10 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                 const modalBody = document.querySelector('.overflow-y-auto');
                 if (modalBody) {
                     modalBody.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+                if (errors.title && expRoleRef.current) {
+                    const input = expRoleRef.current.querySelector('input');
+                    if (input) input.focus();
                 }
                 return;
             }
@@ -983,12 +1010,28 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                 phone_number: formData.phone_number,
             };
 
+            // Validate current_position for main profile if suggestions are disabled
+            if (!type && !allowJobRoleSuggestions && formData.current_position && !formData.current_position_valid) {
+                setValidationErrors({ current_position: 'Please select a valid job role from the suggestions' });
+                setIsSubmitting(false);
+                const modalBody = document.querySelector('.overflow-y-auto');
+                if (modalBody) {
+                    modalBody.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+                if (positionRef.current) {
+                    const input = positionRef.current.querySelector('input');
+                    if (input) input.focus();
+                }
+                return;
+            }
+
             await dispatch(updateUserProfile({ token, data: payload })).unwrap();
 
             showToast('Profile updated successfully');
             onClose(true);
         } catch (error: any) {
             console.error('Error updating profile:', error);
+            showToast(error.message || 'Failed to save changes. Please try again.');
             // Detailed error logging for publications to help debug 500 errors
             if (type === 'publications') {
                 console.error('Publication submission failed:', {
@@ -1191,24 +1234,64 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                         onChange={(e) => {
                                             handleChange(e);
                                             setExpRoleSearch(e.target.value);
+                                            setFormData(prev => ({ ...prev, job_role_id: null, exp_role_valid: false }));
                                         }}
                                         onFocus={() => expRoleSearch.length >= 2 && setShowExpRoleResults(true)}
+                                        onBlur={() => {
+                                            setTimeout(() => {
+                                                setFormData(prev => {
+                                                    if (!prev.exp_role_valid && !prev.job_role_id) {
+                                                        setExpRoleSearch('');
+                                                        return { ...prev, title: '' };
+                                                    }
+                                                    return prev;
+                                                });
+                                            }, 200);
+                                        }}
                                         className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none ${validationErrors.title ? 'border-red-400' : 'border-gray-200'}`}
                                         placeholder="Frontend Developer"
                                     />
-                                    {showExpRoleResults && expRoleResults.length > 0 && (
+                                    {showExpRoleResults && (
                                         <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto">
-                                            {expRoleResults.map((r) => (
-                                                <button key={r.id} type="button"
-                                                    onClick={() => {
-                                                        setFormData(prev => ({ ...prev, title: r.name, job_role_id: r.id }));
-                                                        setExpRoleSearch(r.name);
-                                                        setShowExpRoleResults(false);
-                                                        setValidationErrors(prev => ({ ...prev, title: '' }));
-                                                    }}
-                                                    className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-xs md:text-sm border-b border-gray-50 last:border-none"
-                                                >{r.name}</button>
-                                            ))}
+                                            {expRoleResults.length > 0 ? (
+                                                <>
+                                                    {expRoleResults.map((r) => (
+                                                        <button key={r.id} type="button"
+                                                            onClick={() => {
+                                                                setFormData(prev => ({ ...prev, title: r.name, job_role_id: r.id, exp_role_valid: true }));
+                                                                setExpRoleSearch(r.name);
+                                                                setShowExpRoleResults(false);
+                                                                setValidationErrors(prev => ({ ...prev, title: '' }));
+                                                            }}
+                                                            className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-xs md:text-sm border-b border-gray-50 last:border-none"
+                                                        >{r.name}</button>
+                                                    ))}
+                                                    {allowJobRoleSuggestions && !expRoleResults.some(r => r.name.toLowerCase() === expRoleSearch.toLowerCase()) && (
+                                                        <button type="button"
+                                                            onClick={() => {
+                                                                setFormData(prev => ({ ...prev, title: expRoleSearch, job_role_id: null, exp_role_valid: true }));
+                                                                setShowExpRoleResults(false);
+                                                                setValidationErrors(prev => ({ ...prev, title: '' }));
+                                                            }}
+                                                            className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-xs md:text-sm border-t border-gray-100 text-[#059669] font-medium italic"
+                                                        >Suggest / Add "{expRoleSearch}"</button>
+                                                    )}
+                                                </>
+                                            ) : expRoleSearch.length >= 2 ? (
+                                                <>
+                                                    <div className="px-4 py-3 text-xs md:text-sm text-gray-500 italic border-b border-gray-50">No job role found</div>
+                                                    {allowJobRoleSuggestions && (
+                                                        <button type="button"
+                                                            onClick={() => {
+                                                                setFormData(prev => ({ ...prev, title: expRoleSearch, job_role_id: null, exp_role_valid: true }));
+                                                                setShowExpRoleResults(false);
+                                                                setValidationErrors(prev => ({ ...prev, title: '' }));
+                                                            }}
+                                                            className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-xs md:text-sm border-t border-gray-100 text-[#059669] font-medium italic"
+                                                        >Suggest / Add "{expRoleSearch}"</button>
+                                                    )}
+                                                </>
+                                            ) : null}
                                         </div>
                                     )}
                                 </div>
@@ -1996,31 +2079,78 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                             onChange={(e) => {
                                                 handleChange(e);
                                                 setPositionSearch(e.target.value);
+                                                setFormData(prev => ({ ...prev, current_position_valid: false }));
                                             }}
                                             onFocus={() => positionSearch.length >= 2 && setShowPositionResults(true)}
+                                            onBlur={() => {
+                                                setTimeout(() => {
+                                                    setFormData(prev => {
+                                                        if (!prev.current_position_valid) {
+                                                            setPositionSearch('');
+                                                            return { ...prev, current_position: '' };
+                                                        }
+                                                        return prev;
+                                                    });
+                                                }, 200);
+                                            }}
                                             value={formData.current_position ?? ''}
-                                            className="w-full border border-gray-200 rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none"
+                                            className={`w-full border rounded-lg py-2.5 px-3 text-sm 2xl:py-4 2xl:px-5 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:outline-none ${validationErrors.current_position ? 'border-red-400' : 'border-gray-200'}`}
                                             placeholder="e.g. Senior Product Manager"
                                         />
-                                        {showPositionResults && positionResults.length > 0 && (
+                                        {showPositionResults && (
                                             <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto">
-                                                {positionResults.map((r) => (
-                                                    <button
-                                                        key={r.id}
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setFormData(prev => ({ ...prev, current_position: r.name }));
-                                                            setPositionSearch(r.name);
-                                                            setShowPositionResults(false);
-                                                        }}
-                                                        className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-sm border-b border-gray-50 last:border-none"
-                                                    >
-                                                        {r.name}
-                                                    </button>
-                                                ))}
+                                                {isPositionLoading ? (
+                                                    <div className="px-4 py-3 text-sm text-gray-500 italic">Loading...</div>
+                                                ) : positionResults.length > 0 ? (
+                                                    <>
+                                                        {positionResults.map((r) => (
+                                                            <button
+                                                                key={r.id}
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setFormData(prev => ({ ...prev, current_position: r.name, current_position_valid: true }));
+                                                                    setPositionSearch(r.name);
+                                                                    setShowPositionResults(false);
+                                                                }}
+                                                                className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-sm border-b border-gray-50 last:border-none"
+                                                            >
+                                                                {r.name}
+                                                            </button>
+                                                        ))}
+                                                        {allowJobRoleSuggestions && !positionResults.some(r => r.name.toLowerCase() === positionSearch.toLowerCase()) && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setFormData(prev => ({ ...prev, current_position: positionSearch, current_position_valid: true }));
+                                                                    setShowPositionResults(false);
+                                                                }}
+                                                                className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-sm border-t border-gray-100 text-[#059669] font-medium italic"
+                                                            >
+                                                                Suggest / Add "{positionSearch}"
+                                                            </button>
+                                                        )}
+                                                    </>
+                                                ) : positionSearch.length >= 2 ? (
+                                                    <>
+                                                        <div className="px-4 py-3 text-sm text-gray-500 italic border-b border-gray-50">No job role found</div>
+                                                        {allowJobRoleSuggestions && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setFormData(prev => ({ ...prev, current_position: positionSearch, current_position_valid: true }));
+                                                                    setShowPositionResults(false);
+                                                                }}
+                                                                className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-sm border-t border-gray-100 text-[#059669] font-medium italic"
+                                                            >
+                                                                Suggest / Add "{positionSearch}"
+                                                            </button>
+                                                        )}
+                                                    </>
+                                                ) : null}
                                             </div>
                                         )}
                                     </div>
+                                    {validationErrors.current_position && <p className="text-red-500 text-xs mt-1">{validationErrors.current_position}</p>}
                                 </div>
                                 <div>
                                     <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">Current Company</label>

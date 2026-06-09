@@ -1061,6 +1061,14 @@ export class JobsService {
         securityClearance: row.security_clearance,
         travelRequirement: row.travel_requirement,
 
+        is_h1b_sponsored: row.is_h1b_sponsored,
+        is_sponsored: row.is_sponsored,
+        is_opt_cpt: row.is_opt_cpt,
+        is_tn_visa: row.is_tn_visa,
+        is_e3_visa: row.is_e3_visa,
+        is_j1_visa: row.is_j1_visa,
+        is_green_card: row.is_green_card,
+
         // Role and industry from stored procedure
         role: row.role,
         industry: (() => {

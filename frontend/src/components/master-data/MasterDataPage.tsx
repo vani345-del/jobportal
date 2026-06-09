@@ -16,14 +16,14 @@
  */
 
 import React, { useState, useCallback } from 'react';
-import { Plus, Upload } from 'lucide-react';
+import { Plus, Upload, CheckCircle } from 'lucide-react';
 import { MasterDataTable } from './MasterDataTable';
 import { MasterDataDrawer } from './MasterDataDrawer';
 import { SearchAndFilters } from './SearchAndFilters';
 import { Pagination } from './Pagination';
 import { UploadModal } from './UploadModal';
 import { DeleteConfirmModal } from './DeleteConfirmModal';
-import { useMasterData, useParentOptions } from '../../hooks/useMasterData';
+import { useMasterData, useParentOptions, usePendingSuggestions } from '../../hooks/useMasterData';
 import { useMasterDataMutations } from '../../hooks/useMasterDataMutations';
 import type {
   TableName,
@@ -60,6 +60,7 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({ tableConfig }) =
 
   // Selection state
   const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
+  const [showPending, setShowPending] = useState(false);
 
   // Drawer state
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -78,6 +79,9 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({ tableConfig }) =
   // ============================================================================
   // Data Fetching
   // ============================================================================
+
+  // Fetch pending suggestions
+  const { data: pendingSuggestions, isLoading: isPendingLoading, refetch: refetchPending } = usePendingSuggestions(table);
 
   // Fetch master data with pagination and filters
   const { data, isLoading, refetch, isFetching } = useMasterData(table, {
@@ -103,7 +107,7 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({ tableConfig }) =
   // Mutations
   // ============================================================================
 
-  const { deleteMutation, bulkDeleteMutation } = useMasterDataMutations(table, {
+  const { deleteMutation, bulkDeleteMutation, approveMutation, rejectMutation } = useMasterDataMutations(table, {
     onDelete: {
       onSuccess: () => {
         toast.success('Record deleted successfully');
@@ -310,6 +314,20 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({ tableConfig }) =
               </p>
             </div>
             <div className="flex items-center gap-3">
+                            {tableConfig.allowUserSuggestions !== false && (
+                <button
+                  onClick={() => setShowPending(!showPending)}
+                  className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-colors ${showPending ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'bg-white text-amber-600 border border-amber-300 hover:bg-amber-50'}`}
+                >
+                  <CheckCircle className="w-4 h-4" />
+                  {showPending ? 'Back to List' : 'Approvals Pending'}
+                  {pendingSuggestions?.data?.length > 0 && (
+                    <span className="ml-1 bg-amber-600 text-white text-xs px-2 py-0.5 rounded-full">
+                      {pendingSuggestions.data.length}
+                    </span>
+                  )}
+                </button>
+              )}
               {tableConfig.uploadEnabled && (
                 <button
                   onClick={handleUpload}
@@ -330,6 +348,8 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({ tableConfig }) =
           </div>
         </div>
 
+        {!showPending && (
+          <>
         {/* Search and Filters */}
         <SearchAndFilters
           searchValue={search}
@@ -346,10 +366,14 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({ tableConfig }) =
         />
 
         {/* Data Table */}
+        </>
+        )}
+
+        {/* Data Table */}
         <MasterDataTable
-          data={data?.data || []}
+          data={showPending ? (pendingSuggestions?.data || []) : (data?.data || [])}
           columns={tableConfig.columns}
-          loading={isLoading || isFetching}
+          loading={showPending ? isPendingLoading : (isLoading || isFetching)}
           selectedRows={selectedRows}
           sortColumn={sortColumn}
           sortOrder={sortOrder}
@@ -358,6 +382,9 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({ tableConfig }) =
           onSelectAll={handleSelectAll}
           onEdit={handleEdit}
           onDelete={handleDelete}
+          isPendingMode={showPending}
+          onApprove={handleApprove}
+          onReject={handleReject}
         />
 
         {/* Pagination */}

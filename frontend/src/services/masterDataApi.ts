@@ -21,6 +21,9 @@ import type {
   CreateMasterDataRequest,
   UpdateMasterDataRequest,
   BulkDeleteRequest,
+  MasterDataConfig,
+  SuggestionApprovalRequest,
+  ConfigUpdateRequest,
 } from '../types/masterData';
 
 /**
@@ -186,6 +189,74 @@ export async function fetchParentOptions(
   }));
 }
 
+// ============================================================================
+// Suggestions & Config Operations
+// ============================================================================
+
+export async function fetchMasterDataConfig(
+  table: TableName,
+  token: string
+): Promise<ResponseEnvelope<MasterDataConfig>> {
+  const response = await api.get(`/admin/master/${table}/config`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+}
+
+export async function fetchUserMasterDataConfig(
+  table: TableName,
+  token: string
+): Promise<ResponseEnvelope<MasterDataConfig>> {
+  const response = await api.get(`/user/master/${table}/config`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+}
+
+export async function updateMasterDataConfig(
+  table: TableName,
+  data: ConfigUpdateRequest,
+  token: string
+): Promise<ResponseEnvelope<MasterDataConfig>> {
+  const response = await api.put(`/admin/master/${table}/config`, data, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+}
+
+export async function fetchPendingSuggestions(
+  table: TableName,
+  token: string
+): Promise<ResponseEnvelope<MasterDataRow[]>> {
+  const response = await api.get(`/admin/master/${table}/suggestions`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+}
+
+export async function approveSuggestion(
+  table: TableName,
+  id: number,
+  data: SuggestionApprovalRequest,
+  token: string
+): Promise<ResponseEnvelope<MasterDataRow>> {
+  const response = await api.put(`/admin/master/${table}/suggestions/${id}/approve`, data, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+}
+
+export async function rejectSuggestion(
+  table: TableName,
+  id: number,
+  token: string
+): Promise<ResponseEnvelope<void>> {
+  const response = await api.put(`/admin/master/${table}/suggestions/${id}/reject`, {}, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+}
+
 /**
  * Master Data API object
  * Provides a convenient namespace for all master data operations
@@ -197,6 +268,12 @@ export const masterDataApi = {
   delete: deleteMasterData,
   bulkDelete: bulkDeleteMasterData,
   fetchParentOptions,
+  fetchConfig: fetchMasterDataConfig,
+  fetchUserConfig: fetchUserMasterDataConfig,
+  updateConfig: updateMasterDataConfig,
+  fetchPendingSuggestions,
+  approveSuggestion,
+  rejectSuggestion,
 };
 
 export default masterDataApi;

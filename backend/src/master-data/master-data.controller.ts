@@ -108,6 +108,102 @@ export class MasterDataController {
   }
 
   /**
+   * Get pending suggestions for a table
+   *
+   * GET /admin/master/:table/suggestions
+   *
+   * @param table - Table name
+   * @returns List of pending suggestions
+   */
+  @Get(':table/suggestions')
+  async findSuggestions(
+    @Param('table') table: string,
+  ): Promise<ResponseEnvelope<MasterDataDto[]>> {
+    try {
+      this.validateTableName(table);
+
+      const records = await this.masterDataService.findPendingSuggestions(
+        table as TableName,
+      );
+
+      return {
+        success: true,
+        data: records,
+      };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  /**
+   * Get configuration for a table
+   */
+  @Get(':table/config')
+  async getConfig(
+    @Param('table') table: string,
+  ): Promise<ResponseEnvelope<{ allowUserSuggestions: boolean }>> {
+    try {
+      this.validateTableName(table);
+      const config = await this.masterDataService.getConfig(table as TableName);
+      return { success: true, data: config };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  /**
+   * Update configuration for a table
+   */
+  @Put(':table/config')
+  async updateConfig(
+    @Param('table') table: string,
+    @Body() dto: { allowUserSuggestions: boolean },
+  ): Promise<ResponseEnvelope<{ allowUserSuggestions: boolean }>> {
+    try {
+      this.validateTableName(table);
+      const config = await this.masterDataService.updateConfig(table as TableName, dto.allowUserSuggestions);
+      return { success: true, data: config };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  /**
+   * Approve a pending suggestion
+   */
+  @Put(':table/suggestions/:id/approve')
+  async approveSuggestion(
+    @Param('table') table: string,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: any,
+  ): Promise<ResponseEnvelope<MasterDataDto>> {
+    try {
+      this.validateTableName(table);
+      const record = await this.masterDataService.approveSuggestion(table as TableName, id, dto);
+      return { success: true, data: record };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  /**
+   * Reject a pending suggestion
+   */
+  @Put(':table/suggestions/:id/reject')
+  async rejectSuggestion(
+    @Param('table') table: string,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ResponseEnvelope<void>> {
+    try {
+      this.validateTableName(table);
+      await this.masterDataService.rejectSuggestion(table as TableName, id);
+      return { success: true };
+    } catch (error) {
+      return this.handleError(error);
+    }
+  }
+
+  /**
    * Get a single master data record by ID
    *
    * GET /admin/master/:table/:id

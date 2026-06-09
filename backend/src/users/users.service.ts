@@ -23,6 +23,7 @@ import { UserTargetCompany } from '../profile/entities/user-target-company.entit
 import { UserNotificationPreferences } from './entities/user-notification-preferences.entity';
 import { EmailNotificationService } from '../email/email-notification.service';
 import { EmailCustomTags } from '../email/email-custom-tags';
+import { JobRole } from '../master-data/entities/job-role.entity';
 
 @Injectable()
 export class UsersService {
@@ -53,6 +54,8 @@ export class UsersService {
     private referralRepository: Repository<Referral>,
     @InjectRepository(UserNotificationPreferences)
     private notifPrefsRepository: Repository<UserNotificationPreferences>,
+    @InjectRepository(JobRole)
+    private jobRoleRepository: Repository<JobRole>,
     private readonly emailNotificationService: EmailNotificationService,
   ) {}
 
@@ -814,6 +817,33 @@ export class UsersService {
     return this.usersRepository.save(user);
   }
 
+  private async getOrCreateJobRole(title: string): Promise<void> {
+    if (!title) return;
+    
+    const jobRole = await this.jobRoleRepository.createQueryBuilder('role')
+      .where('LOWER(role.name) = LOWER(:title)', { title })
+      .getOne();
+      
+    if (jobRole) {
+      return;
+    }
+    
+    const baseSlug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'role';
+    let slug = baseSlug;
+    let counter = 1;
+    
+    while (await this.jobRoleRepository.findOne({ where: { slug } })) {
+      slug = `${baseSlug}-${counter}`;
+      counter++;
+    }
+    
+    const newRole = this.jobRoleRepository.create({
+      name: title,
+      slug,
+    });
+    await this.jobRoleRepository.save(newRole);
+  }
+
   async updateProfile(
     clerkId: string,
     data: Partial<User> & { about?: string },
@@ -831,6 +861,11 @@ export class UsersService {
 
     // Apply updates to User
     Object.assign(user, userData);
+
+    // Auto-create job role if current_position is provided and doesn't exist
+    if (userData.current_position) {
+      await this.getOrCreateJobRole(userData.current_position);
+    }
 
     // Save about directly on the user entity
     if (about !== undefined) {

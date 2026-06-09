@@ -219,11 +219,8 @@ export const connectionSource = new DataSource({
     // eventually kills these idle connections server-side, but pg-pool thinks they
     // are still valid — next query on a dead connection → "Connection terminated unexpectedly".
     min: 0,
-    // Recycle connections after 30s idle — long enough to reuse across requests,
-    // short enough to avoid Railway's proxy killing them silently.
-    // Previous value (5000ms) was too aggressive — every request had to create a new
-    // connection through Railway's proxy, which takes 7-22 seconds!
-    idleTimeoutMillis: 30000,
+    // Recycle connections after 10s idle - short enough to avoid Railway's proxy killing them silently.
+    idleTimeoutMillis: 10000,
     connectionTimeoutMillis: dbConnectionTimeoutMs,
     statement_timeout: dbStatementTimeoutMs,
     query_timeout: dbStatementTimeoutMs,

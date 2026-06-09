@@ -8,6 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, ILike } from 'typeorm';
 import { Degree, FieldOfStudy, Industry, JobRole, Skill } from '../entities';
+import { ConfigKey } from '../../config/entities/config-key.entity';
 import { ListQueryDto, CreateMasterDataDto, UpdateMasterDataDto } from '../dto';
 import {
   PaginatedResponse,
@@ -52,6 +53,8 @@ export class MasterDataService {
     private readonly jobRoleRepo: Repository<JobRole>,
     @InjectRepository(Skill)
     private readonly skillRepo: Repository<Skill>,
+    @InjectRepository(ConfigKey)
+    private readonly configKeyRepo: Repository<ConfigKey>,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -125,11 +128,14 @@ export class MasterDataService {
     const repository = this.getRepository(table);
     const queryBuilder = repository.createQueryBuilder('entity');
 
+    // Ensure we only fetch approved records for active master data list
+    queryBuilder.where('entity.status = :status', { status: 'approved' });
+
     // Apply search filter
     if (query.search && query.search.trim() !== '') {
       const searchPattern = `%${query.search.trim()}%`;
-      queryBuilder.where(
-        'entity.name ILIKE :search OR entity.slug ILIKE :search',
+      queryBuilder.andWhere(
+        '(entity.name ILIKE :search OR entity.slug ILIKE :search)',
         { search: searchPattern },
       );
     }
@@ -665,5 +671,124 @@ export class MasterDataService {
     });
 
     return entity ? entity.id : null;
+  }
+
+  // ============================================================================
+  // Suggestions & Approvals
+  // ============================================================================
+
+  /**
+   * Get pending suggestions for a table
+   *
+   * @param table - Table name
+   * @returns List of pending suggestions
+   */
+  async findPendingSuggestions(table: TableName): Promise<MasterDataDto[]> {
+    const repository = this.getRepository(table);
+    const queryBuilder = repository.createQueryBuilder('entity');
+    
+    queryBuilder.where('entity.status = :status', { status: 'pending' });
+    queryBuilder.orderBy('entity.created_on', 'DESC');
+    
+    // Load parent relations for child tables
+    if (table === 'fields-of-study') {
+      queryBuilder.leftJoinAndSelect('entity.degree', 'degree');
+    } else if (table === 'job-roles') {
+      queryBuilder.leftJoinAndSelect('entity.industry', 'industry');
+    }
+
+    const data = await queryBuilder.getMany();
+    return data.map((entity) => this.entityToDto(entity, table));
+  }
+
+  /**
+   * Submit a new suggestion for master data
+   *
+   * @param table - Table name
+   * @param dto - Suggestion data
+   * @param userId - ID of user submitting
+   * @returns Created suggestion
+   */
+  async submitSuggestion(
+    table: TableName,
+    dto: any,
+    userId: number | null,
+  ): Promise<MasterDataDto> {
+    const repository = this.getRepository(table);
+    
+    // Check if name is unique
+    const isUnique = await this.isNameUnique(table, dto.name);
+    if (!isUnique) {
+      throw new ConflictException(`A record with name "${dto.name}" already exists`);
+    }
+
+    const slug = this.generateSlug(dto.name);
+    
+    const newEntity = repository.create({
+      ...dto,
+      slug,
+      status: 'pending',
+      submitted_by: userId,
+    });
+    
+    const savedEntity = await repository.save(newEntity);
+    return this.entityToDto(savedEntity, table);
+  }
+
+  /**
+   * Approve a pending suggestion
+   */
+  async approveSuggestion(table: TableName, id: number, data: any): Promise<MasterDataDto> {
+    const repository = this.getRepository(table);
+    const entity = await repository.findOne({ where: { id } as any });
+    if (!entity) throw new NotFoundException('Record not found');
+    
+    Object.assign(entity, data);
+    (entity as any).status = 'approved';
+    const savedEntity = await repository.save(entity);
+    return this.entityToDto(savedEntity, table);
+  }
+
+  /**
+   * Reject a pending suggestion
+   */
+  async rejectSuggestion(table: TableName, id: number): Promise<void> {
+    const repository = this.getRepository(table);
+    const entity = await repository.findOne({ where: { id } as any });
+    if (!entity) throw new NotFoundException('Record not found');
+    
+    (entity as any).status = 'rejected';
+    await repository.save(entity);
+  }
+
+  // ============================================================================
+  // Configuration
+  // ============================================================================
+
+  async getConfig(table: TableName): Promise<{ allowUserSuggestions: boolean }> {
+    const keyString = `master_data.${table}.allowUserSuggestions`;
+    const config = await this.configKeyRepo.findOne({ where: { key: keyString } });
+    if (!config || config.value === 'true') {
+      return { allowUserSuggestions: true };
+    }
+    return { allowUserSuggestions: false };
+  }
+
+  async updateConfig(table: TableName, allowUserSuggestions: boolean): Promise<{ allowUserSuggestions: boolean }> {
+    const keyString = `master_data.${table}.allowUserSuggestions`;
+    let config = await this.configKeyRepo.findOne({ where: { key: keyString } });
+    
+    if (!config) {
+      config = this.configKeyRepo.create({
+        key: keyString,
+        value: allowUserSuggestions ? 'true' : 'false',
+        description: `Allow users to suggest new entries for ${table}`,
+      });
+    } else {
+      config.value = allowUserSuggestions ? 'true' : 'false';
+    }
+    
+    await this.configKeyRepo.save(config);
+    return { allowUserSuggestions };
   }
 }

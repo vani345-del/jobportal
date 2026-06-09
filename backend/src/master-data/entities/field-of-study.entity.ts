@@ -32,6 +32,15 @@ export class FieldOfStudy {
   @Column({ type: 'varchar', length: 500, nullable: true })
   description: string | null;
 
+  @Column({ type: 'varchar', length: 20, default: 'approved' })
+  status: string;
+
+  @Column({ type: 'integer', nullable: true })
+  submitted_by: number | null;
+
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  reference_link: string | null;
+
   @CreateDateColumn({
     type: 'timestamp',
     default: () => "(now() AT TIME ZONE 'UTC'::text)",

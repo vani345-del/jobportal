@@ -304,11 +304,12 @@ export class ResumeBuilderController {
           updated_at: resume.updated_on,
         })),
       };
-    } catch (error) {
+    } catch (error: any) {
+      console.error('[getUserResumes] Error:', error);
       if (error instanceof HttpException) {
         throw error;
       }
-      throw new InternalServerErrorException('Failed to fetch resumes');
+      throw new InternalServerErrorException(error.message || 'Failed to fetch resumes');
     }
   }
 

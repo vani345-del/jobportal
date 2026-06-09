@@ -48,4 +48,9 @@ export class CreateMasterDataDto {
   @IsString()
   @MaxLength(100, { message: 'Category must not exceed 100 characters' })
   category?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500, { message: 'Reference link must not exceed 500 characters' })
+  reference_link?: string;
 }

@@ -9,7 +9,7 @@
  */
 
 import React from 'react';
-import { ChevronUp, ChevronDown, Edit2, Trash2 } from 'lucide-react';
+import { ChevronUp, ChevronDown, Edit2, Trash2, Check, X } from 'lucide-react';
 import type { MasterDataRow, ColumnConfig } from '../../types/masterData';
 import { formatDate, truncateText } from '../../utils/formatUtils';
 
@@ -25,6 +25,9 @@ interface MasterDataTableProps {
   onSelectAll: (selected: boolean) => void;
   onEdit: (row: MasterDataRow) => void;
   onDelete: (id: number) => void;
+  isPendingMode?: boolean;
+  onApprove?: (id: number) => void;
+  onReject?: (id: number) => void;
 }
 
 /**
@@ -94,7 +97,10 @@ const TableRow: React.FC<{
   onSelect: (id: number) => void;
   onEdit: (row: MasterDataRow) => void;
   onDelete: (id: number) => void;
-}> = ({ row, columns, selected, onSelect, onEdit, onDelete }) => {
+  isPendingMode?: boolean;
+  onApprove?: (id: number) => void;
+  onReject?: (id: number) => void;
+}> = ({ row, columns, selected, onSelect, onEdit, onDelete, isPendingMode, onApprove, onReject }) => {
   const getCellValue = (row: MasterDataRow, columnKey: string): string => {
     const value = row[columnKey as keyof MasterDataRow];
 
@@ -146,21 +152,42 @@ const TableRow: React.FC<{
         );
       })}
       <td className="px-4 py-3 sticky right-0 bg-white shadow-[-1px_0_0_#e5e7eb] group-hover:bg-gray-50">
-        <div className="flex gap-2">
-          <button
-            onClick={() => onEdit(row)}
-            className="p-2 min-w-[44px] min-h-[44px] text-gray-600 hover:text-[#059669] hover:bg-green-50 rounded-lg transition-colors flex items-center justify-center"
-            title="Edit"
-          >
-            <Edit2 className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => onDelete(row.id)}
-            className="p-2 min-w-[44px] min-h-[44px] text-gray-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors flex items-center justify-center"
-            title="Delete"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+                <div className="flex gap-2">
+          {isPendingMode ? (
+            <>
+              <button
+                onClick={() => onApprove?.(row.id)}
+                className="p-2 min-w-[44px] min-h-[44px] text-gray-600 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors flex items-center justify-center"
+                title="Approve"
+              >
+                <Check className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => onReject?.(row.id)}
+                className="p-2 min-w-[44px] min-h-[44px] text-gray-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors flex items-center justify-center"
+                title="Reject"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={() => onEdit(row)}
+                className="p-2 min-w-[44px] min-h-[44px] text-gray-600 hover:text-[#059669] hover:bg-green-50 rounded-lg transition-colors flex items-center justify-center"
+                title="Edit"
+              >
+                <Edit2 className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => onDelete(row.id)}
+                className="p-2 min-w-[44px] min-h-[44px] text-gray-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors flex items-center justify-center"
+                title="Delete"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </>
+          )}
         </div>
       </td>
     </tr>
@@ -182,6 +209,9 @@ export const MasterDataTable: React.FC<MasterDataTableProps> = ({
   onSelectAll,
   onEdit,
   onDelete,
+  isPendingMode,
+  onApprove,
+  onReject,
 }) => {
   const allSelected = data.length > 0 && data.every((row) => selectedRows.has(row.id));
   const someSelected = data.some((row) => selectedRows.has(row.id)) && !allSelected;
@@ -275,6 +305,9 @@ export const MasterDataTable: React.FC<MasterDataTableProps> = ({
                   onSelect={onSelect}
                   onEdit={onEdit}
                   onDelete={onDelete}
+          isPendingMode={isPendingMode}
+          onApprove={onApprove}
+          onReject={onReject}
                 />
               ))
             )}
@@ -286,3 +319,4 @@ export const MasterDataTable: React.FC<MasterDataTableProps> = ({
 };
 
 export default MasterDataTable;
+

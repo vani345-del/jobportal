@@ -24,7 +24,14 @@ export interface MasterDataRow {
   industry_id?: number;
   industry_name?: string;
   category?: string;
+  status: string;
+  submitted_by?: number | null;
+  reference_link?: string | null;
   created_on: Date | string;
+}
+
+export interface MasterDataConfig {
+  allowUserSuggestions: boolean;
 }
 
 /**

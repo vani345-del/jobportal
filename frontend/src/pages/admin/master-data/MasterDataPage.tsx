@@ -16,9 +16,11 @@ import { Pagination } from '../../../components/master-data/Pagination';
 import { MasterDataDrawer } from '../../../components/master-data/MasterDataDrawer';
 import { UploadModal } from '../../../components/master-data/UploadModal';
 import { DeleteConfirmModal } from '../../../components/master-data/DeleteConfirmModal';
+import { PendingApprovalsTable } from '../../../components/master-data/PendingApprovalsTable';
+import { ApproveSuggestionModal } from '../../../components/master-data/ApproveSuggestionModal';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
-import { useMasterData, useParentOptions } from '../../../hooks/useMasterData';
-import { useMasterDataMutations } from '../../../hooks/useMasterDataMutations';
+import { useMasterData, useParentOptions, useMasterDataConfig, usePendingSuggestions } from '../../../hooks/useMasterData';
+import { useMasterDataMutations, useMasterDataConfigMutations, useSuggestionMutations } from '../../../hooks/useMasterDataMutations';
 import type { TableName, TableConfig, MasterDataRow, ParentOption } from '../../../types/masterData';
 import toast from 'react-hot-toast';
 
@@ -61,6 +63,11 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({
   const [deletingId, setDeletingId] = useState<number | undefined>(undefined);
   const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
 
+  // Approvals state
+  const [activeTab, setActiveTab] = useState<'active' | 'pending'>('active');
+  const [isApproveModalOpen, setIsApproveModalOpen] = useState(false);
+  const [suggestionToApprove, setSuggestionToApprove] = useState<MasterDataRow | null>(null);
+
   // Data fetching
   const { data, isLoading, refetch, isFetching } = useMasterData(table, {
     page,
@@ -79,6 +86,14 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({
   );
 
   const parentOptions: ParentOption[] = parentOptionsData?.data || [];
+
+  const { data: configData } = useMasterDataConfig(table);
+  const { data: pendingData, isLoading: pendingLoading } = usePendingSuggestions(table);
+  const { updateConfigMutation } = useMasterDataConfigMutations(table);
+  const { approveMutation, rejectMutation } = useSuggestionMutations(table);
+
+  const pendingSuggestions = pendingData?.data || [];
+  const allowUserSuggestions = configData?.data?.allowUserSuggestions ?? true;
 
   // Mutations
   const { deleteMutation, bulkDeleteMutation } = useMasterDataMutations(table, {
@@ -144,6 +159,25 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({
   const handlePageChange = (newPage: number) => {
     setPage(newPage);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleApprove = (row: MasterDataRow) => {
+    setSuggestionToApprove(row);
+    setIsApproveModalOpen(true);
+  };
+
+  const handleConfirmApprove = async (id: number, finalName?: string, finalSlug?: string) => {
+    await approveMutation.mutateAsync({ id, data: { finalName, finalSlug } });
+    toast.success('Suggestion approved successfully');
+  };
+
+  const handleReject = async (id: number) => {
+    try {
+      await rejectMutation.mutateAsync(id);
+      toast.success('Suggestion rejected successfully');
+    } catch (error) {
+      toast.error('Failed to reject suggestion');
+    }
   };
 
   const handleSelectRow = (id: number) => {
@@ -238,6 +272,25 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              <div className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg">
+                <span className="hidden sm:inline">Allow Suggestions</span>
+                <span className="sm:hidden">Suggestions</span>
+                <button
+                  type="button"
+                  onClick={() => updateConfigMutation.mutate(!allowUserSuggestions)}
+                  disabled={updateConfigMutation.isPending}
+                  className={`${
+                    allowUserSuggestions ? 'bg-[#059669]' : 'bg-gray-200'
+                  } relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-50`}
+                >
+                  <span className="sr-only">Toggle user suggestions</span>
+                  <span
+                    className={`${
+                      allowUserSuggestions ? 'translate-x-4' : 'translate-x-0'
+                    } pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out`}
+                  />
+                </button>
+              </div>
               {selectedRows.size > 0 && (
                 <button
                   onClick={handleBulkDelete}
@@ -270,10 +323,45 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({
         </div>
       </div>
 
+      {/* Tabs */}
+      <div className="bg-white border-b border-gray-200">
+        <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8">
+          <nav className="-mb-px flex space-x-8" aria-label="Tabs">
+            <button
+              onClick={() => setActiveTab('active')}
+              className={`${
+                activeTab === 'active'
+                  ? 'border-[#059669] text-[#059669]'
+                  : 'border-transparent text-gray-700 hover:text-gray-900 hover:border-gray-300'
+              } whitespace-nowrap py-4 px-1 border-b-2 font-bold text-sm`}
+            >
+              Active Records
+            </button>
+            <button
+              onClick={() => setActiveTab('pending')}
+              className={`${
+                activeTab === 'pending'
+                  ? 'border-[#059669] text-[#059669]'
+                  : 'border-transparent text-gray-700 hover:text-gray-900 hover:border-gray-300'
+              } whitespace-nowrap py-4 px-1 border-b-2 font-bold text-sm flex items-center`}
+            >
+              Pending Approvals
+              {pendingSuggestions.length > 0 && (
+                <span className="ml-2 bg-amber-100 text-amber-600 py-0.5 px-2.5 rounded-full text-xs">
+                  {pendingSuggestions.length}
+                </span>
+              )}
+            </button>
+          </nav>
+        </div>
+      </div>
+
       {/* Content */}
       <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {/* Search and Filters */}
-        <div className="mb-6">
+        {activeTab === 'active' ? (
+          <>
+            {/* Search and Filters */}
+            <div className="mb-6">
           <SearchAndFilters
             searchValue={search}
             onSearchChange={handleSearch}
@@ -307,20 +395,32 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({
         </div>
 
         {/* Pagination */}
-        {data && data.meta.totalPages > 1 && (
-          <div className="mt-6">
-            <Pagination
-              currentPage={page}
-              totalPages={data.meta.totalPages}
-              totalCount={data.meta.total}
-              pageSize={pageSize}
-              onPageChange={handlePageChange}
+            {data && data.meta.totalPages > 1 && (
+              <div className="mt-6">
+                <Pagination
+                  currentPage={page}
+                  totalPages={data.meta.totalPages}
+                  totalCount={data.meta.total}
+                  pageSize={pageSize}
+                  onPageChange={handlePageChange}
+                />
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="bg-white rounded-lg shadow-sm">
+            <PendingApprovalsTable
+              data={pendingSuggestions}
+              columns={tableConfig.columns}
+              loading={pendingLoading}
+              onApprove={handleApprove}
+              onReject={handleReject}
             />
           </div>
         )}
       </div>
 
-      {/* Modals */}
+      {/* Modals & Drawers */}
       <MasterDataDrawer
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
@@ -352,6 +452,18 @@ export const MasterDataPage: React.FC<MasterDataPageProps> = ({
         isLoading={deleteMutation.isPending || bulkDeleteMutation.isPending}
         error={deleteError}
       />
+
+      {isApproveModalOpen && suggestionToApprove && (
+        <ApproveSuggestionModal
+          isOpen={isApproveModalOpen}
+          onClose={() => {
+            setIsApproveModalOpen(false);
+            setSuggestionToApprove(null);
+          }}
+          suggestion={suggestionToApprove}
+          onApprove={handleConfirmApprove}
+        />
+      )}
     </div>
   );
 };
