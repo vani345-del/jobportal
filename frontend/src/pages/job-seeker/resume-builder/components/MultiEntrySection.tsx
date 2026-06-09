@@ -170,8 +170,8 @@ const PublicationsIcon = () => (
 );
 
 const experienceFields: FieldConfig[] = [
-    { name: 'company', label: 'Company', type: 'text', placeholder: 'Company name', required: true, gridColumn: 'half' },
     { name: 'role', label: 'Role', type: 'text', placeholder: 'Job title', required: true, gridColumn: 'half' },
+    { name: 'company', label: 'Company', type: 'text', placeholder: 'Company name', required: true, gridColumn: 'half' },
     { name: 'start_date', label: 'Start Date', type: 'date', gridColumn: 'half' },
     { name: 'end_date', label: 'End Date', type: 'date', gridColumn: 'half' },
     { name: 'is_current', label: 'I currently work here', type: 'checkbox', gridColumn: 'full' },
