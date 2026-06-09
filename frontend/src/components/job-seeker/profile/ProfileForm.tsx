@@ -563,6 +563,10 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
             }
             if (Object.keys(errors).length > 0) {
                 setValidationErrors(errors);
+                const modalBody = document.querySelector('.overflow-y-auto');
+                if (modalBody) {
+                    modalBody.scrollTo({ top: 0, behavior: 'smooth' });
+                }
                 return;
             }
         }
@@ -839,6 +843,10 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                 if (Object.keys(errors).length > 0) {
                     setValidationErrors(errors);
                     setIsSubmitting(false);
+                    const modalBody = document.querySelector('.overflow-y-auto');
+                    if (modalBody) {
+                        modalBody.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
                     return;
                 }
 

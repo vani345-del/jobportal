@@ -13,7 +13,7 @@ CALL api.get_jobs(
  p_page_size => 20::integer,
  p_work_modes => NULL::text[],
  p_locations => NULL::text[],
- p_classifications => NULL::text[],
+ p_classifications => ARRAY['isdatacenter_job']::text[],
  p_salary_min => NULL::numeric,
  p_salary_max => NULL::numeric,
  p_work_auth => NULL::text[],
