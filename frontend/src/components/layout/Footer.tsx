@@ -90,6 +90,7 @@ export default function Footer() {
                                 <li><Link to="/ai-job-match" className="hover:text-white transition-colors">Job Match</Link></li>
                                 <li><Link to="/consultation-landing" className="hover:text-white transition-colors">Consultations</Link></li>
                                 <li><Link to="/self-marketing" className="hover:text-white transition-colors">Self Marketing</Link></li>
+                                <li><Link to="/salary-calculator" className="hover:text-white transition-colors">Salary Calculator</Link></li>
                             </ul>
                         </div>
 
@@ -111,7 +112,7 @@ export default function Footer() {
                                 <li><Link to="/contact" className="hover:text-white transition-colors">Contact</Link></li>
                                 <li><Link to="/events" className="hover:text-white transition-colors">Event Page</Link></li>
                                 <li><Link to="/referral" className="hover:text-white transition-colors">Referral Page</Link></li>
-                                <li><Link to="/referral-request" className="hover:text-white transition-colors">Referral Request</Link></li>
+                                <li><Link to="/referral-request" className="hover:text-white transition-colors">Job Referral</Link></li>
                             </ul>
                         </div>
 

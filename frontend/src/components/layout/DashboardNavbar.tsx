@@ -228,7 +228,7 @@ export default function DashboardNavbar() {
         { label: 'Account Settings', path: '/account-settings', icon: Settings, hideInDelegation: true },
         { label: 'Billing', path: '/billing', icon: CreditCard, hideInDelegation: true },
         { label: 'Pricing', path: '/pricing', icon: DollarSign, hideInDelegation: true },
-        { label: 'Referral Request', path: '/referral-request', icon: UserCheck, hideInDelegation: true },
+        // { label: 'Referral Request', path: '/referral-request', icon: UserCheck, hideInDelegation: true },
         { label: 'Referrals', path: '/referrals', icon: Users2, hideInDelegation: true },
         { label: 'Self Marketing', path: agentManaged?.isManagedByAgent ? '/self-marketing/dashboard' : '/self-marketing', icon: Rocket, hideInDelegation: true },
     ];
@@ -769,21 +769,21 @@ export default function DashboardNavbar() {
                                                 <div className="my-1 border-t border-gray-100" />
                                                 <button
                                                     onClick={() => handleApplyRole(1, 'Consultant')}
-                                                    className="w-full text-left flex items-center gap-3 px-4 py-2.5 text-sm text-teal-600 hover:bg-teal-50 transition-colors"
+                                                    className="hidden w-full text-left flex items-center gap-3 px-4 py-2.5 text-sm text-teal-600 hover:bg-teal-50 transition-colors"
                                                 >
                                                     <UserCheck className="w-4 h-4 text-teal-500" />
                                                     Apply as Consultant
                                                 </button>
                                                 <button
                                                     onClick={() => handleApplyRole(2, 'Author')}
-                                                    className="w-full text-left flex items-center gap-3 px-4 py-2.5 text-sm text-emerald-600 hover:bg-emerald-50 transition-colors"
+                                                    className="hidden w-full text-left flex items-center gap-3 px-4 py-2.5 text-sm text-emerald-600 hover:bg-emerald-50 transition-colors"
                                                 >
                                                     <PenSquare className="w-4 h-4 text-emerald-500" />
                                                     Apply as Author
                                                 </button>
                                                 <button
                                                     onClick={() => handleApplyRole(3, 'Recruiter')}
-                                                    className="w-full text-left flex items-center gap-3 px-4 py-2.5 text-sm text-cyan-700 hover:bg-cyan-50 transition-colors"
+                                                    className="hidden w-full text-left flex items-center gap-3 px-4 py-2.5 text-sm text-cyan-700 hover:bg-cyan-50 transition-colors"
                                                 >
                                                     <Building2 className="w-4 h-4 text-cyan-600" />
                                                     Apply as Recruiter
@@ -951,21 +951,21 @@ export default function DashboardNavbar() {
                                         <>
                                             <button
                                                 onClick={() => handleApplyRole(1, 'Consultant')}
-                                                className="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-teal-600 hover:bg-teal-50 transition-colors"
+                                                className="hidden w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-teal-600 hover:bg-teal-50 transition-colors"
                                             >
                                                 <UserCheck size={20} />
                                                 Apply as Consultant
                                             </button>
                                             <button
                                                 onClick={() => handleApplyRole(2, 'Author')}
-                                                className="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-emerald-600 hover:bg-emerald-50 transition-colors"
+                                                className="hidden w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-emerald-600 hover:bg-emerald-50 transition-colors"
                                             >
                                                 <PenSquare size={20} />
                                                 Apply as Author
                                             </button>
                                             <button
                                                 onClick={() => handleApplyRole(3, 'Recruiter')}
-                                                className="w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-cyan-700 hover:bg-cyan-50 transition-colors"
+                                                className="hidden w-full flex items-center gap-4 px-4 py-3 rounded-xl text-base font-medium text-cyan-700 hover:bg-cyan-50 transition-colors"
                                             >
                                                 <Building2 size={20} />
                                                 Apply as Recruiter

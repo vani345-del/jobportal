@@ -2045,8 +2045,32 @@ export default function ProfilePage() {
                             {/* -- RIGHT SIDEBAR ----------------------------------- */}
                             <aside className="w-full lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-24 self-start flex flex-col gap-4 lg:max-h-[calc(100vh-7rem)] lg:min-h-0">
 
+                                {/* Job Referrals Card */}
+                                <div 
+                                    onClick={() => navigate('/referral-request')}
+                                    className="shrink-0 bg-gradient-to-br from-[#059669] to-[#047857] rounded-2xl border border-[#047857] shadow-lg p-4 cursor-pointer hover:shadow-xl hover:-translate-y-0.5 transition-all group z-10 text-white relative overflow-hidden"
+                                >
+                                    {/* Decorative subtle background circle */}
+                                    <div className="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 bg-white opacity-10 rounded-full pointer-events-none"></div>
+                                    
+                                    <div className="flex items-center gap-2 mb-2 relative">
+                                        <div className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center backdrop-blur-sm border border-white/30">
+                                            <User size={14} className="text-white" />
+                                        </div>
+                                        <span className="text-sm font-bold tracking-wide">Job Referrals</span>
+                                        <span className="ml-auto text-[10px] font-bold text-[#059669] bg-white px-2.5 py-0.5 rounded-full shadow-sm uppercase tracking-wider">New</span>
+                                    </div>
+                                    <p className="text-xs text-emerald-50 leading-relaxed mb-3 relative font-medium opacity-90">
+                                        Get referred to top companies. Connect directly with insiders to boost your interview chances!
+                                    </p>
+                                    <div className="flex items-center text-xs font-bold text-white group-hover:text-emerald-100 transition-colors relative">
+                                        <span>Request Referral Now</span>
+                                        <ChevronRight size={14} className="ml-1 transform transition-transform group-hover:translate-x-1" />
+                                    </div>
+                                </div>
+
                                 {/* PRO Tips Card */}
-                                <div className="bg-gradient-to-br from-[#F0FDF4] to-[#DCFCE7] rounded-2xl border border-[#BBF7D0] shadow-sm p-4 lg:sticky lg:top-24 z-10">
+                                <div className="shrink-0 bg-gradient-to-br from-[#F0FDF4] to-[#DCFCE7] rounded-2xl border border-[#BBF7D0] shadow-sm p-4 z-10">
                                     <div className="flex items-center gap-2 mb-2">
                                         <Sparkles size={14} className="text-[#059669]" />
                                         <span className="text-sm font-bold text-gray-900">PRO tips</span>

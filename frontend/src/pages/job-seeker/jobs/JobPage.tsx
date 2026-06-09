@@ -657,8 +657,7 @@ export default function JobPage() {
                                         {/* Classifications Dropdown */}
                                         <div className="relative">
                                             {(() => {
-                                                const topCategoryKeys = CATEGORIES.map(c => c.classificationKey);
-                                                const dropdownClassificationsCount = currentFilters.classifications?.filter(c => !topCategoryKeys.includes(c)).length || 0;
+                                                const dropdownClassificationsCount = currentFilters.classifications?.length || 0;
                                                 return (
                                                     <>
                                             <button

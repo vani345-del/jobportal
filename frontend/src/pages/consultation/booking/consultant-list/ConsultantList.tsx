@@ -33,6 +33,76 @@ const TOP_CONSULTATION_AVATAR_URL = 'https://res.cloudinary.com/dinjlr7se/image/
 
 // Old mock data removed since we're using real DB queries now!
 
+const MOCK_ATTORNEYS = [
+  { id: 1, name: 'Mr. Akheel', location: 'USA', flag: '🇺🇸', rating: 5.0, field: 'Construction Management', university: 'Illinois Institute of Technology, (IL)', languages: 'English, Hindi', tag: 'JOB', tagColor: 'bg-[#E6F7ED] text-[#00A859]', avatar: 'https://i.pravatar.cc/150?img=11' },
+  { id: 2, name: 'Mr. Ajaybhaskar Reddy', location: 'USA', flag: '🇺🇸', rating: 5.0, field: 'Computer Science', university: 'Sacred Heart University, (CT)', languages: 'English and Telugu', tag: 'MASTERS', tagColor: 'bg-purple-100 text-purple-700', avatar: 'https://i.pravatar.cc/150?img=12' },
+  { id: 3, name: 'Mr. Rahul', location: 'Canada', flag: '🇨🇦', rating: 5.0, field: 'Artificial Intelligence', university: 'Durham College, (ON)', languages: 'English, Telugu, Hindi', tag: 'JOB', tagColor: 'bg-[#E6F7ED] text-[#00A859]', avatar: 'https://i.pravatar.cc/150?img=13' }
+];
+
+const MOCK_CREATORS = [
+  { id: 4, name: 'Ms. Amreen', location: 'USA', flag: '🇺🇸', rating: 5.0, field: 'Info & Tech Management (ITM)', university: 'Illinois Institute of Technology, (IL)', languages: 'English, Hindi, and Telugu', tag: 'MASTERS', tagColor: 'bg-purple-100 text-purple-700', avatar: 'https://i.pravatar.cc/150?img=5' },
+  { id: 5, name: 'Ms. Yuktha', location: 'USA', flag: '🇺🇸', rating: 5.0, field: 'Management Information Systems', university: 'University of Houston, (TX)', languages: 'English, Telugu', tag: 'MASTERS', tagColor: 'bg-purple-100 text-purple-700', avatar: 'https://i.pravatar.cc/150?img=9' },
+  { id: 6, name: 'Ms. Keerthi Reddy', location: 'Germany', flag: '🇩🇪', rating: 5.0, field: 'Masters in Agrigenomics', university: 'Christian Albrechts universita Zu Kiel, (GE)', languages: 'English, Telugu', tag: 'MASTERS', tagColor: 'bg-purple-100 text-purple-700', avatar: 'https://i.pravatar.cc/150?img=20' }
+];
+
+const MOCK_MENTORS = [
+  { id: 7, name: 'Mr. Kowshik', location: 'USA', flag: '🇺🇸', rating: 5.0, field: 'Business Analytics', university: 'Unknown', languages: 'English', tag: 'MASTERS', tagColor: 'bg-purple-100 text-purple-700', avatar: 'https://i.pravatar.cc/150?img=15' },
+  { id: 8, name: 'Mr. Ajendar Kumar', location: 'USA', flag: '🇺🇸', rating: 4.8, field: 'Geographical Information Science', university: 'Unknown', languages: 'English', tag: 'JOB', tagColor: 'bg-[#E6F7ED] text-[#00A859]', avatar: 'https://i.pravatar.cc/150?img=14' },
+  { id: 9, name: 'Mr. Nichith', location: 'USA', flag: '🇺🇸', rating: 4.9, field: 'Computer Science', university: 'Unknown', languages: 'English', tag: 'MASTERS', tagColor: 'bg-purple-100 text-purple-700', avatar: 'https://i.pravatar.cc/150?img=8' }
+];
+
+const NewConsultationCard = ({ data }: { data: any }) => (
+  <div className="group relative bg-white rounded-2xl p-6 border border-[#00A859]/30 flex flex-col justify-between w-full h-[250px] shadow-[0_2px_8px_-2px_rgba(0,0,0,0.05)] hover:shadow-[0_12px_24px_-4px_rgba(0,168,89,0.12)] hover:-translate-y-1.5 transition-all duration-300 mt-8">
+    <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#00A859] to-[#00D47E] rounded-t-2xl" />
+    
+    <div className="absolute -top-8 right-6 flex flex-col items-center">
+      <img src={data.avatar} alt={data.name} className="w-[72px] h-[72px] rounded-full object-cover border-[4px] border-white shadow-md bg-gray-50 group-hover:shadow-lg group-hover:scale-105 transition-all duration-300" />
+      <span className={`mt-1.5 text-[9px] font-extrabold px-2.5 py-0.5 rounded-md uppercase tracking-wider shadow-sm ${data.tagColor}`}>
+        {data.tag}
+      </span>
+    </div>
+
+    <div className="pr-16 pt-1">
+      <h3 className="text-gray-900 font-extrabold text-[17px] leading-tight group-hover:text-[#00A859] transition-colors">{data.name}</h3>
+      <div className="flex items-center gap-1.5 text-[11px] text-gray-500 mt-1 mb-4 font-medium">
+        <span className="text-[13px]">{data.flag}</span>
+        <span>{data.location}</span>
+        <span className="text-gray-300">•</span>
+        <span className="flex items-center text-[#F59E0B]">
+          <Star size={11} className="fill-[#F59E0B] mr-0.5" />
+          <span className="text-gray-700 font-bold">{data.rating.toFixed(1)}</span>
+        </span>
+      </div>
+
+      <div className="space-y-1.5 text-[13px] text-gray-600 font-medium">
+        <p className="truncate text-gray-800 font-semibold" title={data.field}>{data.field}</p>
+        <p className="truncate text-gray-500 text-xs" title={data.university}>{data.university !== 'Unknown' ? data.university : ' '}</p>
+        <p className="truncate text-gray-500 text-xs">{data.languages}</p>
+      </div>
+    </div>
+
+    <button className="w-full mt-auto py-2.5 rounded-xl bg-[#00A859] text-white text-sm font-bold shadow-[0_4px_10px_-2px_rgba(0,168,89,0.3)] hover:shadow-[0_6px_14px_-2px_rgba(0,168,89,0.4)] hover:bg-[#00904C] hover:-translate-y-0.5 active:scale-95 transition-all duration-200">
+      Schedule Appointment
+    </button>
+  </div>
+);
+
+const ConsultationCategoryCarousel = ({ title, items }: { title: string, items: any[] }) => {
+  return (
+    <div className="w-full">
+      <h3 className="text-[20px] leading-tight font-extrabold text-gray-900 mb-2 px-2 flex items-center gap-2">
+        <span className="w-1 h-5 rounded-full bg-[#00A859]"></span>
+        {title}
+      </h3>
+      <div className="w-full grid grid-cols-1 md:grid-cols-3 gap-6 px-2">
+        {items.map((item) => (
+          <NewConsultationCard key={item.id} data={item} />
+        ))}
+      </div>
+    </div>
+  );
+};
+
 // --- Components ---
 
 const Badge = ({ children, variant = 'success' }: { children: React.ReactNode, variant?: 'success' | 'primary' }) => {
@@ -570,86 +640,32 @@ export default function ConsultantList() {
           </div>
         </section>
 
-        {/* ─── Top Consultants Featured Section ─────────────────────────── */}
-        {topConsultants.length > 0 && (
-          <section className="mb-12 rounded-3xl border border-amber-100 bg-gradient-to-br from-amber-50 to-white p-6 lg:p-7">
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-6">
-              <div>
-                <h2 className="text-[24px] leading-tight font-bold text-gray-900 flex items-center gap-2">
-                  ⭐ Top Consultants
-                </h2>
-                <p className="text-sm text-gray-500 mt-1">Handpicked experts by our team — trusted by thousands of professionals.</p>
-              </div>
-            </div>
+        {/* ─── NEW Consultation Sections ─────────────────────────── */}
+        <section className="mb-12 rounded-3xl border border-[#D7FFF3] p-6 sm:p-8 lg:p-10 relative overflow-hidden" style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #F0FCF8 100%)' }}>
+          {/* Decorative background blobs */}
+          <div className="absolute top-0 right-0 -mt-20 -mr-20 w-80 h-80 bg-[#00A859] opacity-[0.04] rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute bottom-0 left-0 -mb-20 -ml-20 w-80 h-80 bg-[#00D47E] opacity-[0.04] rounded-full blur-3xl pointer-events-none" />
 
-            <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
-              {topConsultants.map((consultant: any) => {
-                const name = `${consultant.first_name || ''} ${consultant.last_name || ''}`.trim() || 'Consultant';
-                const initials = `${(consultant.first_name || '').charAt(0)}${(consultant.last_name || '').charAt(0)}`.toUpperCase() || 'C';
-                const rating = Number(consultant.rating) || 0;
-                const lowestPrice = consultant.services?.length
-                  ? Math.min(...consultant.services.map((s: any) => Number(s.pricing) || 0))
-                  : 0;
+          {/* Section Header */}
+          <div className="mb-10 text-center max-w-2xl mx-auto relative z-10">
+             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D3EEDD] bg-[#EEFFF5] px-3 py-1 text-[11px] font-bold text-[#0A9B6D] uppercase tracking-wider mb-3 shadow-sm">
+                <Sparkles size={12} className="text-[#00A859]" />
+                Find Your Perfect Guide
+             </span>
+             <h2 className="text-[28px] lg:text-[34px] leading-[1.15] font-extrabold text-gray-900 mb-3">
+               Connect with Industry Experts
+             </h2>
+             <p className="text-sm text-gray-500">
+               Choose from highly vetted professionals across various fields to accelerate your career and overcome challenges.
+             </p>
+          </div>
 
-                return (
-                  <div
-                    key={consultant.id}
-                    className="flex-shrink-0 w-56 bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all p-4 flex flex-col"
-                  >
-                    {/* Avatar */}
-                    <div className="flex justify-center mb-3">
-                      {consultant.avatar ? (
-                        <img
-                          src={consultant.avatar}
-                          alt={name}
-                          className="w-16 h-16 rounded-full object-cover border-2 border-emerald-200"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).style.display = 'none';
-                          }}
-                        />
-                      ) : (
-                        <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#0B9D6E] to-[#008459] text-white flex items-center justify-center font-bold text-xl border-2 border-emerald-200">
-                          {initials}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Info */}
-                    <div className="text-center flex-1">
-                      <p className="text-sm font-bold text-gray-900 truncate">{name}</p>
-                      {consultant.current_position && (
-                        <p className="text-xs text-gray-500 truncate mt-0.5">{consultant.current_position}</p>
-                      )}
-
-                      {/* Rating */}
-                      <div className="flex items-center justify-center gap-1 mt-2">
-                        <Star size={12} className={rating > 0 ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'} />
-                        <span className="text-xs font-semibold text-gray-700">
-                          {rating > 0 ? rating.toFixed(1) : 'New'}
-                        </span>
-                      </div>
-
-                      {/* Price */}
-                      {lowestPrice > 0 && (
-                        <p className="text-xs text-emerald-600 font-semibold mt-1">
-                          From ${lowestPrice}/hr
-                        </p>
-                      )}
-                    </div>
-
-                    {/* Book button */}
-                    <button
-                      onClick={() => navigate(`/consultation/profile/${consultant.id}`)}
-                      className="mt-3 w-full py-2 rounded-xl bg-[#0B9D6E] hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
-                    >
-                      Book Now
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
+          <div className="space-y-12 relative z-10">
+            <ConsultationCategoryCarousel title="Attorney Consultation" items={MOCK_ATTORNEYS} />
+            <ConsultationCategoryCarousel title="Content Creator Consultation" items={MOCK_CREATORS} />
+            <ConsultationCategoryCarousel title="Mentor Consultation" items={MOCK_MENTORS} />
+          </div>
+        </section>
 
         {/* Top Section: Upcoming & Top Mentors */}
         <div className="flex flex-col lg:flex-row gap-6 mb-12">

@@ -22,7 +22,7 @@ export class BgJobsController {
   @All('*')
   async proxyRequest(@Req() req: Request, @Res() res: Response) {
     try {
-      const railwayToken = await this.bgJobsService.getToken();
+      let railwayToken = await this.bgJobsService.getToken();
       
       const targetPathAndQuery = req.url.replace('/api/bg-jobs', '');
       const targetUrl = `${this.apiUrl}${targetPathAndQuery}`;
@@ -42,7 +42,14 @@ export class BgJobsController {
         fetchOptions.body = JSON.stringify(req.body);
       }
 
-      const response = await fetch(targetUrl, fetchOptions);
+      let response = await fetch(targetUrl, fetchOptions);
+
+      if (response.status === 401) {
+        this.bgJobsService.clearCachedToken();
+        railwayToken = await this.bgJobsService.getToken();
+        headers['Authorization'] = `Bearer ${railwayToken}`;
+        response = await fetch(targetUrl, fetchOptions);
+      }
       
       // Copy status
       res.status(response.status);

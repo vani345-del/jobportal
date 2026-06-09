@@ -92,4 +92,9 @@ export class BgJobsService implements OnModuleInit {
 
     return this.inflightToken;
   }
+
+  clearCachedToken(): void {
+    this.cachedToken = null;
+    this.logger.log('Cleared expired BG Jobs token from cache');
+  }
 }
