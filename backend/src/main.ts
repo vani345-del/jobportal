@@ -103,7 +103,13 @@ async function bootstrap() {
   });
 
   // Disable built-in body parser so we can set our own 10mb limit
-  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  const app = await NestFactory.create(AppModule, {
+    bodyParser: false,
+    // Disable logger in production to prevent Railway rate limit issues
+    logger: process.env.NODE_ENV === 'production' 
+      ? ['error', 'warn']  // Only log errors and warnings in production
+      : ['log', 'error', 'warn', 'debug', 'verbose'], // Full logging in development
+  });
 
   // Increase JSON / urlencoded body size limit (default 1mb is too small for base64 thumbnails)
   // Preserve raw body for Stripe webhook signature verification
@@ -182,9 +188,13 @@ async function bootstrap() {
 
   const port = process.env.PORT ?? 3000;
   await app.listen(port, '0.0.0.0');
-  console.log(`Backend running on port ${port}`);
-  console.log('Backend running with Company Jobs support!');
-
+  
+  // Only log startup info once in production
+  if (process.env.NODE_ENV !== 'production') {
+    console.log(`Backend running on port ${port}`);
+    console.log('Backend running with Company Jobs support!');
+  }
+  
   // ============================================================================
   // Startup feature-flag banner
   //
@@ -208,7 +218,12 @@ async function bootstrap() {
         : 'MISSING',
     NODE_ENV: process.env.NODE_ENV ?? '<unset>',
   };
-  bootstrapLogger.log(`Feature flags: ${JSON.stringify(banner)}`);
+  
+  // Only log banner once at startup
+  bootstrapLogger.log(`Startup complete - port ${port}`);
+  if (process.env.NODE_ENV !== 'production') {
+    bootstrapLogger.log(`Feature flags: ${JSON.stringify(banner)}`);
+  }
 
   const isProduction = process.env.NODE_ENV === 'production';
   if (isProduction) {

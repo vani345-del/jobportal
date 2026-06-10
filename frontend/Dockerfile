@@ -3,6 +3,8 @@ FROM node:20-alpine AS builder
 WORKDIR /app
 
 # Capture Railway environment variables as Build Args
+# Note: Cloudinary/Geoapify keys are client-side and embedded in the built JS bundle,
+# so the Docker warning about secrets in ENV is expected and acceptable here.
 ARG VITE_CLERK_PUBLISHABLE_KEY
 ARG VITE_CLERK_SIGN_IN_URL
 ARG VITE_CLERK_SIGN_UP_URL
