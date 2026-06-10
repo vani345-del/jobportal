@@ -46,8 +46,8 @@ RUN npm install -g serve
 # Copy built assets from builder stage
 COPY --from=builder /app/dist ./dist
 
-# Railway provides PORT env var (typically 3000)
+# Railway routes to port 3000 by default
 EXPOSE 3000
 
-# Start command - serve with -p flag (port), -s flag (single page app mode)
-CMD ["sh", "-c", "serve -s dist -p ${PORT:-3000} --no-clipboard"]
+# Start command - hardcode port 3000 (Railway's default)
+CMD ["serve", "-s", "dist", "-l", "3000"]

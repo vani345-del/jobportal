@@ -51,6 +51,6 @@ COPY --from=builder /app/dist ./dist
 # Diagnostic: check final output
 RUN ls -la dist
 
-# Railway provides PORT env var, but default to 3000 for local testing
-EXPOSE ${PORT:-3000}
+# Railway routes to port 3000 by default
+EXPOSE 3000
 CMD ["node", "dist/main.js"]
