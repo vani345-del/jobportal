@@ -361,7 +361,7 @@ export class ResumeBuilderService {
       .leftJoin('resume.experiences', 'experience')
       .addSelect(['experience.id', 'experience.job_role_id'])
       .leftJoin('resume.profile_skills', 'profile_skill')
-      .addSelect(['profile_skill.id', 'profile_skill.skill_id', 'profile_skill.resume_id'])
+      .addSelect(['profile_skill.skill_id', 'profile_skill.resume_id'])
       .leftJoin('profile_skill.skill', 'skill')
       .addSelect(['skill.id', 'skill.name'])
       .where('resume.user_id = :userId', { userId })

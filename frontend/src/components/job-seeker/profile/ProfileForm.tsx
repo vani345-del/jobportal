@@ -101,11 +101,14 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
     const [isMediaUploading, setIsMediaUploading] = useState(false);
     const mediaInputRef = useRef<HTMLInputElement>(null);
     const [allowJobRoleSuggestions, setAllowJobRoleSuggestions] = useState(false);
+    const [allowDegreeSuggestions, setAllowDegreeSuggestions] = useState(false);
+    const [allowFieldOfStudySuggestions, setAllowFieldOfStudySuggestions] = useState(false);
+    const [allowSkillSuggestions, setAllowSkillSuggestions] = useState(false);
 
     // Suggestion modal state
     const [showSuggestionModal, setShowSuggestionModal] = useState(false);
     const [suggestionValue, setSuggestionValue] = useState('');
-    const [suggestionContext, setSuggestionContext] = useState<'experience_role' | 'current_position' | null>(null);
+    const [suggestionContext, setSuggestionContext] = useState<'experience_role' | 'current_position' | 'degree' | 'field_of_study' | 'skills' | null>(null);
 
     useEffect(() => {
         const fetchConfig = async () => {
@@ -114,6 +117,24 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                 setAllowJobRoleSuggestions(res.data?.data?.allowUserSuggestions ?? false);
             } catch (error) {
                 console.error('Failed to fetch job role suggestions config:', error);
+            }
+            try {
+                const res = await api.get('/user/master/degrees/config');
+                setAllowDegreeSuggestions(res.data?.data?.allowUserSuggestions ?? false);
+            } catch (error) {
+                console.error('Failed to fetch degree suggestions config:', error);
+            }
+            try {
+                const res = await api.get('/user/master/fields-of-study/config');
+                setAllowFieldOfStudySuggestions(res.data?.data?.allowUserSuggestions ?? false);
+            } catch (error) {
+                console.error('Failed to fetch field of study suggestions config:', error);
+            }
+            try {
+                const res = await api.get('/user/master/skills/config');
+                setAllowSkillSuggestions(res.data?.data?.allowUserSuggestions ?? false);
+            } catch (error) {
+                console.error('Failed to fetch skills suggestions config:', error);
             }
         };
         fetchConfig();
@@ -145,10 +166,25 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
     const companyRef = useRef<HTMLDivElement>(null);
     const currentCompanyStartDateInputRef = useRef<HTMLInputElement>(null);
 
+    // Autocomplete for degree
+    const [degreeSearch, setDegreeSearch] = useState('');
+    const [degreeResults, setDegreeResults] = useState<any[]>([]);
+    const [showDegreeResults, setShowDegreeResults] = useState(false);
+    const [isDegreeLoading, setIsDegreeLoading] = useState(false);
+    const degreeRef = useRef<HTMLDivElement>(null);
+
+    // Autocomplete for field of study
+    const [fieldOfStudySearch, setFieldOfStudySearch] = useState('');
+    const [fieldOfStudyResults, setFieldOfStudyResults] = useState<any[]>([]);
+    const [showFieldOfStudyResults, setShowFieldOfStudyResults] = useState(false);
+    const [isFieldOfStudyLoading, setIsFieldOfStudyLoading] = useState(false);
+    const fieldOfStudyRef = useRef<HTMLDivElement>(null);
+
     // Autocomplete for experience role
     const [expRoleSearch, setExpRoleSearch] = useState('');
     const [expRoleResults, setExpRoleResults] = useState<{ id: number; name: string }[]>([]);
     const [showExpRoleResults, setShowExpRoleResults] = useState(false);
+    const [isExpRoleLoading, setIsExpRoleLoading] = useState(false);
     const expRoleRef = useRef<HTMLDivElement>(null);
 
     // Autocomplete for experience company
@@ -242,6 +278,10 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
         } else if (type === 'experience' || type === 'projects') {
             setExpSelectedSkills(initialData?.skills || []);
             // Populate role search field when editing experience
+            if (type === 'education') {
+                if (initialData?.degree) setDegreeSearch(initialData.degree);
+                if (initialData?.field_of_study) setFieldOfStudySearch(initialData.field_of_study);
+            }
             if (type === 'experience') {
                 const roleName = initialData?.job_role?.name || initialData?.title || initialData?.role || '';
                 if (roleName) {
@@ -362,6 +402,12 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
             if (companyRef.current && !companyRef.current.contains(event.target as Node)) {
                 setShowCompanyResults(false);
             }
+            if (degreeRef.current && !degreeRef.current.contains(event.target as Node)) {
+                setShowDegreeResults(false);
+            }
+            if (fieldOfStudyRef.current && !fieldOfStudyRef.current.contains(event.target as Node)) {
+                setShowFieldOfStudyResults(false);
+            }
             if (expRoleRef.current && !expRoleRef.current.contains(event.target as Node)) {
                 setShowExpRoleResults(false);
             }
@@ -427,9 +473,39 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
         return () => clearTimeout(id);
     }, [companySearch]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    // Debounced search for degree
+    useEffect(() => {
+        if (degreeSearch.length < 2) { setDegreeResults([]); return; }
+        setIsDegreeLoading(true);
+        const id = setTimeout(() => {
+            const results = masterDegrees.filter(d => d.name?.toLowerCase().includes(degreeSearch.toLowerCase()));
+            setDegreeResults(results);
+            setShowDegreeResults(true);
+            setIsDegreeLoading(false);
+        }, 300);
+        return () => clearTimeout(id);
+    }, [degreeSearch, masterDegrees]);
+
+    // Debounced search for field of study
+    useEffect(() => {
+        if (fieldOfStudySearch.length < 2) { setFieldOfStudyResults([]); return; }
+        setIsFieldOfStudyLoading(true);
+        const id = setTimeout(() => {
+            const results = masterFieldsOfStudy.filter(f => 
+                (!formData.degree || f.degree?.name === formData.degree) && 
+                f.name?.toLowerCase().includes(fieldOfStudySearch.toLowerCase())
+            );
+            setFieldOfStudyResults(results);
+            setShowFieldOfStudyResults(true);
+            setIsFieldOfStudyLoading(false);
+        }, 300);
+        return () => clearTimeout(id);
+    }, [fieldOfStudySearch, masterFieldsOfStudy, formData.degree]);
+
     // Debounced role search for experience
     useEffect(() => {
         if (expRoleSearch.length < 2) { setExpRoleResults([]); return; }
+        setIsExpRoleLoading(true);
         const id = setTimeout(async () => {
             try {
                 const token = await getToken();
@@ -517,6 +593,42 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
         } else if (suggestionContext === 'current_position') {
             setFormData(prev => ({ ...prev, current_position: name, current_position_valid: true }));
             setShowPositionResults(false);
+            showToast('Your suggestion has been submitted for admin approval');
+        } else if (suggestionContext === 'degree') {
+            setFormData(prev => ({ ...prev, degree: name, field_of_study: '' }));
+            setDegreeSearch(name);
+            setShowDegreeResults(false);
+            showToast('Your suggestion has been submitted for admin approval');
+        } else if (suggestionContext === 'field_of_study') {
+            setFormData(prev => ({ ...prev, field_of_study: name }));
+            setFieldOfStudySearch(name);
+            setShowFieldOfStudyResults(false);
+            showToast('Your suggestion has been submitted for admin approval');
+        } else if (suggestionContext === 'skills') {
+            const newSkill = {
+                id: Date.now(), // Temp ID
+                name: name,
+                proficiency: 1,
+                yearsExperience: 0,
+                lastUsedYear: new Date().getFullYear()
+            };
+            if (type === 'about') {
+                setSelectedSkills(prev => {
+                    if (!prev.find(s => s.name.toLowerCase() === name.toLowerCase())) {
+                        return [...prev, newSkill];
+                    }
+                    return prev;
+                });
+            } else if (type === 'experience' || type === 'projects') {
+                setExpSelectedSkills(prev => {
+                    if (!prev.find(s => s.name.toLowerCase() === name.toLowerCase())) {
+                        return [...prev, newSkill];
+                    }
+                    return prev;
+                });
+            }
+            setSkillSearch('');
+            setShowResults(false);
             showToast('Your suggestion has been submitted for admin approval');
         }
         setShowSuggestionModal(false);
@@ -1233,17 +1345,43 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                     placeholder="Search Your Skills"
                                 />
 
-                                {showResults && searchResults.length > 0 && type === 'about' && (
+                                {showResults && skillSearch.length >= 2 && type === 'about' && (
                                     <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
-                                        {searchResults.map((skill) => (
-                                            <button
-                                                key={skill.id}
-                                                onClick={() => handleSelectSkill(skill)}
-                                                className="w-full text-left px-4 py-2 hover:bg-gray-100 text-xs md:text-sm 2xl:text-base"
-                                            >
-                                                {skill.name}
-                                            </button>
-                                        ))}
+                                        {searchResults.length > 0 ? (
+                                            <>
+                                                {searchResults.map((skill) => (
+                                                    <button
+                                                        key={skill.id}
+                                                        onClick={() => handleSelectSkill(skill)}
+                                                        className="w-full text-left px-4 py-2 hover:bg-gray-100 text-xs md:text-sm 2xl:text-base"
+                                                    >
+                                                        {skill.name}
+                                                    </button>
+                                                ))}
+                                                {allowSkillSuggestions && !searchResults.some(r => r.name.toLowerCase() === skillSearch.toLowerCase()) && (
+                                                    <button type="button"
+                                                        onMouseDown={(e) => {
+                                                            e.preventDefault();
+                                                            handleOpenSuggestionModal(skillSearch, 'skills');
+                                                        }}
+                                                        className="w-full text-left px-4 py-2 hover:bg-gray-50 text-xs md:text-sm border-t border-gray-100 text-[#059669] font-medium italic"
+                                                    >Suggest / Add "{skillSearch}"</button>
+                                                )}
+                                            </>
+                                        ) : (
+                                            <>
+                                                <div className="px-4 py-3 text-xs md:text-sm text-gray-500 italic border-b border-gray-50">No skills found</div>
+                                                {allowSkillSuggestions && (
+                                                    <button type="button"
+                                                        onMouseDown={(e) => {
+                                                            e.preventDefault();
+                                                            handleOpenSuggestionModal(skillSearch, 'skills');
+                                                        }}
+                                                        className="w-full text-left px-4 py-2 hover:bg-gray-50 text-xs md:text-sm border-t border-gray-100 text-[#059669] font-medium italic"
+                                                    >Suggest / Add "{skillSearch}"</button>
+                                                )}
+                                            </>
+                                        )}
                                     </div>
                                 )}
                             </div>
@@ -1261,7 +1399,7 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                         <div className="space-y-3 md:space-y-4 2xl:space-y-8">
                             {/* Role */}
                             <div>
-                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Role *</label>
+                                <label className="block text-sm 2xl:text-base font-medium text-gray-700 mb-1.5 2xl:mb-3">Role *</label>
                                 <div className="relative" ref={expRoleRef}>
                                     <Search className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7 z-10" />
                                     <input
@@ -1298,7 +1436,9 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                     />
                                     {showExpRoleResults && (
                                         <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto">
-                                            {expRoleResults.length > 0 ? (
+                                            {isExpRoleLoading ? (
+                                                <div className="px-4 py-3 text-sm text-gray-500 italic">Loading...</div>
+                                            ) : expRoleResults.length > 0 ? (
                                                 <>
                                                     {expRoleResults.map((r) => (
                                                         <button key={r.id} type="button"
@@ -1545,33 +1685,168 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                 </div>
                             </div>
 
-                            {/* Degree */}
+                                                        {/* Degree */}
                             <div className="col-span-1 md:col-span-1">
-                                <SearchableSelect
-                                    label="Degree *"
-                                    options={masterDegrees}
-                                    value={formData.degree || ''}
-                                    onChange={(val: string) => setFormData(prev => ({ ...prev, degree: val, field_of_study: '' }))}
-                                    placeholder="Select Degree Field"
-                                    icon={<GraduationCap size={18} />}
-                                />
+                                <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Degree *</label>
+                                <div className="relative" ref={degreeRef}>
+                                    <GraduationCap className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7 z-10" />
+                                    <input
+                                        name="degree"
+                                        type="text"
+                                        autoComplete="off"
+                                        value={formData.degree ?? ''}
+                                        onChange={(e) => {
+                                            handleChange(e);
+                                            setDegreeSearch(e.target.value);
+                                            setFormData(prev => ({ ...prev, field_of_study: '' }));
+                                        }}
+                                        onFocus={() => degreeSearch.length >= 2 && setShowDegreeResults(true)}
+                                        onBlur={(e) => {
+                                            const relatedTarget = e.relatedTarget as HTMLElement;
+                                            if (relatedTarget?.closest('.absolute.z-20')) return;
+                                            setTimeout(() => {
+                                                if (!showSuggestionModal) {
+                                                    setFormData(prev => {
+                                                        if (!allowDegreeSuggestions && !masterDegrees.some(r => r.name.toLowerCase() === prev.degree?.toLowerCase())) {
+                                                            setDegreeSearch('');
+                                                            return { ...prev, degree: '', field_of_study: '' };
+                                                        }
+                                                        return prev;
+                                                    });
+                                                }
+                                            }, 200);
+                                        }}
+                                        className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none ${validationErrors.degree ? 'border-red-400' : 'border-gray-200'}`}
+                                        placeholder="Select Degree Field"
+                                    />
+                                    {showDegreeResults && (
+                                        <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto">
+                                            {isDegreeLoading ? (
+                                                <div className="px-4 py-3 text-xs md:text-sm text-gray-500 italic">Loading...</div>
+                                            ) : degreeResults.length > 0 ? (
+                                                <>
+                                                    {degreeResults.map((r) => (
+                                                        <button key={r.id} type="button"
+                                                            onClick={() => {
+                                                                setFormData(prev => ({ ...prev, degree: r.name, field_of_study: '' }));
+                                                                setDegreeSearch(r.name);
+                                                                setShowDegreeResults(false);
+                                                                setValidationErrors(prev => ({ ...prev, degree: '' }));
+                                                            }}
+                                                            className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-xs md:text-sm border-b border-gray-50 last:border-none"
+                                                        >{r.name}</button>
+                                                    ))}
+                                                    {allowDegreeSuggestions && !degreeResults.some(r => r.name.toLowerCase() === degreeSearch.toLowerCase()) && (
+                                                        <button type="button"
+                                                            onMouseDown={(e) => {
+                                                                e.preventDefault();
+                                                                handleOpenSuggestionModal(degreeSearch, 'degree');
+                                                            }}
+                                                            className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-xs md:text-sm border-t border-gray-100 text-[#059669] font-medium italic"
+                                                        >Suggest / Add "{degreeSearch}"</button>
+                                                    )}
+                                                </>
+                                            ) : degreeSearch.length >= 2 ? (
+                                                <>
+                                                    <div className="px-4 py-3 text-xs md:text-sm text-gray-500 italic border-b border-gray-50">No degree found</div>
+                                                    {allowDegreeSuggestions && (
+                                                        <button type="button"
+                                                            onMouseDown={(e) => {
+                                                                e.preventDefault();
+                                                                handleOpenSuggestionModal(degreeSearch, 'degree');
+                                                            }}
+                                                            className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-xs md:text-sm border-t border-gray-100 text-[#059669] font-medium italic"
+                                                        >Suggest / Add "{degreeSearch}"</button>
+                                                    )}
+                                                </>
+                                            ) : null}
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                         </div>
 
                         <div>
-                            <SearchableSelect
-                                label="Field of Study *"
-                                options={masterFieldsOfStudy.filter(f => !formData.degree || f.degree?.name === formData.degree)}
-                                value={formData.field_of_study ?? ''}
-                                onChange={(val: string) => setFormData(prev => ({ ...prev, field_of_study: val }))}
-                                placeholder="Select Field of Study"
-                                icon={<BookOpen size={18} />}
-                                disabled={!formData.degree}
-                            />
+                            {/* Field of Study */}
+                            <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Field of Study *</label>
+                            <div className="relative" ref={fieldOfStudyRef}>
+                                <BookOpen className="absolute left-2.5 md:left-3 2xl:left-5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 md:w-5 md:h-5 2xl:w-7 2xl:h-7 z-10" />
+                                <input
+                                    name="field_of_study"
+                                    type="text"
+                                    autoComplete="off"
+                                    value={formData.field_of_study ?? ''}
+                                    onChange={(e) => {
+                                        handleChange(e);
+                                        setFieldOfStudySearch(e.target.value);
+                                    }}
+                                    onFocus={() => fieldOfStudySearch.length >= 2 && setShowFieldOfStudyResults(true)}
+                                    onBlur={(e) => {
+                                        const relatedTarget = e.relatedTarget as HTMLElement;
+                                        if (relatedTarget?.closest('.absolute.z-20')) return;
+                                        setTimeout(() => {
+                                            if (!showSuggestionModal) {
+                                                setFormData(prev => {
+                                                    const validFields = masterFieldsOfStudy.filter(f => !prev.degree || f.degree?.name === prev.degree);
+                                                    if (!allowFieldOfStudySuggestions && !validFields.some(r => r.name.toLowerCase() === prev.field_of_study?.toLowerCase())) {
+                                                        setFieldOfStudySearch('');
+                                                        return { ...prev, field_of_study: '' };
+                                                    }
+                                                    return prev;
+                                                });
+                                            }
+                                        }, 200);
+                                    }}
+                                    className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none ${validationErrors.field_of_study ? 'border-red-400' : 'border-gray-200'}`}
+                                    placeholder="Select Field of Study"
+                                />
+                                {showFieldOfStudyResults && (
+                                    <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-52 overflow-y-auto">
+                                        {isFieldOfStudyLoading ? (
+                                            <div className="px-4 py-3 text-xs md:text-sm text-gray-500 italic">Loading...</div>
+                                        ) : fieldOfStudyResults.length > 0 ? (
+                                            <>
+                                                {fieldOfStudyResults.map((r) => (
+                                                    <button key={r.id} type="button"
+                                                        onClick={() => {
+                                                            setFormData(prev => ({ ...prev, field_of_study: r.name }));
+                                                            setFieldOfStudySearch(r.name);
+                                                            setShowFieldOfStudyResults(false);
+                                                            setValidationErrors(prev => ({ ...prev, field_of_study: '' }));
+                                                        }}
+                                                        className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-xs md:text-sm border-b border-gray-50 last:border-none"
+                                                    >{r.name}</button>
+                                                ))}
+                                                {allowFieldOfStudySuggestions && !fieldOfStudyResults.some(r => r.name.toLowerCase() === fieldOfStudySearch.toLowerCase()) && (
+                                                    <button type="button"
+                                                        onMouseDown={(e) => {
+                                                            e.preventDefault();
+                                                            handleOpenSuggestionModal(fieldOfStudySearch, 'field_of_study');
+                                                        }}
+                                                        className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-xs md:text-sm border-t border-gray-100 text-[#059669] font-medium italic"
+                                                    >Suggest / Add "{fieldOfStudySearch}"</button>
+                                                )}
+                                            </>
+                                        ) : fieldOfStudySearch.length >= 2 ? (
+                                            <>
+                                                <div className="px-4 py-3 text-xs md:text-sm text-gray-500 italic border-b border-gray-50">No field of study found</div>
+                                                {allowFieldOfStudySuggestions && (
+                                                    <button type="button"
+                                                        onMouseDown={(e) => {
+                                                            e.preventDefault();
+                                                            handleOpenSuggestionModal(fieldOfStudySearch, 'field_of_study');
+                                                        }}
+                                                        className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-xs md:text-sm border-t border-gray-100 text-[#059669] font-medium italic"
+                                                    >Suggest / Add "{fieldOfStudySearch}"</button>
+                                                )}
+                                            </>
+                                        ) : null}
+                                    </div>
+                                )}
+                            </div>
                         </div>
 
-
-                        {/* Dates */}
+                        {/* Dates */}{/* Dates */}
                         <div className="grid grid-cols-2 gap-3 md:gap-4 2xl:gap-8">
                             <div>
                                 <label className="block text-xs md:text-sm 2xl:text-base font-semibold text-gray-800 mb-1 md:mb-1.5 2xl:mb-3">Start Date *</label>
@@ -2651,7 +2926,12 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                 <SuggestMasterDataModal
                     isOpen={showSuggestionModal}
                     onClose={() => setShowSuggestionModal(false)}
-                    tableName="job-roles"
+                    tableName={
+                        suggestionContext === 'degree' ? 'degrees' :
+                        suggestionContext === 'field_of_study' ? 'fields-of-study' :
+                        suggestionContext === 'skills' ? 'skills' :
+                        'job-roles'
+                    }
                     suggestedName={suggestionValue}
                     onSubmitSuccess={handleSuggestionSuccess}
                 />
