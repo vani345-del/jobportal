@@ -14,6 +14,7 @@ import { createEducation } from '../../../store/slices/profile/educationSlice';
 import { getApiUrl, API_ENDPOINTS } from '../../../config/api';
 import { useToast } from '../../../context/ToastContext';
 import api from '../../../config/axios';
+import { SuggestMasterDataModal } from '../../common/SuggestMasterDataModal';
 
 type SectionType = 'profile' | 'about' | 'experience' | 'education' | 'projects' | 'certifications' | 'publications' | string;
 
@@ -100,6 +101,11 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
     const [isMediaUploading, setIsMediaUploading] = useState(false);
     const mediaInputRef = useRef<HTMLInputElement>(null);
     const [allowJobRoleSuggestions, setAllowJobRoleSuggestions] = useState(false);
+
+    // Suggestion modal state
+    const [showSuggestionModal, setShowSuggestionModal] = useState(false);
+    const [suggestionValue, setSuggestionValue] = useState('');
+    const [suggestionContext, setSuggestionContext] = useState<'experience_role' | 'current_position' | null>(null);
 
     useEffect(() => {
         const fetchConfig = async () => {
@@ -494,6 +500,28 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
         }
     };
 
+    // Handler for opening suggestion modal
+    const handleOpenSuggestionModal = (value: string, context: 'experience_role' | 'current_position') => {
+        setSuggestionValue(value);
+        setSuggestionContext(context);
+        setShowSuggestionModal(true);
+    };
+
+    // Handler for successful suggestion submission
+    const handleSuggestionSuccess = (name: string) => {
+        if (suggestionContext === 'experience_role') {
+            setFormData(prev => ({ ...prev, title: name, job_role_id: null, exp_role_valid: true }));
+            setShowExpRoleResults(false);
+            setValidationErrors(prev => ({ ...prev, title: '' }));
+            showToast('Your suggestion has been submitted for admin approval');
+        } else if (suggestionContext === 'current_position') {
+            setFormData(prev => ({ ...prev, current_position: name, current_position_valid: true }));
+            setShowPositionResults(false);
+            showToast('Your suggestion has been submitted for admin approval');
+        }
+        setShowSuggestionModal(false);
+    };
+
     const handleSkillDetailChange = (skillId: number, field: string, value: any) => {
         setSelectedSkills(selectedSkills.map(s => s.id === skillId ? { ...s, [field]: value } : s));
     };
@@ -611,6 +639,7 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
             if (type === 'experience') {
                 const experienceData = {
                     job_role_id: formData.job_role_id,
+                    title: formData.title, // Include title for custom/suggested roles
                     company_name: formData.company_name || formData.company || '',
                     start_date: normalizeDate(formData.start_date || formData.startDate) || new Date().toISOString().split('T')[0],
                     end_date: formData.is_current ? null : normalizeDate(formData.end_date || formData.endDate),
@@ -988,27 +1017,36 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                 return;
             }
 
-            const payload: any = {
-                first_name: formData.first_name,
-                last_name: formData.last_name,
-                preferred_name: formData.preferred_name,
-                pronoun: formData.pronoun,
-                current_position: formData.current_position,
-                current_company: formData.current_company,
-                current_company_start_date: formData.current_company_start_date,
-                university: formData.university,
-                industry: formData.industry,
-                city: formData.city,
-                state: formData.state,
-                country: formData.country,
-                currently_active_on: formData.currently_active_on,
-                website_url: formData.website_url,
-                website_label: formData.website_label,
-                degree: formData.degree,
-                field_of_study: formData.field_of_study,
-                about: formData.about,
-                phone_number: formData.phone_number,
-            };
+            const payload: any = {};
+            
+            // Only include fields that have actually changed
+            if (formData.first_name !== initialData?.first_name) payload.first_name = formData.first_name;
+            if (formData.last_name !== initialData?.last_name) payload.last_name = formData.last_name;
+            if (formData.preferred_name !== initialData?.preferred_name) payload.preferred_name = formData.preferred_name;
+            if (formData.pronoun !== initialData?.pronoun) payload.pronoun = formData.pronoun;
+            if (formData.current_position !== initialData?.current_position) payload.current_position = formData.current_position;
+            if (formData.current_company !== initialData?.current_company) payload.current_company = formData.current_company;
+            if (formData.current_company_start_date !== initialData?.current_company_start_date) payload.current_company_start_date = formData.current_company_start_date;
+            if (formData.university !== initialData?.university) payload.university = formData.university;
+            if (formData.industry !== initialData?.industry) payload.industry = formData.industry;
+            if (formData.city !== initialData?.city) payload.city = formData.city;
+            if (formData.state !== initialData?.state) payload.state = formData.state;
+            if (formData.country !== initialData?.country) payload.country = formData.country;
+            if (formData.currently_active_on !== initialData?.currently_active_on) payload.currently_active_on = formData.currently_active_on;
+            if (formData.website_url !== initialData?.website_url) payload.website_url = formData.website_url;
+            if (formData.website_label !== initialData?.website_label) payload.website_label = formData.website_label;
+            if (formData.degree !== initialData?.degree) payload.degree = formData.degree;
+            if (formData.field_of_study !== initialData?.field_of_study) payload.field_of_study = formData.field_of_study;
+            if (formData.about !== initialData?.about) payload.about = formData.about;
+            if (formData.phone_number !== initialData?.phone_number) payload.phone_number = formData.phone_number;
+
+            // If no fields changed, don't send update
+            if (Object.keys(payload).length === 0) {
+                showToast('No changes to save');
+                setIsSubmitting(false);
+                onClose();
+                return;
+            }
 
             // Validate current_position for main profile if suggestions are disabled
             if (!type && !allowJobRoleSuggestions && formData.current_position && !formData.current_position_valid) {
@@ -1237,15 +1275,22 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                             setFormData(prev => ({ ...prev, job_role_id: null, exp_role_valid: false }));
                                         }}
                                         onFocus={() => expRoleSearch.length >= 2 && setShowExpRoleResults(true)}
-                                        onBlur={() => {
+                                        onBlur={(e) => {
+                                            // Don't clear if user is clicking on a dropdown button
+                                            const relatedTarget = e.relatedTarget as HTMLElement;
+                                            if (relatedTarget?.closest('.absolute.z-20')) {
+                                                return;
+                                            }
                                             setTimeout(() => {
-                                                setFormData(prev => {
-                                                    if (!prev.exp_role_valid && !prev.job_role_id) {
-                                                        setExpRoleSearch('');
-                                                        return { ...prev, title: '' };
-                                                    }
-                                                    return prev;
-                                                });
+                                                if (!showSuggestionModal) {
+                                                    setFormData(prev => {
+                                                        if (!allowJobRoleSuggestions && !prev.exp_role_valid && !prev.job_role_id) {
+                                                            setExpRoleSearch('');
+                                                            return { ...prev, title: '' };
+                                                        }
+                                                        return prev;
+                                                    });
+                                                }
                                             }, 200);
                                         }}
                                         className={`w-full border rounded-lg 2xl:rounded-xl py-2 md:py-2.5 2xl:py-4 pl-8 md:pl-10 2xl:pl-16 pr-3 md:pr-4 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none ${validationErrors.title ? 'border-red-400' : 'border-gray-200'}`}
@@ -1268,10 +1313,9 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                                     ))}
                                                     {allowJobRoleSuggestions && !expRoleResults.some(r => r.name.toLowerCase() === expRoleSearch.toLowerCase()) && (
                                                         <button type="button"
-                                                            onClick={() => {
-                                                                setFormData(prev => ({ ...prev, title: expRoleSearch, job_role_id: null, exp_role_valid: true }));
-                                                                setShowExpRoleResults(false);
-                                                                setValidationErrors(prev => ({ ...prev, title: '' }));
+                                                            onMouseDown={(e) => {
+                                                                e.preventDefault();
+                                                                handleOpenSuggestionModal(expRoleSearch, 'experience_role');
                                                             }}
                                                             className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-xs md:text-sm border-t border-gray-100 text-[#059669] font-medium italic"
                                                         >Suggest / Add "{expRoleSearch}"</button>
@@ -1282,10 +1326,9 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                                     <div className="px-4 py-3 text-xs md:text-sm text-gray-500 italic border-b border-gray-50">No job role found</div>
                                                     {allowJobRoleSuggestions && (
                                                         <button type="button"
-                                                            onClick={() => {
-                                                                setFormData(prev => ({ ...prev, title: expRoleSearch, job_role_id: null, exp_role_valid: true }));
-                                                                setShowExpRoleResults(false);
-                                                                setValidationErrors(prev => ({ ...prev, title: '' }));
+                                                            onMouseDown={(e) => {
+                                                                e.preventDefault();
+                                                                handleOpenSuggestionModal(expRoleSearch, 'experience_role');
                                                             }}
                                                             className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-xs md:text-sm border-t border-gray-100 text-[#059669] font-medium italic"
                                                         >Suggest / Add "{expRoleSearch}"</button>
@@ -2082,15 +2125,22 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                                 setFormData(prev => ({ ...prev, current_position_valid: false }));
                                             }}
                                             onFocus={() => positionSearch.length >= 2 && setShowPositionResults(true)}
-                                            onBlur={() => {
+                                            onBlur={(e) => {
+                                                // Don't clear if user is clicking on a dropdown button
+                                                const relatedTarget = e.relatedTarget as HTMLElement;
+                                                if (relatedTarget?.closest('.absolute.z-20')) {
+                                                    return;
+                                                }
                                                 setTimeout(() => {
-                                                    setFormData(prev => {
-                                                        if (!prev.current_position_valid) {
-                                                            setPositionSearch('');
-                                                            return { ...prev, current_position: '' };
-                                                        }
-                                                        return prev;
-                                                    });
+                                                    if (!showSuggestionModal) {
+                                                        setFormData(prev => {
+                                                            if (!prev.current_position_valid) {
+                                                                setPositionSearch('');
+                                                                return { ...prev, current_position: '' };
+                                                            }
+                                                            return prev;
+                                                        });
+                                                    }
                                                 }, 200);
                                             }}
                                             value={formData.current_position ?? ''}
@@ -2120,9 +2170,9 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                                         {allowJobRoleSuggestions && !positionResults.some(r => r.name.toLowerCase() === positionSearch.toLowerCase()) && (
                                                             <button
                                                                 type="button"
-                                                                onClick={() => {
-                                                                    setFormData(prev => ({ ...prev, current_position: positionSearch, current_position_valid: true }));
-                                                                    setShowPositionResults(false);
+                                                                onMouseDown={(e) => {
+                                                                    e.preventDefault();
+                                                                    handleOpenSuggestionModal(positionSearch, 'current_position');
                                                                 }}
                                                                 className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-sm border-t border-gray-100 text-[#059669] font-medium italic"
                                                             >
@@ -2136,9 +2186,9 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                                         {allowJobRoleSuggestions && (
                                                             <button
                                                                 type="button"
-                                                                onClick={() => {
-                                                                    setFormData(prev => ({ ...prev, current_position: positionSearch, current_position_valid: true }));
-                                                                    setShowPositionResults(false);
+                                                                onMouseDown={(e) => {
+                                                                    e.preventDefault();
+                                                                    handleOpenSuggestionModal(positionSearch, 'current_position');
                                                                 }}
                                                                 className="w-full text-left px-4 py-2.5 hover:bg-gray-50 text-sm border-t border-gray-100 text-[#059669] font-medium italic"
                                                             >
@@ -2595,6 +2645,17 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
     return (
         <div className="pt-2 2xl:pt-4 font-jakarta">
             {renderFields()}
+            
+            {/* Suggestion Modal */}
+            {showSuggestionModal && (
+                <SuggestMasterDataModal
+                    isOpen={showSuggestionModal}
+                    onClose={() => setShowSuggestionModal(false)}
+                    tableName="job-roles"
+                    suggestedName={suggestionValue}
+                    onSubmitSuccess={handleSuggestionSuccess}
+                />
+            )}
         </div>
     );
 }

@@ -535,6 +535,9 @@ export class MasterDataService {
       slug: entity.slug,
       description: entity.description || null,
       created_on: entity.created_on,
+      status: entity.status || 'approved',
+      submitted_by: entity.submitted_by || null,
+      reference_link: entity.reference_link || null,
     };
 
     // Add parent info for child tables
@@ -698,7 +701,38 @@ export class MasterDataService {
     }
 
     const data = await queryBuilder.getMany();
-    return data.map((entity) => this.entityToDto(entity, table));
+    
+    // Fetch user details for submitted_by field
+    const userIds = data
+      .map(entity => entity.submitted_by)
+      .filter(id => id !== null && id !== undefined);
+    
+    let userMap: Map<number, any> = new Map();
+    
+    if (userIds.length > 0) {
+      const users = await this.dataSource.query(
+        `SELECT id, first_name, last_name, email FROM cp.users WHERE id = ANY($1)`,
+        [userIds]
+      );
+      
+      users.forEach((user: any) => {
+        userMap.set(user.id, user);
+      });
+    }
+    
+    // Map entities to DTOs with user details
+    return data.map((entity) => {
+      const dto = this.entityToDto(entity, table);
+      
+      if (entity.submitted_by && userMap.has(entity.submitted_by)) {
+        const user = userMap.get(entity.submitted_by);
+        dto.submitted_by_name = user.first_name && user.last_name 
+          ? `${user.first_name} ${user.last_name}`.trim()
+          : user.email;
+      }
+      
+      return dto;
+    });
   }
 
   /**
@@ -743,7 +777,18 @@ export class MasterDataService {
     const entity = await repository.findOne({ where: { id } as any });
     if (!entity) throw new NotFoundException('Record not found');
     
-    Object.assign(entity, data);
+    if (data.finalName) {
+      entity.name = data.finalName;
+    }
+    if (data.finalSlug) {
+      entity.slug = data.finalSlug;
+    }
+    
+    const otherData = { ...data };
+    delete otherData.finalName;
+    delete otherData.finalSlug;
+    Object.assign(entity, otherData);
+
     (entity as any).status = 'approved';
     const savedEntity = await repository.save(entity);
     return this.entityToDto(savedEntity, table);

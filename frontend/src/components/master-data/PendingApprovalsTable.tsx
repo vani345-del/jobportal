@@ -102,7 +102,7 @@ export const PendingApprovalsTable: React.FC<PendingApprovalsTableProps> = ({
                     )}
                   </td>
                   <td className="px-4 py-3 text-sm text-gray-700">
-                    {row.submitted_by ? `User ${row.submitted_by}` : <span className="text-gray-400 italic">Unknown</span>}
+                    {row.submitted_by_name || (row.submitted_by ? `User #${row.submitted_by}` : <span className="text-gray-400 italic">Unknown</span>)}
                   </td>
                   <td className="px-4 py-3 sticky right-0 bg-white shadow-[-1px_0_0_#e5e7eb] group-hover:bg-gray-50">
                     <div className="flex gap-2">

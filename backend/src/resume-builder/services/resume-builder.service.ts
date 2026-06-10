@@ -351,18 +351,26 @@ export class ResumeBuilderService {
 
   /**
    * Get all resumes for a user (excludes version snapshots)
+   * Optimized to prevent timeout issues
    */
   async getUserResumes(userId: number): Promise<Resume[]> {
-    return this.resumeRepo.find({
-      where: { user_id: userId, is_version: false },
-      relations: [
-        'user',
-        'experiences',
-        'profile_skills',
-        'profile_skills.skill',
-      ],
-      order: { updated_on: 'DESC' },
-    });
+    // Use query builder for better performance control
+    const resumes = await this.resumeRepo
+      .createQueryBuilder('resume')
+      .leftJoinAndSelect('resume.user', 'user')
+      .leftJoin('resume.experiences', 'experience')
+      .addSelect(['experience.id', 'experience.job_role_id'])
+      .leftJoin('resume.profile_skills', 'profile_skill')
+      .addSelect(['profile_skill.id', 'profile_skill.skill_id', 'profile_skill.resume_id'])
+      .leftJoin('profile_skill.skill', 'skill')
+      .addSelect(['skill.id', 'skill.name'])
+      .where('resume.user_id = :userId', { userId })
+      .andWhere('resume.is_version = :isVersion', { isVersion: false })
+      .orderBy('resume.updated_on', 'DESC')
+      .limit(50) // Limit to prevent massive queries
+      .getMany();
+    
+    return resumes;
   }
 
   /**

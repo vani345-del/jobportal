@@ -17,7 +17,8 @@ import { UsersService } from '../users/users.service';
 
 interface AuthenticatedRequest extends Request {
   user: {
-    userId: string;
+    sub?: string;  // Clerk user ID from JWT claims
+    id?: string;   // Clerk user ID from full user object
     [key: string]: any;
   };
 }
@@ -75,9 +76,32 @@ export class UserMasterDataController {
         throw new BadRequestException('Invalid table name');
       }
 
+      // Extract Clerk user ID (try both 'sub' and 'id' properties)
+      const clerkUserId = req.user.sub || req.user.id;
+      
+      // DEBUG: Log the Clerk user ID from JWT
+      this.logger.log(`[SUBMIT SUGGESTION] Clerk userId from JWT: ${clerkUserId}`);
+      this.logger.log(`[SUBMIT SUGGESTION] req.user.sub: ${req.user.sub}, req.user.id: ${req.user.id}`);
+
+      if (!clerkUserId) {
+        this.logger.error('[SUBMIT SUGGESTION] No Clerk user ID found in JWT token');
+        throw new BadRequestException('User identification failed');
+      }
+
       // Fetch the local user from the DB using the Clerk userId
-      const localUser = await this.usersService.findByClerkId(req.user.userId);
+      const localUser = await this.usersService.findByClerkId(clerkUserId);
+      
+      // DEBUG: Log the local user details
+      if (localUser) {
+        this.logger.log(`[SUBMIT SUGGESTION] Found local user - ID: ${localUser.id}, Email: ${localUser.email}`);
+      } else {
+        this.logger.warn(`[SUBMIT SUGGESTION] No local user found for Clerk ID: ${req.user.userId}`);
+      }
+      
       const submittedBy = localUser ? localUser.id : null;
+      
+      // DEBUG: Log what will be stored
+      this.logger.log(`[SUBMIT SUGGESTION] Storing submitted_by: ${submittedBy}, Name: ${dto.name}`);
 
       const result = await this.masterDataService.submitSuggestion(
         table as TableName,

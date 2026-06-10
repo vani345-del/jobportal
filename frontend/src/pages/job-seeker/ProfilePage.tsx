@@ -629,6 +629,14 @@ export default function ProfilePage() {
     const [workAuthorizations, setWorkAuthorizations] = useState<any[]>([]);
     const [isAvatarUploading, setIsAvatarUploading] = useState(false);
 
+    // Lazy loading state
+    const [experiencesLoaded, setExperiencesLoaded] = useState(false);
+    const [educationsLoaded, setEducationsLoaded] = useState(false);
+    const [certificationsLoaded, setCertificationsLoaded] = useState(false);
+    const [publicationsLoaded, setPublicationsLoaded] = useState(false);
+    const [projectsLoaded, setProjectsLoaded] = useState(false);
+    const [workAuthLoaded, setWorkAuthLoaded] = useState(false);
+
     const getAuthToken = async () => {
         const templateToken = await getToken();
         if (templateToken) return templateToken;
@@ -642,8 +650,65 @@ export default function ProfilePage() {
             });
             const rows = Array.isArray(response.data) ? response.data : [];
             setWorkAuthorizations(rows);
+            setWorkAuthLoaded(true);
         } catch {
             setWorkAuthorizations([]);
+            setWorkAuthLoaded(true);
+        }
+    };
+
+    // Lazy loading functions
+    const lazyLoadExperiences = async () => {
+        if (experiencesLoaded) return;
+        const token = await getAuthToken();
+        if (token) {
+            await dispatch(fetchExperiences(token));
+            setExperiencesLoaded(true);
+        }
+    };
+
+    const lazyLoadEducations = async () => {
+        if (educationsLoaded) return;
+        const token = await getAuthToken();
+        if (token) {
+            await dispatch(fetchEducations(token));
+            setEducationsLoaded(true);
+        }
+    };
+
+    const lazyLoadCertifications = async () => {
+        if (certificationsLoaded) return;
+        const token = await getAuthToken();
+        if (token) {
+            await dispatch(fetchCertifications(token));
+            setCertificationsLoaded(true);
+        }
+    };
+
+    const lazyLoadPublications = async () => {
+        if (publicationsLoaded) return;
+        const token = await getAuthToken();
+        if (token) {
+            await dispatch(fetchPublications(token));
+            setPublicationsLoaded(true);
+        }
+    };
+
+    const lazyLoadProjects = async () => {
+        if (projectsLoaded) return;
+        const token = await getAuthToken();
+        if (token) {
+            const { fetchProjects } = await import('../../store/slices/profile/projectSlice');
+            await dispatch(fetchProjects(token));
+            setProjectsLoaded(true);
+        }
+    };
+
+    const lazyLoadWorkAuth = async () => {
+        if (workAuthLoaded) return;
+        const token = await getAuthToken();
+        if (token) {
+            await loadWorkAuthorizations(token);
         }
     };
 
@@ -740,14 +805,22 @@ export default function ProfilePage() {
 
             setIsDownloadingResume(true);
 
-            // Ensure all data is loaded
-            if (!profile || !experiences || !educations || !projects || !certifications) {
-                throw new Error('Profile data not fully loaded');
-            }
-
             const token = await getAuthToken();
             if (!token) {
                 throw new Error('Authentication required');
+            }
+
+            // Lazy load all data if not already loaded (for download)
+            await Promise.all([
+                lazyLoadExperiences(),
+                lazyLoadEducations(),
+                lazyLoadProjects(),
+                lazyLoadCertifications()
+            ]);
+
+            // Ensure all data is loaded
+            if (!profile || !experiences || !educations || !projects || !certifications) {
+                throw new Error('Profile data not fully loaded');
             }
 
             const templateId = await resolveDownloadTemplateId(token);
@@ -801,14 +874,9 @@ export default function ProfilePage() {
             if (isSignedIn) {
                 const token = await getAuthToken();
                 if (token) {
+                    // ✅ ONLY load basic user profile on page load
                     dispatch(fetchUserProfile({ token }));
-                    dispatch(fetchExperiences(token));
-                    dispatch(fetchEducations(token));
-                    dispatch(fetchCertifications(token));
-                    dispatch(fetchPublications(token));
-                    loadWorkAuthorizations(token);
-                    const { fetchProjects } = await import('../../store/slices/profile/projectSlice');
-                    dispatch(fetchProjects(token));
+                    // ❌ DO NOT load other data - use lazy loading instead
                 }
             }
         };
@@ -1012,6 +1080,21 @@ export default function ProfilePage() {
     const [editingItem, setEditingItem] = useState<any>(null);
 
     const handleOpenModal = (section: string, item: any = null) => {
+        // Lazy load data before opening modal
+        if (section === 'experience') {
+            lazyLoadExperiences();
+        } else if (section === 'education') {
+            lazyLoadEducations();
+        } else if (section === 'certifications') {
+            lazyLoadCertifications();
+        } else if (section === 'publications') {
+            lazyLoadPublications();
+        } else if (section === 'projects') {
+            lazyLoadProjects();
+        } else if (section === 'work-authorization') {
+            lazyLoadWorkAuth();
+        }
+
         if (section === 'about') {
             // Ensure about + skills are populated from resume data
             setEditingItem({
@@ -1067,6 +1150,7 @@ export default function ProfilePage() {
     };
 
     const handleCloseModal = async (shouldRefresh = false) => {
+        const section = activeModal;
         setEditingItem(null);
         setActiveModal(null);
 
@@ -1079,9 +1163,29 @@ export default function ProfilePage() {
             return;
         }
 
-        // Keep modal dismiss instant, then refresh data that drives social/work auth UI and completion.
+        // Only refresh the specific section that was edited
+        if (section === 'experience') {
+            setExperiencesLoaded(false);
+            await lazyLoadExperiences();
+        } else if (section === 'education') {
+            setEducationsLoaded(false);
+            await lazyLoadEducations();
+        } else if (section === 'certifications') {
+            setCertificationsLoaded(false);
+            await lazyLoadCertifications();
+        } else if (section === 'publications') {
+            setPublicationsLoaded(false);
+            await lazyLoadPublications();
+        } else if (section === 'projects') {
+            setProjectsLoaded(false);
+            await lazyLoadProjects();
+        } else if (section === 'work-authorization') {
+            setWorkAuthLoaded(false);
+            await lazyLoadWorkAuth();
+        }
+
+        // Always refresh user profile for completion calculations
         dispatch(fetchUserProfile({ token }));
-        loadWorkAuthorizations(token);
     };
 
     // PDF Management Handlers for Projects

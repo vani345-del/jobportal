@@ -26,6 +26,7 @@ export interface MasterDataRow {
   category?: string;
   status: string;
   submitted_by?: number | null;
+  submitted_by_name?: string;
   reference_link?: string | null;
   created_on: Date | string;
 }

@@ -32,9 +32,9 @@ export const ApproveSuggestionModal: React.FC<ApproveSuggestionModalProps> = ({
 
     setLoading(true);
     try {
-      const finalName = name !== suggestion.name ? name : undefined;
-      const finalSlug = slug !== suggestion.slug ? slug : undefined;
-      await onApprove(suggestion.id, finalName, finalSlug);
+      // Always pass the current form values to onApprove
+      // The backend will handle the update with these values
+      await onApprove(suggestion.id, name, slug);
       onClose();
     } catch (error) {
       console.error('Failed to approve suggestion:', error);

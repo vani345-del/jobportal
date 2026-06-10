@@ -33,6 +33,10 @@ export interface MasterDataDto {
   industry_id?: number;
   industry_name?: string;
   category?: string;
+  status?: string;
+  submitted_by?: number | null;
+  submitted_by_name?: string;
+  reference_link?: string | null;
   created_on: Date;
 }
 
