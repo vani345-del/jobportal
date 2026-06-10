@@ -535,6 +535,9 @@ export default function App() {
               <Route path="/error/403" element={<ForbiddenPage />} />
               <Route path="/error/500" element={<ServerErrorPage />} />
               <Route path="/error/407" element={<NetworkErrorPage />} />
+              
+              {/* Catch-all route for 404 Not Found */}
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
             </SubscriptionProvider>
           </OnboardingProvider>

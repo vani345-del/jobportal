@@ -24,7 +24,7 @@ const OnboardingSuccess = () => {
 
     return (
         <div
-            className="min-h-screen w-full px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-14"
+            className="min-h-screen flex flex-col items-center justify-center w-full px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-14"
             style={{
                 background: 'linear-gradient(68.02deg, #F3F1E4 18.76%, #DDFFF4 98.03%)',
             }}
