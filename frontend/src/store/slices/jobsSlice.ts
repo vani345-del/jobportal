@@ -150,6 +150,7 @@ export const fetchRecentJobs = createAsyncThunk(
                         sortOrder: 'DESC',
                         pageNo,
                         pageSize: limit,
+                        _t: Date.now(),
                     },
                     headers,
                     timeout: 120000, // Increased to 120s because SP is very slow
@@ -210,6 +211,8 @@ export const searchJobsWithFilters = createAsyncThunk(
         if (filters.remoteCulture !== undefined) params.remoteCulture = filters.remoteCulture;
         if (filters.responsive !== undefined) params.responsive = filters.responsive;
         if (filters.classifications?.length) params.classifications = filters.classifications.join(',');
+
+        params._t = Date.now(); // Cache buster to prevent stale empty data
 
         const headers: Record<string, string> = {};
         if (token) headers.Authorization = `Bearer ${token}`;

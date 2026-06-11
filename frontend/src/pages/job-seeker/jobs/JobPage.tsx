@@ -133,7 +133,7 @@ export default function JobPage() {
         });
     };
     const dispatch = useDispatch<AppDispatch>();
-    const { getToken } = useAuth();
+    const { getToken, isLoaded } = useAuth();
     const profileRole = useSelector((s: RootState) => s.user.profile?.role);
     const delegatedUserId = useSelector((s: RootState) => s.delegation.userId);
     const jobsState = useSelector((s: RootState) => s.jobs);
@@ -228,7 +228,7 @@ export default function JobPage() {
     }, []);
 
     // Inline filter helpers (sync with Redux + trigger search)
-    const applyInlineFilter = useCallback((patch: Partial<JobFilters>) => {
+    const applyInlineFilter = useCallback(async (patch: Partial<JobFilters>) => {
         const filters: JobFilters = {
             ...currentFilters,
             ...patch,
@@ -236,9 +236,10 @@ export default function JobPage() {
             sortColumn,
             sortOrder,
         };
+        const token = await getToken();
         dispatch(setFilters(filters));
-        dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token: authToken }));
-    }, [dispatch, currentFilters, searchInput, sortColumn, sortOrder, pagination.limit, authToken]);
+        dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token }));
+    }, [dispatch, currentFilters, searchInput, sortColumn, sortOrder, pagination.limit, getToken]);
 
     const handleInlineJobMode = useCallback((mode: string) => {
         const current = currentFilters.jobMode || [];
@@ -291,6 +292,7 @@ export default function JobPage() {
 
     // Fetch user's saved jobs so JobCard can show correct bookmark state
     useEffect(() => {
+        if (!isLoaded) return;
         (async () => {
             const token = await getToken();
             authResolved.current = true;
@@ -303,7 +305,7 @@ export default function JobPage() {
                 setAuthToken(null);
             }
         })();
-    }, [dispatch, getToken]);
+    }, [dispatch, getToken, isLoaded]);
 
     useEffect(() => {
         if (currentFilters.jobRoles?.length) {
@@ -338,14 +340,15 @@ export default function JobPage() {
         }
     }, [status, jobsState.error, jobsState.jobs.length, showToast]);
 
-    const handleFiltersApplied = useCallback((filters: JobFilters) => {
+    const handleFiltersApplied = useCallback(async (filters: JobFilters) => {
+        const token = await getToken();
         if (Object.keys(filters).length === 0) {
             setSearchInput('');
             setSortColumn('post_date');
             setSortOrder('DESC');
             dispatch(clearFilters());
             dispatch(setPage(1));
-            dispatch(fetchRecentJobs({ limit: pagination.limit, offset: 0, token: authToken }));
+            dispatch(fetchRecentJobs({ limit: pagination.limit, offset: 0, token }));
             return;
         }
 
@@ -357,18 +360,17 @@ export default function JobPage() {
         };
 
         dispatch(setFilters(finalFilters));
-        dispatch(searchJobsWithFilters({ filters: finalFilters, page: 1, pageSize: pagination.limit, token: authToken }));
-    }, [dispatch, sortColumn, sortOrder, searchInput, pagination.limit, authToken]);
+        dispatch(searchJobsWithFilters({ filters: finalFilters, page: 1, pageSize: pagination.limit, token }));
+    }, [dispatch, sortColumn, sortOrder, searchInput, pagination.limit, getToken]);
 
-    const handleSearch = useCallback(() => {
+    const handleSearch = useCallback(async () => {
         const filters: JobFilters = { ...currentFilters, searchString: searchInput || undefined, sortColumn, sortOrder };
+        const token = await getToken();
         dispatch(setFilters(filters));
-        dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token: authToken }));
-    }, [dispatch, searchInput, currentFilters, sortColumn, sortOrder, pagination.limit, authToken]);
+        dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token }));
+    }, [dispatch, searchInput, currentFilters, sortColumn, sortOrder, pagination.limit, getToken]);
 
-
-
-    const handleCategoryClick = useCallback((classificationKey: string) => {
+    const handleCategoryClick = useCallback(async (classificationKey: string) => {
         const currentClassifications = currentFilters.classifications || [];
         const isAlreadySelected = currentClassifications.includes(classificationKey);
         
@@ -391,24 +393,27 @@ export default function JobPage() {
             sortOrder,
         };
 
+        const token = await getToken();
         dispatch(setFilters(filters));
-        dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token: authToken }));
-    }, [dispatch, currentFilters, searchInput, sortColumn, sortOrder, pagination.limit, authToken]);
+        dispatch(searchJobsWithFilters({ filters, page: 1, pageSize: pagination.limit, token }));
+    }, [dispatch, currentFilters, searchInput, sortColumn, sortOrder, pagination.limit, getToken]);
 
-    const handleClearAllFilters = useCallback(() => {
+    const handleClearAllFilters = useCallback(async () => {
         setSearchInput('');
         setSortColumn('post_date');
         setSortOrder('DESC');
         dispatch(clearFilters());
         dispatch(setPage(1));
-        dispatch(fetchRecentJobs({ limit: pagination.limit, offset: 0, token: authToken }));
-    }, [dispatch, pagination.limit, authToken]);
+        const token = await getToken();
+        dispatch(fetchRecentJobs({ limit: pagination.limit, offset: 0, token }));
+    }, [dispatch, pagination.limit, getToken]);
 
-    const handlePageChange = useCallback((newPage: number) => {
+    const handlePageChange = useCallback(async (newPage: number) => {
         if (newPage < 1 || newPage > pagination.totalPages) return;
         const filters = { ...currentFilters, sortColumn, sortOrder };
-        dispatch(searchJobsWithFilters({ filters, page: newPage, pageSize: pagination.limit, token: authToken }));
-    }, [dispatch, currentFilters, sortColumn, sortOrder, pagination, authToken]);
+        const token = await getToken();
+        dispatch(searchJobsWithFilters({ filters, page: newPage, pageSize: pagination.limit, token }));
+    }, [dispatch, currentFilters, sortColumn, sortOrder, pagination, getToken]);
 
     const checkApplyLimit = useCallback(async () => {
         const limitCheck = await checkLimit('apply');
