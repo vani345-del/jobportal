@@ -874,9 +874,14 @@ export default function ProfilePage() {
             if (isSignedIn) {
                 const token = await getAuthToken();
                 if (token) {
-                    // ✅ ONLY load basic user profile on page load
+                    // Load all user profile data
                     dispatch(fetchUserProfile({ token }));
-                    // ❌ DO NOT load other data - use lazy loading instead
+                    lazyLoadExperiences();
+                    lazyLoadEducations();
+                    lazyLoadProjects();
+                    lazyLoadCertifications();
+                    lazyLoadPublications();
+                    lazyLoadWorkAuth();
                 }
             }
         };
@@ -1079,6 +1084,20 @@ export default function ProfilePage() {
 
     const [editingItem, setEditingItem] = useState<any>(null);
 
+    const displayProfileData = {
+        ...profile,
+        first_name: (defaultResume || systemPlaceholderResume)?.first_name || profile?.first_name,
+        last_name: (defaultResume || systemPlaceholderResume)?.last_name || profile?.last_name,
+        city: (defaultResume || systemPlaceholderResume)?.city || profile?.city,
+        contact_number: (defaultResume || systemPlaceholderResume)?.mobile_no || profile?.contact_number,
+        phone_number: (defaultResume || systemPlaceholderResume)?.mobile_no || profile?.contact_number,
+        linkedin_url: (defaultResume || systemPlaceholderResume)?.linkedin_url || profile?.linkedin_url,
+        github_url: (defaultResume || systemPlaceholderResume)?.github_url || profile?.github_url,
+        website_url: (defaultResume || systemPlaceholderResume)?.website_url || profile?.website_url,
+        about: (defaultResume || systemPlaceholderResume)?.about || profile?.about,
+        university: (educations && educations.length > 0) ? educations[0].school_name || educations[0].schoolName : profile?.university,
+    };
+
     const handleOpenModal = (section: string, item: any = null) => {
         // Lazy load data before opening modal
         if (section === 'experience') {
@@ -1098,20 +1117,20 @@ export default function ProfilePage() {
         if (section === 'about') {
             // Ensure about + skills are populated from resume data
             setEditingItem({
-                ...profile,
+                ...displayProfileData,
                 about: displayAboutText,
                 profile_skills: profileSkills,
             });
         } else if (section === 'profile') {
             // Pass the current profile data from Redux to the form
-            setEditingItem(profile);
+            setEditingItem(displayProfileData);
         } else if (section === 'social-links') {
             // Pass social links data from profile
             setEditingItem({
-                github_url: profile?.github_url || profile?.githubUrl || '',
-                linkedin_url: profile?.linkedin_url || profile?.linkedinUrl || '',
-                website_url: profile?.website_url || '',
-                website_label: profile?.website_label || 'Portfolio',
+                github_url: displayProfileData?.github_url || displayProfileData?.githubUrl || '',
+                linkedin_url: displayProfileData?.linkedin_url || displayProfileData?.linkedinUrl || '',
+                website_url: displayProfileData?.website_url || '',
+                website_label: displayProfileData?.website_label || 'Portfolio',
             });
         } else if (section === 'work-authorization' && item) {
             setEditingItem({
@@ -1359,7 +1378,7 @@ export default function ProfilePage() {
                             {/* -- LEFT COLUMN ------------------------------------ */}
                             <div className="flex-1 min-w-0 space-y-6">
                                 <ProfileHeader
-                                    profile={profile}
+                                    profile={displayProfileData}
                                     onEditProfile={() => handleOpenModal('profile')}
                                     onAvatarUpload={handleAvatarUpload}
                                     isAvatarUploading={isAvatarUploading}
@@ -1381,7 +1400,7 @@ export default function ProfilePage() {
                                     {hasAboutData ? (
                                         <div className="space-y-4">
                                             {displayAboutText && (
-                                                <p className="text-gray-600 leading-relaxed whitespace-pre-line text-sm md:text-base lg:text-lg italic font-medium">
+                                                <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-base lg:text-lg leading-[1.5] whitespace-pre-line">
                                                     {displayAboutText}
                                                 </p>
                                             )}
@@ -1439,16 +1458,13 @@ export default function ProfilePage() {
                                             <div>
                                                 <p className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold mb-1">GitHub URL</p>
                                                 {(() => {
-                                                    const githubUrl = profile?.github_url || profile?.githubUrl || '';
+                                                    const githubUrl = displayProfileData?.github_url || displayProfileData?.githubUrl || '';
                                                     return (
                                                         <div
                                                             className="w-full h-11 px-3 rounded-lg border border-gray-300 bg-gray-50 flex items-center gap-2 text-sm text-gray-700"
                                                         >
-                                                            <svg className="w-4 h-4 text-gray-800" fill="currentColor" viewBox="0 0 20 20">
-                                                                <path fillRule="evenodd" d="M10 0C4.477 0 0 4.484 0 10a10 10 0 0 0 6.824 9.482c.5.092.682-.217.682-.482 0-.237-.008-.868-.013-1.703-2.782.603-3.369-1.343-3.369-1.343-.454-1.156-1.11-1.463-1.11-1.463-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.544 2.914 1.19.092-.926.35-1.546.636-1.903-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0 1 10 4.817a9.569 9.569 0 0 1 2.5.337c1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.743 0 .267.18.578.688.48C15.138 19.472 20 15.125 20 10c0-5.516-4.477-10-10-10z" />
-                                                            </svg>
-                                                            <span className="truncate">{githubUrl || 'github.com/your_username'}</span>
-                                                            {githubUrl && <ExternalLink size={12} className="ml-auto text-gray-400" />}
+                                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400 shrink-0"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>
+                                                            <span className="truncate">{githubUrl || 'No Github URL'}</span>
                                                         </div>
                                                     );
                                                 })()}
@@ -1456,16 +1472,13 @@ export default function ProfilePage() {
                                             <div>
                                                 <p className="text-[11px] uppercase tracking-wide text-gray-500 font-semibold mb-1">LinkedIn URL</p>
                                                 {(() => {
-                                                    const linkedinUrl = profile?.linkedin_url || profile?.linkedinUrl || '';
+                                                    const linkedinUrl = displayProfileData?.linkedin_url || displayProfileData?.linkedinUrl || '';
                                                     return (
                                                         <div
                                                             className="w-full h-11 px-3 rounded-lg border border-gray-300 bg-gray-50 flex items-center gap-2 text-sm text-gray-700"
                                                         >
-                                                            <svg className="w-4 h-4 text-[#0A66C2]" fill="currentColor" viewBox="0 0 20 20">
-                                                                <path d="M16.447 16.447h-2.769v-4.339c0-1.036-.02-2.369-1.444-2.369-1.447 0-1.667 1.128-1.667 2.293v4.415h-2.769V7.5h2.659v1.222h.037c.371-.704 1.278-1.444 2.632-1.444 2.813 0 3.333 1.85 3.333 4.259v4.91zM3.89 6.213c-.889 0-1.607-.722-1.607-1.61 0-.889.718-1.61 1.607-1.61.888 0 1.607.722 1.607 1.61 0 .888-.719 1.61-1.607 1.61zm1.388 10.234H2.5V7.5h2.778v8.947zM17.773 0h-15.5C1.056 0 0 1.056 0 2.373v15.254C0 18.944 1.056 20 2.273 20h15.5c1.217 0 2.227-1.056 2.227-2.373V2.373C20 1.056 18.99 0 17.773 0z" />
-                                                            </svg>
-                                                            <span className="truncate">{linkedinUrl || 'linkedin.com/in/your_username'}</span>
-                                                            {linkedinUrl && <ExternalLink size={12} className="ml-auto text-gray-400" />}
+                                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400 shrink-0"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle></svg>
+                                                            <span className="truncate">{linkedinUrl || 'No LinkedIn URL'}</span>
                                                         </div>
                                                     );
                                                 })()}
@@ -1576,11 +1589,10 @@ export default function ProfilePage() {
                                                         >
                                                             <FiEdit className="w-4 h-4" />
                                                         </button>
-                                                        {/* Job Title */}
-                                                        <h4 className="text-sm md:text-base lg:text-lg font-bold text-[#0F1729] mb-2">{exp.title}</h4>
-
-                                                        {/* Company Name */}
-                                                        <p className="text-xs md:text-sm lg:text-base text-gray-800 font-medium mb-2">{exp.companyName || exp.company_name}</p>
+                                                        {/* Company Name, Job Title */}
+                                                        <h4 className="text-sm md:text-base lg:text-lg font-bold text-[#0F1729] mb-1">
+                                                            {[exp.companyName || exp.company_name, exp.job_role?.name || exp.title || exp.role].filter(Boolean).join(', ')}
+                                                        </h4>
 
                                                         {/* Location */}
                                                         {exp.location && (
@@ -1606,7 +1618,7 @@ export default function ProfilePage() {
                                                                     ref={(el) => {
                                                                         experienceDescRefs.current[exp.id] = el;
                                                                     }}
-                                                                    className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-base lg:text-lg leading-[1.5] ${expandedExperienceIds[exp.id] ? '' : 'line-clamp-3'}`}
+                                                                    className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-base lg:text-lg leading-[1.5] whitespace-pre-line ${expandedExperienceIds[exp.id] ? '' : 'line-clamp-3'}`}
                                                                 >
                                                                     {exp.description}
                                                                 </p>
@@ -1684,7 +1696,7 @@ export default function ProfilePage() {
                                                 const endDateLabel = formatMaybeDate(endDateRaw);
                                                 const dateRangeLabel = startDateLabel
                                                     ? `${startDateLabel} - ${endDateLabel || 'Present'}`
-                                                    : (endDateLabel ? `Until ${endDateLabel}` : 'Date not specified');
+                                                    : (endDateLabel || 'Date not specified');
 
                                                 const degreeLabel = edu.degree || 'Degree not specified';
                                                 const fieldOfStudyLabel = edu.fieldOfStudy || edu.field_of_study || 'Field of Study not specified';
@@ -1782,7 +1794,7 @@ export default function ProfilePage() {
                                                                     ref={(el) => {
                                                                         projectDescRefs.current[project.id] = el;
                                                                     }}
-                                                                    className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-base lg:text-lg leading-[1.5] ${expandedProjectIds[project.id] ? '' : 'line-clamp-3'}`}
+                                                                    className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-base lg:text-lg leading-[1.5] whitespace-pre-line ${expandedProjectIds[project.id] ? '' : 'line-clamp-3'}`}
                                                                 >
                                                                     {project.description}
                                                                 </p>
@@ -1950,8 +1962,8 @@ export default function ProfilePage() {
                                                         >
                                                             <FiEdit className="w-4 h-4" />
                                                         </button>
-                                                        <h4 className="text-base md:text-xl lg:text-2xl font-bold text-[#0f172a] mb-2">{cert.name}</h4>
-                                                        <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-base lg:text-lg leading-[1.5] mb-3">{cert.issuer}</p>
+                                                        <h4 className="text-sm md:text-base lg:text-lg font-bold text-[#0F1729] mb-1">{cert.name}</h4>
+                                                        <p className="text-xs md:text-sm lg:text-base text-gray-800 font-medium mb-2">{cert.issuer}</p>
 
                                                         <div className="flex items-center gap-2 mt-2 mb-3">
                                                             <p className="text-gray-600 text-xs md:text-sm">
@@ -2119,7 +2131,7 @@ export default function ProfilePage() {
                                                         )}
 
                                                         {pub.abstract && (
-                                                            <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-base lg:text-lg leading-[1.5] mt-3">
+                                                            <p className="text-gray-700 font-jakarta font-medium text-[15px] md:text-base lg:text-lg leading-[1.5] whitespace-pre-line mt-3">
                                                                 {pub.abstract}
                                                             </p>
                                                         )}
@@ -2147,7 +2159,7 @@ export default function ProfilePage() {
                             </div>{/* end left column */}
 
                             {/* -- RIGHT SIDEBAR ----------------------------------- */}
-                            <aside className="w-full lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-24 self-start flex flex-col gap-4 lg:max-h-[calc(100vh-7rem)] lg:min-h-0">
+                            <aside className="w-full lg:w-72 xl:w-80 shrink-0 lg:sticky lg:top-24 self-start flex flex-col gap-4 lg:max-h-[calc(100vh-7rem)] overflow-y-auto">
 
                                 {/* Job Referrals Card */}
                                 <div 
@@ -2196,7 +2208,7 @@ export default function ProfilePage() {
 
 
                                 {/* My Resume Card */}
-                                <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+                                <div className="shrink-0 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
 
                                     {/* Header */}
                                     <div className="flex items-center justify-between px-4 pt-4 pb-2">
@@ -2293,12 +2305,6 @@ export default function ProfilePage() {
                                                             title={completionPercent < MIN_PROFILE_COMPLETION_FOR_DOWNLOAD ? `Complete your profile to ${MIN_PROFILE_COMPLETION_FOR_DOWNLOAD}% to download` : 'Download resume'}
                                                         >
                                                             <Download size={11} /> {isDownloadingResume ? 'Downloading...' : 'Download'}
-                                                        </button>
-                                                        <button
-                                                            onClick={() => navigate(`/resume-builder/success/${defaultResume.id}`)}
-                                                            className="w-full flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-bold text-[#059669] bg-[#F0FDF4] hover:bg-[#D1FAE5] transition-colors border border-[#D1FAE5]"
-                                                        >
-                                                            Customize Resume
                                                         </button>
                                                     </div>
                                                 )}

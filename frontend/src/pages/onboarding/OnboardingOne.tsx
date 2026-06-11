@@ -13,7 +13,7 @@ const OnboardingOne = () => {
 
     if (contextLoading) {
         return (
-            <div className="min-h-screen w-screen flex flex-col items-center justify-center bg-[#F3F1E4]">
+            <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[#F3F1E4]">
                 <div className="w-16 h-16 border-4 border-[#008459] border-t-transparent rounded-full animate-spin mb-4"></div>
                 <p className="text-gray-600 font-medium font-jakarta text-lg sm:text-xl">Loading your profile...</p>
             </div>
@@ -59,7 +59,7 @@ const OnboardingOne = () => {
 
     return (
         <div
-            className="min-h-screen w-screen flex flex-col items-center justify-center p-4 sm:p-6 md:p-8 lg:p-10 2xl:p-12"
+            className="min-h-screen w-full flex flex-col items-center justify-center p-4 sm:p-6 md:p-8 lg:p-10 2xl:p-12"
             style={{
                 background: 'linear-gradient(68.02deg, #F3F1E4 18.76%, #DDFFF4 98.03%)',
             }}
@@ -114,14 +114,14 @@ const OnboardingOne = () => {
                 <div className="flex-shrink-0 flex items-center justify-center gap-4 sm:gap-6 md:gap-8 lg:gap-10">
                     <button
                         onClick={handleSkipOnboarding}
-                        className="text-xs sm:text-sm md:text-base lg:text-lg 2xl:text-xl text-gray-600 hover:text-gray-800 underline transition-colors"
+                        className="text-sm sm:text-base text-gray-600 hover:text-gray-800 underline transition-colors"
                     >
                         Skip Onboarding ⏭️
                     </button>
 
                     <button
                         onClick={handleNext}
-                        className="px-6 sm:px-8 md:px-10 lg:px-12 2xl:px-16 py-2 sm:py-2.5 md:py-3 lg:py-3.5 2xl:py-4 bg-gray-900 hover:bg-gray-800 text-white font-medium rounded-lg shadow-lg text-sm sm:text-base md:text-lg lg:text-xl 2xl:text-2xl transition-colors"
+                        className="px-6 sm:px-8 py-2 sm:py-2.5 bg-gray-900 hover:bg-gray-800 text-white font-medium rounded-lg shadow-lg text-sm sm:text-base transition-colors"
                     >
                         Next
                     </button>

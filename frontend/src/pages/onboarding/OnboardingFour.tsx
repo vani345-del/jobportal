@@ -28,7 +28,7 @@ const OnboardingFour = () => {
 
     if (contextLoading) {
         return (
-            <div className="min-h-screen w-screen flex flex-col items-center justify-center bg-[#F3F1E4]">
+            <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[#F3F1E4]">
                 <div className="w-16 h-16 border-4 border-[#008459] border-t-transparent rounded-full animate-spin mb-4"></div>
                 <p className="text-gray-600 font-medium font-jakarta text-lg sm:text-xl">Loading your profile...</p>
             </div>
@@ -148,7 +148,7 @@ const OnboardingFour = () => {
 
     return (
         <div
-            className="min-h-screen w-screen flex flex-col items-center justify-center p-4 sm:p-6 md:p-8 lg:p-10 2xl:p-12"
+            className="min-h-screen w-full flex flex-col items-center justify-center p-4 sm:p-6 md:p-8 lg:p-10 2xl:p-12"
             style={{ background: 'linear-gradient(68.02deg, #F3F1E4 18.76%, #DDFFF4 98.03%)' }}
         >
             <div className="w-full max-w-2xl lg:max-w-3xl flex flex-col gap-6 sm:gap-8">

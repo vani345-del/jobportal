@@ -35,7 +35,7 @@ const OnboardingThree = () => {
 
     if (contextLoading) {
         return (
-            <div className="min-h-screen w-screen flex flex-col items-center justify-center bg-[#F3F1E4]">
+            <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[#F3F1E4]">
                 <div className="w-16 h-16 border-4 border-[#008459] border-t-transparent rounded-full animate-spin mb-4"></div>
                 <p className="text-gray-600 font-medium font-jakarta text-lg sm:text-xl">Loading your profile...</p>
             </div>
@@ -93,15 +93,16 @@ const OnboardingThree = () => {
             const formData = new FormData();
             formData.append('file', file);
             const token = await getToken();
-            await axios.post(`${API_BASE_URL}/api/cover-letters/resumes/upload`, formData, {
+            await axios.post(`${API_BASE_URL}/api/resume-import/onboarding-upload`, formData, {
                 headers: {
                     Authorization: `Bearer ${token}`,
                 },
+                timeout: 120000, // 120s — AI extraction can take 30-60s
             });
             updateOnboardingData('resume', file);
             navigate('/onboarding/step-4');
         } catch {
-            setFileError('Upload failed. You can skip and try later.');
+            setFileError('Upload failed. Please try again.');
         } finally {
             setIsUploading(false);
         }
@@ -109,7 +110,7 @@ const OnboardingThree = () => {
 
     return (
         <div
-            className="h-screen w-screen overflow-hidden flex flex-col items-center justify-center p-[2vh] md:p-[3vh]"
+            className="h-screen w-full overflow-hidden flex flex-col items-center justify-center p-[2vh] md:p-[3vh]"
             style={{ background: 'linear-gradient(68.02deg, #F3F1E4 18.76%, #DDFFF4 98.03%)' }}
         >
             <div className="w-full h-full max-w-2xl lg:max-w-3xl flex flex-col justify-between gap-4 md:gap-8">
@@ -187,17 +188,11 @@ const OnboardingThree = () => {
                 {/* Footer — Task 7.5: Skip → step-4 */}
                 <div className="flex-shrink-0 flex items-center justify-center gap-6 pb-2">
                     <button
-                        onClick={() => navigate('/onboarding/step-4')}
-                        className="px-[clamp(24px,3vw,50px)] py-[clamp(10px,1.5vh,20px)] border-2 border-gray-300 hover:border-gray-400 text-gray-700 font-medium rounded-lg text-[clamp(14px,1.5vh,20px)]"
-                    >
-                        Skip ⏭️
-                    </button>
-                    <button
                         onClick={handleNext}
                         disabled={isUploading}
                         className="px-[clamp(30px,4vw,60px)] py-[clamp(10px,1.5vh,20px)] bg-gray-900 hover:bg-gray-800 text-white font-medium rounded-lg shadow-lg text-[clamp(14px,1.5vh,20px)] disabled:opacity-50"
                     >
-                        {isUploading ? 'Uploading...' : 'Next'}
+                        {isUploading ? 'Uploading & analyzing...' : 'Next'}
                     </button>
                 </div>
             </div>
