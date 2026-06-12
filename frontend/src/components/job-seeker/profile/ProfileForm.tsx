@@ -1610,7 +1610,8 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                     name="description"
                                     value={formData.description || ''}
                                     onChange={handleChange}
-                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none min-h-[70px] md:min-h-[80px] 2xl:min-h-[150px]"
+                                    rows={6}
+                                    className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none min-h-[120px] md:min-h-[160px] 2xl:min-h-[200px]"
                                     placeholder="Any Have Additional details about your education."
                                 ></textarea>
                             </div>
@@ -1924,7 +1925,8 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                 name="description"
                                 onChange={handleChange}
                                 value={formData.description || ''}
-                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none min-h-[80px] md:min-h-[100px] 2xl:min-h-[180px]"
+                                rows={6}
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none min-h-[120px] md:min-h-[160px] 2xl:min-h-[200px]"
                                 placeholder="Any additional details about your education."
                             />
                         </div>
@@ -1961,7 +1963,8 @@ export default function ProfileForm({ type, initialData, onClose, isEditMode = f
                                 name="description"
                                 value={formData.description || ''}
                                 onChange={handleChange}
-                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none min-h-[80px] md:min-h-[100px] 2xl:min-h-[150px]"
+                                rows={6}
+                                className="w-full border border-gray-200 rounded-lg 2xl:rounded-xl p-2.5 md:p-3 2xl:p-5 text-xs md:text-sm 2xl:text-base text-gray-800 placeholder-gray-400 focus:ring-1 focus:ring-[#059669] focus:border-[#059669] focus:outline-none min-h-[120px] md:min-h-[160px] 2xl:min-h-[200px]"
                                 placeholder="Add Your Project Description"
                             />
                         </div>

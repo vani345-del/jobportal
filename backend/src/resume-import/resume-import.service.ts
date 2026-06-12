@@ -181,11 +181,10 @@ export class ResumeImportService {
       `[importOnboardingResume] Found placeholder resume ${placeholderResume.id} for user ${userId}`,
     );
 
-    // ── Step 3: Call OpenAI for pure extraction ────────────────────────────
-    const extractedData = await this.extractResumeWithAI(
-      parsedData.parsedText,
-      parsedData.fileUrl,
-      parsedData.numPages
+    // ── Step 3: Call OpenAI using Files API directly ────────────────────────────
+    const extractedData = await this.extractResumeWithAIAssistant(
+      file.buffer,
+      file.originalname
     );
 
     // ── Step 4: Build UpdateResumeDto and update the placeholder ──────────
@@ -452,6 +451,209 @@ You will receive both raw extracted text AND visual images of the resume. ALWAYS
         },
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
+    }
+  }
+
+  /**
+   * Send the raw PDF file directly to OpenAI using the Assistants API.
+   * This is the new workflow requested by the user.
+   */
+  private async extractResumeWithAIAssistant(
+    fileBuffer: Buffer,
+    fileName: string,
+  ): Promise<ExtractedResumeData> {
+    this.logger.log(`[extractResumeWithAIAssistant] Uploading ${fileName} to OpenAI Files API`);
+    
+    // Import toFile from openai
+    const { toFile } = require('openai');
+
+    const systemPrompt = `You are a resume data extractor. Extract structured information from the provided resume document EXACTLY as written. Return ONLY valid JSON — no markdown, no code blocks, no commentary.
+
+── INPUT ──────────────────────────────────────────
+You will receive a resume document. Analyze the entire document carefully.
+
+── EXTRACTION RULES ───────────────────────────────
+1. EXACT COPY — Do not modify, rewrite, optimize, summarize, or infer any content. Copy all text verbatim.
+2. NO ADDITIONS — Do not invent or assume content not present in the resume.
+3. NO OMISSIONS — Extract everything present, including minor details (responsibilities, skills, projects, etc.).
+4. BULLET PRESERVATION — If the original resume uses bullet points, you MUST include the literal bullet character (e.g., "• ") at the start of each extracted line. Join all bullet points in a field with \\n.
+5. EMPTY SECTIONS — Return [] for any array field with no data. Return "" for absent string fields. Never return null for arrays.
+6. HYPERLINKS — If a word like "LinkedIn", "GitHub", or "Portfolio" has an underlying hyperlink (href) embedded in the PDF, you MUST extract that underlying URL.
+
+── DATE FORMATTING ────────────────────────────────
+- Full date → ISO: "March 2023" → "2023-03-01"
+- Month + year only → use 01 for day: "Jan 2023" → "2023-01-01"
+- Year only → "2023" → "2023-01-01"
+- "Present" / "Current" / "Now" → end_date: null, is_current: true
+- Unknown start date → start_date: null
+
+── SKILLS RULES ───────────────────────────────────
+- Every skill is a SEPARATE object. Never combine with commas or slashes.
+- Grouped skills (e.g. "Languages: Python, Java") → use the group as "category".
+- Ungrouped skills → category: ""
+- Skill name must be ≤ 80 characters. Abbreviate if longer.
+- Deduplicate: if the same skill appears in multiple sections, include it once.
+
+── OUTPUT SCHEMA ──────────────────────────────────
+{
+  "headline": "Job title or role from resume header. Empty string if absent.",
+  "about": "Summary / profile / objective section, verbatim. Empty string if absent.",
+  "personal_info": {
+    "first_name": "",
+    "last_name": "",
+    "email": "",
+    "phone": "",
+    "address": "City, State or full address as written. Empty string if absent.",
+    "linkedin": "Full URL including https://. Empty string if absent.",
+    "github": "Full URL including https://. Empty string if absent.",
+    "website": "Full URL including https://. Empty string if absent."
+  },
+  "experiences": [
+    {
+      "company": "",
+      "role": "",
+      "start_date": "YYYY-MM-DD or null",
+      "end_date": "YYYY-MM-DD or null",
+      "is_current": false,
+      "description": "All bullet points joined by \\n, verbatim."
+    }
+  ],
+  "educations": [
+    {
+      "institution": "",
+      "degree": "e.g. Bachelor of Science",
+      "field_of_study": "",
+      "start_date": "YYYY-MM-DD or null",
+      "end_date": "YYYY-MM-DD or null",
+      "gpa": "As string, e.g. '3.8/4.0'. null if absent.",
+      "location": "",
+      "description": "Honors, activities, or extra detail. Empty string if absent."
+    }
+  ],
+  "skills": [
+    { "name": "One skill only", "category": "Group name or empty string" }
+  ],
+  "projects": [
+    {
+      "name": "",
+      "description": "All bullet points joined by \\n.",
+      "start_date": "YYYY-MM-DD or null",
+      "end_date": "YYYY-MM-DD or null",
+      "url": "Full URL or empty string"
+    }
+  ],
+  "certifications": [
+    {
+      "name": "",
+      "issuer": "",
+      "issue_date": "YYYY-MM-DD or null",
+      "expiry_date": "YYYY-MM-DD or null"
+    }
+  ],
+  "publications": [
+    {
+      "title": "",
+      "publisher": "",
+      "publication_date": "YYYY-MM-DD or null",
+      "url": "Full URL or empty string",
+      "description": ""
+    }
+  ]
+}
+
+── FINAL CHECK (run before outputting) ────────────
+□ Is every skill a separate object (no comma-lists)?
+□ Are all dates in YYYY-MM-DD or null?
+□ Are all bullet points joined with \\n?
+□ Is the output pure JSON with no wrapping text?
+□ Did I copy all content verbatim without edits?
+□ Are absent array fields [] and absent string fields ""?`;
+
+    let openaiFile;
+    let assistant;
+    let thread;
+
+    try {
+      // 1. Upload the PDF file
+      const fileToUpload = await toFile(fileBuffer, fileName, { type: 'application/pdf' });
+      openaiFile = await this.openai.files.create({
+        file: fileToUpload,
+        purpose: 'assistants',
+      });
+      this.logger.log(`[extractResumeWithAIAssistant] File uploaded successfully. File ID: ${openaiFile.id}`);
+
+      // 2. Create the Assistant
+      assistant = await this.openai.beta.assistants.create({
+        name: "Resume Data Extractor",
+        instructions: systemPrompt,
+        model: this.model,
+        tools: [{ type: "file_search" }],
+      });
+      this.logger.log(`[extractResumeWithAIAssistant] Assistant created. Assistant ID: ${assistant.id}`);
+
+      // 3. Create the Thread with the file attachment
+      thread = await this.openai.beta.threads.create({
+        messages: [
+          {
+            role: "user",
+            content: "Please extract the structured resume data from the attached PDF document and return it as a JSON object based on your instructions.",
+            attachments: [
+              {
+                file_id: openaiFile.id,
+                tools: [{ type: "file_search" }]
+              }
+            ]
+          }
+        ]
+      });
+      this.logger.log(`[extractResumeWithAIAssistant] Thread created. Thread ID: ${thread.id}`);
+
+      // 4. Run the thread and poll for completion
+      this.logger.log(`[extractResumeWithAIAssistant] Starting run and polling...`);
+      let run = await this.openai.beta.threads.runs.createAndPoll(
+        thread.id,
+        { assistant_id: assistant.id },
+        { pollIntervalMs: 2000 }
+      );
+
+      if (run.status === 'completed') {
+        const messages = await this.openai.beta.threads.messages.list(thread.id);
+        const lastMessage = messages.data.find(m => m.role === 'assistant');
+        
+        if (!lastMessage || lastMessage.content[0].type !== 'text') {
+          throw new Error('Assistant did not return a valid text response.');
+        }
+
+        const responseText = lastMessage.content[0].text.value;
+        this.logger.log(`[extractResumeWithAIAssistant] Extraction complete. Got response: ${responseText.length} chars`);
+        return this.parseAIExtractionResponse(responseText);
+      } else {
+        throw new Error(`Assistant run failed with status: ${run.status}`);
+      }
+    } catch (error) {
+      this.logger.error(`[extractResumeWithAIAssistant] File extraction failed: ${error.message}`);
+      throw new HttpException(
+        {
+          success: false,
+          message: 'Failed to analyze your resume using the File API. Please try again.',
+          error: error.message,
+        },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    } finally {
+      // 5. Clean up temporary OpenAI resources
+      try {
+        if (openaiFile?.id) {
+          await this.openai.files.del(openaiFile.id);
+          this.logger.log(`[extractResumeWithAIAssistant] Cleaned up file ${openaiFile.id}`);
+        }
+        if (assistant?.id) {
+          await this.openai.beta.assistants.del(assistant.id);
+          this.logger.log(`[extractResumeWithAIAssistant] Cleaned up assistant ${assistant.id}`);
+        }
+      } catch (cleanupError) {
+        this.logger.error(`[extractResumeWithAIAssistant] Cleanup failed: ${cleanupError.message}`);
+      }
     }
   }
 

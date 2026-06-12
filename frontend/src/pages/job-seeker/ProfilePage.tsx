@@ -44,29 +44,12 @@ function BulletDescription({
     className?: string;
     clampClass?: string;
 }) {
-    const lines = text
-        .split(/\n/)
-        .map((line) => line.replace(/^[\s]*[•\-\*●○▪▸]\s*/, '').trim())
-        .filter((line) => line.length > 0);
+    if (!text) return null;
 
-    if (lines.length === 0) return null;
-
-    // Single line — render as plain paragraph
-    if (lines.length === 1) {
-        return (
-            <p className={`${className} ${clampClass}`}>
-                {lines[0]}
-            </p>
-        );
-    }
-
-    // Multiple lines — render as a bulleted list
     return (
-        <ul className={`list-disc list-outside pl-5 space-y-1 ${className} ${clampClass}`}>
-            {lines.map((line, idx) => (
-                <li key={idx}>{line}</li>
-            ))}
-        </ul>
+        <div className={`whitespace-pre-wrap ${className} ${clampClass}`}>
+            {text}
+        </div>
     );
 }
 
@@ -1820,7 +1803,7 @@ export default function ProfilePage() {
                                                             <FiEdit className="w-4 h-4" />
                                                         </button>
                                                         {/* Project Title */}
-                                                        <h4 className="text-base md:text-xl lg:text-2xl font-bold text-[#0f172a] mb-2">{project.title}</h4>
+                                                        <h4 className="text-sm md:text-base lg:text-lg font-bold text-[#0F1729] mb-1">{project.title}</h4>
 
                                                         {/* Project URL */}
                                                         {(project.projectUrl || project.project_url) && (
