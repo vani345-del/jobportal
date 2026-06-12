@@ -29,6 +29,47 @@ const MIN_PROFILE_COMPLETION_FOR_DOWNLOAD = 90;
 
 // --- INTERNAL COMPONENTS ---
 
+/**
+ * Renders a description string as a bulleted list.
+ * Splits on \n, strips existing bullet chars (•, -, *, ●, ○, ▪, ▸),
+ * and renders each non-empty line with a consistent bullet style.
+ * If the description has only one line (no bullets), renders as plain text.
+ */
+function BulletDescription({
+    text,
+    className = '',
+    clampClass = '',
+}: {
+    text: string;
+    className?: string;
+    clampClass?: string;
+}) {
+    const lines = text
+        .split(/\n/)
+        .map((line) => line.replace(/^[\s]*[•\-\*●○▪▸]\s*/, '').trim())
+        .filter((line) => line.length > 0);
+
+    if (lines.length === 0) return null;
+
+    // Single line — render as plain paragraph
+    if (lines.length === 1) {
+        return (
+            <p className={`${className} ${clampClass}`}>
+                {lines[0]}
+            </p>
+        );
+    }
+
+    // Multiple lines — render as a bulleted list
+    return (
+        <ul className={`list-disc list-outside pl-5 space-y-1 ${className} ${clampClass}`}>
+            {lines.map((line, idx) => (
+                <li key={idx}>{line}</li>
+            ))}
+        </ul>
+    );
+}
+
 // 1. MODAL COMPONENT
 interface ModalProps {
     isOpen: boolean;
@@ -1613,15 +1654,16 @@ export default function ProfilePage() {
 
                                                         {/* Description */}
                                                         {exp.description && (
-                                                            <div className="mt-3">
-                                                                <p
-                                                                    ref={(el) => {
-                                                                        experienceDescRefs.current[exp.id] = el;
-                                                                    }}
-                                                                    className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-base lg:text-lg leading-[1.5] whitespace-pre-line ${expandedExperienceIds[exp.id] ? '' : 'line-clamp-3'}`}
-                                                                >
-                                                                    {exp.description}
-                                                                </p>
+                                                            <div className="mt-3"
+                                                                ref={(el) => {
+                                                                    experienceDescRefs.current[exp.id] = el;
+                                                                }}
+                                                            >
+                                                                <BulletDescription
+                                                                    text={exp.description}
+                                                                    className="text-gray-700 font-jakarta font-medium text-[15px] md:text-base lg:text-lg leading-[1.5]"
+                                                                    clampClass={expandedExperienceIds[exp.id] ? '' : 'line-clamp-3'}
+                                                                />
                                                                 {experienceOverflowIds[exp.id] && (
                                                                     <button
                                                                         type="button"
@@ -1789,15 +1831,16 @@ export default function ProfilePage() {
 
                                                         {/* Description */}
                                                         {project.description && (
-                                                            <div className="mt-3">
-                                                                <p
-                                                                    ref={(el) => {
-                                                                        projectDescRefs.current[project.id] = el;
-                                                                    }}
-                                                                    className={`text-gray-700 font-jakarta font-medium text-[15px] md:text-base lg:text-lg leading-[1.5] whitespace-pre-line ${expandedProjectIds[project.id] ? '' : 'line-clamp-3'}`}
-                                                                >
-                                                                    {project.description}
-                                                                </p>
+                                                            <div className="mt-3"
+                                                                ref={(el) => {
+                                                                    projectDescRefs.current[project.id] = el;
+                                                                }}
+                                                            >
+                                                                <BulletDescription
+                                                                    text={project.description}
+                                                                    className="text-gray-700 font-jakarta font-medium text-[15px] md:text-base lg:text-lg leading-[1.5]"
+                                                                    clampClass={expandedProjectIds[project.id] ? '' : 'line-clamp-3'}
+                                                                />
                                                                 {projectOverflowIds[project.id] && (
                                                                     <button
                                                                         type="button"
