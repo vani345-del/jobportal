@@ -1596,6 +1596,7 @@ export default function ProfilePage() {
 
                                                 const startDate = new Date(startDateRaw);
                                                 const endDate = isCurrent ? new Date() : new Date(endDateRaw!);
+                                                const isSentinelDate = startDate.getFullYear() === 2020 && startDate.getMonth() === 0 && startDate.getDate() === 1;
                                                 const diffMonths = (endDate.getFullYear() - startDate.getFullYear()) * 12 +
                                                     (endDate.getMonth() - startDate.getMonth());
                                                 const years = Math.floor(diffMonths / 12);
@@ -1627,13 +1628,15 @@ export default function ProfilePage() {
                                                         )}
 
                                                         {/* Date Range with Duration */}
-                                                        <div className="flex items-center gap-2 mb-3">
-                                                            <p className="text-gray-600 text-xs md:text-sm">
-                                                                {startDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })} - {' '}
-                                                                {isCurrent ? 'Present' : endDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })}
-                                                                {' '}({duration})
-                                                            </p>
-                                                        </div>
+                                                        {!isSentinelDate && (
+                                                            <div className="flex items-center gap-2 mb-3">
+                                                                <p className="text-gray-600 text-xs md:text-sm">
+                                                                    {startDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })} - {' '}
+                                                                    {isCurrent ? 'Present' : endDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })}
+                                                                    {' '}({duration})
+                                                                </p>
+                                                            </div>
+                                                        )}
 
                                                         {/* Description */}
                                                         {exp.description && (
@@ -1792,6 +1795,7 @@ export default function ProfilePage() {
                                                 if (!startDateRaw) return null;
                                                 const startDate = new Date(startDateRaw);
                                                 const endDate = endDateRaw ? new Date(endDateRaw) : null;
+                                                const isSentinelDate = startDate.getFullYear() === 2020 && startDate.getMonth() === 0 && startDate.getDate() === 1;
 
                                                 return (
                                                     <div key={project.id} className="bg-white rounded-lg shadow-sm border border-transparent p-3 md:p-4 lg:p-5 xl:p-5 2xl:p-6 relative group">
@@ -1856,12 +1860,14 @@ export default function ProfilePage() {
                                                         )}
 
                                                         {/* Date Range */}
-                                                        <div className="flex items-center gap-2 mt-2 mb-3">
-                                                            <p className="text-gray-600 text-xs md:text-sm">
-                                                                {startDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })} - {' '}
-                                                                {endDate ? endDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' }) : 'Ongoing'}
-                                                            </p>
-                                                        </div>
+                                                        {!isSentinelDate && (
+                                                            <div className="flex items-center gap-2 mt-2 mb-3">
+                                                                <p className="text-gray-600 text-xs md:text-sm">
+                                                                    {startDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })} - {' '}
+                                                                    {endDate ? endDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' }) : 'Ongoing'}
+                                                                </p>
+                                                            </div>
+                                                        )}
 
                                                         {/* Project Media Preview */}
                                                         {(project.projectUrl || project.project_url) && ((project.projectUrl || project.project_url).match(/\.(jpeg|jpg|gif|png|webp)$/i) || (project.projectUrl || project.project_url).includes('cloudinary.com')) && (
