@@ -181,6 +181,7 @@ export default function JobPage() {
     // Auth token (must be declared before inline filter callbacks that reference it)
     const [authToken, setAuthToken] = useState<string | null>(null);
     const authResolved = useRef(false);
+    const initialLoadDone = useRef(false);
 
     // Inline dropdown filter state
     const [openDropdown, setOpenDropdown] = useState<string | null>(null);
@@ -324,6 +325,15 @@ export default function JobPage() {
     // Initial load — wait for auth resolution to avoid a double-fetch
     useEffect(() => {
         if (!authResolved.current) return; // auth not resolved yet, skip
+        if (initialLoadDone.current) return; // already handled on this mount
+
+        initialLoadDone.current = true;
+
+        if (jobsState.jobs.length > 0) {
+            // Jobs already loaded in Redux (e.g., user navigated back), skip mount fetch
+            return;
+        }
+
         if (hasActiveFilters) {
             dispatch(searchJobsWithFilters({ filters: currentFilters, page: pagination.page, pageSize: pagination.limit, token: authToken }));
         } else {
