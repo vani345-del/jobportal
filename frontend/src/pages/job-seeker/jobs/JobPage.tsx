@@ -68,7 +68,7 @@ function formatSalary(min?: number, max?: number, currency?: string) {
     return 'Not disclosed';
 }
 
-function EditFiltersButton({ onFiltersApplied }: { onFiltersApplied: (f: JobFilters) => void }) {
+function EditFiltersButton({ onFiltersApplied, onUpgradeRequired }: { onFiltersApplied: (f: JobFilters) => void, onUpgradeRequired: () => void }) {
     const [open, setOpen] = useState(false);
 
     return (
@@ -76,7 +76,7 @@ function EditFiltersButton({ onFiltersApplied }: { onFiltersApplied: (f: JobFilt
             <button onClick={() => setOpen(true)} className="text-[11px] font-extrabold text-white md:text-[#059669] bg-[#059669] md:bg-transparent border border-[#059669] px-3 md:px-4 py-2 rounded-xl flex items-center gap-2 hover:bg-[#047857] md:hover:bg-green-50 transition-all shadow-sm">
                 <CircleCheck size={12} /> Edit Filters
             </button>
-            <FiltersForm open={open} onClose={() => setOpen(false)} onSave={onFiltersApplied} />
+            <FiltersForm open={open} onClose={() => setOpen(false)} onSave={onFiltersApplied} onUpgradeRequired={onUpgradeRequired} />
         </>
     );
 }
@@ -605,7 +605,7 @@ export default function JobPage() {
                                                     Clear Filters
                                                 </button>
                                             )}
-                                            <EditFiltersButton onFiltersApplied={handleFiltersApplied} />
+                                            <EditFiltersButton onFiltersApplied={handleFiltersApplied} onUpgradeRequired={() => openUpgradeModal('filters')} />
                                         </div>
                                     </div>
 
@@ -832,7 +832,7 @@ export default function JobPage() {
                                             </button>
                                         ) : (
                                             <button
-                                                onClick={() => handleInlinePostedWithin(undefined, 12)}
+                                                onClick={() => handleInlinePostedWithin(undefined, currentFilters.postedWithinHours === 12 ? undefined : 12)}
                                                 className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
                                                     currentFilters.postedWithinHours === 12
                                                         ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
@@ -852,7 +852,7 @@ export default function JobPage() {
                                             </button>
                                         ) : (
                                             <button
-                                                onClick={() => handleInlinePostedWithin(undefined, 24)}
+                                                onClick={() => handleInlinePostedWithin(undefined, currentFilters.postedWithinHours === 24 ? undefined : 24)}
                                                 className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
                                                     currentFilters.postedWithinHours === 24
                                                         ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'

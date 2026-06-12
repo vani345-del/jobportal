@@ -138,7 +138,7 @@ export class ResumeBuilderService {
     if (yyyy) {
       const year = parseInt(yyyy[1], 10);
       if (year >= 1900 && year <= 2100) {
-        return new Date(year, 0, 1);
+        return new Date(year, 0, 2);
       }
     }
 

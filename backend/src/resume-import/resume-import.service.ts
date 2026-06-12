@@ -220,10 +220,12 @@ export class ResumeImportService {
     try {
       const user = await this.usersService.findById(userId);
       if (user && user.clerk_user_id) {
+        const firstExp = updateDto.experiences?.[0];
         await this.usersService.updateProfile(user.clerk_user_id, {
           first_name: updateDto.personal_info?.first_name || user.first_name,
           last_name: updateDto.personal_info?.last_name || user.last_name,
-          current_position: updateDto.headline || user.current_position,
+          current_position: firstExp?.role || updateDto.headline || user.current_position,
+          current_company: firstExp?.company || user.current_company,
           about: updateDto.about || user.about,
           city: updateDto.personal_info?.address || user.city,
           contact_number: updateDto.personal_info?.phone || user.contact_number,
@@ -483,7 +485,7 @@ You will receive a resume document. Analyze the entire document carefully.
 ── DATE FORMATTING ────────────────────────────────
 - Full date → ISO: "March 2023" → "2023-03-01"
 - Month + year only → use 01 for day: "Jan 2023" → "2023-01-01"
-- Year only → "2023" → "2023-01-01"
+- Year only → "2023" → "2023-01-02"
 - "Present" / "Current" / "Now" → end_date: null, is_current: true
 - Unknown start date → start_date: null
 

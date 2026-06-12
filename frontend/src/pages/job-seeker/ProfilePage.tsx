@@ -26,6 +26,17 @@ const RAW_API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const RESUME_API = RAW_API.endsWith('/api') ? RAW_API : `${RAW_API.replace(/\/$/, '')}/api`;
 const MIN_PROFILE_COMPLETION_FOR_DOWNLOAD = 90;
 
+const formatDisplayDate = (dateObj: Date) => {
+    if (Number.isNaN(dateObj.getTime())) return 'Invalid Date';
+    // If it's exactly Jan 2nd, display ONLY the year. This prevents showing "Jan 2025" when the user only provided "2025".
+    // We use Jan 2nd as the sentinel for "Year Only", so legitimate "Jan 1st" (or "Jan 2025") remains visible!
+    if (dateObj.getUTCMonth() === 0 && dateObj.getUTCDate() === 2) {
+        return dateObj.toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric' });
+    }
+    return dateObj.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' });
+};
+
+
 
 // --- INTERNAL COMPONENTS ---
 
@@ -455,7 +466,6 @@ function ProfileHeader({
                                     </div>
                                     <div>
                                         <h4 className="font-bold text-gray-900 text-sm font-jakarta">{university}</h4>
-                                        <p className="text-xs text-gray-500 font-jakarta">in {location !== "Add your location" ? location.split(',')[0] : "Location"}</p>
                                     </div>
                                 </div>
                             )}
@@ -822,8 +832,33 @@ export default function ProfilePage() {
 
     const handleDownloadResume = async () => {
         try {
-            if (completionPercent < MIN_PROFILE_COMPLETION_FOR_DOWNLOAD) {
+            const isSystemDefaultResume =
+                String(defaultResume?.resume_origin || '').toLowerCase() === 'system_placeholder' ||
+                (!defaultResume?.resume_origin && !defaultResume?.is_manual && !defaultResume?.file_name &&
+                    String(defaultResume?.headline || '').trim().toLowerCase() === 'my resume');
+
+            if (isSystemDefaultResume && completionPercent < MIN_PROFILE_COMPLETION_FOR_DOWNLOAD) {
                 alert(`Complete your profile to ${MIN_PROFILE_COMPLETION_FOR_DOWNLOAD}% to download resume.`);
+                return;
+            }
+
+            // If the default resume is an uploaded PDF (has a pdf_path), download the original PDF directly.
+            const originalPdfUrl = (defaultResume as any)?.pdf_path || (defaultResume as any)?.pdf_url || (defaultResume as any)?.file_url || (defaultResume as any)?.fileUrl;
+            if (originalPdfUrl) {
+                let downloadUrl = originalPdfUrl;
+                
+                // If it's a cloudinary URL, append fl_attachment to force download instead of viewing
+                if (downloadUrl.includes('cloudinary.com') && downloadUrl.includes('/upload/') && !downloadUrl.includes('fl_attachment')) {
+                    downloadUrl = downloadUrl.replace('/upload/', '/upload/fl_attachment/');
+                }
+
+                // Create a temporary anchor element to trigger the download silently
+                const link = document.createElement('a');
+                link.href = downloadUrl;
+                link.download = defaultResume.file_name || 'Resume.pdf';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
                 return;
             }
 
@@ -834,7 +869,37 @@ export default function ProfilePage() {
                 throw new Error('Authentication required');
             }
 
-            // Lazy load all data if not already loaded (for download)
+            // If it's a generated/saved resume from the builder, download the proper PDF via the backend API
+            if (!isSystemDefaultResume && defaultResume?.id) {
+                const response = await resumeBuilderApi.downloadPDF(
+                    defaultResume.id, 
+                    token, 
+                    (defaultResume as any)?.font, 
+                    (defaultResume as any)?.section_order, 
+                    (defaultResume as any)?.hidden_sections
+                );
+                
+                const blob = response.data as Blob;
+                const url = window.URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                
+                let filename = defaultResume.file_name || defaultResume.headline || 'Resume.pdf';
+                if (!filename.toLowerCase().endsWith('.pdf')) {
+                    filename += '.pdf';
+                }
+                
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                window.URL.revokeObjectURL(url);
+                
+                setIsDownloadingResume(false);
+                return;
+            }
+
+            // Lazy load all data if not already loaded (for system placeholder download)
             await Promise.all([
                 lazyLoadExperiences(),
                 lazyLoadEducations(),
@@ -847,16 +912,29 @@ export default function ProfilePage() {
                 throw new Error('Profile data not fully loaded');
             }
 
-            const templateId = await resolveDownloadTemplateId(token);
+            const templateId = (defaultResume as any)?.template_id || await resolveDownloadTemplateId(token);
+
+            const resumeProfile = {
+                ...profile,
+                first_name: (defaultResume as any)?.first_name || profile?.first_name,
+                last_name: (defaultResume as any)?.last_name || profile?.last_name,
+                city: (defaultResume as any)?.city || profile?.city,
+                contact_number: (defaultResume as any)?.mobile_no || profile?.contact_number,
+                phone_number: (defaultResume as any)?.mobile_no || profile?.contact_number,
+                linkedin_url: (defaultResume as any)?.linkedin_url || profile?.linkedin_url,
+                github_url: (defaultResume as any)?.github_url || profile?.github_url,
+                website_url: (defaultResume as any)?.website_url || profile?.website_url,
+                about: (defaultResume as any)?.about || profile?.about,
+            };
 
             // Generate and download PDF
             await generateResumePdf({
-                profile,
-                experiences: experiences || [],
-                educations: educations || [],
-                projects: projects || [],
-                certifications: certifications || [],
-                skills: profileSkills || [],
+                profile: resumeProfile,
+                experiences: (defaultResume as any)?.experiences?.length ? (defaultResume as any).experiences : experiences || [],
+                educations: (defaultResume as any)?.educations?.length ? (defaultResume as any).educations : educations || [],
+                projects: (defaultResume as any)?.projects?.length ? (defaultResume as any).projects : projects || [],
+                certifications: (defaultResume as any)?.certifications?.length ? (defaultResume as any).certifications : certifications || [],
+                skills: (defaultResume as any)?.profile_skills?.length ? (defaultResume as any).profile_skills : profileSkills || [],
             }, {
                 token,
                 templateId,
@@ -1546,8 +1624,8 @@ export default function ProfilePage() {
                                                         <h4 className="font-bold text-gray-900 text-sm">{auth.type_name || 'Work Authorization'}</h4>
                                                         {auth.start_date && (
                                                             <p className="text-xs text-gray-600 mt-1">
-                                                                <span className="font-semibold">Duration:</span> {new Date(auth.start_date).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'short' })}
-                                                                {auth.end_date ? ` - ${new Date(auth.end_date).toLocaleDateString('en-US', { timeZone: 'UTC', year: 'numeric', month: 'short' })}` : ' - Present'}
+                                                                <span className="font-semibold">Duration:</span> {formatDisplayDate(new Date(auth.start_date))}
+                                                                {auth.end_date ? ` - ${formatDisplayDate(new Date(auth.end_date))}` : ' - Present'}
                                                             </p>
                                                         )}
                                                         {auth.source && (
@@ -1631,8 +1709,8 @@ export default function ProfilePage() {
                                                         {!isSentinelDate && (
                                                             <div className="flex items-center gap-2 mb-3">
                                                                 <p className="text-gray-600 text-xs md:text-sm">
-                                                                    {startDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })} - {' '}
-                                                                    {isCurrent ? 'Present' : endDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })}
+                                                                    {formatDisplayDate(startDate)} - {' '}
+                                                                    {isCurrent ? 'Present' : formatDisplayDate(endDate)}
                                                                     {' '}({duration})
                                                                 </p>
                                                             </div>
@@ -1717,7 +1795,7 @@ export default function ProfilePage() {
                                                     if (!value) return null;
                                                     const parsed = new Date(value);
                                                     if (Number.isNaN(parsed.getTime())) return null;
-                                                    return parsed.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' });
+                                                    return formatDisplayDate(parsed);
                                                 };
 
                                                 const startDateLabel = formatMaybeDate(startDateRaw);
@@ -1863,8 +1941,8 @@ export default function ProfilePage() {
                                                         {!isSentinelDate && (
                                                             <div className="flex items-center gap-2 mt-2 mb-3">
                                                                 <p className="text-gray-600 text-xs md:text-sm">
-                                                                    {startDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })} - {' '}
-                                                                    {endDate ? endDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' }) : 'Ongoing'}
+                                                                    {formatDisplayDate(startDate)} - {' '}
+                                                                    {endDate ? formatDisplayDate(endDate) : 'Ongoing'}
                                                                 </p>
                                                             </div>
                                                         )}
@@ -1998,9 +2076,9 @@ export default function ProfilePage() {
                                                         <p className="text-xs md:text-sm lg:text-base text-gray-800 font-medium mb-2">{cert.issuer}</p>
 
                                                         <div className="flex items-center gap-2 mt-2 mb-3">
-                                                            <p className="text-gray-600 text-xs md:text-sm">
-                                                                {issueDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })} - {' '}
-                                                                {expiryDate ? expiryDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' }) : 'No Expiry'}
+                                                            <p className="text-gray-600 text-xs md:text-sm font-medium">
+                                                                {formatDisplayDate(issueDate)} - {' '}
+                                                                {expiryDate ? formatDisplayDate(expiryDate) : 'No Expiry'}
                                                             </p>
                                                         </div>
 
@@ -2150,14 +2228,14 @@ export default function ProfilePage() {
 
                                                         {(pub.journal || pub.volume || pub.issue) && (
                                                             <p className="text-gray-600 text-xs md:text-sm mb-2">
-                                                                {pub.journal || 'Journal'}{pub.volume ? ` � Vol ${pub.volume}` : ''}{pub.issue ? ` � Issue ${pub.issue}` : ''}
+                                                                {pub.journal || 'Journal'}{pub.volume ? ` ? Vol ${pub.volume}` : ''}{pub.issue ? ` ? Issue ${pub.issue}` : ''}
                                                             </p>
                                                         )}
 
                                                         {issueDate && (
                                                             <div className="flex items-center gap-2 mt-2 mb-3">
-                                                                <p className="text-gray-600 text-xs md:text-sm">
-                                                                    {issueDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' })}
+                                                                <p className="text-gray-600 text-xs md:text-sm font-medium">
+                                                                    {formatDisplayDate(issueDate)}
                                                                 </p>
                                                             </div>
                                                         )}
@@ -2325,21 +2403,19 @@ export default function ProfilePage() {
                                                         </p>
                                                     </div>
                                                 </div>
-                                                {isSystemDefaultResume && (
-                                                    <div className="px-2.5 pb-2.5 space-y-1.5">
-                                                        <button
-                                                            onClick={handleDownloadResume}
-                                                            disabled={isDownloadingResume || completionPercent < MIN_PROFILE_COMPLETION_FOR_DOWNLOAD}
-                                                            className={`w-full flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-bold text-white transition-colors ${completionPercent >= MIN_PROFILE_COMPLETION_FOR_DOWNLOAD
-                                                                ? 'bg-[#059669] hover:bg-[#047857]'
-                                                                : 'bg-gray-300 cursor-not-allowed'
-                                                                }`}
-                                                            title={completionPercent < MIN_PROFILE_COMPLETION_FOR_DOWNLOAD ? `Complete your profile to ${MIN_PROFILE_COMPLETION_FOR_DOWNLOAD}% to download` : 'Download resume'}
-                                                        >
-                                                            <Download size={11} /> {isDownloadingResume ? 'Downloading...' : 'Download'}
-                                                        </button>
-                                                    </div>
-                                                )}
+                                                <div className="px-2.5 pb-2.5 space-y-1.5 mt-2">
+                                                    <button
+                                                        onClick={handleDownloadResume}
+                                                        disabled={isDownloadingResume || (isSystemDefaultResume && completionPercent < MIN_PROFILE_COMPLETION_FOR_DOWNLOAD)}
+                                                        className={`w-full flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-bold text-white transition-colors ${(!isSystemDefaultResume || completionPercent >= MIN_PROFILE_COMPLETION_FOR_DOWNLOAD)
+                                                            ? 'bg-[#059669] hover:bg-[#047857]'
+                                                            : 'bg-gray-300 cursor-not-allowed'
+                                                            }`}
+                                                        title={(isSystemDefaultResume && completionPercent < MIN_PROFILE_COMPLETION_FOR_DOWNLOAD) ? `Complete your profile to ${MIN_PROFILE_COMPLETION_FOR_DOWNLOAD}% to download` : 'Download resume'}
+                                                    >
+                                                        <Download size={11} /> {isDownloadingResume ? 'Downloading...' : 'Download'}
+                                                    </button>
+                                                </div>
                                             </div>
                                         )}
 
@@ -2448,7 +2524,7 @@ export default function ProfilePage() {
                 {activeModal && (
                     <ProfileForm
                         type={activeModal}
-                        initialData={editingItem}
+                        initialData={editingItem || (activeModal === 'about' ? { about: aboutText, profile_skills: profileSkills } : null)}
                         isEditMode={activeModal === 'about' ? hasAboutData : !!editingItem}
                         onClose={handleCloseModal}
                     />
@@ -2456,6 +2532,4 @@ export default function ProfilePage() {
             </Modal>
         </div>
     );
-}
-
-
+};

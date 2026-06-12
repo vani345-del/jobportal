@@ -25,9 +25,10 @@ type Props = {
     open: boolean;
     onClose: () => void;
     onSave: (filters: JobFilters) => void;
+    onUpgradeRequired?: () => void;
 };
 
-export default function FiltersForm({ open, onClose, onSave }: Props) {
+export default function FiltersForm({ open, onClose, onSave, onUpgradeRequired }: Props) {
     const dispatch = useDispatch<AppDispatch>();
     const currentFilters = useSelector(selectFilters);
 
@@ -38,7 +39,12 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
         f.toLowerCase().includes('24h')
     );
     const planName = currentPlan?.name || '';
-    const isPremium = hasFilterFeature || (planName && planName.toLowerCase() !== 'free');
+    const normalizedPlanName = (planName || 'free').toLowerCase();
+    const isFree = normalizedPlanName === 'free';
+    const isBasic = normalizedPlanName === 'basic';
+    
+    const hasAccessTo24h = hasFilterFeature || !isFree; // Basic and above
+    const hasAccessTo12h = hasFilterFeature || (!isFree && !isBasic); // Premium and above
     const skillsDataRaw = useSelector(selectSkills);
     const industriesDataRaw = useSelector(selectIndustries);
     const companiesDataRaw = useSelector(selectFilteredCompanies);
@@ -101,6 +107,15 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
     const industriesInputRef = useRef<HTMLInputElement>(null);
     const companiesInputRef = useRef<HTMLInputElement>(null);
     const jobRolesInputRef = useRef<HTMLInputElement>(null);
+
+    const handleLockedFeatureClick = () => {
+        if (onUpgradeRequired) {
+            onClose();
+            onUpgradeRequired();
+        } else {
+            setShowUpgradeModal(true);
+        }
+    };
 
     useEffect(() => {
         setMounted(true);
@@ -1149,31 +1164,42 @@ export default function FiltersForm({ open, onClose, onSave }: Props) {
                                     {time}
                                 </button>
                             ))}
-                            {isPremium ? (
-                                ['12h', '24h'].map((time) => (
-                                    <button
-                                        key={time}
-                                        onClick={() => setPostedWithin(time)}
-                                        className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all border ${postedWithin === time
-                                            ? 'bg-[#059669]/10 text-[#059669] border-[#059669]/20'
-                                            : 'bg-white text-gray-600 border-gray-100 hover:border-gray-200'
-                                            }`}
-                                    >
-                                        {time}
-                                    </button>
-                                ))
+                            {hasAccessTo12h ? (
+                                <button
+                                    onClick={() => setPostedWithin('12h')}
+                                    className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all border ${postedWithin === '12h'
+                                        ? 'bg-[#059669]/10 text-[#059669] border-[#059669]/20'
+                                        : 'bg-white text-gray-600 border-gray-100 hover:border-gray-200'
+                                        }`}
+                                >
+                                    12h
+                                </button>
                             ) : (
-                                <>
-                                    {['12h', '24h'].map((time) => (
-                                        <button
-                                            key={time}
-                                            onClick={() => setShowUpgradeModal(true)}
-                                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold transition-all shadow-sm bg-gradient-to-r from-[#FFF9E6] to-[#FFF1C2] border border-[#FBE38E] text-[#9D710E] hover:from-[#FFF1C2] hover:to-[#FFEA9E] hover:border-[#F5D466]"
-                                        >
-                                            {time} <Crown size={14} className="text-[#D99A1C] ml-0.5" fill="currentColor" />
-                                        </button>
-                                    ))}
-                                </>
+                                <button
+                                    onClick={handleLockedFeatureClick}
+                                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold transition-all shadow-sm bg-gradient-to-r from-[#FFF9E6] to-[#FFF1C2] border border-[#FBE38E] text-[#9D710E] hover:from-[#FFF1C2] hover:to-[#FFEA9E] hover:border-[#F5D466]"
+                                >
+                                    12h <Crown size={14} className="text-[#D99A1C] ml-0.5" fill="currentColor" />
+                                </button>
+                            )}
+
+                            {hasAccessTo24h ? (
+                                <button
+                                    onClick={() => setPostedWithin('24h')}
+                                    className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold transition-all border ${postedWithin === '24h'
+                                        ? 'bg-[#059669]/10 text-[#059669] border-[#059669]/20'
+                                        : 'bg-white text-gray-600 border-gray-100 hover:border-gray-200'
+                                        }`}
+                                >
+                                    24h
+                                </button>
+                            ) : (
+                                <button
+                                    onClick={handleLockedFeatureClick}
+                                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold transition-all shadow-sm bg-gradient-to-r from-[#FFF9E6] to-[#FFF1C2] border border-[#FBE38E] text-[#9D710E] hover:from-[#FFF1C2] hover:to-[#FFEA9E] hover:border-[#F5D466]"
+                                >
+                                    24h <Crown size={14} className="text-[#D99A1C] ml-0.5" fill="currentColor" />
+                                </button>
                             )}
                         </div>
                     </div>
