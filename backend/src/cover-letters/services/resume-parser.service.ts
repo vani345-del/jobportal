@@ -9,6 +9,7 @@ interface ParsedResumeData {
   parsedText: string;
   fileUrl: string;
   fileName: string;
+  numPages?: number;
   parsingFailed: boolean;
   errorMessage?: string;
 }
@@ -47,16 +48,20 @@ export class ResumeParserService {
 
       // Step 1: Parse the text content FIRST (this is the important part)
       let parsedText: string;
+      let numPages = 0;
       const mimeType = file.mimetype;
 
       if (mimeType === 'application/pdf') {
-        parsedText = await this.parsePDF(file.buffer);
+        const result = await this.parsePDF(file.buffer);
+        parsedText = result.fullText;
+        numPages = result.numPages;
       } else if (
         mimeType ===
           'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ||
         mimeType === 'application/msword'
       ) {
         parsedText = await this.parseDOCX(file.buffer);
+        numPages = 1; // Assuming 1 for simplicity or ignore
       } else {
         throw new Error(`Unsupported file type: ${mimeType}`);
       }
@@ -89,21 +94,25 @@ export class ResumeParserService {
         };
       }
 
-      // Step 3: Upload to Cloudinary (mandatory)
-      if (!this.cloudinaryConfigured) {
-        throw new Error(
-          'Cloudinary is not configured. Please set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET.',
-        );
+      // Step 3: Upload to Cloudinary (graceful degradation)
+      let fileUrl = '';
+      if (this.cloudinaryConfigured) {
+        try {
+          fileUrl = await this.uploadToCloudinary(file);
+          this.logger.log(`Successfully uploaded resume to Cloudinary: ${fileUrl}`);
+        } catch (uploadError) {
+          this.logger.warn(`Cloudinary upload failed (skipping): ${uploadError.message}`);
+        }
+      } else {
+        this.logger.warn('Cloudinary not configured, skipping file upload');
       }
-
-      const fileUrl = await this.uploadToCloudinary(file);
-      this.logger.log(`Successfully uploaded resume to Cloudinary: ${fileUrl}`);
 
       this.logger.log(`Successfully parsed resume: ${file.originalname}`);
       return {
         parsedText,
         fileUrl,
         fileName: file.originalname,
+        numPages,
         parsingFailed: false,
       };
     } catch (error) {
@@ -158,10 +167,14 @@ export class ResumeParserService {
       const buffer = Buffer.from(arrayBuffer);
 
       let parsedText = '';
+      let numPages = 0;
       if (mimeType === 'application/pdf') {
-        parsedText = await this.parsePDF(buffer);
+        const result = await this.parsePDF(buffer);
+        parsedText = result.fullText;
+        numPages = result.numPages;
       } else {
         parsedText = await this.parseDOCX(buffer);
+        numPages = 1;
       }
 
       parsedText = parsedText
@@ -192,6 +205,7 @@ export class ResumeParserService {
         parsedText,
         fileUrl: fileUrl,
         fileName: sanitizedFileName,
+        numPages,
         parsingFailed: false,
       };
     } catch (error) {
@@ -209,7 +223,7 @@ export class ResumeParserService {
     }
   }
 
-  private async parsePDF(buffer: Buffer): Promise<string> {
+  private async parsePDF(buffer: Buffer): Promise<{ fullText: string; numPages: number }> {
     try {
       const pdf = await getDocumentProxy(new Uint8Array(buffer));
       let fullText = '';
@@ -280,7 +294,7 @@ export class ResumeParserService {
         fullText += pageText + '\n\n';
       }
 
-      return fullText;
+      return { fullText, numPages: pdf.numPages };
     } catch (error: any) {
       // Preserve the original pdfjs error message so the controller
       // (and ops looking at logs) can tell whether the failure was a

@@ -182,7 +182,11 @@ export class ResumeImportService {
     );
 
     // ── Step 3: Call OpenAI for pure extraction ────────────────────────────
-    const extractedData = await this.extractResumeWithAI(parsedData.parsedText);
+    const extractedData = await this.extractResumeWithAI(
+      parsedData.parsedText,
+      parsedData.fileUrl,
+      parsedData.numPages
+    );
 
     // ── Step 4: Build UpdateResumeDto and update the placeholder ──────────
     const updateDto = this.buildUpdateDto(extractedData);
@@ -249,90 +253,149 @@ export class ResumeImportService {
    */
   private async extractResumeWithAI(
     parsedText: string,
+    fileUrl?: string,
+    numPages?: number,
   ): Promise<ExtractedResumeData> {
     this.logger.log(
       `[extractResumeWithAI] Sending ${parsedText.length} chars to AI`,
     );
 
-    const systemPrompt = `You are a resume data extractor. Your ONLY job is to extract structured information from resume text EXACTLY as written by the user.
+    const systemPrompt = `You are a resume data extractor. Extract structured information from resume text EXACTLY as written. Return ONLY valid JSON — no markdown, no code blocks, no commentary.
 
-CRITICAL RULES — FOLLOW EVERY ONE:
-1. Extract data EXACTLY as it appears. Do NOT modify, optimize, improve, rewrite, or summarize any content.
-2. Do NOT add information not present in the resume.
-3. Do NOT remove information that IS present.
-4. Preserve ALL bullet points and descriptions exactly as written.
-5. If a section is not present, return an empty array for it.
-6. For dates, convert to ISO format (YYYY-MM-DD). If only month/year is given (e.g. "Jan 2023" or "01/2023"), use "2023-01-01". If only a year is given (e.g. "2023"), use "2023-01-01". If the date says "Present" or "Current", set end_date to null and is_current to true.
-7. For experience descriptions, preserve ALL bullet points joined by newline characters (\\n).
-8. For skills, EACH skill must be a SEPARATE entry. NEVER combine multiple skills into one entry with commas or slashes. If the resume lists "Python, Java, C++" those are THREE separate skills. If skills are grouped under categories (e.g. "Programming: Python, Java"), use the group name as category and each skill as a separate entry.
-9. Each skill name must be short (under 80 characters). If a skill name is longer, abbreviate it.
-10. Return ONLY valid JSON. No markdown, no code blocks, no explanation.
+── INPUT ──────────────────────────────────────────
+You will receive both raw extracted text AND visual images of the resume. ALWAYS treat the images as the authoritative source for layout (columns, sidebars, reading order). The raw text may be garbled or interleaved across columns.
 
-Return a JSON object with this EXACT structure:
+── EXTRACTION RULES ───────────────────────────────
+1. EXACT COPY — Do not modify, rewrite, optimize, summarize, or infer any content. Copy all text verbatim.
+2. NO ADDITIONS — Do not invent or assume content not present in the resume.
+3. NO OMISSIONS — Extract everything present, including minor details.
+4. BULLET PRESERVATION — Join all bullet points in a field with \\n. Preserve original wording exactly.
+5. EMPTY SECTIONS — Return [] for any array field with no data. Return "" for absent string fields. Never return null for arrays.
+
+── DATE FORMATTING ────────────────────────────────
+- Full date → ISO: "March 2023" → "2023-03-01"
+- Month + year only → use 01 for day: "Jan 2023" → "2023-01-01"
+- Year only → "2023" → "2023-01-01"
+- "Present" / "Current" / "Now" → end_date: null, is_current: true
+- Unknown start date → start_date: null
+
+── SKILLS RULES ───────────────────────────────────
+- Every skill is a SEPARATE object. Never combine with commas or slashes.
+  ✓ "Python, Java, C++" → three entries: {"name":"Python"}, {"name":"Java"}, {"name":"C++"}
+  ✗ {"name":"Python, Java, C++"}
+- Grouped skills (e.g. "Languages: Python, Java") → use the group as "category".
+- Ungrouped skills → category: ""
+- Skill name must be ≤ 80 characters. Abbreviate if longer.
+- Deduplicate: if the same skill appears in multiple sections, include it once.
+
+── OUTPUT SCHEMA ──────────────────────────────────
 {
-  "headline": "the job title or role name from the resume header, e.g. 'Software Engineer'",
-  "about": "the summary, profile, or objective section text (often found at the top), exactly as written. Include any profile text. Empty string if not present.",
+  "headline": "Job title or role from resume header. Empty string if absent.",
+  "about": "Summary / profile / objective section, verbatim. Empty string if absent.",
   "personal_info": {
-    "first_name": "", "last_name": "", "email": "", "phone": "",
-    "address": "city, state or full address as written",
-    "linkedin": "full linkedin URL if present",
-    "github": "full github URL if present",
-    "website": "full website URL if present"
+    "first_name": "",
+    "last_name": "",
+    "email": "",
+    "phone": "",
+    "address": "City, State or full address as written. Empty string if absent.",
+    "linkedin": "Full URL including https://. Empty string if absent.",
+    "github": "Full URL including https://. Empty string if absent.",
+    "website": "Full URL including https://. Empty string if absent."
   },
   "experiences": [
     {
-      "company": "company name",
-      "role": "job title",
-      "start_date": "YYYY-MM-DD",
-      "end_date": "YYYY-MM-DD or null if current",
+      "company": "",
+      "role": "",
+      "start_date": "YYYY-MM-DD or null",
+      "end_date": "YYYY-MM-DD or null",
       "is_current": false,
-      "description": "all bullet points joined by \\n, exactly as written"
+      "description": "All bullet points joined by \\n, verbatim."
     }
   ],
   "educations": [
     {
-      "institution": "school name",
-      "degree": "degree name (e.g. Bachelor of Science)",
-      "field_of_study": "major or field",
+      "institution": "",
+      "degree": "e.g. Bachelor of Science",
+      "field_of_study": "",
       "start_date": "YYYY-MM-DD or null",
       "end_date": "YYYY-MM-DD or null",
-      "gpa": "GPA value as string, or null",
-      "location": "location if mentioned",
-      "description": "any additional education details"
+      "gpa": "As string, e.g. '3.8/4.0'. null if absent.",
+      "location": "",
+      "description": "Honors, activities, or extra detail. Empty string if absent."
     }
   ],
   "skills": [
-    { "name": "SkillName", "category": "CategoryName" }
+    { "name": "One skill only", "category": "Group name or empty string" }
   ],
   "projects": [
     {
-      "name": "project name",
-      "description": "all bullet points joined by \\n",
+      "name": "",
+      "description": "All bullet points joined by \\n.",
       "start_date": "YYYY-MM-DD or null",
       "end_date": "YYYY-MM-DD or null",
-      "url": "project URL if present"
+      "url": "Full URL or empty string"
     }
   ],
   "certifications": [
     {
-      "name": "certification name",
-      "issuer": "issuing organization",
+      "name": "",
+      "issuer": "",
       "issue_date": "YYYY-MM-DD or null",
       "expiry_date": "YYYY-MM-DD or null"
     }
   ],
   "publications": [
     {
-      "title": "publication title",
-      "publisher": "journal or publisher name",
+      "title": "",
+      "publisher": "",
       "publication_date": "YYYY-MM-DD or null",
-      "url": "URL if present",
-      "description": "abstract or description"
+      "url": "Full URL or empty string",
+      "description": ""
     }
   ]
-}`;
+}
 
-    const userMessage = `Extract all structured data from this resume text. Return ONLY the JSON object, nothing else.\n\n---\n${parsedText}\n---`;
+── FINAL CHECK (run before outputting) ────────────
+□ Is every skill a separate object (no comma-lists)?
+□ Are all dates in YYYY-MM-DD or null?
+□ Are all bullet points joined with \\n?
+□ Is the output pure JSON with no wrapping text?
+□ Did I copy all content verbatim without edits?
+□ Are absent array fields [] and absent string fields ""?`;
+
+
+    let userMessageContent: any[] = [
+      {
+        type: 'text',
+        text: `Extract all structured data from this resume text. Return ONLY the JSON object, nothing else.\n\n---\n${parsedText}\n---`,
+      },
+    ];
+
+    if (fileUrl && numPages && numPages > 0 && fileUrl.includes('/upload/')) {
+      const imageUrls: string[] = [];
+      for (let i = 1; i <= numPages; i++) {
+        // Limit to max 5 pages to avoid massive token costs/limits
+        if (i > 5) break;
+        const imageUrl = fileUrl.replace(
+          '/upload/',
+          `/upload/f_jpg,pg_${i},dn_300,w_1500,q_auto:best/`
+        );
+        imageUrls.push(imageUrl);
+        userMessageContent.push({
+          type: 'image_url',
+          image_url: {
+            url: imageUrl,
+            detail: 'high',
+          },
+        });
+      }
+      this.logger.log(`[extractResumeWithAI] ✅ Vision mode: Sending ${imageUrls.length} page image(s) to AI`);
+      imageUrls.forEach((url, idx) => {
+        this.logger.log(`[extractResumeWithAI] 📄 Page ${idx + 1} image URL: ${url}`);
+      });
+    } else {
+      this.logger.warn(`[extractResumeWithAI] ⚠️ Text-only mode: No Cloudinary image URL available (fileUrl=${fileUrl || 'empty'}, numPages=${numPages || 0})`);
+    }
 
     try {
       // Build API parameters matching the project's existing pattern
@@ -344,7 +407,7 @@ Return a JSON object with this EXACT structure:
         model: this.model,
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: userMessage },
+          { role: 'user', content: userMessageContent },
         ],
         max_completion_tokens: 8000,
       };
