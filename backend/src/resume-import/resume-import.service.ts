@@ -271,7 +271,7 @@ CRITICAL RULES — FOLLOW EVERY ONE:
 Return a JSON object with this EXACT structure:
 {
   "headline": "the job title or role name from the resume header, e.g. 'Software Engineer'",
-  "about": "the summary or objective section text, exactly as written. Empty string if not present.",
+  "about": "the summary, profile, or objective section text (often found at the top), exactly as written. Include any profile text. Empty string if not present.",
   "personal_info": {
     "first_name": "", "last_name": "", "email": "", "phone": "",
     "address": "city, state or full address as written",

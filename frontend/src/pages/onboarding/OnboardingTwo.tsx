@@ -134,6 +134,11 @@ const OnboardingTwo = () => {
             return;
         }
 
+        if (!startDate || !expiryDate) {
+            setDateError('Please fill start date and end date.');
+            return;
+        }
+
         const error = validateVisaDates(startDate, expiryDate);
         if (error) {
             setDateError(error);
