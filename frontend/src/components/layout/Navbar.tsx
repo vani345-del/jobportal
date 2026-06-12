@@ -103,7 +103,10 @@ export default function Navbar(): React.JSX.Element {
 
           <SignedIn>
             <button
-              onClick={() => signOut()}
+              onClick={() => {
+                sessionStorage.removeItem('jobFilterState');
+                signOut();
+              }}
               className="
                 rounded-full bg-red-50
                 px-3 lg:px-3 xl:px-4 2xl:px-6
@@ -241,7 +244,11 @@ export default function Navbar(): React.JSX.Element {
 
               <SignedIn>
                 <button
-                  onClick={() => { signOut(); setIsMenuOpen(false); }}
+                  onClick={() => { 
+                    sessionStorage.removeItem('jobFilterState');
+                    signOut(); 
+                    setIsMenuOpen(false); 
+                  }}
                   className="w-full text-center rounded-full bg-red-50 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-100 transition-colors"
                 >
                   Logout

@@ -1731,7 +1731,7 @@ export default function ProfilePage() {
                                                     if (!value) return null;
                                                     const parsed = new Date(value);
                                                     if (Number.isNaN(parsed.getTime())) return null;
-                                                    return parsed.toLocaleDateString('en-US', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
+                                                    return parsed.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', year: 'numeric' });
                                                 };
 
                                                 const startDateLabel = formatMaybeDate(startDateRaw);

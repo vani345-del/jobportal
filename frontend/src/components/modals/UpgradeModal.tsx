@@ -34,43 +34,44 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({
 
     // Get current and max values from usageStats based on featureType
     const getCurrentAndMax = () => {
+        const resolvedPlanName = usageStats?.planName || planName;
         if (usageStats) {
             switch (featureType) {
                 case 'cover_letter':
                     return {
                         current: usageStats.coverLetters?.current || 0,
                         max: usageStats.coverLetters?.max || 1,
-                        planName: usageStats.planName || 'free'
+                        planName: resolvedPlanName
                     };
                 case 'resume':
                     return {
                         current: usageStats.resumes?.current || 0,
                         max: usageStats.resumes?.max || 1,
-                        planName: usageStats.planName || 'free'
+                        planName: resolvedPlanName
                     };
                 case 'ats':
                     return {
                         current: usageStats.atsRuns?.current || 0,
                         max: usageStats.atsRuns?.max || 1,
-                        planName: usageStats.planName || 'free'
+                        planName: resolvedPlanName
                     };
                 case 'match':
                     return {
                         current: usageStats.jobMatches?.current || 0,
                         max: usageStats.jobMatches?.max || 1,
-                        planName: usageStats.planName || 'free'
+                        planName: resolvedPlanName
                     };
                 case 'apply':
                     return {
                         current: usageStats.jobApplies?.current || 0,
                         max: usageStats.jobApplies?.max || 1,
-                        planName: usageStats.planName || 'free'
+                        planName: resolvedPlanName
                     };
                 default:
-                    return { current, max, planName };
+                    return { current, max, planName: resolvedPlanName };
             }
         }
-        return { current, max, planName };
+        return { current, max, planName: resolvedPlanName };
     };
 
     const { current: actualCurrent, max: actualMax, planName: actualPlanName } = getCurrentAndMax();
@@ -103,6 +104,9 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({
 
     const getDefaultMessage = () => {
         if (featureType === 'filters') {
+            if (actualPlanName.toLowerCase() === 'basic') {
+                return "Unlock the advanced 12h job posting filter by upgrading to Premium. Be the first to apply to new roles!";
+            }
             return "Unlock advanced 12h and 24h job posting filters by upgrading to Premium. Be the first to apply to new roles!";
         }
         const featureName = getFeatureDisplayName().toLowerCase();
@@ -117,7 +121,7 @@ const UpgradeModal: React.FC<UpgradeModalProps> = ({
                         icon: Clock,
                         color: 'emerald',
                         title: 'Real-time Filters',
-                        description: 'Access 12h and 24h job posting filters'
+                        description: actualPlanName.toLowerCase() === 'basic' ? 'Access the 12h job posting filter' : 'Access 12h and 24h job posting filters'
                     },
                     {
                         icon: Filter,

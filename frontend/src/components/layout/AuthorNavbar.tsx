@@ -57,6 +57,7 @@ export default function AuthorNavbar() {
 
   const handleLogOut = async () => {
     setIsProfileOpen(false);
+    sessionStorage.removeItem('jobFilterState');
     await signOut();
     navigate('/');
   };

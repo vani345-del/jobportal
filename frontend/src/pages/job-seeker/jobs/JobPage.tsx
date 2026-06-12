@@ -158,7 +158,12 @@ export default function JobPage() {
     );
     
     // Only show for Premium plan or if the feature is explicitly found
-    const isPremium = hasFilterFeature || (planName && planName.toLowerCase() !== 'free');
+    const normalizedPlanName = (planName || 'free').toLowerCase();
+    const isFree = normalizedPlanName === 'free';
+    const isBasic = normalizedPlanName === 'basic';
+    
+    const hasAccessTo24h = hasFilterFeature || !isFree; // Basic and above
+    const hasAccessTo12h = hasFilterFeature || (!isFree && !isBasic); // Premium and above
     
     const [upgradeModalType, setUpgradeModalType] = useState<'apply' | 'filters'>('apply');
     const [showUpgradeModal, setShowUpgradeModal] = useState(false);
@@ -433,8 +438,8 @@ export default function JobPage() {
         // The SP already returns jobs for the correct time window,
         // so we use the filter value directly instead of recalculating from post_date.
         const postedLabel = (() => {
-            if (currentFilters.postedWithinHours === 12) return '12h ago';
-            if (currentFilters.postedWithinHours === 24) return '24h ago';
+            if (currentFilters.postedWithinHours === 12) return 'Last 12h';
+            if (currentFilters.postedWithinHours === 24) return 'Last 24h';
             const days = currentFilters.postedWithinDays;
             if (days === undefined || days === null) return undefined;
             if (days === 0) return 'Today';
@@ -808,44 +813,44 @@ export default function JobPage() {
                                         </div>
 
                                         {/* Premium Date Posted Shortcuts */}
-                                        {!isPremium ? (
-                                            <>
-                                                <button
-                                                    onClick={() => openUpgradeModal('filters')}
-                                                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm bg-gradient-to-r from-[#FFF9E6] to-[#FFF1C2] border border-[#FBE38E] text-[#9D710E] hover:from-[#FFF1C2] hover:to-[#FFEA9E] hover:border-[#F5D466]"
-                                                >
-                                                    12h ago <Crown size={13} className="text-[#D99A1C] ml-0.5" fill="currentColor" />
-                                                </button>
-                                                <button
-                                                    onClick={() => openUpgradeModal('filters')}
-                                                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm bg-gradient-to-r from-[#FFF9E6] to-[#FFF1C2] border border-[#FBE38E] text-[#9D710E] hover:from-[#FFF1C2] hover:to-[#FFEA9E] hover:border-[#F5D466]"
-                                                >
-                                                    24h ago <Crown size={13} className="text-[#D99A1C] ml-0.5" fill="currentColor" />
-                                                </button>
-                                            </>
+                                        {!hasAccessTo12h ? (
+                                            <button
+                                                onClick={() => openUpgradeModal('filters')}
+                                                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm bg-gradient-to-r from-[#FFF9E6] to-[#FFF1C2] border border-[#FBE38E] text-[#9D710E] hover:from-[#FFF1C2] hover:to-[#FFEA9E] hover:border-[#F5D466]"
+                                            >
+                                                Last 12h <Crown size={13} className="text-[#D99A1C] ml-0.5" fill="currentColor" />
+                                            </button>
                                         ) : (
-                                            <>
-                                                <button
-                                                    onClick={() => handleInlinePostedWithin(undefined, 12)}
-                                                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
-                                                        currentFilters.postedWithinHours === 12
-                                                            ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
-                                                            : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-                                                    }`}
-                                                >
-                                                    12h ago
-                                                </button>
-                                                <button
-                                                    onClick={() => handleInlinePostedWithin(undefined, 24)}
-                                                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
-                                                        currentFilters.postedWithinHours === 24
-                                                            ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
-                                                            : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-                                                    }`}
-                                                >
-                                                    24h ago
-                                                </button>
-                                            </>
+                                            <button
+                                                onClick={() => handleInlinePostedWithin(undefined, 12)}
+                                                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                                                    currentFilters.postedWithinHours === 12
+                                                        ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
+                                                        : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                                                }`}
+                                            >
+                                                Last 12h
+                                            </button>
+                                        )}
+
+                                        {!hasAccessTo24h ? (
+                                            <button
+                                                onClick={() => openUpgradeModal('filters')}
+                                                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm bg-gradient-to-r from-[#FFF9E6] to-[#FFF1C2] border border-[#FBE38E] text-[#9D710E] hover:from-[#FFF1C2] hover:to-[#FFEA9E] hover:border-[#F5D466]"
+                                            >
+                                                Last 24h <Crown size={13} className="text-[#D99A1C] ml-0.5" fill="currentColor" />
+                                            </button>
+                                        ) : (
+                                            <button
+                                                onClick={() => handleInlinePostedWithin(undefined, 24)}
+                                                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                                                    currentFilters.postedWithinHours === 24
+                                                        ? 'bg-[#ecfdf5] text-[#059669] border-[#059669]'
+                                                        : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                                                }`}
+                                            >
+                                                Last 24h
+                                            </button>
                                         )}
 
                                     </div>
@@ -901,15 +906,15 @@ export default function JobPage() {
                             </div>
 
                             {/* Results Count */}
-                            <div className="hidden md:flex items-center gap-2 ml-2">
+                            <div className="flex items-center gap-2 ml-2 md:mt-0 mt-2 mb-2 md:mb-0">
                                 {status === 'loading' ? (
-                                    <span className="text-xl font-black text-gray-400 tracking-tight">Updating results...</span>
+                                    <span className="text-[15px] md:text-xl font-black text-gray-400 tracking-tight">Updating results...</span>
                                 ) : pagination.total > 0 ? (
-                                    <span className="text-xl font-black text-gray-900 tracking-tight">
+                                    <span className="text-[15px] md:text-xl font-black text-gray-900 tracking-tight">
                                         {startIdx} - {endIdx} of {pagination.total.toLocaleString()} jobs
                                     </span>
                                 ) : (
-                                    <span className="text-xl font-black text-gray-400 tracking-tight">No jobs found</span>
+                                    <span className="text-[15px] md:text-xl font-black text-gray-400 tracking-tight">No jobs found</span>
                                 )}
                             </div>
 

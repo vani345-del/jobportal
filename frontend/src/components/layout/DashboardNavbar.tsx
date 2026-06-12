@@ -353,6 +353,7 @@ export default function DashboardNavbar() {
 
     const handleLogOut = async () => {
         setIsProfileOpen(false);
+        sessionStorage.removeItem('jobFilterState');
         await signOut();
         navigate('/');
     };
