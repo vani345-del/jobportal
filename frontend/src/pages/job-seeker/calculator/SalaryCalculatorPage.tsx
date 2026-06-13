@@ -1,13 +1,16 @@
-import React, { useMemo, useState } from 'react';
-import DashboardNavbar from '../../../components/layout/DashboardNavbar';
-import Navbar from '../../../components/layout/Navbar';
-import { useAuth } from '@clerk/clerk-react';
-import { states, calculateTaxes } from '../../../utils/salaryCalculator';
-import type { TaxForm, TaxResult } from '../../../utils/salaryCalculator';
+import React, { useMemo, useState } from "react";
+import DashboardNavbar from "../../../components/layout/DashboardNavbar";
+import Navbar from "../../../components/layout/Navbar";
+import { useAuth } from "@clerk/clerk-react";
+import { states, calculateTaxes } from "../../../utils/salaryCalculator";
+import type { TaxForm, TaxResult } from "../../../utils/salaryCalculator";
 
 /* ── Helpers ─────────────────────────────────────────────────────────────── */
 const money = (n: number) =>
-  Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  Number(n).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
 /* ── Scoped Styles (injected once) ───────────────────────────────────────── */
 const CALC_STYLES = `
@@ -44,20 +47,36 @@ const CALC_STYLES = `
 
 /* ── Comparison Column ───────────────────────────────────────────────────── */
 const ComparisonColumn: React.FC<{
-  title: string; gross: number; net: number;
-  tax1: number; tax1Label: string;
-  tax2: number; tax2Label: string;
-  tax3: number; tax3Label: string;
+  title: string;
+  gross: number;
+  net: number;
+  tax1: number;
+  tax1Label: string;
+  tax2: number;
+  tax2Label: string;
+  tax3: number;
+  tax3Label: string;
 }> = (p) => (
   <div className="sc-col">
     <h3>{p.title}</h3>
-    <p>You'll keep: <span className="sc-keep">${money(p.net)}</span></p>
-    <p>(out of your <span className="sc-gross">${money(p.gross)}</span> gross income)</p>
+    <p>
+      You'll keep: <span className="sc-keep">${money(p.net)}</span>
+    </p>
+    <p>
+      (out of your <span className="sc-gross">${money(p.gross)}</span> gross
+      income)
+    </p>
     <p>You'll pay:</p>
     <ul>
-      <li><span className="sc-tax">${money(p.tax1)}</span> {p.tax1Label}</li>
-      <li><span className="sc-tax">${money(p.tax2)}</span> {p.tax2Label}</li>
-      <li><span className="sc-tax">${money(p.tax3)}</span> {p.tax3Label}</li>
+      <li>
+        <span className="sc-tax">${money(p.tax1)}</span> {p.tax1Label}
+      </li>
+      <li>
+        <span className="sc-tax">${money(p.tax2)}</span> {p.tax2Label}
+      </li>
+      <li>
+        <span className="sc-tax">${money(p.tax3)}</span> {p.tax3Label}
+      </li>
     </ul>
   </div>
 );
@@ -69,19 +88,36 @@ const ResultsPanel: React.FC<{ data: TaxResult }> = ({ data }) => {
     <div className="sc-card">
       <h2 className="sc-results-title">Your results</h2>
       <p className="sc-highlight">
-        You'll take home <span>${diff}</span> more doing{' '}
-        <span>Hiveboard work</span>.
+        You'll take home <span>${diff}</span> more doing{" "}
+        <span>Full-time work</span>.
       </p>
-      <p className="sc-results-note">See how your results change if you adjust your Hiveboard hourly rate or work schedule.</p>
+      <p className="sc-results-note">
+        See how your results change if you adjust your Full-time hourly rate or
+        work schedule.
+      </p>
       <div className="sc-compare">
-        <ComparisonColumn title="W-2" gross={data.grossW2} net={data.netW2}
-          tax1={data.payrollTax} tax1Label="payroll taxes"
-          tax2={data.federalW2} tax2Label="federal income taxes"
-          tax3={data.stateW2} tax3Label="state income taxes" />
-        <ComparisonColumn title="Hiveboard" gross={data.gross1099} net={data.net1099}
-          tax1={data.selfEmploymentTax} tax1Label="self-employment tax"
-          tax2={data.federal1099} tax2Label="federal income taxes"
-          tax3={data.state1099} tax3Label="state income taxes" />
+        <ComparisonColumn
+          title="Contract"
+          gross={data.grossW2}
+          net={data.netW2}
+          tax1={data.payrollTax}
+          tax1Label="payroll taxes"
+          tax2={data.federalW2}
+          tax2Label="federal income taxes"
+          tax3={data.stateW2}
+          tax3Label="state income taxes"
+        />
+        <ComparisonColumn
+          title="Full-time"
+          gross={data.gross1099}
+          net={data.net1099}
+          tax1={data.selfEmploymentTax}
+          tax1Label="self-employment tax"
+          tax2={data.federal1099}
+          tax2Label="federal income taxes"
+          tax3={data.state1099}
+          tax3Label="state income taxes"
+        />
       </div>
     </div>
   );
@@ -91,9 +127,16 @@ const ResultsPanel: React.FC<{ data: TaxResult }> = ({ data }) => {
 const SalaryCalculatorPage: React.FC = () => {
   const { isSignedIn } = useAuth();
   const [form, setForm] = useState<TaxForm>({
-    state: 'Texas', filingStatus: 'Single', spouseW2: 40000, spouse1099: 4000,
-    annualW2: 50000, hourly1099: 30, hoursPerDay: 8, daysPerWeek: 5,
-    vacationDays: 25, hasExtraW2: false,
+    state: "Texas",
+    filingStatus: "Single",
+    spouseW2: 40000,
+    spouse1099: 4000,
+    annualW2: 50000,
+    hourly1099: 30,
+    hoursPerDay: 8,
+    daysPerWeek: 5,
+    vacationDays: 25,
+    hasExtraW2: false,
   });
 
   const update = <K extends keyof TaxForm>(key: K, value: TaxForm[K]) =>
@@ -108,9 +151,10 @@ const SalaryCalculatorPage: React.FC = () => {
 
       <div className="salary-calc">
         <div className="sc-page">
-          <h1 className="sc-title">Hiveboard vs. W2 Pay Calculator</h1>
+          <h1 className="sc-title">Full-time vs. Contract Pay Calculator</h1>
           <p className="sc-subtitle">
-            Compare your take home pay between your W2 and 1099 job options.
+            Compare your take home pay between your Contract and Full-time job
+            options.
           </p>
 
           <div className="sc-grid">
@@ -118,58 +162,117 @@ const SalaryCalculatorPage: React.FC = () => {
             <div className="sc-card">
               <div className="sc-field">
                 <label>Where do you live?</label>
-                <select value={form.state} onChange={(e) => update('state', e.target.value)}>
-                  {states.map((s) => <option key={s} value={s}>{s}</option>)}
+                <select
+                  value={form.state}
+                  onChange={(e) => update("state", e.target.value)}
+                >
+                  {states.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <div className="sc-field">
                 <label>What's your tax filing status?</label>
-                <select value={form.filingStatus} onChange={(e) => update('filingStatus', e.target.value)}>
-                  {['Single', 'Married filing jointly', 'Married filing separately', 'Head of household'].map((o) => (
-                    <option key={o} value={o}>{o}</option>
+                <select
+                  value={form.filingStatus}
+                  onChange={(e) => update("filingStatus", e.target.value)}
+                >
+                  {[
+                    "Single",
+                    "Married filing jointly",
+                    "Married filing separately",
+                    "Head of household",
+                  ].map((o) => (
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
                   ))}
                 </select>
               </div>
 
-              {form.filingStatus === 'Married filing jointly' && (
+              {form.filingStatus === "Married filing jointly" && (
                 <div className="sc-expand">
                   <div className="sc-field">
-                    <label>Your spouse's annual W-2 income</label>
-                    <input type="number" value={form.spouseW2} onChange={(e) => update('spouseW2', Number(e.target.value))} />
+                    <label>Your spouse's annual Contract income</label>
+                    <input
+                      type="number"
+                      value={form.spouseW2}
+                      onChange={(e) =>
+                        update("spouseW2", Number(e.target.value))
+                      }
+                    />
                   </div>
                   <div className="sc-field">
-                    <label>Your spouse's annual 1099 income</label>
-                    <input type="number" value={form.spouse1099} onChange={(e) => update('spouse1099', Number(e.target.value))} />
+                    <label>Your spouse's annual Full-time income</label>
+                    <input
+                      type="number"
+                      value={form.spouse1099}
+                      onChange={(e) =>
+                        update("spouse1099", Number(e.target.value))
+                      }
+                    />
                   </div>
                 </div>
               )}
 
               <div className="sc-field">
-                <label>Annual W-2 income</label>
-                <input type="number" value={form.annualW2} onChange={(e) => update('annualW2', Number(e.target.value))} />
+                <label>Annual Contract income</label>
+                <input
+                  type="number"
+                  value={form.annualW2}
+                  onChange={(e) => update("annualW2", Number(e.target.value))}
+                />
               </div>
               <div className="sc-field">
-                <label>Hiveboard hourly rate</label>
-                <input type="number" value={form.hourly1099} onChange={(e) => update('hourly1099', Number(e.target.value))} />
+                <label>Full-time hourly rate</label>
+                <input
+                  type="number"
+                  value={form.hourly1099}
+                  onChange={(e) => update("hourly1099", Number(e.target.value))}
+                />
               </div>
               <div className="sc-field">
                 <label>Hours worked per day</label>
-                <input type="number" value={form.hoursPerDay} onChange={(e) => update('hoursPerDay', Number(e.target.value))} />
+                <input
+                  type="number"
+                  value={form.hoursPerDay}
+                  onChange={(e) =>
+                    update("hoursPerDay", Number(e.target.value))
+                  }
+                />
               </div>
               <div className="sc-field">
                 <label>Days worked per week</label>
-                <input type="number" value={form.daysPerWeek} onChange={(e) => update('daysPerWeek', Number(e.target.value))} />
+                <input
+                  type="number"
+                  value={form.daysPerWeek}
+                  onChange={(e) =>
+                    update("daysPerWeek", Number(e.target.value))
+                  }
+                />
               </div>
               <div className="sc-field">
                 <label>Vacation days per year</label>
-                <input type="number" value={form.vacationDays} onChange={(e) => update('vacationDays', Number(e.target.value))} />
+                <input
+                  type="number"
+                  value={form.vacationDays}
+                  onChange={(e) =>
+                    update("vacationDays", Number(e.target.value))
+                  }
+                />
               </div>
 
               <div className="sc-checkbox">
                 <label>
-                  <input type="checkbox" checked={form.hasExtraW2} onChange={(e) => update('hasExtraW2', e.target.checked)} />
-                  I also have W-2 (employee) income
+                  <input
+                    type="checkbox"
+                    checked={form.hasExtraW2}
+                    onChange={(e) => update("hasExtraW2", e.target.checked)}
+                  />
+                  I also have Contract (employee) income
                 </label>
               </div>
             </div>
