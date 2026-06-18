@@ -38,6 +38,12 @@ export const AtsAnalyzePage: React.FC = () => {
     const [jobDescription, setJobDescription] = useState('');
     const fileRef = useRef<HTMLInputElement>(null);
 
+    const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+    const showToast = (type: 'success' | 'error', message: string) => {
+        setToast({ type, message });
+        window.setTimeout(() => setToast(null), 3000);
+    };
+
     useEffect(() => {
         window.scrollTo({ top: 0, behavior: "auto" });
     }, []);
@@ -130,6 +136,9 @@ export const AtsAnalyzePage: React.FC = () => {
     };
 
     const handleSubmit = async () => {
+        showToast('error', 'The AI service is temporarily stopped. This feature will be available when we go live!');
+        return;
+
         if (!selectedId) { setError("Please select a resume."); return; }
         
         setIsSubmitting(true);
@@ -166,6 +175,11 @@ export const AtsAnalyzePage: React.FC = () => {
 
     return (
         <div className="min-h-screen bg-[#F6F5EE] font-jakarta">
+            {toast && (
+                <div className={`fixed top-24 left-1/2 -translate-x-1/2 z-[9999] w-[90%] max-w-md rounded-lg px-4 py-3 text-sm font-semibold shadow-2xl text-center ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
+                    {toast.message}
+                </div>
+            )}
             <DashboardNavbar />
 
             <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-5 md:py-6">

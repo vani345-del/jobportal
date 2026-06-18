@@ -543,7 +543,7 @@ export const TemplateSelection: React.FC = () => {
                     </main>
 
                     {toast && (
-                        <div className={`fixed right-6 top-6 z-1300 rounded-lg px-4 py-3 text-sm font-semibold shadow-lg ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
+                        <div className={`fixed top-24 left-1/2 -translate-x-1/2 z-[9999] w-[90%] max-w-md rounded-lg px-4 py-3 text-sm font-semibold shadow-2xl text-center ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
                             {toast.message}
                         </div>
                     )}

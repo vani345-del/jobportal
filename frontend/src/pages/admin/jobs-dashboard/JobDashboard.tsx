@@ -3,6 +3,16 @@ import { useAuth } from '@clerk/clerk-react';
 import './jobs-dashboard.css';
 import DashboardNavbar from '../../../components/layout/DashboardNavbar';
 
+/* ─── Resilience constants ────────────────────────────────────────────────
+ *  Adds retry with exponential backoff, per-request timeouts,
+ *  and auto-recovery polling to handle transient 500 errors
+ *  from the backend proxy to the BG-Jobs Railway service.
+ * ─────────────────────────────────────────────────────────────────────── */
+const REQUEST_TIMEOUT_MS = 15_000;
+const MAX_RETRIES = 3;
+const RETRY_BACKOFFS = [1000, 2000, 4000];
+const ERROR_POLL_SECONDS = 30; // poll interval when in error state (instead of stopping)
+
 /* ─── Types ─────────────────────────────────────────────────────────────── */
 interface Classifications {
   // Visa / sponsorship
@@ -237,16 +247,43 @@ export default function JobDashboard() {
   const buildUrl = (path: string) => (baseRef.current ? baseRef.current.replace(/\/$/, '') : '') + path;
 
   const authedFetch = useCallback(async (path: string, init?: RequestInit): Promise<Response> => {
-    let t = await getClerkToken();
-    if (!t) throw new Error('Not authenticated');
-    const go = (tk: string) => fetch(buildUrl(path), { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}), Authorization: `Bearer ${tk}` } });
-    let res = await go(t); if (res.status === 401) { t = (await getClerkToken({ skipCache: true })) || ''; if (t) res = await go(t); } return res;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
+    const mergedInit = { ...init, signal: ctrl.signal };
+    try {
+      let t = await getClerkToken();
+      if (!t) throw new Error('Not authenticated');
+      const go = (tk: string) => fetch(buildUrl(path), { ...mergedInit, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}), Authorization: `Bearer ${tk}` } });
+      let res = await go(t);
+      if (res.status === 401) { t = (await getClerkToken({ skipCache: true })) || ''; if (t) res = await go(t); }
+      return res;
+    } finally { clearTimeout(timer); }
   }, [getClerkToken]);
+
   const getEntity = useCallback(async <T,>(path: string): Promise<T> => {
-    const res = await authedFetch(path, { method: 'GET' });
-    if (!res.ok) throw new Error(`GET ${path} → HTTP ${res.status}`);
-    const body = deepCamel(await res.json()) as { entity?: unknown };
-    return (body?.entity ?? body) as T;
+    let lastErr: Error | null = null;
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        const res = await authedFetch(path, { method: 'GET' });
+        if (res.status >= 500 && attempt < MAX_RETRIES) {
+          // Server error — wait and retry
+          await new Promise(r => setTimeout(r, RETRY_BACKOFFS[attempt] ?? 4000));
+          continue;
+        }
+        if (!res.ok) throw new Error(`GET ${path} → HTTP ${res.status}`);
+        const body = deepCamel(await res.json()) as { entity?: unknown };
+        return (body?.entity ?? body) as T;
+      } catch (e) {
+        lastErr = e instanceof Error ? e : new Error(String(e));
+        // Only retry on network / abort / 5xx errors
+        if (attempt < MAX_RETRIES && (lastErr.name === 'AbortError' || lastErr.name === 'TypeError' || lastErr.message.includes('fetch'))) {
+          await new Promise(r => setTimeout(r, RETRY_BACKOFFS[attempt] ?? 4000));
+          continue;
+        }
+        throw lastErr;
+      }
+    }
+    throw lastErr ?? new Error(`GET ${path} failed after retries`);
   }, [authedFetch]);
 
   const refreshAll = useCallback(async (manual = false) => {
@@ -274,7 +311,13 @@ export default function JobDashboard() {
   }, [refreshAll, pushToast]);
 
   useEffect(() => { void connect(); /* eslint-disable-next-line */ }, []);
-  useEffect(() => { if (!pollEnabled || connState === 'error' || connState === 'idle') return; const id = setInterval(() => { void refreshAll(false); }, Math.max(2, pollSeconds) * 1000); return () => clearInterval(id); }, [pollEnabled, pollSeconds, connState, refreshAll]);
+  // Keep polling even in error state but with a longer backoff interval
+  useEffect(() => {
+    if (!pollEnabled || connState === 'idle') return;
+    const interval = connState === 'error' ? ERROR_POLL_SECONDS * 1000 : Math.max(2, pollSeconds) * 1000;
+    const id = setInterval(() => { void refreshAll(false); }, interval);
+    return () => clearInterval(id);
+  }, [pollEnabled, pollSeconds, connState, refreshAll]);
   useEffect(() => { if (connState === 'connected') void refreshAll(false); /* eslint-disable-next-line */ }, [runFilter, runPage]);
 
   const triggerCategory = useCallback(async (h: HandlerDef, inputBody: string = '{}', tag = '') => {

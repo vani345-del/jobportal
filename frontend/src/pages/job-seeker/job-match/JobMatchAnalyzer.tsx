@@ -166,6 +166,12 @@ export const JobMatchAnalyzer: React.FC = () => {
     const [isCheckingSubscription, setIsCheckingSubscription] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
+    const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+    const showToast = (type: 'success' | 'error', message: string) => {
+        setToast({ type, message });
+        window.setTimeout(() => setToast(null), 3000);
+    };
+
     // Auto-dismiss toast after 3 s
     useEffect(() => {
         if (!uploadToast) return;
@@ -267,6 +273,9 @@ export const JobMatchAnalyzer: React.FC = () => {
 
     // Handle Match Now
     const handleMatchNow = async () => {
+        showToast('error', 'The AI service is temporarily stopped. This feature will be available when we go live!');
+        return;
+
         const canProceed =
             (activeTab === 'paste' && jobTitle.trim() && jobDescriptionText.trim()) ||
             (activeTab === 'saved' && selectedJob);
@@ -334,6 +343,11 @@ export const JobMatchAnalyzer: React.FC = () => {
 
     return (
         <div className="min-h-screen bg-[#F6F5EE] font-jakarta">
+            {toast && (
+                <div className={`fixed top-24 left-1/2 -translate-x-1/2 z-[9999] w-[90%] max-w-md rounded-lg px-4 py-3 text-sm font-semibold shadow-2xl text-center ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
+                    {toast.message}
+                </div>
+            )}
             <DashboardNavbar />
             {/* Upload Toast */}
             {uploadToast && (

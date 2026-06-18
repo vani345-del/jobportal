@@ -346,8 +346,7 @@ export const TemplateSelection: React.FC = () => {
         }
 
         if (isOptimizerMode) {
-            dispatch(setOptimizerSelectedTemplateId(selectedTemplateId));
-            navigate('/resume-builder/job-optimizer/progress');
+            showToast('error', 'The AI service is temporarily stopped. Please create your resume manually. This feature will be available when we go live!');
             return;
         }
 
@@ -389,8 +388,7 @@ export const TemplateSelection: React.FC = () => {
             return;
         }
         if (isOptimizerMode) {
-            dispatch(setOptimizerSelectedTemplateId(defaultTemplateId));
-            navigate('/resume-builder/job-optimizer/progress');
+            showToast('error', 'The AI service is temporarily stopped. Please create your resume manually. This feature will be available when we go live!');
             return;
         }
         await createResumeWithTemplate(defaultTemplateId);
@@ -429,8 +427,7 @@ export const TemplateSelection: React.FC = () => {
             return;
         }
         if (isOptimizerMode) {
-            dispatch(setOptimizerSelectedTemplateId(defaultTemplateId));
-            navigate('/resume-builder/job-optimizer/progress');
+            showToast('error', 'The AI service is temporarily stopped. Please create your resume manually. This feature will be available when we go live!');
             return;
         }
         await createResumeWithTemplate(defaultTemplateId);
@@ -872,7 +869,7 @@ export const TemplateSelection: React.FC = () => {
                 )}
 
                 {toast && (
-                    <div className={`fixed right-6 top-6 z-[1300] rounded-lg px-4 py-3 text-sm font-semibold shadow-lg ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
+                    <div className={`fixed top-24 left-1/2 -translate-x-1/2 z-[9999] w-[90%] max-w-md rounded-lg px-4 py-3 text-sm font-semibold shadow-2xl text-center ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
                         {toast.message}
                     </div>
                 )}

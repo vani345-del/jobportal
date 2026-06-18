@@ -155,6 +155,12 @@ export const JobDetailsForm: React.FC = () => {
         usageStats?: any;
     } | null>(null);
 
+    const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+    const showToast = (type: 'success' | 'error', message: string) => {
+        setToast({ type, message });
+        window.setTimeout(() => setToast(null), 3000);
+    };
+
     // On mount: if this is a manual flow (not context, not returning), clear any
     // stale wizard context so old data never leaks into a fresh session.
     useEffect(() => {
@@ -329,6 +335,9 @@ export const JobDetailsForm: React.FC = () => {
     };
 
     const handleSubmit = async () => {
+        showToast('error', 'The AI service is temporarily stopped. Please create your cover letter manually. This feature will be available when we go live!');
+        return;
+
         if (!validateForm()) return;
         setIsSubmitting(true);
         
@@ -409,6 +418,11 @@ export const JobDetailsForm: React.FC = () => {
 
     return (
         <div className="min-h-screen bg-[#F3F1E4] font-jakarta">
+            {toast && (
+                <div className={`fixed top-24 left-1/2 -translate-x-1/2 z-[9999] w-[90%] max-w-md rounded-lg px-4 py-3 text-sm font-semibold shadow-2xl text-center ${toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
+                    {toast.message}
+                </div>
+            )}
             <DashboardNavbar />
             <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 lg:py-8">
 

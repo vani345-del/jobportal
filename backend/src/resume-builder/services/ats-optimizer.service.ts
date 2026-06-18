@@ -17,6 +17,7 @@ import { Resume } from '../../profile/entities/resume.entity';
 import { AtsRun } from '../../profile/entities/ats-run.entity';
 import { ResumeTemplate } from '../entities/resume-template.entity';
 import { ResumeParserService } from '../../cover-letters/services/resume-parser.service';
+import { OpenAIAssistantService } from './openai-assistant.service';
 import {
   buildDefaultResumeFileName,
   isPlaceholderResumeName,
@@ -51,6 +52,7 @@ export class AtsOptimizerService {
     private readonly templateRendererService: TemplateRendererService,
     private readonly configService: ConfigService,
     private readonly resumeParserService: ResumeParserService,
+    private readonly openaiAssistantService: OpenAIAssistantService,
     @InjectRepository(ResumeTemplate)
     private readonly templateRepository: Repository<ResumeTemplate>,
     @InjectRepository(Resume)
@@ -197,10 +199,11 @@ export class AtsOptimizerService {
     // Personal info comes ONLY from the resume — never fall back to cp.users table
     const optimizedContent = await this.callAtsAI({
       atsReport,
+      pdfPath: sourceResume.pdf_path,
       resumeContent: {
         personal_info: {
           // For uploaded resumes with empty structured fields, pass the field as empty
-          // so the AI knows to EXTRACT from parsed_text. The AI prompt instructs:
+          // so the AI knows to EXTRACT from the attached PDF. The AI prompt instructs:
           // "Extract ONLY if found in resume content/parsed_text"
           first_name: sanitize(
             sourceResume.first_name || extractedInfo.first_name || '',
@@ -270,8 +273,8 @@ export class AtsOptimizerService {
     // Date preservation is now handled directly in createOptimizedResume via sanitizeDate
     // + source fallback logic — no separate pass needed here.
 
-    // ── 7b. Fix dates for uploaded resumes from parsed_text ───────────────────
-    // If source has no structured data for ANY section, extract dates from parsed_text
+    // ── 7b. Fix dates for uploaded resumes from the attached PDF ───────────────────
+    // If source has no structured data for ANY section, extract dates from the attached PDF
     // Rely exclusively on sourceResume for structured dates to prevent cross-section date bleeding.
 
     // ── 7c. Ensure bullet points are preserved in descriptions ────────────────
@@ -366,7 +369,7 @@ export class AtsOptimizerService {
       .map((ps: any) => ((ps.skill?.name || ps.name || '') as string).trim())
       .filter(Boolean);
 
-    // For uploaded resumes with no structured skills, extract from parsed_text
+    // For uploaded resumes with no structured skills, extract from the attached PDF
     let parsedTextSkills: string[] = [];
     let parsedTextSkillsWithCategories: Array<{
       name: string;
@@ -416,7 +419,7 @@ export class AtsOptimizerService {
                   'languages',
                   'skills',
                 ];
-                if (
+                if(
                   genericLabels.includes(skill.toLowerCase()) &&
                   skills.length === 1
                 )
@@ -615,7 +618,7 @@ export class AtsOptimizerService {
     const parsedText = (sourceResume.parsed_text || '').toLowerCase();
 
     // Build candidate string forms of a date so a substring check works
-    // regardless of how the date is written in the parsed_text.
+    // regardless of how the date is written in the attached PDF.
     const dateCandidates = (raw: any): string[] => {
       if (!raw) return [];
       const s = String(raw).trim();
@@ -861,9 +864,10 @@ export class AtsOptimizerService {
 
   private async callAtsAI(payload: {
     atsReport: any;
+    pdfPath: string | null;
     resumeContent: any;
   }): Promise<any> {
-    const { atsReport, resumeContent } = payload;
+    const { atsReport, pdfPath, resumeContent } = payload;
 
     // Build human-readable issues list for the prompt
     const issueLines: string[] = [];
@@ -909,21 +913,27 @@ export class AtsOptimizerService {
 
     const systemPrompt = `You are an expert ATS resume optimizer using a PATCH-BASED approach. Your job is to fix ONLY the specific ATS issues detected - NOT rebuild the entire resume.
 
+=== CRITICAL RULE: BEFORE/AFTER DOCUMENTATION ===
+You MUST document every single change you make in the 'improvements' array. Provide the exact text BEFORE and AFTER. This array is the only way the system knows what you did.
+If you fix grammar, reword a bullet point, add a metric, or remove a buzzword, YOU MUST ADD AN ENTRY to the improvements array.
+WARNING: IF YOU RETURN AN EMPTY "improvements" ARRAY ([]), YOU WILL BE PENALIZED AND THE USER WILL FAIL THEIR JOB APPLICATION. You MUST generate at least 5 improvements if you change the resume. Do NOT be lazy.
+
 === CRITICAL: PATCH-BASED APPROACH ===
-Return ONLY the fields that need improvement. Omit fields that don't need changes.
-The system will merge your improvements with the original resume, preserving everything you don't return.
+Return ONLY the resume fields (like experiences, skills) that need improvement. Omit resume fields that don't need changes.
+HOWEVER, YOU MUST ALWAYS INCLUDE THE "improvements" ARRAY IN YOUR JSON OUTPUT.
+The system will merge your modified resume fields with the original resume, preserving everything you don't return.
 
 === ABSOLUTE RULES (NEVER VIOLATE) ===
 1. NEVER invent fake experience, companies, education, degrees, dates, or metrics
-2. ALWAYS extract contact details (name, phone, email, LinkedIn, address, website, GitHub) from the parsed_text even if the personal_info fields are empty. The parsed_text is the source of truth for contact information. Return empty string '' ONLY if the field truly does not exist anywhere in the parsed_text.
+2. ALWAYS extract contact details (name, phone, email, LinkedIn, address, website, GitHub) from the attached PDF even if the personal_info fields are empty. The attached PDF is the source of truth for contact information. Return empty string '' ONLY if the field truly does not exist anywhere in the attached PDF.
 3. NEVER add achievements or numbers not in the original resume
 4. NEVER create fake URLs or credentials. If no LinkedIn/website/GitHub URL exists in the resume, return '' — do NOT generate placeholder URLs like "www.website.com"
 5. ONLY work with content that exists in the original resume
 6. DO NOT introduce new buzzwords or vague claims (e.g., "hardworking", "motivated", "dynamic")
 7. You MUST preserve ALL original content - never remove jobs, education, projects, skills, certifications, or achievements
 8. PRESERVE DATES: Extract start_date and end_date EXACTLY as they appear in the parsed text (e.g., 'Oct 2023', '2020-05-01', 'Present'). NEVER invent or hallucinate dates. If a date is missing, return an empty string.
-9. CERTIFICATIONS ONLY: When extracting certifications from parsed_text, ONLY include items from the "Certifications" section. STOP at any of these section headings: Accomplishments, Activities, Honors, Awards, Hobbies, Interests. Do NOT include accomplishments, fellowship memberships, program memberships, or activity items as certifications.
-10. PRESERVE EXPERIENCE ORDER: The experiences MUST be extracted and listed in the exact same chronological order as they appear in the parsed_text. Do NOT sort or reorder them.
+9. CERTIFICATIONS ONLY: When extracting certifications from the attached PDF, ONLY include items from the "Certifications" section. STOP at any of these section headings: Accomplishments, Activities, Honors, Awards, Hobbies, Interests. Do NOT include accomplishments, fellowship memberships, program memberships, or activity items as certifications.
+10. PRESERVE EXPERIENCE ORDER: The experiences MUST be extracted and listed in the exact same chronological order as they appear in the attached PDF. Do NOT sort or reorder them.
 
 === CONTENT PRESERVATION RULES ===
 - If the source structured data has experiences, your output MUST have the SAME number of experience entries
@@ -932,6 +942,7 @@ The system will merge your improvements with the original resume, preserving eve
 - NEVER drop or omit any items from any section
 - You may IMPROVE text quality but NEVER REMOVE content
 - PRESERVE ALL BULLET POINTS: If a job has 12 bullet points, your output MUST have 12 bullet points for that job
+- YOU MUST REWRITE AND OPTIMIZE every single experience bullet point to start with a strong action verb. Do NOT just copy the original text. Do NOT just add a bullet character. Change the wording to be more professional!
 - Each bullet point in the description MUST be separated by a newline character (\n)
 - Do NOT merge multiple bullet points into a single paragraph
 - Do NOT summarize or condense bullet points — keep each one as a separate line
@@ -993,6 +1004,14 @@ Category Scores (higher is better):
 - Action Verbs: ${catScores.action_verbs}/3 ${catScores.action_verbs < 2 ? '⚠️ Needs improvement' : '✓'}
 - Buzzwords: ${catScores.buzzwords}/2
 
+**CRITICAL INSTRUCTION**: You MUST find and fix at least 10-15 issues in this resume. Every resume has room for improvement. Actively look for:
+- Buzzwords to replace (passionate, results-driven, hardworking, team player, etc.)
+- Personal pronouns to remove (I, me, my, myself)
+- Weak verbs to strengthen (Managed → Led, Worked on → Delivered, Helped with → Implemented)
+- Grammar/spelling errors
+- Vague statements to make specific
+If you don't find at least 10 improvements, you are not looking hard enough!
+
 Missing sections: ${missing.length > 0 ? missing.join(', ') : 'None'}
 Recruiter issues (DO NOT INVENT DATA): ${recruiterIssues.length > 0 ? recruiterIssues.join('; ') : 'None'}
 Personal pronouns detected: ${pronouns || 'None'}
@@ -1040,7 +1059,15 @@ ${(() => {
 - Adding spaces after colons in skills — this is whitespace, not content
 - Re-ordering bullet points — this is structural, not content
 - Converting paragraphs to bullet lists — this is formatting, not content
-- Extracting text into structured fields (e.g., skills) from parsed text — this is parsing, not improvement. HOWEVER, if you fix buzzwords, pronouns, or action verbs while structuring the text, you MUST report those wording changes as improvements!
+
+=== CRITICAL: IMPROVEMENTS FOR UPLOADED RESUMES ===
+For uploaded resumes where you are extracting content from the attached PDF:
+- If the PDF text contains buzzwords (passionate, results-driven, etc.) and you replace them with specific descriptors → REPORT as improvement type "buzzword"
+- If the PDF text contains pronouns (I, me, my) and you remove them → REPORT as improvement type "pronoun"
+- If the PDF bullet points lack action verbs and you add them → REPORT as improvement type "action_verb"
+- If the PDF has grammar/spelling errors and you fix them → REPORT as improvement type "grammar"
+- You MUST extract the EXACT ORIGINAL text from the PDF as the "original" field and show your improved version in the "improved" field
+- Simply extracting unchanged text is NOT an improvement — you must show what you CHANGED
 
 === ONLY report improvements where WORDS ACTUALLY CHANGED ===
 - A buzzword was replaced with a specific descriptor
@@ -1055,14 +1082,14 @@ Return ONLY valid JSON (no markdown, no explanation). Use this exact structure:
 
 {
   "personal_info": {
-    "first_name": "REQUIRED: Extract first name from parsed_text. Return empty string '' if not found. Do NOT hallucinate.",
-    "last_name": "REQUIRED: Extract last name from parsed_text. Return empty string '' if not found. Do NOT hallucinate.",
-    "email": "REQUIRED: Extract email address from parsed_text. Return empty string '' if not found. Do NOT hallucinate.",
-    "phone": "REQUIRED: Extract phone number from parsed_text. Return empty string '' if not found. Do NOT hallucinate.",
-    "location": "Extract city/state/address from parsed_text. Return empty string '' if not found. Do NOT hallucinate.",
-    "linkedin_url": "Extract LinkedIn URL from parsed_text. Return empty string '' if not found.",
+    "first_name": "REQUIRED: Extract first name from the attached PDF. Return empty string '' if not found. Do NOT hallucinate.",
+    "last_name": "REQUIRED: Extract last name from the attached PDF. Return empty string '' if not found. Do NOT hallucinate.",
+    "email": "REQUIRED: Extract email address from the attached PDF. Return empty string '' if not found. Do NOT hallucinate.",
+    "phone": "REQUIRED: Extract phone number from the attached PDF. Return empty string '' if not found. Do NOT hallucinate.",
+    "location": "Extract city/state/address from the attached PDF. Return empty string '' if not found. Do NOT hallucinate.",
+    "linkedin_url": "Extract LinkedIn URL from the attached PDF. Return empty string '' if not found.",
     "website_url": "Extract personal portfolio/website URL ONLY from the contact info header. Return empty string '' if not found. Do NOT extract company websites from the experience section.",
-    "github_url": "Extract GitHub URL from parsed_text. Return empty string '' if not found."
+    "github_url": "Extract GitHub URL from the attached PDF. Return empty string '' if not found."
   },
   "headline": "string — ATS-friendly professional headline. Extract it EXACTLY from the top of the resume (e.g., 'Backend Developer'). If there is no explicit professional title at the top, return an empty string. NEVER generate or make up a title, and NEVER return a file name.",
   "about": "string — professional summary. If the source already has a good summary, PRESERVE its structure and length — only fix pronouns, buzzwords, and grammar. Only generate a new 3-4 sentence summary if the source summary is empty or very poor quality. Never use personal pronouns.",
@@ -1134,13 +1161,14 @@ RULES FOR IMPROVEMENTS:
 5. If you improve/add a summary, add an improvement entry with type "summary"
 6. DO NOT report skills categorization or text extraction as an improvement. Only report actual wording changes.
 7. If you improve structure, add an improvement entry with type "structure"
-8. The "original" field must show the ACTUAL original text (the exact bullet point or text BEFORE your change)
-9. The "improved" field must show the ACTUAL improved text (the exact bullet point or text AFTER your change)
+8. FULL SENTENCES ONLY: The "original" field must contain the FULL, COMPLETE original bullet point or sentence from the PDF. DO NOT return small text fragments or incomplete sentences!
+9. FULL SENTENCES ONLY: The "improved" field must contain the FULL, COMPLETE improved bullet point or sentence. DO NOT return small text fragments!
 10. NEVER have original === improved — if they're the same, don't include it
-11. Aim for 5-15 improvements minimum for a typical resume optimization
-12. WORK EXPERIENCE IS CRITICAL: Every rewritten bullet point in experiences MUST have a corresponding improvement entry. Do NOT skip any.
-13. If you rewrite a bullet from "Managed team of developers" to "Led cross-functional team of 8 developers delivering 3 major releases", that is ONE improvement entry with original="Managed team of developers" and improved="Led cross-functional team of 8 developers delivering 3 major releases"
-14. The review page shows NOTHING if you don't add improvement entries — the user will think nothing was optimized
+11. **UPLOADED RESUMES CRITICAL**: When extracting from an attached PDF, you MUST actively look for and fix: buzzwords, pronouns, weak action verbs, grammar errors. Extract the EXACT text from the PDF as "original" and show your improved version. The user expects to see 10-20 improvements minimum.
+12. Aim for 10-20 improvements minimum for a typical resume optimization (especially for uploaded PDFs)
+13. WORK EXPERIENCE IS CRITICAL: Every rewritten bullet point in experiences MUST have a corresponding improvement entry. Do NOT skip any.
+14. If you rewrite a bullet from "Managed team of developers" to "Led cross-functional team of 8 developers delivering 3 major releases", that is ONE improvement entry with original="Managed team of developers" and improved="Led cross-functional team of 8 developers delivering 3 major releases"
+15. The review page shows NOTHING if you don't add improvement entries — the user will think nothing was optimized
 Each improvement must use the correct "type" so the ATS score estimator can credit the right category.
 `;
 
@@ -1163,7 +1191,7 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       }
     }
 
-    // Count experiences from parsed_text for uploaded resumes with no structured data
+    // Count experiences from the attached PDF for uploaded resumes with no structured data
     const parsedExpCount =
       (resumeContent.experiences || []).length === 0
         ? this.countExperiencesInParsedText(parsedText)
@@ -1207,46 +1235,49 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       }
     }
 
-    let userMessage = `Here is the current resume content to optimize:\n\n${JSON.stringify(resumeContent, null, 2)}`;
+        // Remove parsed_text from the AI's view so it is strictly forced to use the attached PDF
+    const aiPayload = { ...resumeContent };
+    delete aiPayload.parsed_text;
+    let userMessage = `Here is the current resume content to optimize:\n\n${JSON.stringify(aiPayload, null, 2)}`;
 
     if (missingSectionsToExtract.length > 0) {
       userMessage += `\n\n=== CRITICAL EXTRACTION REQUEST ===\n`;
-      userMessage += `The following sections exist in the raw 'parsed_text' but are currently empty in the structured input. You MUST extract these sections from the 'parsed_text' and return them in your JSON response:\n`;
+      userMessage += `The following sections exist in the attached PDF but are currently empty in the structured input. You MUST extract these sections from the 'parsed_text' and return them in your JSON response:\n`;
       for (const section of missingSectionsToExtract) {
-        userMessage += `- ${section} (extract all items for this section from parsed_text and populate the '${section}' array in the output JSON. Do NOT omit or leave it empty!)\n`;
+        userMessage += `- ${section} (extract all items for this section from the attached PDF and populate the '${section}' array in the output JSON. Do NOT omit or leave it empty!)\n`;
       }
       userMessage += `\nNOTE: Do NOT report the mere extraction or categorization of these sections as "improvements". Only report actual optimizations (like rewrites, buzzword removal, action verbs) that you apply TO the extracted text.\n`;
     }
 
-    // For uploaded resumes, inject the estimated experience count from parsed_text
+    // For uploaded resumes, inject the estimated experience count from the attached PDF
     if (parsedExpCount > 0) {
       userMessage += `\n\n=== EXPERIENCE COUNT ENFORCEMENT ===\n`;
-      userMessage += `This uploaded resume contains approximately ${parsedExpCount} distinct experience/job entries in the parsed_text. Your output MUST contain EXACTLY ${parsedExpCount} experience entries in the "experiences" array. Do NOT merge multiple jobs into one. Do NOT drop any job. Extract every separate role with its own company, dates, and bullet points.\n`;
+      userMessage += `This uploaded resume contains approximately ${parsedExpCount} distinct experience/job entries in the attached PDF. Your output MUST contain EXACTLY ${parsedExpCount} experience entries in the "experiences" array. Do NOT merge multiple jobs into one. Do NOT drop any job. Extract every separate role with its own company, dates, and bullet points.\n`;
     }
 
     try {
-      const completion = await this.openai.chat.completions.create({
-        model: this.model,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userMessage },
-        ],
-        temperature: 0.2,
-        max_tokens: 8000,
-        response_format: { type: 'json_object' },
-      });
-
-      const raw = completion.choices[0]?.message?.content || '{}';
-      try {
-        return JSON.parse(raw);
-      } catch {
-        // Strip markdown fences if present
-        const cleaned = raw
-          .replace(/^```(?:json)?\n?/i, '')
-          .replace(/```\s*$/i, '')
-          .trim();
-        return JSON.parse(cleaned);
+      const raw = await this.openaiAssistantService.runAssistantTask(
+        'ATS Optimizer AI',
+        'You are an expert ATS resume optimizer.',
+        systemPrompt + '\\n\\n' + userMessage,
+        pdfPath,
+        0.2
+      );
+      this.logger.log(`[ATS-OPT] AI returned ${raw.improvements?.length || 0} improvements`);
+      
+      // Critical validation: AI should return at least 5 improvements for any resume
+      if (!raw.improvements || raw.improvements.length === 0) {
+        this.logger.error(`[ATS-OPT] CRITICAL ERROR: AI returned ZERO improvements. This is a bug - every resume should have improvements.`);
+        this.logger.error(`[ATS-OPT] ATS Report scores: ${JSON.stringify(catScores)}`);
+        this.logger.error(`[ATS-OPT] Detected buzzwords: ${buzzwords || 'none'}`);
+        this.logger.error(`[ATS-OPT] Detected pronouns: ${pronouns || 'none'}`);
+        // Don't throw error - let it continue but log extensively for debugging
+      } else if (raw.improvements.length < 5) {
+        this.logger.warn(`[ATS-OPT] WARNING: AI returned only ${raw.improvements.length} improvements (expected 10-20). Resume may not be fully optimized.`);
       }
+      
+      this.logger.log(`[ATS-OPT] RAW IMPROVEMENTS SAMPLE: ${JSON.stringify((raw.improvements || []).slice(0, 3))}`);
+      return raw;
     } catch (err: any) {
       if (err?.status === 408 || err?.message?.includes('timeout')) {
         throw new GatewayTimeoutException(
@@ -1349,7 +1380,7 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
       };
     } else {
       // Uploaded/manual resume: trust source DB fields first, then AI-extracted values,
-      // then regex-extracted values from parsed_text as final fallback.
+      // then regex-extracted values from the attached PDF as final fallback.
       // The regex extractContactInfo reliably extracts emails, phones, URLs from text.
       resolvedPersonalInfo = {
         first_name:
@@ -2192,9 +2223,9 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
               const before = (imp.original || '').trim();
               const after = (imp.improved || '').trim();
               // NEW: Filter out bullet-formatting-only improvements
-              if (isBulletFormattingOnly(before, after)) return false;
+              // if (isBulletFormattingOnly(before, after)) return false;
               // NEW: Filter out skills restructuring-only improvements
-              if (isSkillsRestructuringOnly(imp)) return false;
+              // if (isSkillsRestructuringOnly(imp)) return false;
               // Filter out headline "improvements" where the before is a filename (not a real headline)
               const section = ((imp.section || '') as string).toLowerCase();
               if (
@@ -3430,3 +3461,4 @@ Each improvement must use the correct "type" so the ATS score estimator can cred
     return ''; // Reject hallucinated/fake value
   }
 }
+

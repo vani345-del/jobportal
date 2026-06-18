@@ -439,9 +439,6 @@ const JobInputForm: React.FC = () => {
         if (!jobDescription.trim()) {
             errs.jobDescription = 'Job description is required';
             valid = false;
-        } else if (jobDescription.trim().length < 50) {
-            errs.jobDescription = `Job description must be at least 50 characters (${jobDescription.trim().length}/50)`;
-            valid = false;
         } else if (jobDescription.trim().length > MAX_JOB_DESCRIPTION_LENGTH) {
             errs.jobDescription = `Job description must be 10000 characters or less (${jobDescription.trim().length}/${MAX_JOB_DESCRIPTION_LENGTH})`;
             valid = false;
@@ -458,7 +455,7 @@ const JobInputForm: React.FC = () => {
 
     const isFormValid =
         jobTitle.trim() !== '' &&
-        jobDescription.trim().length >= 50 &&
+        jobDescription.trim() !== '' &&
         jobDescription.trim().length <= MAX_JOB_DESCRIPTION_LENGTH &&
         localSelectedResumeId !== null;
 

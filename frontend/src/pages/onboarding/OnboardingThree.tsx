@@ -2,10 +2,8 @@ import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@clerk/clerk-react';
 import { useOnboarding } from '../../context/OnboardingContext';
-import { API_BASE_URL } from '../../config/api';
 import ProgressBar from '../../components/onboarding/ProgressBar';
 import OnboardingHeader from '../../components/onboarding/OnboardingHeader';
-import axios from 'axios';
 import logo from '../../assets/blacklogo1.png';
 
 // Task 7.3: Pure validation helpers — exported for property-based testing
@@ -30,7 +28,6 @@ export function validateFileSize(sizeBytes: number): string | null {
 
 const OnboardingThree = () => {
     const navigate = useNavigate();
-    const { getToken } = useAuth();
     const { updateOnboardingData, loading: contextLoading } = useOnboarding();
 
     if (contextLoading) {
@@ -90,19 +87,10 @@ const OnboardingThree = () => {
         setIsUploading(true);
         setFileError(null);
         try {
-            const formData = new FormData();
-            formData.append('file', file);
-            const token = await getToken();
-            await axios.post(`${API_BASE_URL}/api/resume-import/onboarding-upload`, formData, {
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                },
-                timeout: 120000, // 120s — AI extraction can take 30-60s
-            });
             updateOnboardingData('resume', file);
             navigate('/onboarding/step-4');
         } catch {
-            setFileError('Upload failed. Please try again.');
+            setFileError('Processing failed. Please try again.');
         } finally {
             setIsUploading(false);
         }
@@ -192,7 +180,7 @@ const OnboardingThree = () => {
                         disabled={isUploading}
                         className="px-[clamp(30px,4vw,60px)] py-[clamp(10px,1.5vh,20px)] bg-gray-900 hover:bg-gray-800 text-white font-medium rounded-lg shadow-lg text-[clamp(14px,1.5vh,20px)] disabled:opacity-50"
                     >
-                        {isUploading ? 'Uploading & analyzing...' : 'Next'}
+                        {isUploading ? 'Moving to next step...' : 'Next'}
                     </button>
                 </div>
             </div>

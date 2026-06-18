@@ -175,31 +175,44 @@ const applyCategoryBoost = (base: number, max: number, count: number) => {
     return Math.min(max, base + delta);
 };
 
-const estimateAfterScore = (report: AtsReport, improvements: AtsImprovement[]) => {
+const getBaseScore = (report: any, key: string): number => {
+    if (report?.score_breakdown && report.score_breakdown[key]) {
+        return report.score_breakdown[key].score || 0;
+    }
+    if (report?.category_scores && report.category_scores[key] !== undefined) {
+        return report.category_scores[key] || 0;
+    }
+    return 0;
+};
+
+const estimateAfterScore = (report: any, improvements: AtsImprovement[]) => {
     const stats = buildImprovementStats(improvements);
-    const base = report.category_scores;
 
     const summaryCount = stats.byType.summary + stats.bySection.summary + stats.bySection.headline;
     const contentCount = summaryCount + stats.bySection.experiences + stats.bySection.projects + stats.bySection.certifications + stats.bySection.publications + stats.bySection.educations;
 
-    const updated = {
-        ...base,
-        grammar_spelling: applyCategoryBoost(base.grammar_spelling, CATEGORY_MAX.grammar_spelling, stats.byType.grammar + stats.byType.pronoun),
-        action_verbs: applyCategoryBoost(base.action_verbs, CATEGORY_MAX.action_verbs, stats.byType.action_verb),
-        buzzwords: applyCategoryBoost(base.buzzwords, CATEGORY_MAX.buzzwords, stats.byType.buzzword),
-        formatting_compatibility: applyCategoryBoost(base.formatting_compatibility, CATEGORY_MAX.formatting_compatibility, stats.byType.formatting),
-        resume_structure: applyCategoryBoost(base.resume_structure, CATEGORY_MAX.resume_structure, stats.byType.structure + (summaryCount > 0 ? 1 : 0)),
-        content_quality: applyCategoryBoost(base.content_quality, CATEGORY_MAX.content_quality, contentCount),
-        work_experience: applyCategoryBoost(base.work_experience, CATEGORY_MAX.work_experience, stats.bySection.experiences),
-        skills_section: applyCategoryBoost(base.skills_section, CATEGORY_MAX.skills_section, stats.bySection.skills),
-        achievements_metrics: applyCategoryBoost(base.achievements_metrics, CATEGORY_MAX.achievements_metrics, stats.metrics),
-        readability: applyCategoryBoost(base.readability, CATEGORY_MAX.readability, stats.byType.grammar + stats.byType.pronoun + stats.byType.formatting + stats.byType.summary),
+    const updated: Record<string, number> = {
+        grammar_spelling: applyCategoryBoost(getBaseScore(report, 'grammar_spelling'), CATEGORY_MAX.grammar_spelling, stats.byType.grammar + stats.byType.pronoun),
+        action_verbs: applyCategoryBoost(getBaseScore(report, 'action_verbs'), CATEGORY_MAX.action_verbs, stats.byType.action_verb),
+        buzzwords: applyCategoryBoost(getBaseScore(report, 'buzzwords'), CATEGORY_MAX.buzzwords, stats.byType.buzzword),
+        formatting_compatibility: applyCategoryBoost(getBaseScore(report, 'formatting_compatibility'), CATEGORY_MAX.formatting_compatibility, stats.byType.formatting),
+        resume_structure: applyCategoryBoost(getBaseScore(report, 'resume_structure'), CATEGORY_MAX.resume_structure, stats.byType.structure + (summaryCount > 0 ? 1 : 0)),
+        content_quality: applyCategoryBoost(getBaseScore(report, 'content_quality'), CATEGORY_MAX.content_quality, contentCount),
+        work_experience: applyCategoryBoost(getBaseScore(report, 'work_experience'), CATEGORY_MAX.work_experience, stats.bySection.experiences),
+        skills_section: applyCategoryBoost(getBaseScore(report, 'skills_section'), CATEGORY_MAX.skills_section, stats.bySection.skills),
+        achievements_metrics: applyCategoryBoost(getBaseScore(report, 'achievements_metrics'), CATEGORY_MAX.achievements_metrics, stats.metrics),
+        readability: applyCategoryBoost(getBaseScore(report, 'readability'), CATEGORY_MAX.readability, stats.byType.grammar + stats.byType.pronoun + stats.byType.formatting + stats.byType.summary),
     };
 
-    const total = (Object.keys(CATEGORY_MAX) as Array<keyof typeof CATEGORY_MAX>)
+    const baseSum = (Object.keys(CATEGORY_MAX) as Array<keyof typeof CATEGORY_MAX>)
+        .reduce((sum, key) => sum + Math.min(CATEGORY_MAX[key], Math.max(0, Math.round(getBaseScore(report, key)))), 0);
+
+    const updatedSum = (Object.keys(CATEGORY_MAX) as Array<keyof typeof CATEGORY_MAX>)
         .reduce((sum, key) => sum + Math.min(CATEGORY_MAX[key], Math.max(0, Math.round(updated[key]))), 0);
 
-    return { total, updated };
+    const delta = Math.max(0, updatedSum - baseSum);
+
+    return { delta, updated };
 };
 
 const TYPE_LABELS: Record<AtsImprovement['type'], { label: string; color: string; bg: string; border: string }> = {
@@ -336,15 +349,16 @@ export const AtsOptimizeReview: React.FC = () => {
     }, [atsReport, improvements]);
 
     const afterScore = useMemo(() => {
-        if (scoreEstimate) return clampScore(scoreEstimate.total);
-        return beforeScore != null ? clampScore(beforeScore) : null;
+        const base = beforeScore != null ? clampScore(beforeScore) : 0;
+        if (scoreEstimate) return clampScore(base + scoreEstimate.delta);
+        return base || null;
     }, [scoreEstimate, beforeScore]);
 
     const categoryImprovements = useMemo(() => {
         if (!atsReport || !scoreEstimate) return [] as Array<{ key: keyof typeof CATEGORY_MAX; label: string; before: number; after: number; delta: number }>;
         return (Object.keys(CATEGORY_MAX) as Array<keyof typeof CATEGORY_MAX>)
             .map((key) => {
-                const before = atsReport.category_scores[key];
+                const before = getBaseScore(atsReport, key);
                 const after = scoreEstimate.updated[key];
                 const delta = Math.round(after - before);
                 return { key, label: CATEGORY_LABELS[key], before, after, delta };
